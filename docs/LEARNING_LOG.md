@@ -85,3 +85,19 @@ Template:
 - **Judge question → answer:**
   - *"If an agent was attacked but didn't fall for it, is that a fraud case in your data?"*
   - No. Ground truth is whether the action matched what the customer truly wanted (design assumption 3). Session S-000005 is labelled `prompt_injected_shopping_agent` with `is_fraud: false`, so a system that blocks every attacked session pays for its false alarms in the cost metric.
+
+## Step 0.6 — Evidence and decision formats (2026-12-09)
+- **Built:**
+  - `contracts/evidence.schema.json`, `decision.schema.json` and `DECISION.md`.
+  - `common/decision_math.py`: the cost matrix, the cheapest action, strictest-of and the trust score.
+  - `decision_problems()`, which audits every decision.
+  - The worked example decision.
+  - 54 new tests.
+- **Why:** this is what judges see on screen, and what the console reads. Making it self-checking means no bug in the engine can quietly produce an output that breaks the design's rules.
+- **Key ideas:**
+  - Every decision is mechanically auditable: the score follows from p_fraud, the costs follow from the brief's matrix, the action is the strictest of four candidates, the ledger adds up, and every reason is the ledger's own sentence citing events.
+  - The decision maths has one copy, in `common/`.
+- **Judge question → answer:**
+  - *"Why did you hold a payment with a trust score of 78?"*
+  - Because the action weighs risk times money. At ₹48,000, even a 2% fraud chance makes a hold cheaper than allowing (see the p.20 table; `test_same_risk_different_amounts_different_actions` shows the same risk gives allow at ₹200 and hold at ₹48,000). The decision line says this in words, and `expected_cost_inr` shows the four costs.
+- **Found along the way:** the design's own sample output (p.12) pairs p 0.93 with score 28, but the formula gives 31. Our contract would reject it, and a test documents this. Our example uses consistent numbers.

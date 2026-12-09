@@ -136,7 +136,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - split.
 - Include the mixed-session labelling rule. Labels are stored apart from the logs.
 
-### [ ] 0.6 Evidence item and decision output schemas (L) (p.12, p.19–21)
+### [x] 0.6 Evidence item and decision output schemas (L) (p.12, p.19–21)
 - **Evidence item:** code, lane, points, template, availability and cited event ids.
 - **Output:** the five top-level fields plus the full `details` object.
 
@@ -355,8 +355,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Isotonic calibration on the validation split produces `p_fraud`.
 
 ### [ ] 2.13 Decision layer (L) (p.19–21)
-- The expected cost of each action, with tests that reproduce the p.20 threshold table.
-- The strictest-of-four rule and the trust score formula.
+- **Already built in 0.6** (`common/decision_math.py`, tested against the p.20 threshold table and score examples): the expected cost of each action, the strictest-of-four rule and the trust score formula. What's left here is wiring them into the engine.
+- Every engine output must pass `decision_problems()`. Run it on every golden and validation session.
 - The agent class, with the mixed-session rule.
 - Reasons ranked by absolute contribution: at least 3 per decision, and allow decisions list their positive evidence.
 - A decision line and a counterfactual.

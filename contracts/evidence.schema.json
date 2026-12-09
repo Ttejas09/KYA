@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kya.example/contracts/evidence.schema.json",
+  "title": "KYA evidence item",
+  "description": "One entry in the evidence ledger (design p.19): one thing a lane noticed, how hard it pushes, and which events prove it. Human guide: contracts/DECISION.md.",
+  "x-contract-version": "1.3.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code", "lane", "points", "available", "text", "event_ids", "min_action"],
+  "properties": {
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+      "description": "Stable id from the reason-code catalogue (PLAN 0.8), e.g. MANDATE_AMOUNT_EXCEEDED."
+    },
+    "lane": { "$ref": "#/$defs/lane" },
+    "points": {
+      "type": "number",
+      "description": "How hard this evidence pushes, on the trust-score scale and before calibration. Negative pushes toward fraud, positive toward legitimate. 5 points doubles or halves the odds. It's the design's log-likelihood ratio in friendlier units."
+    },
+    "available": {
+      "type": "boolean",
+      "description": "false when the input this evidence needs was missing. Unavailable evidence is worth exactly 0 points: missing is never safe (AGENTS.md invariant 3)."
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "description": "The plain-language sentence, filled in from the catalogue's template."
+    },
+    "params": {
+      "type": "object",
+      "description": "The values filled into the template, e.g. {\"seconds\": 28}."
+    },
+    "event_ids": {
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": { "$ref": "event.base.schema.json#/$defs/id" },
+      "description": "The events that prove this evidence."
+    },
+    "min_action": {
+      "anyOf": [{ "$ref": "#/$defs/floor_action" }, { "type": "null" }],
+      "description": "Rule evidence only (authority and authenticity lanes): the least strict action this rule allows. null for evidence that only moves the score."
+    }
+  },
+  "allOf": [
+    {
+      "$comment": "Unavailable evidence is worth exactly zero.",
+      "if": { "properties": { "available": { "const": false } } },
+      "then": { "properties": { "points": { "const": 0 } } }
+    }
+  ],
+  "$defs": {
+    "lane": {
+      "enum": ["actor", "authenticity", "authority", "allegiance", "context", "runtime"],
+      "description": "The five lanes, plus runtime for system reasons such as 'scoring degraded' or 'log windowed'."
+    },
+    "action": { "enum": ["allow", "step_up", "hold", "block"] },
+    "floor_action": { "enum": ["step_up", "hold", "block"] }
+  }
+}

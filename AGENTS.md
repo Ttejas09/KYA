@@ -142,7 +142,7 @@ bank:        (todo) python kya.py bank
 engine:      (todo) python kya.py engine
 tests:       python kya.py test                  # extra pytest options go after: python kya.py test -k mandate
 lint:        python kya.py lint                  # ruff check + format check
-validate:    python kya.py validate <files> [--base | --mandate | --card | --label]   # check against contracts/
+validate:    python kya.py validate <files> [--base | --mandate | --card | --label | --decision]
 train:       (todo) python kya.py train
 evaluate:    (todo) python kya.py eval            # rebuilds every reported table and figure
 latency:     (todo) python kya.py latency

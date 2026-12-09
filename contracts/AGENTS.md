@@ -19,6 +19,9 @@ contracts/
   EVENTS.md                     the event contract explained for people (start here)
   MANDATE.md                    the mandate and exactly what gets signed, explained for people
   AGENT_CARD.md, LABELS.md      the agent card and the session label, explained for people
+  DECISION.md                   the scorer's output and the rules every decision obeys
+  evidence.schema.json          one evidence-ledger item
+  decision.schema.json          the scorer's output: five top-level fields + details
   examples/                     all_event_types.json, mandate.example.json, canonical_vectors.json,
                                 agent_card.example.json, labels.example.json;
                                 golden sessions + labels + expected action (step 0.9)

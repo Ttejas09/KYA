@@ -6,6 +6,7 @@
 ## Contents
 
 - **Contract validator** (`contracts.py`): checks events and whole sessions against `contracts/`, strips logs to the base schema (`to_base`), and runs from the command line as `python kya.py validate`.
+- **Decision maths** (`decision_math.py`, built in PLAN 0.6): the brief's cost matrix, the cheapest action, strictest-of and the trust score. The engine, the evaluation and the validator must all use this one copy.
 - **Canonical JSON** (`canonical.py`): the exact bytes that get signed (RFC 8785, built in PLAN 0.3).
 - **Ed25519:** key generation, signing and verification.
 - **JWK SHA-256 thumbprint** (`jwk.py`, built in PLAN 0.4): the key id. Checked against the RFC 8037 worked example.

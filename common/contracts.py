@@ -26,6 +26,7 @@ from typing import Any, Literal
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
+from common.decision_math import cost_optimal_action, expected_costs, strictest, trust_score
 from common.jwk import jwk_thumbprint
 
 CONTRACTS_DIR = Path(__file__).resolve().parents[1] / "contracts"
@@ -33,6 +34,15 @@ SCHEMA_FILES = {"base": "event.base.schema.json", "extended": "event.extended.sc
 MANDATE_SCHEMA_FILE = "mandate.schema.json"
 AGENT_CARD_SCHEMA_FILE = "agent_card.schema.json"
 LABEL_SCHEMA_FILE = "label.schema.json"
+EVIDENCE_SCHEMA_FILE = "evidence.schema.json"
+DECISION_SCHEMA_FILE = "decision.schema.json"
+
+# The only lanes whose evidence may set a rule floor (design p.20: "the rule minimum from the
+# authority and authenticity lanes").
+FLOOR_LANES = frozenset({"authority", "authenticity"})
+AGENT_CHALLENGE_CODE = "AGENT_CHALLENGE_ISSUED"
+MONEY_TOLERANCE = 0.01  # one paisa
+POINTS_TOLERANCE = 1e-6
 
 # True frameworks in labels (docs/decisions/agents-bots-and-models.md). For LLM agents, the
 # framework fixes how the agent reads the page. A test checks these match label.schema.json.
@@ -58,6 +68,8 @@ def _validators() -> dict[str, Draft202012Validator]:
     schemas["mandate"] = load_schema(MANDATE_SCHEMA_FILE)
     schemas["agent_card"] = load_schema(AGENT_CARD_SCHEMA_FILE)
     schemas["label"] = load_schema(LABEL_SCHEMA_FILE)
+    schemas["evidence"] = load_schema(EVIDENCE_SCHEMA_FILE)
+    schemas["decision"] = load_schema(DECISION_SCHEMA_FILE)
     registry = Registry().with_resources(
         (schema["$id"], Resource.from_contents(schema)) for schema in schemas.values()
     )
@@ -209,6 +221,163 @@ def _segment_problems(label: dict[str, Any]) -> list[str]:
     return problems
 
 
+def evidence_problems(item: Any) -> list[str]:
+    """Everything wrong with one evidence item. Empty list means valid."""
+    problems = _schema_problems("evidence", item)
+    if not problems and item["min_action"] is not None and item["lane"] not in FLOOR_LANES:
+        problems.append(
+            f"only {sorted(FLOOR_LANES)} evidence may set a rule floor, not '{item['lane']}'"
+        )
+    return problems
+
+
+def decision_problems(decision: Any) -> list[str]:
+    """Everything wrong with a decision. Empty list means valid.
+
+    Beyond the schema, this checks that the decision obeys the design's own rules, so any
+    output can be audited mechanically:
+    - the trust score follows from p_fraud;
+    - the expected costs follow from the brief's matrix;
+    - the final action is the strictest of the four candidates;
+    - the ledger adds up;
+    - every reason shown is one of the ledger's own sentences.
+    """
+    problems = _schema_problems("decision", decision)
+    if problems:
+        return problems
+    for index, item in enumerate(decision["details"]["evidence"]):
+        problems += [f"details/evidence/{index}: {problem}" for problem in evidence_problems(item)]
+    if problems:
+        return problems
+
+    return (
+        _score_and_cost_problems(decision)
+        + _action_problems(decision)
+        + _ledger_problems(decision)
+        + _reason_problems(decision)
+        + _class_problems(decision)
+    )
+
+
+def _score_and_cost_problems(decision: dict[str, Any]) -> list[str]:
+    details = decision["details"]
+    p_fraud, exposure = details["p_fraud"], details["exposure_inr"]
+    problems = []
+    if decision["agent_trust_score"] != trust_score(p_fraud):
+        problems.append(
+            f"agent_trust_score must follow from p_fraud {p_fraud}: "
+            f"expected {trust_score(p_fraud)}, got {decision['agent_trust_score']}"
+        )
+    for action, cost in expected_costs(p_fraud, exposure).items():
+        if abs(details["expected_cost_inr"][action] - cost) > MONEY_TOLERANCE:
+            problems.append(f"expected_cost_inr/{action} must be {cost:.2f} (brief's cost matrix)")
+    return problems
+
+
+def _action_problems(decision: dict[str, Any]) -> list[str]:
+    details = decision["details"]
+    candidates = details["action_candidates"]
+    problems = []
+    cheapest = cost_optimal_action(details["p_fraud"], details["exposure_inr"])
+    if candidates["cost_optimal"] != cheapest:
+        problems.append(f"cost_optimal must be the cheapest action, '{cheapest}'")
+    final = strictest(*candidates.values())
+    if decision["action"] != final:
+        problems.append(f"action must be the strictest of the four candidates, '{final}'")
+    if details["hard_floor"] != candidates["rule_floor"]:
+        problems.append("hard_floor must equal action_candidates/rule_floor")
+    if bool(details["degraded"]) != (candidates["degraded_floor"] == "step_up"):
+        problems.append("degraded_floor must be step_up exactly when something degraded")
+    for lane in details["degraded"]:
+        if details["lane_scores"].get(lane) is not None:
+            problems.append(f"lane '{lane}' degraded, so its lane score must be null")
+    challenge = details["agent_challenge"]
+    if challenge is not None and (
+        decision["action"] != "step_up" or AGENT_CHALLENGE_CODE not in details["reason_code_ids"]
+    ):
+        problems.append(f"an agent challenge comes with step_up and reason {AGENT_CHALLENGE_CODE}")
+    return problems
+
+
+def _ledger_problems(decision: dict[str, Any]) -> list[str]:
+    details = decision["details"]
+    evidence = details["evidence"]
+    problems = []
+    codes = [item["code"] for item in evidence]
+    if len(codes) != len(set(codes)):
+        problems.append("each evidence code may appear only once in the ledger")
+    sizes = [abs(item["points"]) for item in evidence]
+    if sizes != sorted(sizes, reverse=True):
+        problems.append("evidence must be ranked by absolute points, largest first")
+
+    total = sum(item["points"] for item in evidence)
+    if abs(details["points"]["evidence_total"] - total) > POINTS_TOLERANCE:
+        problems.append(f"points/evidence_total must be {total}, the sum of the ledger")
+    for lane, score in details["lane_scores"].items():
+        if score is None:
+            continue
+        lane_total = sum(item["points"] for item in evidence if item["lane"] == lane)
+        if abs(score - lane_total) > POINTS_TOLERANCE:
+            problems.append(f"lane_scores/{lane} must be {lane_total}, the sum of its evidence")
+
+    floors = [item["min_action"] for item in evidence if item["min_action"] is not None]
+    rule_floor = strictest(*floors) if floors else None
+    if details["action_candidates"]["rule_floor"] != rule_floor:
+        problems.append(
+            f"rule_floor must be {rule_floor!r}, the strictest min_action in the ledger"
+        )
+    return problems
+
+
+def _reason_problems(decision: dict[str, Any]) -> list[str]:
+    texts = decision["reason_codes"]
+    codes = decision["details"]["reason_code_ids"]
+    if len(texts) != len(codes):
+        return ["reason_codes and details/reason_code_ids must line up one to one"]
+    problems = []
+    if len(codes) != len(set(codes)):
+        problems.append("a reason may be listed only once")
+    by_code = {item["code"]: item for item in decision["details"]["evidence"]}
+    for position, (text, code) in enumerate(zip(texts, codes, strict=True)):
+        item = by_code.get(code)
+        if item is None:
+            problems.append(f"reason {position} ({code}) isn't in the evidence ledger")
+        elif item["text"] != text:
+            problems.append(f"reason {position} must be the ledger's own sentence for {code}")
+        elif decision["action"] == "allow" and item["points"] < 0:
+            problems.append(f"an allow decision lists its supporting evidence, not risks ({code})")
+    return problems
+
+
+def _class_problems(decision: dict[str, Any]) -> list[str]:
+    details = decision["details"]
+    probabilities = details["class_probabilities"]
+    problems = []
+    if abs(sum(probabilities.values()) - 1) > POINTS_TOLERANCE:
+        problems.append("class_probabilities must add up to 1")
+
+    segments = details["segments"]
+    starts = [segment["from_ms"] for segment in segments]
+    if starts != sorted(set(starts)):
+        problems.append("segments must be in strictly increasing time order")
+    classes = {segment["actor_class"] for segment in segments}
+    non_human = classes - {"human"}
+    if len(segments) == 1:
+        most_likely = max(probabilities, key=probabilities.__getitem__)
+        if (
+            decision["agent_class"] != segments[0]["actor_class"]
+            or decision["agent_class"] != most_likely
+        ):
+            problems.append(
+                "a single-segment session's class is its segment's and the most likely class"
+            )
+    elif non_human and decision["agent_class"] not in non_human:
+        problems.append("any non-human segment makes the session that non-human class (design p.6)")
+    elif not non_human and decision["agent_class"] != "human":
+        problems.append("only human segments, so the session class must be human")
+    return problems
+
+
 def session_problems(events: Any, tier: Tier = "extended") -> list[str]:
     """Everything wrong with one session log. Empty list means valid."""
     if not isinstance(events, list) or not events:
@@ -269,7 +438,12 @@ def read_log(path: Path) -> list[Event]:
     return json.loads(text)
 
 
-CHECKERS = {"mandate": mandate_problems, "card": card_problems, "label": label_problems}
+CHECKERS = {
+    "mandate": mandate_problems,
+    "card": card_problems,
+    "label": label_problems,
+    "decision": decision_problems,
+}
 
 
 def file_problems(path: Path, kind: str = "log", tier: Tier = "extended") -> list[str]:
@@ -288,7 +462,7 @@ def file_problems(path: Path, kind: str = "log", tier: Tier = "extended") -> lis
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python kya.py validate",
-        description="Check session logs, mandates, agent cards or labels against contracts/.",
+        description="Check logs, mandates, agent cards, labels or decisions against contracts/.",
     )
     parser.add_argument("files", nargs="+", type=Path, help="files to check")
     which = parser.add_mutually_exclusive_group()
@@ -296,9 +470,10 @@ def main(argv: list[str] | None = None) -> int:
     which.add_argument("--mandate", action="store_true", help="the files are mandates")
     which.add_argument("--card", action="store_true", help="the files are agent cards")
     which.add_argument("--label", action="store_true", help="the files are session labels")
+    which.add_argument("--decision", action="store_true", help="the files are scorer decisions")
     args = parser.parse_args(argv)
     tier: Tier = "base" if args.base else "extended"
-    kind = next((k for k in ("mandate", "card", "label") if getattr(args, k)), "log")
+    kind = next((k for k in CHECKERS if getattr(args, k)), "log")
     what = f"{tier} schema" if kind == "log" else f"{kind} schema"
 
     invalid = 0

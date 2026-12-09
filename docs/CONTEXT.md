@@ -1,13 +1,14 @@
 # Project context: read this first in every new session
 
-> **Last updated:** 2026-12-09, after steps 0.4 and 0.5.
+> **Last updated:** 2026-12-09, after step 0.6.
 > **Keep it current:** `/done` updates this file at the end of every step.
 > This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
 
 ## 1. Where things stand
 
-- **Done:** steps 0.1–0.5. 133 tests pass (`python kya.py test`), and lint is clean.
-- **Next:** 0.6 (evidence item and decision output schemas), then 0.7 (state-store spec), 0.8 (reason codes), 0.9 (golden sessions), 0.10 (`assumptions.md`).
+- **Done:** steps 0.1–0.6. 187 tests pass (`python kya.py test`), and lint is clean.
+- **Next:** 0.7 (state-store spec), then 0.8 (reason codes), 0.9 (golden sessions), 0.10 (`assumptions.md`).
+- **Now unlocked for a teammate:** the analyst console (5.1), in `console/`. It needs only `contracts/DECISION.md` and `examples/decision.example.json`, and can be built against that example file before the engine exists.
 - **Now unlocked for a teammate:** scripted bots (2.3), in `actors/bots/`. They need the bank's pages with fixed element ids. Bot scripts must **not** write labels; the orchestrator (2.1) does that.
 - **Finals:** 15–18 Dec 2026 at IIT Bombay, with a live demo plus judge Q&A. What we must submit and demo is in `docs/brief.pdf` p.11–12.
 
@@ -60,7 +61,21 @@
 
 ## 5. Contract decisions to remember
 
-The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md` and `CHANGELOG.md`. The contract is at **v1.2.0**.
+The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md` and `CHANGELOG.md`. The contract is at **v1.3.0**.
+
+**Decisions (step 0.6)**
+- **Output:** the brief's five fields at the top level; `agent_class` uses the label enum (`llm_agent`, not the design's `LLM_agent`). Everything else is in `details`.
+- **Evidence points** are on the trust-score scale before calibration: negative pushes toward fraud, 5 points = 2× odds. Unavailable evidence is exactly 0.
+- **Only authority and authenticity evidence may carry `min_action`** (the rule floor).
+- **`decision_problems()` audits every decision:**
+  - the score follows from p_fraud, and the costs from the brief's matrix;
+  - the action is the strictest of the four candidates (cost-optimal, rule floor, novelty floor, degraded floor), and `hard_floor` equals the rule floor;
+  - the ledger is ranked by |points| and lane scores add up;
+  - `reason_codes` are the ledger's own sentences (at least 3), with `reason_code_ids` in parallel; an allow decision never lists negative evidence;
+  - an agent challenge implies step_up and `AGENT_CHALLENGE_ISSUED`.
+- **The shared maths** lives in `common/decision_math.py`: ties go to the stricter action, and the score rounds halves up. The p.20 table and score examples are reproduced by tests.
+- **The design's p.12 sample is inconsistent** (p 0.93 ≠ score 28; the formula gives 31). A test documents it.
+- **Fusion degraded:** set p_fraud = 0.5 and list `fusion` in `degraded`.
 
 **Agent cards and labels (steps 0.4 and 0.5)**
 - **Key ids** are RFC 7638 thumbprints (`common/jwk.py`), tested against the RFC 8037 worked example.
@@ -134,7 +149,8 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `7d3e16e` | Step 0.2: event contract, base + extended, and validator |
 | `c0fbaa3` | Step 0.3: mandate format and canonical signed bytes |
 | `f919509` | `docs/CONTEXT.md` added (session context) |
-| (next commit) | Steps 0.4 + 0.5: agent card, key thumbprints, session labels |
+| `bb81729` | Steps 0.4 + 0.5: agent card, key thumbprints, session labels |
+| (next commit) | Step 0.6: evidence and decision formats, shared decision maths |
 
 ## 9. Where everything lives
 
