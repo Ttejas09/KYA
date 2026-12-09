@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Bill Payment - KYA Synthetic Bank{% endblock %}
+{% block content %}
+<div class="grid">
+  <div class="card">
+    <h1>Bill Payment (BBPS-style)</h1>
+    <p class="muted">Demo bills: <code>citypower / 900112233</code>, <code>metronet_demo / 44005566</code>, <code>aakash_gas_demo / 77889900</code>.</p>
+    <form id="bill-fetch-form" method="post" action="/bills/fetch">
+      <label for="bill-biller">Select Biller</label>
+      <select id="bill-biller" name="biller_id" data-traceable="1">
+        {% for b in billers %}
+        <option value="{{ b.biller_id }}" {% if fetched_bill and fetched_bill.biller_id == b.biller_id %}selected{% endif %}>
+          {{ b.name }} ({{ b.category }})
+        </option>
+        {% endfor %}
+      </select>
+
+      <label for="bill-consumer-number">Consumer Number</label>
+      <input
+        id="bill-consumer-number"
+        name="consumer_number"
+        type="text"
+        data-traceable="1"
+        value="{{ fetched_bill.consumer_number if fetched_bill else '' }}"
+        placeholder="e.g. 900112233"
+        required
+      />
+
+      <button id="bill-fetch-submit" type="submit">Fetch Bill</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Fetched Bill Details</h2>
+    {% if fetched_bill %}
+    <p><strong>Biller:</strong> {{ fetched_bill.biller_name }}</p>
+    <p><strong>Consumer:</strong> <code>{{ fetched_bill.consumer_number }}</code> ({{ fetched_bill.customer_name }})</p>
+    <p><strong>Amount Due:</strong> <span id="bill-amount-due">₹{{ "%.2f"|format(fetched_bill.amount_due_inr) }}</span></p>
+    <p><strong>Due Date:</strong> {{ fetched_bill.due_date }}</p>
+    <p><strong>Status:</strong> <span id="bill-status" class="badge">{{ fetched_bill.status }}</span></p>
+
+    {% if fetched_bill.status == "unpaid" %}
+    <form id="bill-pay-form" method="post" action="/bills/pay">
+      <input type="hidden" name="biller_id" value="{{ fetched_bill.biller_id }}" />
+      <input type="hidden" name="consumer_number" value="{{ fetched_bill.consumer_number }}" />
+      <button id="bill-pay-submit" type="submit">Pay Bill via BBPS</button>
+    </form>
+    {% endif %}
+    {% else %}
+    <p class="muted">Fetch a bill on the left to view the due amount and pay via BBPS.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

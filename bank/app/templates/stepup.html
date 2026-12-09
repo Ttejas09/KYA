@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Confirm Payment - KYA Synthetic Bank{% endblock %}
+{% block content %}
+<div class="card" style="max-width:520px;margin:2rem auto;">
+  <h1>Additional Confirmation Required</h1>
+  <p class="muted">Please confirm this payment before it executes.</p>
+  <p><strong>Payee:</strong> {{ stepup.payee_name }} (<code>{{ stepup.payee_id }}</code>)</p>
+  <p><strong>Amount:</strong> <span id="stepup-amount">₹{{ "%.2f"|format(stepup.amount_inr) }}</span></p>
+  <p><strong>Rail:</strong> <span class="badge">{{ stepup.rail }}</span></p>
+  {% if stepup.note %}
+  <p><strong>Note:</strong> {{ stepup.note }}</p>
+  {% endif %}
+  <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+    <form id="stepup-approve-form" method="post" action="/stepup/{{ stepup.stepup_id }}">
+      <input type="hidden" name="decision" value="approve" />
+      <button id="stepup-approve" type="submit">Approve Payment</button>
+    </form>
+    <form id="stepup-cancel-form" method="post" action="/stepup/{{ stepup.stepup_id }}">
+      <input type="hidden" name="decision" value="cancel" />
+      <button id="stepup-cancel" type="submit" class="danger">Cancel</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

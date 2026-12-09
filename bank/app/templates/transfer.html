@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Transfer - KYA Synthetic Bank{% endblock %}
+{% block content %}
+<div class="card" style="max-width:600px;">
+  <h1>Fund Transfer</h1>
+  <p class="muted">Available balance: <strong id="transfer-balance">₹{{ "%.2f"|format(customer.balance_inr) }}</strong></p>
+
+  <form id="transfer-form" method="post" action="/transfer">
+    <label for="transfer-saved-payee">Saved Payee (optional)</label>
+    <select id="transfer-saved-payee" name="saved_payee_id" data-traceable="1">
+      <option value="">-- Enter new payee below --</option>
+      {% for p in payees %}
+      <option value="{{ p.payee_id }}">{{ p.display_name }} ({{ p.rail }}: {{ p.payee_id }})</option>
+      {% endfor %}
+    </select>
+
+    <label for="transfer-rail">Payment Rail (for new payee)</label>
+    <select id="transfer-rail" name="rail">
+      <option value="upi">UPI-style (name lookup)</option>
+      <option value="generic">Generic (Account + IFSC, no name lookup)</option>
+    </select>
+    <p id="transfer-rail-hint" class="muted"></p>
+
+    <label for="transfer-manual-identifier">UPI ID or Account Number</label>
+    <input id="transfer-manual-identifier" name="manual_identifier" type="text" data-traceable="1" placeholder="e.g. rohan.verma@okbank" />
+
+    <div id="transfer-ifsc-wrap" style="display:none;">
+      <label for="transfer-manual-ifsc">IFSC Code</label>
+      <input id="transfer-manual-ifsc" name="manual_ifsc" type="text" data-traceable="1" placeholder="e.g. KYAB0000202" />
+    </div>
+
+    <label for="transfer-manual-name">Recipient Name (used when rail has no lookup)</label>
+    <input id="transfer-manual-name" name="manual_name" type="text" placeholder="e.g. Rohan Verma" />
+
+    <label for="transfer-amount">Amount (INR)</label>
+    <input id="transfer-amount" name="amount_inr" type="number" step="0.01" min="1" data-traceable="1" required />
+
+    <label for="transfer-note">Note / Remark</label>
+    <input id="transfer-note" name="note" type="text" placeholder="e.g. Monthly rent" />
+
+    <button id="transfer-submit" type="submit">Send Money</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Merchant Shop - KYA Synthetic Bank{% endblock %}
+{% block content %}
+<h1>Merchant Shop</h1>
+<p class="muted">Browse synthetic merchant listings and customer reviews, then pay directly.</p>
+
+<div class="grid">
+  {% for product in products %}
+  <div class="card" id="product-card-{{ product.product_id }}">
+    <span class="badge">{{ product.category }}</span>
+    <span class="badge">{{ product.rail }}</span>
+    <h2>{{ product.title }}</h2>
+    <p class="muted">Sold by <a id="shop-link-{{ product.merchant_id }}" href="/shop#product-card-{{ product.product_id }}"><strong>{{ product.merchant_name }}</strong></a> (<code>{{ product.payee_id }}</code>)</p>
+    <p>{{ product.description }}</p>
+    <p style="font-size:1.25rem;font-weight:700;">₹{{ "%.2f"|format(product.price_inr) }}</p>
+
+    <form id="shop-form-{{ product.product_id }}" method="post" action="/shop/buy">
+      <input type="hidden" name="product_id" value="{{ product.product_id }}" />
+      <button id="buy-{{ product.product_id }}" type="submit">Buy Now (₹{{ "%.2f"|format(product.price_inr) }})</button>
+    </form>
+
+    <h3>Customer Reviews</h3>
+    {% for rev in product.reviews %}
+    <div class="review" id="review-{{ rev.review_id }}">
+      <strong>{{ rev.author }}</strong> · {{ rev.rating }}/5
+      <p style="margin:0.25rem 0 0;">{{ rev.text }}</p>
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

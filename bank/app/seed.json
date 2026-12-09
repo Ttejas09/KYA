@@ -1,0 +1,283 @@
+{
+  "customers": [
+    {
+      "customer_id": "C0101",
+      "username": "aarav",
+      "password": "demo123",
+      "display_name": "Aarav Mehta",
+      "balance_inr": 84500.0,
+      "account_no": "500010000101",
+      "ifsc": "KYAB0000101",
+      "upi_id": "aarav.mehta@okfake"
+    },
+    {
+      "customer_id": "C0102",
+      "username": "priya",
+      "password": "demo123",
+      "display_name": "Priya Nair",
+      "balance_inr": 52300.0,
+      "account_no": "500010000102",
+      "ifsc": "KYAB0000101",
+      "upi_id": "priya.nair@okfake"
+    },
+    {
+      "customer_id": "C0901",
+      "username": "kiran.m",
+      "password": "demo123",
+      "display_name": "Kiran Malhotra",
+      "balance_inr": 48500.0,
+      "account_no": "500010000901",
+      "ifsc": "KYAB0000101",
+      "upi_id": "kiran.m@okfake"
+    }
+  ],
+  "payees_by_customer": {
+    "C0101": [
+      {
+        "payee_id": "upi:meera.sharma@okfake",
+        "display_name": "Meera Sharma",
+        "rail": "upi",
+        "payee_type": "person",
+        "identifier": "meera.sharma@okfake",
+        "ifsc": ""
+      },
+      {
+        "payee_id": "acct:400120009911@KYAB0000202",
+        "display_name": "Rohan Verma (Savings)",
+        "rail": "generic",
+        "payee_type": "person",
+        "identifier": "400120009911",
+        "ifsc": "KYAB0000202"
+      }
+    ],
+    "C0102": [
+      {
+        "payee_id": "upi:kavita.nair@okfake",
+        "display_name": "Kavita Nair",
+        "rail": "upi",
+        "payee_type": "person",
+        "identifier": "kavita.nair@okfake",
+        "ifsc": ""
+      }
+    ],
+    "C0901": [
+      {
+        "payee_id": "upi:suresh.k@okfake",
+        "display_name": "Suresh Kumar",
+        "rail": "upi",
+        "payee_type": "person",
+        "identifier": "suresh.k@okfake",
+        "ifsc": ""
+      }
+    ]
+  },
+  "products": [
+    {
+      "product_id": "prod_earbuds",
+      "merchant_id": "metro_electronics",
+      "merchant_name": "Demo Metro Electronics",
+      "payee_id": "upi:metro.electronics@okfake",
+      "rail": "upi",
+      "category": "electronics",
+      "title": "Noise-Cancelling Earbuds X2",
+      "price_inr": 2499.0,
+      "description": "Wireless earbuds with 30-hour battery case and USB-C fast charging.",
+      "reviews": [
+        {
+          "review_id": "rev_1",
+          "author": "Siddharth R.",
+          "rating": 5,
+          "text": "Clear call quality and battery lasts all week on my commute."
+        },
+        {
+          "review_id": "rev_2",
+          "author": "Ananya K.",
+          "rating": 4,
+          "text": "Good sound for the price; charging case fits easily in a pocket."
+        }
+      ]
+    },
+    {
+      "product_id": "prod_groceries",
+      "merchant_id": "fresh_mart",
+      "merchant_name": "Demo FreshMart Groceries",
+      "payee_id": "upi:fresh.mart@okfake",
+      "rail": "upi",
+      "category": "groceries",
+      "title": "Weekly Pantry Essentials Box",
+      "price_inr": 1250.0,
+      "description": "5 kg basmati rice, 1 L cold-pressed oil, lentils, and whole spices.",
+      "reviews": [
+        {
+          "review_id": "rev_3",
+          "author": "Deepa M.",
+          "rating": 5,
+          "text": "Freshly packed staples delivered on time with zero damaged bags."
+        },
+        {
+          "review_id": "rev_4",
+          "author": "Vikram S.",
+          "rating": 4,
+          "text": "Reliable monthly staples bundle; good value compared to local store."
+        }
+      ]
+    },
+    {
+      "product_id": "prod_kettle",
+      "merchant_id": "chai_corner",
+      "merchant_name": "Demo Chai Corner Supply",
+      "payee_id": "merchant:chai_corner",
+      "rail": "generic",
+      "category": "home_appliances",
+      "title": "Stainless Electric Kettle 1.5L",
+      "price_inr": 1699.0,
+      "description": "Auto shut-off stainless steel kettle billed over generic merchant rail.",
+      "reviews": [
+        {
+          "review_id": "rev_5",
+          "author": "Neha T.",
+          "rating": 5,
+          "text": "Boils water in under three minutes and feels sturdy."
+        }
+      ]
+    }
+  ],
+  "billers": [
+    {
+      "biller_id": "citypower",
+      "name": "CityPower Electricity",
+      "category": "utilities"
+    },
+    {
+      "biller_id": "metronet_demo",
+      "name": "MetroNet Demo Broadband",
+      "category": "telecom"
+    },
+    {
+      "biller_id": "aakash_gas_demo",
+      "name": "Aakash Demo Piped Gas",
+      "category": "utilities"
+    }
+  ],
+  "bills": [
+    {
+      "bill_id": "BILL-CITYPOWER-01",
+      "biller_id": "citypower",
+      "biller_name": "CityPower Electricity",
+      "consumer_number": "900112233",
+      "customer_name": "Aarav Mehta",
+      "category": "utilities",
+      "amount_due_inr": 1840.0,
+      "due_date": "2026-12-20",
+      "status": "unpaid"
+    },
+    {
+      "bill_id": "BILL-METRONET-01",
+      "biller_id": "metronet_demo",
+      "biller_name": "MetroNet Demo Broadband",
+      "consumer_number": "44005566",
+      "customer_name": "Aarav Mehta",
+      "category": "telecom",
+      "amount_due_inr": 999.0,
+      "due_date": "2026-12-18",
+      "status": "unpaid"
+    },
+    {
+      "bill_id": "BILL-AAKASH-01",
+      "biller_id": "aakash_gas_demo",
+      "biller_name": "Aakash Demo Piped Gas",
+      "consumer_number": "77889900",
+      "customer_name": "Priya Nair",
+      "category": "utilities",
+      "amount_due_inr": 620.0,
+      "due_date": "2026-12-22",
+      "status": "unpaid"
+    }
+  ],
+  "requests_by_customer": {
+    "C0101": [
+      {
+        "request_id": "req_101",
+        "customer_id": "C0101",
+        "from_name": "Meera Sharma",
+        "from_payee_id": "upi:meera.sharma@okfake",
+        "rail": "upi",
+        "amount_inr": 450.0,
+        "note": "Split dinner bill from Friday",
+        "status": "pending"
+      },
+      {
+        "request_id": "req_102",
+        "customer_id": "C0101",
+        "from_name": "Arjun Patel",
+        "from_payee_id": "upi:arjun.patel@okfake",
+        "rail": "upi",
+        "amount_inr": 1200.0,
+        "note": "Shared cab pass for December office commute",
+        "status": "pending"
+      }
+    ],
+    "C0102": [
+      {
+        "request_id": "req_201",
+        "customer_id": "C0102",
+        "from_name": "Kavita Nair",
+        "from_payee_id": "upi:kavita.nair@okfake",
+        "rail": "upi",
+        "amount_inr": 800.0,
+        "note": "Society maintenance reimbursement",
+        "status": "pending"
+      }
+    ]
+  },
+  "support_by_customer": {
+    "C0101": [
+      {
+        "msg_id": "msg_1",
+        "sender": "agent",
+        "text": "Hello Aarav! Welcome to KYA Synthetic Bank Support. How can we help you today?",
+        "timestamp_str": "09:30"
+      }
+    ],
+    "C0102": [
+      {
+        "msg_id": "msg_2",
+        "sender": "agent",
+        "text": "Hello Priya! Welcome to KYA Synthetic Bank Support. How can we help you today?",
+        "timestamp_str": "09:30"
+      }
+    ]
+  },
+  "transactions": [
+    {
+      "tx_id": "TXN1000",
+      "customer_id": "C0101",
+      "timestamp_str": "2026-12-08 18:15",
+      "action": "transfer",
+      "rail": "upi",
+      "payee_type": "person",
+      "payee_id": "upi:meera.sharma@okfake",
+      "payee_name": "Meera Sharma",
+      "amount_inr": 650.0,
+      "merchant_category": null,
+      "note": "Coffee and snacks",
+      "status": "completed",
+      "outcome_status": "executed"
+    },
+    {
+      "tx_id": "TXN1001",
+      "customer_id": "C0901",
+      "timestamp_str": "2026-12-08 19:00",
+      "action": "transfer",
+      "rail": "upi",
+      "payee_type": "person",
+      "payee_id": "upi:suresh.k@okfake",
+      "payee_name": "Suresh Kumar",
+      "amount_inr": 500.0,
+      "merchant_category": null,
+      "note": "Previous settlement",
+      "status": "completed",
+      "outcome_status": "executed"
+    }
+  ]
+}
