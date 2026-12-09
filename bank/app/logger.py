@@ -62,6 +62,7 @@ class SessionLogger:
         self._counters: dict[str, int] = {}
         self._visit_start_ms: dict[str, int] = {}
         self._last_activity_ms: dict[str, int] = {}
+        self._last_written_ts: dict[str, int] = {}
         self._finalized: set[str] = set()
         self.dropped_count: int = 0
 
@@ -125,6 +126,8 @@ class SessionLogger:
             self.log_dir.mkdir(parents=True, exist_ok=True)
             with self.log_path(session_id).open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(record, separators=(",", ":")) + "\n")
+            prev = self._last_written_ts.get(session_id, 0)
+            self._last_written_ts[session_id] = max(prev, record["timestamp_ms"])
             return record
 
     def append_many(self, session_id: str, events: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -142,9 +145,29 @@ class SessionLogger:
                     written.append(record)
             if written:
                 self.log_dir.mkdir(parents=True, exist_ok=True)
-                with self.log_path(session_id).open("a", encoding="utf-8") as fh:
+                path = self.log_path(session_id)
+                prev = self._last_written_ts.get(session_id, 0)
+                cur = prev
+                needs_sort = False
+                for r in written:
+                    if r["timestamp_ms"] < cur:
+                        needs_sort = True
+                        break
+                    cur = r["timestamp_ms"]
+                with path.open("a", encoding="utf-8") as fh:
                     for record in written:
                         fh.write(json.dumps(record, separators=(",", ":")) + "\n")
+                max_ts = max(r["timestamp_ms"] for r in written)
+                self._last_written_ts[session_id] = max(prev, max_ts)
+                if needs_sort:
+                    all_events = [
+                        json.loads(line)
+                        for line in path.read_text(encoding="utf-8").splitlines()
+                        if line.strip()
+                    ]
+                    all_events.sort(key=lambda item: item["timestamp_ms"])
+                    lines = [json.dumps(item, separators=(",", ":")) for item in all_events]
+                    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
             return written
 
     def events_for(self, session_id: str) -> list[dict[str, Any]]:

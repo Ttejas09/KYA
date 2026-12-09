@@ -66,7 +66,6 @@ def create_app(
         request.state.log_session_id = sid
         request.state.end_visit = False
 
-        start_ms = now_ms()
         t0 = time.perf_counter()
         response = await call_next(request)
         duration_ms = round((time.perf_counter() - t0) * 1000, 2)
@@ -99,7 +98,7 @@ def create_app(
             finished = logger_inst.finalize(sid)
             post_observe(finished, scorer_url=app.state.scorer_url)
             response.delete_cookie(LOG_COOKIE)
-        elif set_cookie:
+        elif set_cookie and not path.startswith(_SKIP_API_LOG_PREFIXES):
             response.set_cookie(LOG_COOKIE, sid, httponly=False, samesite="lax")
 
         return response

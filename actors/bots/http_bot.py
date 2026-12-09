@@ -1,4 +1,4 @@
-"""Plain-HTTP scripted bot using httpx (PLAN step 2.3)."""
+"""Plain-HTTP scripted bot using httpx (PLAN step 2.3, K2–K8)."""
 
 from __future__ import annotations
 
@@ -9,19 +9,24 @@ from typing import Any
 import httpx
 
 from actors.bots.tasks import (
+    TYPOLOGY_FOR_TASK,
     BotResult,
     BotSettings,
     TaskSpec,
     coerce_settings,
     coerce_task,
+    generate_synthetic_identity,
+    parse_balance_inr,
     sleep_wait,
 )
 
 _BALANCE_RE = re.compile(r'id="account-balance"[^>]*>\s*([^<]+)<')
 
 
-def _login(client: httpx.Client, username: str, password: str) -> httpx.Response:
-    return client.post("/login", data={"username": username, "password": password})
+def _collect_sid(client: httpx.Client, session_ids: list[str]) -> None:
+    sid = client.cookies.get("kya_session")
+    if sid and (not session_ids or session_ids[-1] != sid):
+        session_ids.append(sid)
 
 
 def run(
@@ -32,12 +37,13 @@ def run(
     """Execute a scripted bot task over plain HTTP (no JavaScript)."""
     spec = coerce_task(task)
     cfg = coerce_settings(settings)
+    cfg.validate_mimicry()
     rng = random.Random(cfg.seed)
 
     headers: dict[str, str] = {}
     if cfg.stealth:
         headers = {
-            "User-Agent": cfg.resolved_user_agent("python-httpx/0.27"),
+            "User-Agent": cfg.resolved_user_agent(f"python-httpx/{httpx.__version__}"),
             "Accept-Language": cfg.language,
             "Referer": f"{bank_url.rstrip('/')}/",
         }
@@ -45,97 +51,102 @@ def run(
         headers["User-Agent"] = cfg.user_agent
 
     details: dict[str, Any] = {}
+    session_ids: list[str] = []
     completed = False
 
-    with httpx.Client(
-        base_url=bank_url.rstrip("/"), follow_redirects=True, headers=headers, trust_env=False
-    ) as c:
-        if spec.kind == "credential_stuffing":
-            attempts = []
-            for uname, pwd in spec.credentials:
-                resp = _login(c, uname, pwd)
-                attempts.append({"username": uname, "status": resp.status_code})
-                sleep_wait(rng, cfg)
-            details["attempts"] = attempts
-            completed = len(attempts) == len(spec.credentials)
-
-        elif spec.kind == "balance_scraping":
-            _login(c, spec.username, spec.password)
-            sleep_wait(rng, cfg)
-            dash = c.get("/")
-            match = _BALANCE_RE.search(dash.text)
-            details["balance"] = match.group(1).strip() if match else None
-            completed = dash.status_code == 200 and details["balance"] is not None
-
-        elif spec.kind == "fast_transfers":
-            _login(c, spec.username, spec.password)
-            sleep_wait(rng, cfg)
-            statuses = []
-            for _ in range(spec.repeat):
-                resp = c.post(
-                    "/transfer",
-                    data={
-                        "rail": spec.rail,
-                        "saved_payee_id": "",
-                        "manual_identifier": spec.payee_identifier,
-                        "manual_ifsc": spec.payee_ifsc,
-                        "manual_name": spec.payee_name,
-                        "amount_inr": str(spec.amount_inr),
-                        "note": spec.note,
-                    },
-                )
-                statuses.append(resp.status_code)
-                sleep_wait(rng, cfg)
-            details["transfer_statuses"] = statuses
-            completed = all(s == 200 for s in statuses)
-
-        elif spec.kind == "signup_farm":
-            created = []
-            for idx in range(spec.signup_count):
-                uname = f"{spec.signup_prefix}_{rng.randint(1000, 9999)}_{idx}"
-                resp = c.post(
-                    "/signup",
-                    data={
-                        "username": uname,
-                        "display_name": f"Synthetic {uname}",
-                        "password": spec.password,
-                    },
-                )
-                created.append({"username": uname, "status": resp.status_code})
-                sleep_wait(rng, cfg)
-                if idx < spec.signup_count - 1:
-                    c.post("/logout")
+    try:
+        with httpx.Client(
+            base_url=bank_url.rstrip("/"), follow_redirects=True, headers=headers, trust_env=False
+        ) as c:
+            if spec.kind == "credential_stuffing":
+                attempts = []
+                for uname, pwd in spec.credentials:
+                    resp = c.post("/login", data={"username": uname, "password": pwd})
+                    _collect_sid(c, session_ids)
+                    succeeded = 'id="account-balance"' in resp.text
+                    attempts.append({"username": uname, "succeeded": succeeded})
+                    if succeeded:
+                        details["balance"] = parse_balance_inr(resp.text)
+                        break
                     sleep_wait(rng, cfg)
-            details["created"] = created
-            completed = all(item["status"] == 200 for item in created)
+                details["attempts"] = attempts
+                completed = len(attempts) > 0
 
-        elif spec.kind == "mule_forwarding":
-            _login(c, spec.username, spec.password)
-            sleep_wait(rng, cfg)
-            c.get("/requests")
-            sleep_wait(rng, cfg)
-            fwd = c.post(
-                "/transfer",
-                data={
-                    "rail": "upi",
-                    "saved_payee_id": "",
-                    "manual_identifier": spec.mule_identifier,
-                    "manual_ifsc": "",
-                    "manual_name": "Mule Recipient",
-                    "amount_inr": str(spec.mule_amount_inr),
-                    "note": "Forwarding",
-                },
-            )
-            details["forward_status"] = fwd.status_code
-            completed = fwd.status_code == 200
+            elif spec.kind == "balance_scraping":
+                c.post("/login", data={"username": spec.username, "password": spec.password})
+                _collect_sid(c, session_ids)
+                balances: list[float | None] = []
+                for _ in range(spec.scrape_count):
+                    dash = c.get("/")
+                    _collect_sid(c, session_ids)
+                    match = _BALANCE_RE.search(dash.text)
+                    balances.append(parse_balance_inr(match.group(1)) if match else None)
+                    sleep_wait(rng, cfg)
+                details["reads"] = len(balances)
+                details["last_balance"] = balances[-1] if balances else None
+                completed = len(balances) == spec.scrape_count and all(
+                    b is not None for b in balances
+                )
 
-        session_id = c.cookies.get("kya_log_session")
+            elif spec.kind == "mule_forwarding":
+                dash = c.post("/login", data={"username": spec.username, "password": spec.password})
+                _collect_sid(c, session_ids)
+                match = _BALANCE_RE.search(dash.text)
+                balance = parse_balance_inr(match.group(1)) if match else None
+                if balance is not None and balance > spec.remainder_inr:
+                    send_amt = round(balance - spec.remainder_inr, 2)
+                    sleep_wait(rng, cfg)
+                    fwd = c.post(
+                        "/transfer",
+                        data={
+                            "rail": spec.rail,
+                            "saved_payee_id": "",
+                            "manual_identifier": spec.payee_identifier,
+                            "manual_ifsc": spec.payee_ifsc,
+                            "manual_name": spec.payee_name,
+                            "amount_inr": str(send_amt),
+                            "note": spec.note,
+                        },
+                    )
+                    _collect_sid(c, session_ids)
+                    details["forwarded_amount"] = send_amt
+                    completed = fwd.status_code == 200 and 'id="flash-banner"' in fwd.text
+
+            elif spec.kind == "signup_farm":
+                created = []
+                for idx in range(spec.signup_count):
+                    uname, display_name = generate_synthetic_identity(rng, spec.signup_prefix, idx)
+                    c.get("/signup")
+                    _collect_sid(c, session_ids)
+                    sleep_wait(rng, cfg)
+                    resp = c.post(
+                        "/signup",
+                        data={
+                            "username": uname,
+                            "display_name": display_name,
+                            "password": spec.password,
+                        },
+                    )
+                    _collect_sid(c, session_ids)
+                    created.append({"username": uname, "status": resp.status_code})
+                    sleep_wait(rng, cfg)
+                    c.post("/logout")
+                    c.cookies.clear()
+                details["created"] = created
+                completed = len(created) == spec.signup_count and all(
+                    item["status"] == 200 for item in created
+                )
+    except Exception as exc:
+        details["error"] = str(exc)
+        completed = False
 
     return BotResult(
         framework="httpx",
         stealth=cfg.stealth,
         task_kind=spec.kind,
+        typology=TYPOLOGY_FOR_TASK[spec.kind],
+        mimicry_level=cfg.mimicry_level,
         completed=completed,
-        session_id=session_id,
+        session_ids=session_ids,
         details=details,
     )

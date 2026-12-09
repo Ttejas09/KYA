@@ -201,3 +201,26 @@ Template:
 - **Judge question → answer:**
   - *"How do you know you don't penalise people who use screen readers?"*
   - Every human label records the volunteer's setup (opt-in), and we report the false-positive rate for each group separately (PLAN 4.7). The probes are invisible to sight and screen readers, and the actor class alone can never cause a block. With few such volunteers, we report the counts and the wide intervals honestly.
+
+## Steps 1.2–1.6 — Mock bank, payment rails, telemetry, and server logging (2026-12-09)
+- **Built:**
+  - `bank/app/`: FastAPI + Jinja2 + plain JS mock bank with all 9 flows (login, balance, add payee, transfer, merchant shop with reviews, bill fetch & pay, payment requests with notes, sign-up, support chat) and `seed.json` synthetic data (`C0101`–`C0901`, `citypower`).
+  - `bank/rails/rails.py`: `upi`, `bbps`, and `generic` (no name lookup) rails; every transaction records `rail`, `payee_type`, and `new_payee` (paid before, regardless of whether saved).
+  - `bank/telemetry/telemetry.js`: records `click` (page coords), `keystroke` (timing only), `mouse_move` (≤ 200 pts), `scroll`, `input_change` (`typed`/`pasted`/`autofill`/`programmatic`), and `form_submit`, attaching `device`/`client` to the first event per page.
+  - `bank/app/logger.py` + `bank/stepup/stepup.py`: one `.jsonl` per visit (ending at logout, 30-min idle, or shutdown), server-side privacy/allowlist + `event_problems` gate, HMAC-SHA256 `KYA_HASH_SALT` hashes, `POST /score` + `payment_outcome` + `POST /observe` (record mode when `KYA_SCORER_URL` is unset, fail-safe `step_up` on scorer error).
+- **Why:** provides a realistic test arena where humans, scripted bots, and AI agents generate contract-valid logs without leaking labels or passwords.
+- **Key idea in one line:** the browser collects behaviour, but the bank server enforces privacy, validates every event against `contracts/`, and decides payments before executing them.
+- **Judge question → answer:**
+  - *"What happens if the scoring service is down or times out during a live payment?"*
+  - `ask_scorer()` enforces a 500 ms timeout and fails safe to `step_up` (never `allow`), logging `decided_action: "step_up"` and requiring explicit customer confirmation before any money moves.
+
+## Step 2.3 — Scripted bots (2026-12-09)
+- **Built:**
+  - `actors/bots/`: `http_bot.py` (`httpx`), `playwright_bot.py`, and `selenium_bot.py`, each exposing `run(bank_url, task, settings)` with `naive` and config-only `stealth` modes (no stealth plug-ins) and `mimicry_level=0`.
+  - Typology tasks matching goldens G08–G11: `credential_stuffing` (single visit, fast attempts until success + balance read), `balance_scraping` (repeated balance reads), `mule_forwarding` (mule account logs in and forwards balance minus remainder to collector), and `signup_farm` (N visits from one device profile).
+  - Lazy imports in `actors/bots/__init__.py` and `@pytest.mark.browser` (`KYA_BROWSER_TESTS=1` opt-in) so `python kya.py test` runs cleanly in a standard `.[dev]` setup.
+- **Why:** covers classic, modern-browser, and headless-HTTP bot traffic to test actor detection without licence risk or label leakage.
+- **Key idea in one line:** bots reach the bank strictly over HTTP or a real browser, return every visit `session_id`, and never write labels or answer words.
+- **Judge question → answer:**
+  - *"Why implement stealth through configuration instead of stealth plug-ins?"*
+  - Third-party stealth plug-ins carry restrictive licences (e.g., `undetected-chromedriver` is GPL-3.0) and obscure which browser signals actually matter; configuration-only stealth (hiding `navigator.webdriver`, matching UA/viewport/timezone/locale, and jittered waits) keeps licences clean and signals measurable.

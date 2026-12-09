@@ -1,7 +1,9 @@
-"""End-to-end tests for scripted bots against a live local mock bank (PLAN 2.3)."""
+"""Tests for scripted bots (PLAN 2.3, K1–K9)."""
 
 from __future__ import annotations
 
+import os
+import re
 import socket
 import subprocess
 import sys
@@ -12,11 +14,20 @@ from pathlib import Path
 import httpx
 import pytest
 
-from actors.bots import BotSettings, TaskSpec, run_http, run_playwright, run_selenium
-from common.contracts import read_log, session_problems
+from actors.bots import (
+    TYPOLOGY_FOR_TASK,
+    BotSettings,
+    TaskSpec,
+    run_http,
+    run_playwright,
+    run_selenium,
+)
+from common.contracts import read_log, session_problems, to_base
 
 ROOT = Path(__file__).resolve().parents[3]
 DATA_RAW = ROOT / "data" / "raw"
+_FORBIDDEN_WORDS_RE = re.compile(r"mule|bot|farm|scam|attack|fraud|stuff|scrap", re.IGNORECASE)
+_RUN_BROWSER = os.environ.get("KYA_BROWSER_TESTS") == "1"
 
 
 def _free_port() -> int:
@@ -69,12 +80,17 @@ def bank_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
             proc.wait(timeout=5)
 
 
-def _assert_valid_session_log(session_id: str | None) -> None:
-    assert session_id is not None and session_id.startswith("S-")
-    log_path = DATA_RAW / f"{session_id}.jsonl"
-    assert log_path.exists(), f"Missing session log: {log_path}"
-    events = read_log(log_path)
-    assert session_problems(events, tier="extended") == []
+def _assert_valid_logs(session_ids: list[str]) -> None:
+    assert len(session_ids) >= 1
+    for sid in session_ids:
+        assert sid.startswith("S-")
+        log_path = DATA_RAW / f"{sid}.jsonl"
+        assert log_path.exists(), f"Missing session log: {log_path}"
+        raw_text = log_path.read_text(encoding="utf-8")
+        assert _FORBIDDEN_WORDS_RE.search(raw_text) is None, f"Answer word leaked in {sid}"
+        events = read_log(log_path)
+        assert session_problems(events, tier="extended") == []
+        assert session_problems(to_base(events), tier="base") == []
 
 
 @pytest.mark.parametrize("stealth", [False, True])
@@ -82,59 +98,106 @@ def _assert_valid_session_log(session_id: str | None) -> None:
     "task",
     [
         TaskSpec(kind="credential_stuffing"),
-        TaskSpec(kind="balance_scraping"),
-        TaskSpec(kind="fast_transfers", amount_inr=120.0),
-        TaskSpec(kind="signup_farm", signup_prefix="httpfarm", signup_count=2),
-        TaskSpec(kind="mule_forwarding", mule_amount_inr=150.0),
+        TaskSpec(kind="balance_scraping", username="aarav", scrape_count=5),
+        TaskSpec(kind="signup_farm", signup_prefix="user", signup_count=2),
+        TaskSpec(kind="mule_forwarding", username="kiran.m", remainder_inr=500.0),
     ],
 )
 def test_http_bot_all_tasks(bank_url: str, stealth: bool, task: TaskSpec) -> None:
+    seed = 101 if stealth else 100
+    if task.kind == "mule_forwarding":
+        task = TaskSpec(
+            kind="mule_forwarding",
+            username="kiran.m",
+            remainder_inr=25000.0 if stealth else 35000.0,
+        )
     res = run_http(
         bank_url,
         task,
-        BotSettings(stealth=stealth, seed=43 if stealth else 42, min_wait_s=0.01, max_wait_s=0.02),
+        BotSettings(stealth=stealth, seed=seed, min_wait_s=0.0, max_wait_s=0.01),
     )
     assert res.completed is True
-    _assert_valid_session_log(res.session_id)
+    assert res.typology == TYPOLOGY_FOR_TASK[task.kind]
+    if task.kind == "signup_farm":
+        assert len(res.session_ids) == 2
+    else:
+        assert len(res.session_ids) == 1
+    _assert_valid_logs(res.session_ids)
 
 
+def test_bot_mimicry_level_and_failure_handling() -> None:
+    with pytest.raises(NotImplementedError):
+        run_http("http://127.0.0.1:1", "balance_scraping", BotSettings(mimicry_level=1))
+
+    failed = run_http("http://127.0.0.1:1", "balance_scraping", BotSettings(mimicry_level=0))
+    assert failed.completed is False
+    assert "error" in failed.details
+
+
+def test_bot_determinism(bank_url: str) -> None:
+    s = BotSettings(stealth=True, seed=777, min_wait_s=0.0, max_wait_s=0.01)
+    r1 = run_http(bank_url, TaskSpec(kind="signup_farm", signup_prefix="det", signup_count=2), s)
+    r2 = run_http(bank_url, TaskSpec(kind="signup_farm", signup_prefix="det2", signup_count=2), s)
+    assert [c["username"].split("_")[1:] for c in r1.details["created"]] == [
+        c["username"].split("_")[1:] for c in r2.details["created"]
+    ]
+
+
+@pytest.mark.browser
+@pytest.mark.skipif(not _RUN_BROWSER, reason="Set KYA_BROWSER_TESTS=1 to run real-browser tests")
 @pytest.mark.parametrize("stealth", [False, True])
 @pytest.mark.parametrize(
     "task",
     [
         TaskSpec(kind="credential_stuffing"),
-        TaskSpec(kind="balance_scraping"),
-        TaskSpec(kind="fast_transfers", amount_inr=110.0),
-        TaskSpec(kind="signup_farm", signup_prefix="pwfarm", signup_count=2),
-        TaskSpec(kind="mule_forwarding", mule_amount_inr=130.0),
+        TaskSpec(kind="balance_scraping", username="aarav", scrape_count=5),
+        TaskSpec(kind="signup_farm", signup_prefix="pw", signup_count=2),
+        TaskSpec(kind="mule_forwarding", username="kiran.m", remainder_inr=500.0),
     ],
 )
 def test_playwright_bot_all_tasks(bank_url: str, stealth: bool, task: TaskSpec) -> None:
+    pytest.importorskip("playwright.sync_api")
+    seed = 201 if stealth else 200
+    if task.kind == "mule_forwarding":
+        task = TaskSpec(
+            kind="mule_forwarding",
+            username="kiran.m",
+            remainder_inr=8000.0 if stealth else 15000.0,
+        )
     res = run_playwright(
         bank_url,
         task,
-        BotSettings(stealth=stealth, seed=43 if stealth else 42, min_wait_s=0.01, max_wait_s=0.02),
+        BotSettings(stealth=stealth, seed=seed, min_wait_s=0.0, max_wait_s=0.01),
     )
     assert res.completed is True
-    _assert_valid_session_log(res.session_id)
+    _assert_valid_logs(res.session_ids)
 
 
+@pytest.mark.browser
+@pytest.mark.skipif(not _RUN_BROWSER, reason="Set KYA_BROWSER_TESTS=1 to run real-browser tests")
 @pytest.mark.parametrize("stealth", [False, True])
 @pytest.mark.parametrize(
     "task",
     [
         TaskSpec(kind="credential_stuffing"),
-        TaskSpec(kind="balance_scraping"),
-        TaskSpec(kind="fast_transfers", amount_inr=105.0),
-        TaskSpec(kind="signup_farm", signup_prefix="selfarm", signup_count=2),
-        TaskSpec(kind="mule_forwarding", mule_amount_inr=125.0),
+        TaskSpec(kind="balance_scraping", username="aarav", scrape_count=5),
+        TaskSpec(kind="signup_farm", signup_prefix="sel", signup_count=2),
+        TaskSpec(kind="mule_forwarding", username="kiran.m", remainder_inr=500.0),
     ],
 )
 def test_selenium_bot_all_tasks(bank_url: str, stealth: bool, task: TaskSpec) -> None:
+    pytest.importorskip("selenium")
+    seed = 301 if stealth else 300
+    if task.kind == "mule_forwarding":
+        task = TaskSpec(
+            kind="mule_forwarding",
+            username="kiran.m",
+            remainder_inr=500.0 if stealth else 3000.0,
+        )
     res = run_selenium(
         bank_url,
         task,
-        BotSettings(stealth=stealth, seed=43 if stealth else 42, min_wait_s=0.01, max_wait_s=0.02),
+        BotSettings(stealth=stealth, seed=seed, min_wait_s=0.0, max_wait_s=0.01),
     )
     assert res.completed is True
-    _assert_valid_session_log(res.session_id)
+    _assert_valid_logs(res.session_ids)

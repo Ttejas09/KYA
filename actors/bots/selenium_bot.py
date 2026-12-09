@@ -1,4 +1,4 @@
-"""Selenium scripted bot (naive and stealth via config only, PLAN step 2.3)."""
+"""Selenium scripted bot (naive and stealth via config only, PLAN 2.3, K2–K8)."""
 
 from __future__ import annotations
 
@@ -14,11 +14,14 @@ from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import Select, WebDriverWait
 
 from actors.bots.tasks import (
+    TYPOLOGY_FOR_TASK,
     BotResult,
     BotSettings,
     TaskSpec,
     coerce_settings,
     coerce_task,
+    generate_synthetic_identity,
+    parse_balance_inr,
     sleep_wait,
 )
 
@@ -33,7 +36,7 @@ def _ensure_local_no_proxy() -> None:
         os.environ[key] = ",".join(parts)
 
 
-def _build_driver(cfg: BotSettings) -> webdriver.Chrome:
+def _build_driver(cfg: BotSettings, width: int, height: int) -> webdriver.Chrome:
     _ensure_local_no_proxy()
     opts = Options()
     if cfg.headless:
@@ -41,10 +44,10 @@ def _build_driver(cfg: BotSettings) -> webdriver.Chrome:
     opts.add_argument("--no-sandbox")
     opts.add_argument("--disable-dev-shm-usage")
     opts.add_argument("--no-proxy-server")
+    opts.add_argument(f"--window-size={width},{height}")
 
     if cfg.stealth:
         opts.add_argument("--disable-blink-features=AutomationControlled")
-        opts.add_argument(f"--window-size={cfg.viewport_width},{cfg.viewport_height}")
         opts.add_argument(f"--lang={cfg.language}")
         opts.add_argument(f"--user-agent={cfg.resolved_user_agent('Selenium')}")
         opts.add_experimental_option("excludeSwitches", ["enable-automation"])
@@ -59,30 +62,44 @@ def _build_driver(cfg: BotSettings) -> webdriver.Chrome:
             {"source": "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"},
         )
         driver.execute_cdp_cmd("Emulation.setTimezoneOverride", {"timezoneId": cfg.timezone})
+        driver.execute_cdp_cmd(
+            "Network.setExtraHTTPHeaders",
+            {"headers": {"Accept-Language": cfg.language}},
+        )
     return driver
 
 
-def _wait_id(driver: webdriver.Chrome, element_id: str, timeout: float = 5.0) -> None:
-    WebDriverWait(driver, timeout).until(EC.presence_of_element_located((By.ID, element_id)))
+def _collect_sid(driver: webdriver.Chrome, session_ids: list[str]) -> None:
+    cookie = driver.get_cookie("kya_session")
+    if cookie:
+        sid = cookie["value"]
+        if sid and (not session_ids or session_ids[-1] != sid):
+            session_ids.append(sid)
 
 
-def _login(
+def _submit_login(
     driver: webdriver.Chrome,
     base: str,
     username: str,
     password: str,
     rng: random.Random,
     cfg: BotSettings,
-    expect_success: bool = True,
-) -> None:
-    driver.get(f"{base}/login")
+) -> bool:
+    if not driver.current_url.startswith(f"{base}/login"):
+        driver.get(f"{base}/login")
     sleep_wait(rng, cfg)
     driver.find_element(By.ID, "login-username").send_keys(username)
     sleep_wait(rng, cfg)
     driver.find_element(By.ID, "login-password").send_keys(password)
     sleep_wait(rng, cfg)
     driver.find_element(By.ID, "login-submit").click()
-    _wait_id(driver, "account-balance" if expect_success else "error-banner")
+    WebDriverWait(driver, 5.0).until(
+        EC.any_of(
+            EC.presence_of_element_located((By.ID, "account-balance")),
+            EC.presence_of_element_located((By.ID, "error-banner")),
+        )
+    )
+    return len(driver.find_elements(By.ID, "account-balance")) > 0
 
 
 def run(
@@ -93,101 +110,119 @@ def run(
     """Execute a scripted bot task using Selenium Chrome."""
     spec = coerce_task(task)
     cfg = coerce_settings(settings)
+    cfg.validate_mimicry()
     rng = random.Random(cfg.seed)
     base = bank_url.rstrip("/")
 
+    width, height = cfg.resolved_viewport(rng)
     details: dict[str, Any] = {}
+    session_ids: list[str] = []
     completed = False
-    session_id: str | None = None
+    driver: webdriver.Chrome | None = None
 
-    driver = _build_driver(cfg)
     try:
+        driver = _build_driver(cfg, width, height)
+
         if spec.kind == "credential_stuffing":
             attempts = []
             for uname, pwd in spec.credentials:
-                _login(driver, base, uname, pwd, rng, cfg, expect_success=False)
-                attempts.append({"username": uname, "url": driver.current_url})
+                succeeded = _submit_login(driver, base, uname, pwd, rng, cfg)
+                _collect_sid(driver, session_ids)
+                attempts.append({"username": uname, "succeeded": succeeded})
+                if succeeded:
+                    bal = driver.find_element(By.ID, "account-balance").text
+                    details["balance"] = parse_balance_inr(bal)
+                    break
                 sleep_wait(rng, cfg)
             details["attempts"] = attempts
-            completed = len(attempts) == len(spec.credentials)
+            completed = len(attempts) > 0
 
         elif spec.kind == "balance_scraping":
-            _login(driver, base, spec.username, spec.password, rng, cfg)
-            sleep_wait(rng, cfg)
-            bal = driver.find_elements(By.ID, "account-balance")
-            details["balance"] = bal[0].text.strip() if bal else None
-            completed = details["balance"] is not None
-
-        elif spec.kind == "fast_transfers":
-            _login(driver, base, spec.username, spec.password, rng, cfg)
-            sleep_wait(rng, cfg)
-            for _ in range(spec.repeat):
-                driver.get(f"{base}/transfer")
-                sleep_wait(rng, cfg)
-                Select(driver.find_element(By.ID, "transfer-rail")).select_by_value(spec.rail)
-                driver.find_element(By.ID, "transfer-manual-identifier").send_keys(
-                    spec.payee_identifier
+            if _submit_login(driver, base, spec.username, spec.password, rng, cfg):
+                _collect_sid(driver, session_ids)
+                balances: list[float | None] = []
+                for _ in range(spec.scrape_count):
+                    driver.get(f"{base}/")
+                    _collect_sid(driver, session_ids)
+                    els = driver.find_elements(By.ID, "account-balance")
+                    balances.append(parse_balance_inr(els[0].text) if els else None)
+                    sleep_wait(rng, cfg)
+                details["reads"] = len(balances)
+                details["last_balance"] = balances[-1] if balances else None
+                completed = len(balances) == spec.scrape_count and all(
+                    b is not None for b in balances
                 )
-                if spec.rail == "generic" and spec.payee_ifsc:
-                    driver.find_element(By.ID, "transfer-manual-ifsc").send_keys(spec.payee_ifsc)
-                driver.find_element(By.ID, "transfer-manual-name").send_keys(spec.payee_name)
-                driver.find_element(By.ID, "transfer-amount").send_keys(str(spec.amount_inr))
-                driver.find_element(By.ID, "transfer-note").send_keys(spec.note)
-                sleep_wait(rng, cfg)
-                driver.find_element(By.ID, "transfer-submit").click()
-                _wait_id(driver, "flash-banner")
-                sleep_wait(rng, cfg)
-            completed = len(driver.find_elements(By.ID, "flash-banner")) > 0
+
+        elif spec.kind == "mule_forwarding":
+            if _submit_login(driver, base, spec.username, spec.password, rng, cfg):
+                _collect_sid(driver, session_ids)
+                balance = parse_balance_inr(driver.find_element(By.ID, "account-balance").text)
+                if balance is not None and balance > spec.remainder_inr:
+                    send_amt = round(balance - spec.remainder_inr, 2)
+                    sleep_wait(rng, cfg)
+                    driver.get(f"{base}/transfer")
+                    sleep_wait(rng, cfg)
+                    Select(driver.find_element(By.ID, "transfer-rail")).select_by_value(spec.rail)
+                    driver.find_element(By.ID, "transfer-manual-identifier").send_keys(
+                        spec.payee_identifier
+                    )
+                    if spec.rail == "generic" and spec.payee_ifsc:
+                        driver.find_element(By.ID, "transfer-manual-ifsc").send_keys(
+                            spec.payee_ifsc
+                        )
+                    driver.find_element(By.ID, "transfer-manual-name").send_keys(spec.payee_name)
+                    driver.find_element(By.ID, "transfer-amount").send_keys(str(send_amt))
+                    driver.find_element(By.ID, "transfer-note").send_keys(spec.note)
+                    sleep_wait(rng, cfg)
+                    driver.find_element(By.ID, "transfer-submit").click()
+                    WebDriverWait(driver, 5.0).until(
+                        EC.presence_of_element_located((By.ID, "flash-banner"))
+                    )
+                    details["forwarded_amount"] = send_amt
+                    completed = len(driver.find_elements(By.ID, "flash-banner")) > 0
 
         elif spec.kind == "signup_farm":
             created = []
             for idx in range(spec.signup_count):
-                uname = f"{spec.signup_prefix}_{rng.randint(1000, 9999)}_{idx}"
+                uname, display_name = generate_synthetic_identity(rng, spec.signup_prefix, idx)
                 driver.get(f"{base}/signup")
+                _collect_sid(driver, session_ids)
                 sleep_wait(rng, cfg)
                 driver.find_element(By.ID, "signup-username").send_keys(uname)
-                driver.find_element(By.ID, "signup-display-name").send_keys(f"Synthetic {uname}")
+                driver.find_element(By.ID, "signup-display-name").send_keys(display_name)
                 driver.find_element(By.ID, "signup-password").send_keys(spec.password)
                 sleep_wait(rng, cfg)
                 driver.find_element(By.ID, "signup-submit").click()
-                _wait_id(driver, "account-balance")
+                WebDriverWait(driver, 5.0).until(
+                    EC.presence_of_element_located((By.ID, "account-balance"))
+                )
+                _collect_sid(driver, session_ids)
                 created.append(uname)
-                if idx < spec.signup_count - 1:
-                    sleep_wait(rng, cfg)
-                    driver.find_element(By.ID, "nav-logout").click()
-                    _wait_id(driver, "login-username")
+                sleep_wait(rng, cfg)
+                driver.find_element(By.ID, "nav-logout").click()
+                WebDriverWait(driver, 5.0).until(
+                    EC.presence_of_element_located((By.ID, "logout-session-id"))
+                )
             details["created"] = created
-            completed = len(driver.find_elements(By.ID, "account-balance")) > 0
+            completed = len(created) == spec.signup_count
 
-        elif spec.kind == "mule_forwarding":
-            _login(driver, base, spec.username, spec.password, rng, cfg)
-            sleep_wait(rng, cfg)
-            driver.get(f"{base}/requests")
-            sleep_wait(rng, cfg)
-            driver.get(f"{base}/transfer")
-            sleep_wait(rng, cfg)
-            Select(driver.find_element(By.ID, "transfer-rail")).select_by_value("upi")
-            driver.find_element(By.ID, "transfer-manual-identifier").send_keys(spec.mule_identifier)
-            driver.find_element(By.ID, "transfer-manual-name").send_keys("Mule Recipient")
-            driver.find_element(By.ID, "transfer-amount").send_keys(str(spec.mule_amount_inr))
-            driver.find_element(By.ID, "transfer-note").send_keys("Forwarding")
-            sleep_wait(rng, cfg)
-            driver.find_element(By.ID, "transfer-submit").click()
-            _wait_id(driver, "flash-banner")
-            completed = len(driver.find_elements(By.ID, "flash-banner")) > 0
-
-        time.sleep(0.25)
-        cookie = driver.get_cookie("kya_log_session")
-        if cookie:
-            session_id = cookie["value"]
+        time.sleep(0.2)
+        if spec.kind != "signup_farm":
+            _collect_sid(driver, session_ids)
+    except Exception as exc:
+        details["error"] = str(exc)
+        completed = False
     finally:
-        driver.quit()
+        if driver is not None:
+            driver.quit()
 
     return BotResult(
         framework="selenium",
         stealth=cfg.stealth,
         task_kind=spec.kind,
+        typology=TYPOLOGY_FOR_TASK[spec.kind],
+        mimicry_level=cfg.mimicry_level,
         completed=completed,
-        session_id=session_id,
+        session_ids=session_ids,
         details=details,
     )

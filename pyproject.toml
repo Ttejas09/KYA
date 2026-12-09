@@ -63,6 +63,9 @@ testpaths = [
 pythonpath = ["."]
 # importlib mode lets two areas each have a file called, say, test_rules.py.
 addopts = "--import-mode=importlib"
+markers = [
+    "browser: real-browser tests (opt-in via KYA_BROWSER_TESTS=1)",
+]
 
 [tool.ruff]
 line-length = 100
