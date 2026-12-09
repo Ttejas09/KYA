@@ -90,7 +90,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - `tests/test_import_boundaries.py`, enforcing the AGENTS.md import table.
 - **Done when:** `python kya.py test` runs, and the boundary test passes on the empty tree.
 
-### [ ] 0.2 Event schema: base + extended (L) (p.10–11)
+### [x] 0.2 Event schema: base + extended (L) (p.10–11)
 - **Base schema**, exactly as the brief lists it:
   - `session_id`, `event_id`, `timestamp_ms`, `event_type`, `page`, `element_id`, `device`, `client`;
   - `transaction`, with amount, currency, payee_id, new_payee, merchant_category, plus rail and payee_type;

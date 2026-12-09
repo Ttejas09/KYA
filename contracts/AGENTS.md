@@ -16,7 +16,8 @@ contracts/
   decision.schema.json          output: five top-level fields + details
   state_store.md                what the state store holds, who writes each item, when, and the point-in-time read rule
   reason_codes.yaml             catalogue: stable id → plain-language template
-  examples/                     golden sessions (+ labels + expected action), one per typology
+  EVENTS.md                     the event contract explained for people (start here)
+  examples/                     all_event_types.json (format sample); golden sessions + labels + expected action (step 0.9)
   CHANGELOG.md
 ```
 

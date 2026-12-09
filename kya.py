@@ -4,6 +4,7 @@ Usage:
     python kya.py setup     create .venv with Python 3.13 and install the project
     python kya.py test      run all tests
     python kya.py lint      check code style
+    python kya.py validate  check session logs against the event contract (add --base for base only)
 
 Why a Python script and not a Makefile: Windows has no `make`, and teammates who
 don't code should only ever need to type `python kya.py <command>`.
@@ -115,6 +116,12 @@ def cmd_lint(_args: argparse.Namespace) -> int:
     return run([venv_python(), "-m", "ruff", "format", "--check", "."])
 
 
+def cmd_validate(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "common.contracts", *args.validate_args])
+
+
 def not_built(name: str, step: str) -> Callable[[argparse.Namespace], int]:
     """Handler for a command that a later PLAN step will build."""
 
@@ -136,6 +143,11 @@ def main() -> int:
     test.add_argument("pytest_args", nargs=argparse.REMAINDER, help="extra options for pytest")
     test.set_defaults(func=cmd_test)
     commands.add_parser("lint", help="check code style").set_defaults(func=cmd_lint)
+    validate = commands.add_parser("validate", help="check session logs against the event contract")
+    validate.add_argument(
+        "validate_args", nargs=argparse.REMAINDER, help="log files (.json or .jsonl), then --base"
+    )
+    validate.set_defaults(func=cmd_validate)
 
     for name, step in NOT_BUILT_YET.items():
         commands.add_parser(name, help=f"(built in PLAN step {step})").set_defaults(

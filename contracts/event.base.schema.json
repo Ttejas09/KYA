@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kya.example/contracts/event.base.schema.json",
+  "title": "KYA event: base schema",
+  "description": "One event in a session log, using only the fields the brief lists, plus the few the design adds to its base table (event_id, and action/rail/payee_type on transactions). A base-only log is a time-ordered JSON list of these. Human guide: contracts/EVENTS.md.",
+  "x-contract-version": "1.0.0",
+  "type": "object",
+  "required": ["session_id", "event_id", "timestamp_ms", "event_type"],
+  "additionalProperties": false,
+  "properties": {
+    "session_id": {
+      "$ref": "#/$defs/id",
+      "description": "Same value on every event of one session."
+    },
+    "event_id": {
+      "$ref": "#/$defs/id",
+      "description": "Unique within the session; reason codes cite it. (Ours.)"
+    },
+    "timestamp_ms": { "$ref": "#/$defs/timestamp_ms" },
+    "event_type": {
+      "enum": ["page_view", "click", "keystroke", "form_submit", "api_call", "transaction"],
+      "description": "The brief's six event types."
+    },
+    "page": { "$ref": "#/$defs/page" },
+    "element_id": { "$ref": "#/$defs/element_id" },
+    "device": { "$ref": "#/$defs/device" },
+    "client": { "$ref": "#/$defs/client" },
+    "transaction": { "$ref": "#/$defs/transaction" },
+    "agent_mandate": { "$ref": "#/$defs/agent_mandate" }
+  },
+  "dependentSchemas": {
+    "transaction": { "$ref": "#/$defs/only_on_transaction_events" },
+    "agent_mandate": { "$ref": "#/$defs/only_on_transaction_events" }
+  },
+  "allOf": [
+    {
+      "$comment": "A transaction event must say what the payment is.",
+      "if": { "properties": { "event_type": { "const": "transaction" } }, "required": ["event_type"] },
+      "then": { "required": ["transaction"] }
+    }
+  ],
+  "$defs": {
+    "only_on_transaction_events": {
+      "$comment": "Payment details and mandates may only appear on transaction events.",
+      "properties": { "event_type": { "const": "transaction" } }
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+      "description": "An identifier: letters, digits and . _ : - only, at most 128 characters."
+    },
+    "timestamp_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Milliseconds since 1 Jan 1970 (UTC) on the bank server's clock. The telemetry script corrects browser events to the server clock. Events in a log are in time order."
+    },
+    "page": {
+      "type": "string",
+      "pattern": "^/",
+      "maxLength": 200,
+      "description": "Path of the page the event happened on, e.g. /transfer/confirm."
+    },
+    "element_id": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "The fixed id of the button, field or form involved."
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Device attributes. The bank attaches them to page_view events and server-side events. Any field may be missing.",
+      "properties": {
+        "os": { "type": "string", "maxLength": 100 },
+        "screen_width": { "type": "integer", "minimum": 0 },
+        "screen_height": { "type": "integer", "minimum": 0 },
+        "input_method": { "enum": ["mouse", "touch", "pen", "keyboard_only", "unknown"] },
+        "device_hash": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Salted hash of device attributes; never a raw identifier."
+        }
+      }
+    },
+    "client": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Browser or HTTP-client attributes. Plain-HTTP bots often have only user_agent and network_hash.",
+      "properties": {
+        "user_agent": { "type": "string", "maxLength": 512 },
+        "browser": { "type": "string", "maxLength": 100 },
+        "language": { "type": "string", "maxLength": 35 },
+        "timezone": { "type": "string", "maxLength": 64 },
+        "viewport_width": { "type": "integer", "minimum": 0 },
+        "viewport_height": { "type": "integer", "minimum": 0 },
+        "automation_flag": {
+          "type": ["boolean", "null"],
+          "description": "navigator.webdriver as the browser reports it; null when not available."
+        },
+        "network_hash": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Salted hash of network attributes such as the IP; never the raw IP."
+        }
+      }
+    },
+    "payee_id": {
+      "type": "string",
+      "pattern": "^(upi|acct|bbps|merchant):\\S+$",
+      "maxLength": 160,
+      "description": "Normalised payee identifier: upi:<vpa>, acct:<account>@<ifsc>, bbps:<biller>/<consumer number> or merchant:<merchant id>. Normalisation rules live in common/ (PLAN 1.1)."
+    },
+    "transaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The payment being attempted. The scorer decides before it executes.",
+      "required": ["action", "amount", "currency", "payee_id", "new_payee", "merchant_category", "rail"],
+      "properties": {
+        "action": {
+          "enum": ["transfer", "merchant_payment", "bill_payment", "request_payment"],
+          "description": "Kind of payment (ours). The mandate's permitted_actions uses the same words."
+        },
+        "amount": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Rupees, up to 2 decimals."
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "description": "ISO 4217 code, normally INR."
+        },
+        "payee_id": { "$ref": "#/$defs/payee_id" },
+        "new_payee": {
+          "type": "boolean",
+          "description": "True when this customer has never paid this payee before."
+        },
+        "merchant_category": {
+          "type": ["string", "null"],
+          "pattern": "^[a-z][a-z_]*$",
+          "description": "e.g. utilities, groceries, electronics; null for person-to-person transfers."
+        },
+        "rail": {
+          "enum": ["upi", "bbps", "generic"],
+          "description": "Payment rail (ours). The generic rail has no name lookup."
+        },
+        "payee_type": {
+          "enum": ["person", "merchant", "biller"],
+          "description": "(Ours.)"
+        }
+      }
+    },
+    "agent_mandate": {
+      "type": "object",
+      "description": "The signed mandate attached to this transaction, when one exists. Full format: mandate.schema.json (PLAN step 0.3)."
+    }
+  }
+}

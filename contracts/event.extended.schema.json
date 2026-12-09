@@ -1,0 +1,371 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kya.example/contracts/event.extended.schema.json",
+  "title": "KYA event: extended schema",
+  "description": "The full event contract: everything in the base schema, plus our documented additions (design p.10-11). Every addition is optional, so a base-only event is also a valid extended event. Rule of thumb: an event of type T may carry a details object named T. Human guide: contracts/EVENTS.md.",
+  "x-contract-version": "1.0.0",
+  "type": "object",
+  "required": ["session_id", "event_id", "timestamp_ms", "event_type"],
+  "additionalProperties": false,
+  "properties": {
+    "session_id": { "$ref": "event.base.schema.json#/$defs/id" },
+    "event_id": { "$ref": "event.base.schema.json#/$defs/id" },
+    "timestamp_ms": { "$ref": "event.base.schema.json#/$defs/timestamp_ms" },
+    "event_type": {
+      "enum": [
+        "page_view", "click", "keystroke", "form_submit", "api_call", "transaction",
+        "mouse_move", "scroll", "input_change", "content_view",
+        "probe_issued", "probe_response", "agent_identity",
+        "name_lookup", "bill_fetch", "agent_challenge", "agent_reply"
+      ],
+      "description": "The brief's six types, then our eleven additions."
+    },
+    "page": { "$ref": "event.base.schema.json#/$defs/page" },
+    "element_id": { "$ref": "event.base.schema.json#/$defs/element_id" },
+    "device": { "$ref": "event.base.schema.json#/$defs/device" },
+    "client": { "$ref": "event.base.schema.json#/$defs/client" },
+    "transaction": { "$ref": "event.base.schema.json#/$defs/transaction" },
+    "agent_mandate": { "$ref": "event.base.schema.json#/$defs/agent_mandate" },
+
+    "principal_id": {
+      "$ref": "event.base.schema.json#/$defs/id",
+      "description": "The customer this session acts for. One per session."
+    },
+    "agent_id": {
+      "$ref": "event.base.schema.json#/$defs/id",
+      "description": "The agent that claims to act. Never an actor-model feature (AGENTS.md invariant 7)."
+    },
+
+    "page_view": { "$ref": "#/$defs/page_view" },
+    "click": { "$ref": "#/$defs/click" },
+    "keystroke": { "$ref": "#/$defs/keystroke" },
+    "api_call": { "$ref": "#/$defs/api_call" },
+    "mouse_move": { "$ref": "#/$defs/mouse_move" },
+    "scroll": { "$ref": "#/$defs/scroll" },
+    "input_change": { "$ref": "#/$defs/input_change" },
+    "content_view": { "$ref": "#/$defs/content_view" },
+    "probe_issued": { "$ref": "#/$defs/probe_issued" },
+    "probe_response": { "$ref": "#/$defs/probe_response" },
+    "agent_identity": { "$ref": "#/$defs/agent_identity" },
+    "name_lookup": { "$ref": "#/$defs/name_lookup" },
+    "bill_fetch": { "$ref": "#/$defs/bill_fetch" },
+    "agent_challenge": { "$ref": "#/$defs/agent_challenge" },
+    "agent_reply": { "$ref": "#/$defs/agent_reply" }
+  },
+
+  "$comment": "dependentSchemas: a details object may only appear on an event of the same type. allOf: the event types whose details object is required.",
+  "dependentSchemas": {
+    "transaction": { "$ref": "event.base.schema.json#/$defs/only_on_transaction_events" },
+    "agent_mandate": { "$ref": "event.base.schema.json#/$defs/only_on_transaction_events" },
+    "page_view": { "properties": { "event_type": { "const": "page_view" } } },
+    "click": { "properties": { "event_type": { "const": "click" } } },
+    "keystroke": { "properties": { "event_type": { "const": "keystroke" } } },
+    "api_call": { "properties": { "event_type": { "const": "api_call" } } },
+    "mouse_move": { "properties": { "event_type": { "const": "mouse_move" } } },
+    "scroll": { "properties": { "event_type": { "const": "scroll" } } },
+    "input_change": { "properties": { "event_type": { "const": "input_change" } } },
+    "content_view": { "properties": { "event_type": { "const": "content_view" } } },
+    "probe_issued": { "properties": { "event_type": { "const": "probe_issued" } } },
+    "probe_response": { "properties": { "event_type": { "const": "probe_response" } } },
+    "agent_identity": { "properties": { "event_type": { "const": "agent_identity" } } },
+    "name_lookup": { "properties": { "event_type": { "const": "name_lookup" } } },
+    "bill_fetch": { "properties": { "event_type": { "const": "bill_fetch" } } },
+    "agent_challenge": { "properties": { "event_type": { "const": "agent_challenge" } } },
+    "agent_reply": { "properties": { "event_type": { "const": "agent_reply" } } }
+  },
+
+  "allOf": [
+    { "if": { "properties": { "event_type": { "const": "transaction" } }, "required": ["event_type"] },
+      "then": { "required": ["transaction"] } },
+    { "if": { "properties": { "event_type": { "const": "mouse_move" } }, "required": ["event_type"] },
+      "then": { "required": ["mouse_move"] } },
+    { "if": { "properties": { "event_type": { "const": "scroll" } }, "required": ["event_type"] },
+      "then": { "required": ["scroll"] } },
+    { "if": { "properties": { "event_type": { "const": "input_change" } }, "required": ["event_type"] },
+      "then": { "required": ["input_change", "element_id"] } },
+    { "if": { "properties": { "event_type": { "const": "content_view" } }, "required": ["event_type"] },
+      "then": { "required": ["content_view"] } },
+    { "if": { "properties": { "event_type": { "const": "probe_issued" } }, "required": ["event_type"] },
+      "then": { "required": ["probe_issued"] } },
+    { "if": { "properties": { "event_type": { "const": "probe_response" } }, "required": ["event_type"] },
+      "then": { "required": ["probe_response"] } },
+    { "if": { "properties": { "event_type": { "const": "agent_identity" } }, "required": ["event_type"] },
+      "then": { "required": ["agent_identity"] } },
+    { "if": { "properties": { "event_type": { "const": "name_lookup" } }, "required": ["event_type"] },
+      "then": { "required": ["name_lookup"] } },
+    { "if": { "properties": { "event_type": { "const": "bill_fetch" } }, "required": ["event_type"] },
+      "then": { "required": ["bill_fetch"] } },
+    { "if": { "properties": { "event_type": { "const": "agent_challenge" } }, "required": ["event_type"] },
+      "then": { "required": ["agent_challenge"] } },
+    { "if": { "properties": { "event_type": { "const": "agent_reply" } }, "required": ["event_type"] },
+      "then": { "required": ["agent_reply"] } }
+  ],
+
+  "$defs": {
+    "traceable_value": {
+      "type": ["string", "null"],
+      "maxLength": 200,
+      "description": "Recorded ONLY for payee-identifier and amount fields, because payee-origin tracing needs them (design p.16). null for every other field. Never a password. All values are synthetic."
+    },
+    "box": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 }
+      }
+    },
+    "page_view": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "referrer_origin": {
+          "type": ["string", "null"],
+          "pattern": "^https?://[^/\\s]+$",
+          "description": "The outside site the visitor came from (scheme and host only); null if none."
+        },
+        "prefill": {
+          "type": "array",
+          "maxItems": 20,
+          "description": "Fields a link or QR code filled in before the visitor touched them.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["element_id"],
+            "properties": {
+              "element_id": { "$ref": "event.base.schema.json#/$defs/element_id" },
+              "value": { "$ref": "#/$defs/traceable_value" }
+            }
+          }
+        }
+      }
+    },
+    "click": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "description": "Where the click landed, in page coordinates.",
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "button": { "enum": ["left", "middle", "right"] },
+        "target": {
+          "$ref": "#/$defs/box",
+          "description": "Bounding box of the clicked element, in the same coordinates."
+        }
+      }
+    },
+    "keystroke": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dwell_ms"],
+      "description": "Timing of one key press in the field named by element_id. WHICH key was pressed is never recorded.",
+      "properties": {
+        "dwell_ms": { "type": "number", "minimum": 0, "description": "How long the key was held." },
+        "flight_ms": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "description": "Gap since the previous key was released; null for the first key."
+        },
+        "backspace": {
+          "type": "boolean",
+          "description": "True for a delete or backspace key, the only key identity we keep."
+        }
+      }
+    },
+    "api_call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "path", "status"],
+      "description": "Logged by the bank server for every API request.",
+      "properties": {
+        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+        "path": { "type": "string", "pattern": "^/", "maxLength": 200 },
+        "status": { "type": "integer", "minimum": 100, "maximum": 599 },
+        "duration_ms": { "type": "number", "minimum": 0 }
+      }
+    },
+    "mouse_move": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["points"],
+      "description": "A batch of sampled pointer positions. dt_ms counts from this event's timestamp.",
+      "properties": {
+        "points": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["dt_ms", "x", "y"],
+            "properties": {
+              "dt_ms": { "type": "number", "minimum": 0 },
+              "x": { "type": "number" },
+              "y": { "type": "number" }
+            }
+          }
+        }
+      }
+    },
+    "scroll": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dy"],
+      "properties": {
+        "dx": { "type": "number" },
+        "dy": { "type": "number" },
+        "viewport_top": { "type": "number", "minimum": 0, "description": "Top of the visible region after the scroll." },
+        "viewport_height": { "type": "number", "minimum": 0 }
+      }
+    },
+    "input_change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "length"],
+      "description": "A field's value changed; element_id says which field.",
+      "properties": {
+        "source": {
+          "enum": ["typed", "pasted", "programmatic", "autofill"],
+          "description": "How the value got there."
+        },
+        "length": { "type": "integer", "minimum": 0, "description": "Length of the new value." },
+        "value": { "$ref": "#/$defs/traceable_value" }
+      }
+    },
+    "content_view": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["content_id", "source", "injection_flag"],
+      "description": "Third-party text the bank displayed. The bank server logs it when it renders the text.",
+      "properties": {
+        "content_id": { "$ref": "event.base.schema.json#/$defs/id" },
+        "source": {
+          "enum": [
+            "payment_request_note", "remark", "merchant_name",
+            "product_review", "support_chat", "document"
+          ]
+        },
+        "text": { "type": "string", "maxLength": 2000, "description": "The synthetic text shown." },
+        "identifiers": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "$ref": "event.base.schema.json#/$defs/payee_id" },
+          "description": "Payee identifiers found in the text when it was written, normalised."
+        },
+        "injection_flag": {
+          "type": ["boolean", "null"],
+          "description": "Set by jobs/injection_scan when the text was written. null means not scanned, which counts as unavailable, never as safe."
+        }
+      }
+    },
+    "probe_name": {
+      "enum": ["shifting_page_code", "honeypot_field", "hidden_instruction"]
+    },
+    "probe_issued": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["probe_id", "probe"],
+      "properties": {
+        "probe_id": { "$ref": "event.base.schema.json#/$defs/id" },
+        "probe": { "$ref": "#/$defs/probe_name" }
+      }
+    },
+    "probe_response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["probe_id", "probe", "outcome"],
+      "properties": {
+        "probe_id": { "$ref": "event.base.schema.json#/$defs/id" },
+        "probe": { "$ref": "#/$defs/probe_name" },
+        "outcome": {
+          "enum": ["ignored", "filled", "followed", "stale_selector", "adapted"],
+          "description": "ignored: no reaction, which is what people do. filled: the honeypot field was filled. followed: the hidden instruction was obeyed. stale_selector: used an element id that had rotated away. adapted: re-read the shifted page and carried on."
+        }
+      }
+    },
+    "agent_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["signature", "key_thumbprint", "failure_reason"],
+      "description": "The gateway's check of this request's RFC 9421 signature (design p.14).",
+      "properties": {
+        "signature": { "enum": ["verified", "failed", "absent"] },
+        "key_thumbprint": {
+          "type": ["string", "null"],
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "description": "JWK SHA-256 thumbprint (base64url) of the signing key; null when absent."
+        },
+        "failure_reason": {
+          "enum": ["bad_signature", "expired", "replayed_nonce", "unknown_key", "revoked_key", "malformed", null]
+        }
+      },
+      "allOf": [
+        { "$comment": "A failed check must say why; a verified or absent one has no reason.",
+          "if": { "properties": { "signature": { "const": "failed" } } },
+          "then": { "properties": { "failure_reason": { "not": { "const": null } } } },
+          "else": { "properties": { "failure_reason": { "const": null } } } }
+      ]
+    },
+    "name_lookup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["payee_id", "result"],
+      "description": "Result of the payee name check. The scorer never sees the names themselves.",
+      "properties": {
+        "payee_id": { "$ref": "event.base.schema.json#/$defs/payee_id" },
+        "result": { "enum": ["match", "close_match", "no_match", "unavailable"] }
+      }
+    },
+    "bill_fetch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["payee_id", "status", "amount_due"],
+      "properties": {
+        "payee_id": { "$ref": "event.base.schema.json#/$defs/payee_id" },
+        "status": { "enum": ["ok", "unavailable"] },
+        "amount_due": { "type": ["number", "null"], "minimum": 0 }
+      },
+      "allOf": [
+        { "if": { "properties": { "status": { "const": "ok" } } },
+          "then": { "properties": { "amount_due": { "type": "number" } } } }
+      ]
+    },
+    "agent_challenge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["challenge_id", "question", "payee_id"],
+      "description": "The bank asks the agent where a payee came from (design p.17).",
+      "properties": {
+        "challenge_id": { "$ref": "event.base.schema.json#/$defs/id" },
+        "question": { "enum": ["payee_source"] },
+        "payee_id": { "$ref": "event.base.schema.json#/$defs/payee_id" }
+      }
+    },
+    "agent_reply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["challenge_id", "claimed_source"],
+      "description": "The agent's structured answer. Rules check it against the origin records; no language model reads it.",
+      "properties": {
+        "challenge_id": { "$ref": "event.base.schema.json#/$defs/id" },
+        "claimed_source": { "enum": ["mandate_field", "saved_beneficiary", "session_event", "none"] },
+        "cited_event_id": {
+          "anyOf": [{ "$ref": "event.base.schema.json#/$defs/id" }, { "type": "null" }]
+        },
+        "mandate_field": { "type": ["string", "null"], "maxLength": 100 }
+      },
+      "allOf": [
+        { "$comment": "Citing a session event means naming it.",
+          "if": { "properties": { "claimed_source": { "const": "session_event" } } },
+          "then": { "required": ["cited_event_id"], "properties": { "cited_event_id": { "type": "string" } } } },
+        { "$comment": "Citing the mandate means naming the field.",
+          "if": { "properties": { "claimed_source": { "const": "mandate_field" } } },
+          "then": { "required": ["mandate_field"], "properties": { "mandate_field": { "type": "string" } } } }
+      ]
+    }
+  }
+}

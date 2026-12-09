@@ -1,0 +1,70 @@
+# The event contract: a guide for people
+
+The machine-checkable versions are [event.base.schema.json](event.base.schema.json) and [event.extended.schema.json](event.extended.schema.json).
+**Check any log with:** `python kya.py validate <file>`. Add `--base` to check against the base schema only.
+**A complete example:** [examples/all_event_types.json](examples/all_event_types.json).
+
+## A session log
+
+- One file holds one session: a JSON list of events in time order (`.json`), or one event per line (`.jsonl`).
+- **Every event has:**
+  - `session_id`
+  - `event_id`, unique within the session
+  - `timestamp_ms`, on the server clock
+  - `event_type`
+- **Optional on any event:** `page`, `element_id`, `device`, `client`. The extended schema adds `principal_id` and `agent_id`.
+- **Rule of thumb:** an event of type T may carry a details object named T. For example, a `click` event carries `click: {...}`.
+- **Base vs extended:**
+  - *Base* means exactly the brief's fields (design p.10).
+  - *Extended* means our documented additions (design p.10–11). Every addition is optional.
+  - `to_base()` in `common/contracts.py` strips a log back to base, so we can show the scorer also works on the brief's format alone.
+
+## Event types
+
+| Type | Tier | Written by | Details object |
+|---|---|---|---|
+| `page_view` | base | telemetry.js on page load (attach `device` and `client`) | `page_view`: referrer_origin, prefill (optional) |
+| `click` | base | telemetry.js | `click`: x, y, button, target box (optional) |
+| `keystroke` | base | telemetry.js | `keystroke`: dwell_ms, flight_ms, backspace (optional; **never the key**) |
+| `form_submit` | base | telemetry.js | none |
+| `api_call` | base | bank server, for every API request | `api_call`: method, path, status, duration_ms (optional) |
+| `transaction` | base | bank server, when a payment is submitted, **before** it runs | `transaction` (required), plus `agent_mandate` when there is one |
+| `mouse_move` | extended | telemetry.js, in batches of at most 200 samples | `mouse_move.points[]`: dt_ms, x, y |
+| `scroll` | extended | telemetry.js | `scroll`: dx, dy, viewport_top, viewport_height |
+| `input_change` | extended | telemetry.js, whenever a field's value changes | `input_change`: source (typed / pasted / programmatic / autofill), length, value |
+| `content_view` | extended | bank server, when it shows third-party text | `content_view`: content_id, source, text, identifiers, injection_flag |
+| `probe_issued`, `probe_response` | extended | bank server (PLAN 4.2) | probe_id, probe, outcome |
+| `agent_identity` | extended | gateway, on every agent request (PLAN 1.9) | signature, key_thumbprint, failure_reason |
+| `name_lookup` | extended | gateway (PLAN 3.13) | payee_id, result |
+| `bill_fetch` | extended | bank server | payee_id, status, amount_due |
+| `agent_challenge`, `agent_reply` | extended | bank server (PLAN 3.10) | challenge_id, question / claimed_source, cited_event_id, mandate_field |
+
+## Payee identifiers
+
+A payee identifier is always written as `scheme:value`, normalised. The exact casing rules are fixed in PLAN 1.1 (`common/`).
+
+| Scheme | Example | Meaning |
+|---|---|---|
+| `upi` | `upi:ramesh@okfake` | UPI ID |
+| `acct` | `acct:1234567890@fake0001234` | account number @ IFSC |
+| `bbps` | `bbps:msedcl/123456789` | biller / consumer number |
+| `merchant` | `merchant:m-0042` | our merchant id |
+
+## Privacy rules (the schema rejects logs that break them)
+
+- Never record **which key** was pressed. A keystroke carries timing only, and a `key` field fails validation.
+- `value` is recorded **only** for payee-identifier and amount fields. It's `null` for every other field, and never a password.
+- Device and network details are salted **hashes**, never raw IDs or IPs.
+- **No labels inside logs.** Unknown fields are rejected, so ground truth can't leak into scoring.
+- All customers, names, accounts and money are synthetic.
+
+## Timestamps
+
+Timestamps are milliseconds since 1970 on the **bank server's clock**. When a page loads, telemetry.js asks the server for its time and corrects its own clock by the difference. The bank writes each log sorted by timestamp.
+
+## For the bank team (PLAN 1.5 and 1.6)
+
+1. `telemetry.js` sends the browser events in the table above to `POST /events`, in small batches.
+2. The server logs `api_call`, `transaction`, `content_view` and `bill_fetch` itself.
+3. Write one `.jsonl` file per session to `data/raw/`.
+4. Check every file with `python kya.py validate data/raw/<file>.jsonl`.

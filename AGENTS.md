@@ -141,6 +141,7 @@ bank:        (todo) python kya.py bank
 engine:      (todo) python kya.py engine
 tests:       python kya.py test                  # extra pytest options go after: python kya.py test -k mandate
 lint:        python kya.py lint                  # ruff check + format check
+validate:    python kya.py validate <log files> [--base]   # check logs against contracts/
 train:       (todo) python kya.py train
 evaluate:    (todo) python kya.py eval            # rebuilds every reported table and figure
 latency:     (todo) python kya.py latency
@@ -152,7 +153,7 @@ demo:        (todo) python kya.py demo
 - Python **3.13** on every machine (pinned in `pyproject.toml`, so results reproduce), with type hints, `ruff` and `pytest`. Unit tests live inside each area (`<area>/tests/`); cross-area tests live in `tests/`.
 - Bank pages use server-rendered HTML with plain JS telemetry, so there's no front-end build step.
 - These dependencies come from the design's reuse table (p.28–29); ask before adding anything else:
-  - **Web and validation:** fastapi, uvicorn, pydantic, jinja2, httpx
+  - **Web and validation:** fastapi, uvicorn, pydantic, jinja2, httpx, jsonschema (checks logs against `contracts/`)
   - **Signatures:** pynacl or cryptography (Ed25519), and an RFC 9421 library or our own implementation (decided in PLAN 1.9)
   - **Rules:** cedar (Python bindings) or plain Python (decided in PLAN 2.9); hypothesis
   - **Models:** numpy, scikit-learn, lightgbm, interpret (EBM), mapie, ruptures

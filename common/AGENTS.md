@@ -5,7 +5,7 @@
 
 ## Contents
 
-- **Schema models:** Python types matching `contracts/`, with a validator.
+- **Contract validator** (`contracts.py`): checks events and whole sessions against `contracts/`, strips logs to the base schema (`to_base`), and runs from the command line as `python kya.py validate`.
 - **Canonical JSON:** the exact bytes that get signed.
 - **Ed25519:** key generation, signing and verification.
 - **JWK SHA-256 thumbprint (base64url):** used as the key id.
