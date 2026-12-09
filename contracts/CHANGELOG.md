@@ -2,6 +2,10 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.9.1 (2026-12-09, bug fix after PLAN step 1.1)
+
+- **Payee ids: spaces inside a value are no longer removed everywhere.** They are removed only from account and consumer numbers, which people type in groups. Anywhere else (UPI ids, IFSC, biller and merchant ids) a space inside is refused, because joining `ramesh k@bank` into `rameshk@bank` could silently turn one payee into a different, valid one. Spaces around a value are still trimmed. Found by the bank's own test, which expects `bad id@okfake` to be refused.
+
 ## 1.9.0 (2026-12-09, PLAN step 1.1)
 
 - **Payee-id spelling is fixed** (`EVENTS.md`, built by `common/identifiers.py`):
