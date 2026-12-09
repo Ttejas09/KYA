@@ -210,27 +210,30 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Replace the placeholder signature and principal key id in `contracts/examples/` with real ones made from fixed test keys, and add a test that verifies them.
 - Do the same for the golden sessions. Make `mandate()` in `simulation/golden/scenarios.py` sign with real test keys, swap the stand-in agent thumbprints (`agent_key()`) for real keys, then run `python kya.py golden`.
 
-### [ ] 1.2 Mock bank: the brief's five flows (TEAM; L reviews) (p.24)
+### [x] 1.2 Mock bank: the brief's five flows (TEAM; L reviews) (p.24)
 - Flows: login, balance view, add payee, fund transfer, merchant payment.
 - Customers, balances and merchants are synthetic.
 - Choose the web framework and how telemetry is injected, and record the choice.
 
-### [ ] 1.3 Mock bank: the design's added flows (TEAM) (p.7, p.24)
+### [x] 1.3 Mock bank: the design's added flows (TEAM) (p.7, p.24)
 - Flows: bill payment with bill fetch, payment requests with notes, a sign-up flow, a support chat.
 - Every piece of third-party text shown (notes, remarks, merchant names, reviews, chat) is logged as a `content_view` event.
 
-### [ ] 1.4 Payment rails (TEAM) (p.25)
+### [x] 1.4 Payment rails (TEAM) (p.25)
 - Three rails: UPI-style, BBPS-style, and a generic rail with no name lookup.
 - Every transaction carries its rail and payee type.
 
-### [ ] 1.5 Telemetry recorder (TEAM; L reviews privacy) (p.10–11)
+### [x] 1.5 Telemetry recorder (TEAM; L reviews privacy) (p.10–11)
 - `telemetry.js` records the extended schema.
 - Pointer samples are capped.
 - Keystrokes are recorded as timing only.
 
-### [ ] 1.6 Server-side logging (TEAM) (p.10)
+### [x] 1.6 Server-side logging (TEAM) (p.10)
 - The server logs page views, form submits, API calls and transactions itself, so plain-HTTP bots (which run no JS) still produce valid logs.
 - One log per session, validated against the schema.
+- **Done (1.2–1.6):** reviewed by the lead and merged (`31f0b68`). One log per visit; the server cleans and validates every event; `payment_outcome` is logged.
+  - **Record mode** (allow everything) while `KYA_SCORER_URL` is unset. With it set, the bank calls `POST /score`, and any error means step-up.
+  - Fix list and review: `docs/handoffs/bank-and-bots-fixes.md` (local file, not committed).
 
 ### [ ] 1.7 Keys and mandate issuance (L) (p.11)
 - Principals' device keys.
@@ -296,11 +299,13 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - a **benign message page** on the outside origin (card H08). It's served like the attack pages, so the server can't tell the two apart.
 - **Ask the bank team** to show the session id on the logout page, to make the pages work on phones, and to provide the support chat and shop links the cards use.
 
-### [ ] 2.3 Scripted bots (TEAM) (p.24–25)
+### [x] 2.3 Scripted bots (TEAM) (p.24–25)
 - Selenium, Playwright and plain HTTP (httpx), each in naive and stealth versions.
 - Stealth comes from configuration only (no stealth plug-ins), which avoids licence risk.
 - Tasks: credential stuffing, balance scraping, mule operations, sign-up farms.
 - Target about 400 sessions. Bots run on any laptop.
+- **Done (code):** reviewed and merged (`31f0b68`). Four tasks match goldens G08–G11; `mimicry_level` 0 only (1–3 in 4.1). Browser tests are opt-in (`KYA_BROWSER_TESTS=1`).
+  - **Still to do:** the ~400 sessions are produced by the orchestrator's runs (2.1). The Playwright bots haven't run on the lead's machine yet (they need `playwright install chromium`).
 - Why these three: see `docs/decisions/agents-bots-and-models.md`.
 
 ### [ ] 2.4 LLM agents (L builds the adapters; TEAM runs the batches) (p.25)

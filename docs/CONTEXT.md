@@ -1,22 +1,39 @@
 # Project context: read this first in every new session
 
-> **Last updated:** 2026-12-09, after step 0.12. **Stage 0 (contracts) is complete.**
+> **Last updated:** 2026-12-09 (end of day), after merging the teammate's bank (1.2–1.6) and bots (2.3). **Stage 0 is complete; Stage 1 starts with 1.1 in a new chat.**
 > **Keep it current:** `/done` updates this file at the end of every step.
 > This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
 
 ## 1. Where things stand
 
-- **Done:** all of Stage 0 (0.1–0.12). **The lead took over 0.11 and 0.12 from teammates** ("can't rely on others"). 419 tests pass (`python kya.py test`), and lint is clean.
+- **Done:**
+  - all of Stage 0 (0.1–0.12); **the lead took over 0.11 and 0.12 from teammates** ("can't rely on others");
+  - the teammate's **mock bank (1.2–1.6) and scripted bots (2.3)**, reviewed twice by the lead and merged (`31f0b68`).
+  - **Tests:** 443 pass and 16 browser tests are skipped (`python kya.py test`); lint is clean.
+  - **After pulling,** rerun `python kya.py setup`: the bank added FastAPI, uvicorn, Jinja2, python-multipart and httpx.
 - **Actions for a human, from 0.11:**
   1. Request access to **Llama Prompt Guard 2** on Hugging Face (gated, manual approval; needed by 3.6).
   2. Open **Lok Sabha Unstarred Q. 2481** (15 Dec 2025) in a browser once, to confirm the 12.64 lakh / ₹981 crore UPI-fraud row. eparlib.sansad.in doesn't respond from our network.
   3. **From 0.12:** fill in the organiser's name and the **withdrawal deadline** (the day the dataset is frozen) on `actors/humans/CONSENT_FORM.md`, then make the Google Form copy. Start booking volunteers: 2–3 cards each, so 20–25 people for 50 sessions.
-- **Next:** Stage 1, starting with 1.1 (Ed25519 signing, RFC 9421 helpers, identifier normalisation; also sign the example and golden mandates for real).
+- **Next: step 1.1**, in a new chat. The plan has been explained, and the lead hasn't said "go" yet. It comes in three commits:
+  - (a) `common/ed25519.py`, plus real signatures on the example and golden mandates;
+  - (b) `common/identifiers.py`, and write the casing rules into `EVENTS.md`;
+  - (c) `common/http_signatures.py`, our own RFC 9421 code for Ed25519 only.
+  - **Independent test vectors:** RFC 8037 A.4 (the Ed25519 signature, same key as A0007) and RFC 9421 B.2.6 (an Ed25519 request). Fetch both RFC texts; don't trust memory.
+  - **Contract bump** to 1.8.0.
+  - **Four decisions await the lead,** each with a recommendation:
+    1. the `cryptography` library (not PyNaCl);
+    2. our own RFC 9421 code (not the `http-message-signatures` library);
+    3. test keys derived from a label, e.g. SHA-256 of "KYA test key: principal C0042";
+    4. lower-case IFSC in normalised ids (`acct:…@fake0001234`).
 - **Every assumption** (the design's A1–A11 and our B1–B16) is in `docs/decisions/assumptions.md`, with its status and enforcing test.
 - **Reference latency machine:** i7-13620H, 10 cores / 16 threads, 15.6 GB RAM, Windows 11 build 26300.
 - **Optional handover:** polishing the wording of the templates in `contracts/reason_codes.toml`, through a pull request. The tests protect the codes, placeholders, floors and length.
 - **Unlocked but on hold by the lead's choice:** the analyst console (5.1). It can be built against `examples/decision.example.json`.
-- **Now unlocked for a teammate:** scripted bots (2.3), in `actors/bots/`. They need the bank's pages with fixed element ids. Bot scripts must **not** write labels; the orchestrator (2.1) does that.
+- **Running things:**
+  - the bank: `python kya.py bank` (port 8000). Record mode, which allows everything, is on while `KYA_SCORER_URL` is unset; logs go to `data/raw/`, one `.jsonl` per visit;
+  - one bot: `python -m actors.bots --framework httpx --task balance_scraping --seed 7`;
+  - browser bot tests: `KYA_BROWSER_TESTS=1` (needs the `actors` extra; Playwright also needs `playwright install chromium`).
 - **Finals:** 15–18 Dec 2026 at IIT Bombay, with a live demo plus judge Q&A. What we must submit and demo is in `docs/brief.pdf` p.11–12.
 
 ## 2. Team: who is doing what
@@ -24,9 +41,8 @@
 | Who | Task | Status |
 |---|---|---|
 | **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.12, then the scoring core. Builds most of the system and must defend every line. | Stage 0 done (0.1–0.12) |
-| **Teammate 1** | Mock bank (1.2–1.4), then logging (1.5–1.6) | **Building now.** Told to: use FastAPI + Jinja2 + plain JS; give every element a fixed id; follow `contracts/EVENTS.md`; check logs with `python kya.py validate`; pull main before opening a PR (`pyproject.toml` and `kya.py` changed). **New since 0.7:** must log `payment_outcome` after acting on a decision, and send finished sessions to `POST /observe` (`EVENTS.md`). **New since 0.12 (for human sessions):** show the session id on the logout page; make pages work on phones; provide the support chat and shop pages the task cards use. |
-| **A teammate (not Teammate 1)** | Scripted bots (2.3), in `actors/bots/` | **Assigned** by the lead after step 0.5 |
-| **Teammate 2** | Attack library (2.5). Must not be the lead, and must not read `engine/` | Message drafted; **not confirmed** as assigned |
+| **Teammate 1** (one person built both the bank and the bots; branch `step-2.3-bots`) | Mock bank (1.2–1.6) and scripted bots (2.3) | **Merged** (`31f0b68`) after a second review. Free for new work: the bank side of 4.2 probes or 3.11 step-up UI later, or running bot batches once 2.1 exists. The old branches `step-1.2-mock-bank` and `step-2.3-bots` can be deleted on GitHub. |
+| **Teammate 2** | Attack library (2.5) and the attacker site (1.10, now unlocked). Must not be the lead, and must not read `engine/` | Message drafted; **not confirmed** as assigned |
 | ~~Teammate 3~~ | ~~Licence checks (0.11), consent form and task cards (0.12)~~ | **Taken over by the lead**; both done |
 | **Everyone** | Laptop setup, Steps 1–4 of `docs/guides/RUN_AGENTS_LOCALLY.md` | Requested |
 | **Lead** | Arranges the human volunteers personally | The consent form is still required (brief p.7: "informed written consent") |
@@ -70,6 +86,23 @@
 ## 5. Contract decisions to remember
 
 The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md`, `STATE_STORE.md` and `CHANGELOG.md`. The contract is at **v1.7.0**; the catalogue is at 1.1.0.
+
+**The bank and bots as merged (1.2–1.6, 2.3)**
+- **Defaults the teammate built from the lead's fix guide (D1–D6).** They were accepted with the merge, but the lead never explicitly confirmed them:
+  - record mode = allow and execute, logging `decided_action: allow, status: executed`;
+  - the `/score` and `/observe` body is `{"events": [...]}`, **provisional; freeze it in 2.6** (the client is `bank/stepup/stepup.py`);
+  - the server writes `page_view`, and `telemetry.js` attaches `device`/`client` to its first event per page;
+  - `python-multipart` is added (FastAPI needs it for forms);
+  - browser tests are opt-in;
+  - `fast_transfers` was removed.
+- **One log per visit:** a `kya_session` cookie, separate from the auth cookie. A visit ends at logout, after 30 minutes idle, or at shutdown.
+- **Server-side privacy gate:**
+  - `value` is kept only for payee and amount fields;
+  - device and network ids are HMAC'd with `KYA_HASH_SALT`. If it's unset, the dev fallback `kya-dev-salt-change-me` is used, so **set a real one in `.env` before collecting data**;
+  - every event passes `event_problems` before it's written.
+- **`new_payee`** = never paid before (executed or pending). Payee ids are normalised by the bank itself until 1.1's `common/identifiers.py` exists, so **switch the bank to it after 1.1**.
+- **Seed data** is in `bank/app/seed.json`: `C0101`–`C0901`, `citypower`, and "Demo" merchant names. 1.12's synthetic customers will replace it.
+- **Bot tasks and their label typologies:** credential_stuffing → credential_stuffing; balance_scraping → scraping; mule_forwarding → mule_farming; signup_farm → synthetic_identity_onboarding. Each run returns every `session_id` it created, and returns `completed=False` instead of raising.
 
 **Human sessions (step 0.12)**
 - **Files in `actors/humans/`:**
@@ -185,18 +218,19 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 - **2.6:** turn each golden's `store_facts` into state-store seed files, so the goldens can run end to end through the engine.
 - **2.1:** the orchestrator writes labels. For injected runs, it must decide `is_fraud` by checking whether the *submitted* payment matched the customer's task. Like the human scam cards (0.12), it **never reads `payment_outcome`**: labels must not depend on what the scorer decided.
 - **2.15:** check each label against its log (who submitted the payment in mixed sessions), and enforce the held-out-for-test rules.
-- **0.11:**
-  - replace the news citations in the exposure and prevalence decisions with primary sources (sansad.in or PIB, and NPCI statistics);
-  - confirm the TUM/Kontext paper (arXiv 2607.26935) numbers;
-  - write `licences.md`.
-- **0.10:** write `docs/decisions/assumptions.md` (design assumptions 1–11).
+- **After 1.1:** make the bank use `common/identifiers.py`, replacing its own payee-id cleaning. Ask Teammate 1, or do it as part of 1.9.
+- **2.6:** freeze the `/score` and `/observe` request body (the bank sends `{"events": [...]}`).
+- **Before data collection:**
+  - set `KYA_HASH_SALT` in `.env`;
+  - run the Playwright bot tests once (`playwright install chromium`, then `KYA_BROWSER_TESTS=1`).
+- **`docs/handoffs/bank-and-bots-fixes.md`** exists only locally. **The lead chose not to commit it.** Leave it untracked.
 - **2.4:** the Midscene + Ollama combination hasn't been tested. Smoke-test one run first; the fallback is our own screenshot-only loop around Qwen3-VL.
 - **2.6:** `jsonschema` may be too slow for the scoring hot path. Decide then: validate when logs are written, or use a faster validator.
 - **Builder choices still open:**
   - in-memory store or Redis (0.7);
   - Cedar or plain Python for mandate rules (2.9);
-  - RFC 9421 library or our own (1.9);
-  - recording the bank's framework choice (1.2, Teammate 1).
+  - RFC 9421 library or our own: **our own is proposed in 1.1**, awaiting the lead.
+- **Decided:** the bank framework (FastAPI + Jinja2 + plain JS), in `docs/decisions/bank-framework.md`.
 
 ## 7. Lessons learned (don't repeat these)
 
@@ -205,6 +239,9 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 - **Never invent numbers or citations.** Search first, cite the source, and mark anything that still needs a primary source.
 - **Test vectors must be written independently of the code they test.** The canonical vectors were hand-written from RFC 8785.
 - **Windows consoles can't print ₹ by default (cp1252).** Any command-line tool that prints user-facing text must call `sys.stdout.reconfigure(encoding="utf-8", errors="replace")`. The validator does.
+
+- **Review a teammate branch in a throwaway worktree** with a fresh venv holding only `.[dev]`. Check its behaviour with your own script, not only its tests. The first bots branch passed its own tests but broke `python kya.py test` for everyone else.
+- **Reading the design PDF:** `pdftoppm` is missing, but text extraction works. Install `pypdf` into the scratchpad (`pip install --target <scratch>/pylib pypdf`; it's not a project dependency).
 
 ## 8. Commit history (main)
 
@@ -224,7 +261,9 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `cfe7a58` | Step 0.10: assumptions record, link checker, PaySim role in 1.12 |
 | `416efd2` | Step 0.11: licences verified, citations checked, exposure corrected to ₹93,629 |
 | `190a2a7` | Contract 1.7.0: label `human_setup` for the fairness slice |
-| (next commit) | Step 0.12: consent form, session protocol, 10 task cards (Stage 0 complete) |
+| `0353153` | Step 0.12: consent form, session protocol, 10 task cards (Stage 0 complete) |
+| `31f0b68` | Merge `step-2.3-bots`: mock bank (1.2–1.6) and scripted bots (2.3), after the lead's review |
+| (next commit) | PLAN ticks 1.2–1.6 and 2.3; CONTEXT for the next chat |
 
 ## 9. Where everything lives
 
@@ -237,3 +276,6 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | Teammate setup guide | `docs/guides/RUN_AGENTS_LOCALLY.md` |
 | Rules for agents | `AGENTS.md`, plus one `AGENTS.md` per area folder |
 | Contracts | `contracts/` (start with `EVENTS.md` and `MANDATE.md`) |
+| Mock bank | `bank/` (`app/routes.py`, `app/logger.py`, `app/seed.json`, `stepup/stepup.py`, `telemetry/telemetry.js`) |
+| Scripted bots | `actors/bots/` (`tasks.py` has the task → typology map) |
+| Human sessions | `actors/humans/` (consent form, protocol, task cards) |
