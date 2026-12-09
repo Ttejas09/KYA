@@ -19,5 +19,6 @@ Decided so far:
 - [fraud-prevalence.md](fraud-prevalence.md): the real-world fraud rate used for re-weighting
 - [agents-bots-and-models.md](agents-bots-and-models.md): bots, AI agents, models, the held-out framework, and a ₹0 budget
 - [state-store.md](state-store.md): in-memory store with a write journal, owned by `service/` (not Redis)
+- [assumptions.md](assumptions.md): **every assumption**. The design's eleven, the fourteen we added, and the status of the open questions and builder choices, each pointing to the file or test that enforces it.
 
-Still to write: `assumptions.md` (design assumptions 1–11), `licences.md` (PLAN 0.11), and one file for each builder choice as it gets decided.
+Still to write: `licences.md` (PLAN 0.11), and one file for each remaining builder choice as it gets decided.

@@ -1,13 +1,15 @@
 # Project context: read this first in every new session
 
-> **Last updated:** 2026-12-09, after step 0.9.
+> **Last updated:** 2026-12-09, after step 0.10. **Stage 0 (contracts) is complete.**
 > **Keep it current:** `/done` updates this file at the end of every step.
 > This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
 
 ## 1. Where things stand
 
-- **Done:** steps 0.1–0.9. 343 tests pass (`python kya.py test`), and lint is clean.
-- **Next:** 0.10 (`docs/decisions/assumptions.md`), which completes Stage 0. Then Stage 1 (foundations), starting with 1.1 (crypto and normalisation; also sign the example and golden mandates for real).
+- **Done:** all of Stage 0 (0.1–0.10; 0.11 and 0.12 are teammate tasks). 385 tests pass (`python kya.py test`), and lint is clean.
+- **Next:** Stage 1, starting with 1.1 (Ed25519 signing, RFC 9421 helpers, identifier normalisation; also sign the example and golden mandates for real).
+- **Every assumption** (the design's A1–A11 and our B1–B14) is in `docs/decisions/assumptions.md`, with its status and enforcing test.
+- **Reference latency machine:** i7-13620H, 10 cores / 16 threads, 15.6 GB RAM, Windows 11 build 26300.
 - **Optional handover:** polishing the wording of the templates in `contracts/reason_codes.toml`, through a pull request. The tests protect the codes, placeholders, floors and length.
 - **Unlocked but on hold by the lead's choice:** the analyst console (5.1). It can be built against `examples/decision.example.json`.
 - **Now unlocked for a teammate:** scripted bots (2.3), in `actors/bots/`. They need the bank's pages with fixed element ids. Bot scripts must **not** write labels; the orchestrator (2.1) does that.
@@ -193,7 +195,8 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `0956769` | Step 0.6: evidence and decision formats, shared decision maths |
 | `42d8acf` | Step 0.7: state-store spec, `payment_outcome` event, `service/` area |
 | `c181a35` | Step 0.8: reason-code catalogue, enforced on every decision |
-| (next commit) | Step 0.9: 11 golden sessions, their builder and tests |
+| `2530a0c` | Step 0.9: 11 golden sessions, their builder and tests |
+| (next commit) | Step 0.10: assumptions record, link checker, PaySim role in 1.12 |
 
 ## 9. Where everything lives
 

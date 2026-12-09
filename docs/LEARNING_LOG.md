@@ -150,3 +150,18 @@ Template:
 - **Judge question → answer:**
   - *"What does your system catch that a rules engine can't?"*
   - Golden G03. The agent pays the right biller, in the right category, under the limit, on a broad mandate, so every mandate rule passes (a test proves it from the data). Only the allegiance and context lanes can catch it: the payee came from a flagged injected note, the name doesn't match, the payee is new and the amount is unusual. Compare G07, where the limits and signature are fine and only the key-thumbprint check catches a stolen mandate.
+
+## Step 0.10 — Assumptions (2026-12-09)
+- **Built:**
+  - `docs/decisions/assumptions.md`: the design's 11 assumptions and 14 we added. Each one has what we decided, its status, and a link to the file or test that enforces it.
+  - The open questions and builder choices, with their status.
+  - The reference latency machine (i7-13620H) recorded.
+  - PaySim's role written into PLAN 1.12.
+  - `tests/test_doc_links.py`: every relative link in every Markdown file must point to an existing file.
+- **Why:** the brief says documented assumptions aren't penalised, and judges ask "what did you assume?". Every answer now points to evidence in the repo.
+- **Key ideas:**
+  - Every assumption has a status: enforced (a test makes it true), decided, justified (with a source) or pending (a named step).
+  - Two honest caveats are written down rather than hidden. The "no-mandate agent gets a step-up" floor depends on detecting the agent, so it's a measured rate. Login-only exposure is capped by the balance, which refines the design's "fixed" loss.
+- **Judge question → answer:**
+  - *"What did you assume, and how do we know you actually did it?"*
+  - Open `docs/decisions/assumptions.md`. Each assumption names the file or test that enforces it. For example, keystroke privacy is `test_a_keystroke_can_never_carry_the_key`, and the cost matrix is `test_reproduces_the_designs_threshold_table`. A link-checking test guarantees those references never go stale.

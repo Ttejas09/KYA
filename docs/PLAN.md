@@ -162,7 +162,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - one session per typology.
 - Tests and the demo use these from day one.
 
-### [ ] 0.10 Decisions and assumptions (L) (p.7–8, p.31–32)
+### [x] 0.10 Decisions and assumptions (L) (p.7–8, p.31–32)
 - Answer the open questions above.
 - Copy assumptions 1–11 into `docs/decisions/assumptions.md`.
 
@@ -250,7 +250,14 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Freeze it before seeing any results.
 
 ### [ ] 1.12 Synthetic principals and histories (L; TEAM-ready with the spec) (p.18, p.25)
-- A few hundred customers, each with months of history seeded from PaySim distributions. Each profile has:
+- **PaySim profile first** (TEAM-ready; `simulation/principals/`). After the licence check in 0.11, download PaySim. **Never commit the raw file.** Record only the derived numbers in `paysim_profile.json`, with a notes file and the citation (Lopez-Rojas, Elmir & Axelsson, *PaySim*, EMSS 2016):
+  - the spread of amounts for PAYMENT and for TRANSFER;
+  - the share of transactions in each hour of the day;
+  - how many different senders each receiver has;
+  - how big fraud amounts are, and how soon the cash-out follows the transfer.
+
+  We take **shapes only**, rescaled to rupees as a documented assumption. We never train on PaySim's labels, and its balance columns are unreliable (assumption B12).
+- A few hundred customers, each with months of history seeded from those PaySim shapes. Each profile has:
   - usual payees;
   - spend per category (median and spread);
   - usual days and hours;
