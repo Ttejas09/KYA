@@ -198,7 +198,7 @@ def verify_request(
     *,
     authority: str,
     label: str | None = None,
-    required: tuple[str, ...] = REQUIRED_COMPONENTS,
+    also_required: tuple[str, ...] = (),
 ) -> SignatureCheck:
     """Check the request's signature. key_for(keyid) returns that key's public JWK, or None.
 
@@ -208,6 +208,8 @@ def verify_request(
 
     With no label given, the request must carry exactly one signature. Anything unreadable, or a
     signature that leaves out a required component, is "malformed"; never "verified".
+    REQUIRED_COMPONENTS are always required; also_required can only add to them (the
+    gateway adds content-digest for requests with a body), never take them away.
     """
     try:
         signature_input = request.header("signature-input")
@@ -230,7 +232,7 @@ def verify_request(
             raise ValueError("the signature names no key")
         if params.get("alg", "ed25519") != "ed25519":
             raise ValueError("only ed25519 signatures are accepted")
-        if any(name not in entry.items for name in required):
+        if any(name not in entry.items for name in REQUIRED_COMPONENTS + also_required):
             raise ValueError("the signature leaves out a required component")
         base = signature_base(request, entry.items, entry.params)
         meant_for_us = component_value(request, "@authority") == authority

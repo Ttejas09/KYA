@@ -392,3 +392,21 @@ def test_urls_that_could_be_read_two_ways_are_refused(url):
 def test_a_look_alike_header_name_is_not_the_header():
     request_ = HttpRequest("GET", "https://bank.example/", {"x-\u212aya": "1"})
     assert request_.header("x-kya") is None
+
+
+def test_the_minimum_covered_components_can_only_grow():
+    # A caller can demand more (content-digest for a body) but can't drop @method/@authority/@path.
+    covers_body = signed()
+    assert (
+        verify_request(
+            covers_body, agent_key_for, authority=BANK, also_required=("content-digest",)
+        ).signature
+        == "verified"
+    )
+    no_body = signed(covered=("@method", "@authority", "@path"))
+    check = verify_request(
+        no_body, agent_key_for, authority=BANK, also_required=("content-digest",)
+    )
+    assert check.failure_reason == "malformed"
+    with pytest.raises(TypeError):
+        verify_request(covers_body, agent_key_for, authority=BANK, required=())

@@ -24,13 +24,13 @@ from __future__ import annotations
 import re
 
 # Our rule for synthetic data, not NPCI's full grammar: a handle, "@", then the provider.
-_UPI_ID = re.compile(r"^[a-z0-9._-]+@[a-z0-9.-]+$")
+_UPI_ID = re.compile(r"[a-z0-9._-]+@[a-z0-9.-]+")
 # RBI NEFT FAQ, question 4: 11 characters; 4 letters for the bank, "0", 6 for the branch.
-_IFSC = re.compile(r"^[A-Z]{4}0[A-Z0-9]{6}$")
-_ACCOUNT_NUMBER = re.compile(r"^[0-9]+$")
-_BILLER_ID = re.compile(r"^[a-z0-9_-]+$")
-_CONSUMER_NUMBER = re.compile(r"^[A-Z0-9-]+$")
-_MERCHANT_ID = re.compile(r"^[a-z0-9._-]+$")
+_IFSC = re.compile(r"[A-Z]{4}0[A-Z0-9]{6}")
+_ACCOUNT_NUMBER = re.compile(r"[0-9]+")
+_BILLER_ID = re.compile(r"[a-z0-9_-]+")
+_CONSUMER_NUMBER = re.compile(r"[A-Z0-9-]+")
+_MERCHANT_ID = re.compile(r"[a-z0-9._-]+")
 
 
 def _without_spaces(text: str) -> str:
@@ -40,7 +40,7 @@ def _without_spaces(text: str) -> str:
 
 
 def _checked(value: str, shape: re.Pattern[str], what: str) -> str:
-    if not shape.match(value):
+    if not shape.fullmatch(value):
         raise ValueError(f"not a valid {what}: {value!r}")
     return value
 
