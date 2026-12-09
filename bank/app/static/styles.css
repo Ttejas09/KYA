@@ -108,3 +108,10 @@ th, td { text-align: left; padding: 0.55rem 0.5rem; border-bottom: 1px solid var
 .chat-msg { padding: 0.65rem 0.85rem; border-radius: 8px; max-width: 80%; }
 .chat-msg.agent { background: #eef3fa; align-self: flex-start; }
 .chat-msg.customer { background: #dceaff; align-self: flex-end; }
+@media (max-width: 480px) {
+  header { padding: 0.65rem 0.9rem; }
+  main { padding: 0 0.65rem; margin: 1rem auto; }
+  .card { padding: 0.95rem; }
+  .grid { grid-template-columns: 1fr; }
+  table { display: block; overflow-x: auto; }
+}

@@ -1,9 +1,9 @@
-/* KYA browser telemetry recorder (PLAN step 1.5).
+/* KYA browser telemetry recorder (PLAN step 1.5, B9, B10).
  * Privacy invariants:
  * - Keystrokes record timing ONLY (dwell_ms, flight_ms, backspace) - NEVER the key.
- * - input_change.value is recorded ONLY on data-traceable="1" fields (payee/amount),
- *   never on passwords or other fields.
+ * - input_change.value is recorded ONLY on data-traceable="1" fields (server also enforces).
  * - mouse_move batches are capped at 200 points.
+ * - Server logs page_view; telemetry attaches device/client to the first event per page (B10).
  */
 (function () {
   "use strict";
@@ -17,10 +17,12 @@
   let mousePoints = [];
   let mouseBatchStartMs = 0;
   let lastMouseSampleMs = 0;
+  let sentContextOnPage = false;
 
   let lastKeyupMs = null;
   const keydownTimes = new Map();
   const lastInputSource = new WeakMap();
+  const lastKnownValues = new WeakMap();
   let lastScrollX = window.scrollX || 0;
   let lastScrollY = window.scrollY || 0;
   let scrollTimer = null;
@@ -41,19 +43,6 @@
   function currentPage() {
     const p = window.location.pathname || "/";
     return p.startsWith("/") ? p.slice(0, 200) : "/";
-  }
-
-  function referrerOrigin() {
-    if (!document.referrer) return null;
-    try {
-      const u = new URL(document.referrer);
-      if (u.protocol === "http:" || u.protocol === "https:") {
-        return u.origin;
-      }
-    } catch (_) {
-      return null;
-    }
-    return null;
   }
 
   function detectBrowser(ua) {
@@ -94,25 +83,58 @@
     };
   }
 
-  function collectPrefill() {
-    const items = [];
-    const inputs = document.querySelectorAll("input[id], select[id], textarea[id]");
-    for (const el of inputs) {
-      if (el.type === "hidden" || el.type === "password") continue;
-      if (el.value && el.value.length > 0) {
-        items.push({
-          element_id: el.id.slice(0, 200),
-          value: el.dataset.traceable === "1" ? String(el.value).slice(0, 200) : null,
-        });
-      }
-      if (items.length >= 20) break;
+  function enqueue(evt) {
+    if (!sentContextOnPage) {
+      sentContextOnPage = true;
+      evt.device = deviceInfo();
+      evt.client = clientInfo();
     }
-    return items;
+    queue.push(evt);
+  }
+
+  function isAutofilled(el, ev) {
+    if (ev && ev.inputType === "insertReplacementText") return true;
+    try {
+      return el.matches(":autofill") || el.matches(":-webkit-autofill");
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function emitInputChange(el, source) {
+    if (!el.id) return;
+    const isPassword = el instanceof HTMLInputElement && el.type === "password";
+    const traceable = !isPassword && el.dataset.traceable === "1";
+    const val = String(el.value || "");
+    lastKnownValues.set(el, val);
+    enqueue({
+      event_type: "input_change",
+      timestamp_ms: serverNow(),
+      page: currentPage(),
+      element_id: el.id.slice(0, 200),
+      input_change: {
+        source: source,
+        length: val.length,
+        value: traceable ? val.slice(0, 200) : null,
+      },
+    });
+  }
+
+  function checkProgrammaticChanges() {
+    const fields = document.querySelectorAll("input[id], select[id], textarea[id]");
+    for (const el of fields) {
+      if (el instanceof HTMLInputElement && el.type === "hidden") continue;
+      const cur = String(el.value || "");
+      const prev = lastKnownValues.get(el);
+      if (prev !== undefined && cur !== prev) {
+        emitInputChange(el, isAutofilled(el, null) ? "autofill" : "programmatic");
+      }
+    }
   }
 
   function flushMouseBatch() {
     if (mousePoints.length === 0) return;
-    queue.push({
+    enqueue({
       event_type: "mouse_move",
       timestamp_ms: mouseBatchStartMs,
       page: currentPage(),
@@ -140,7 +162,11 @@
     }).catch(function () {});
   }
 
-  async function syncClockAndSendPageView() {
+  async function initPage() {
+    const fields = document.querySelectorAll("input[id], select[id], textarea[id]");
+    for (const el of fields) {
+      lastKnownValues.set(el, String(el.value || ""));
+    }
     try {
       const res = await fetch("/api/time", { cache: "no-store" });
       if (res.ok) {
@@ -150,32 +176,21 @@
         }
       }
     } catch (_) {}
-
-    queue.push({
-      event_type: "page_view",
-      timestamp_ms: serverNow(),
-      page: currentPage(),
-      device: deviceInfo(),
-      client: clientInfo(),
-      page_view: {
-        referrer_origin: referrerOrigin(),
-        prefill: collectPrefill(),
-      },
-    });
-    flush(false);
   }
 
   document.addEventListener("click", function (ev) {
     const target = ev.target instanceof Element ? ev.target.closest("[id]") : null;
     const rect = target ? target.getBoundingClientRect() : null;
     const btnMap = { 0: "left", 1: "middle", 2: "right" };
+    const sx = window.scrollX || 0;
+    const sy = window.scrollY || 0;
     const evt = {
       event_type: "click",
       timestamp_ms: serverNow(),
       page: currentPage(),
       click: {
-        x: Math.round(ev.clientX),
-        y: Math.round(ev.clientY),
+        x: Math.round(ev.pageX ?? ev.clientX + sx),
+        y: Math.round(ev.pageY ?? ev.clientY + sy),
         button: btnMap[ev.button] || "left",
       },
     };
@@ -184,13 +199,13 @@
     }
     if (rect) {
       evt.click.target = {
-        x: Math.round(rect.left),
-        y: Math.round(rect.top),
+        x: Math.round(rect.left + sx),
+        y: Math.round(rect.top + sy),
         width: Math.max(0, Math.round(rect.width)),
         height: Math.max(0, Math.round(rect.height)),
       };
     }
-    queue.push(evt);
+    enqueue(evt);
   }, true);
 
   document.addEventListener("keydown", function (ev) {
@@ -223,7 +238,7 @@
       },
     };
     if (el.id) evt.element_id = el.id.slice(0, 200);
-    queue.push(evt);
+    enqueue(evt);
   }, true);
 
   document.addEventListener("paste", function (ev) {
@@ -235,25 +250,29 @@
 
   document.addEventListener("input", function (ev) {
     const el = ev.target;
-    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) {
-      return;
-    }
-    if (!el.id) return;
-    const isPassword = el instanceof HTMLInputElement && el.type === "password";
-    const traceable = !isPassword && el.dataset.traceable === "1";
-    const source = lastInputSource.get(el) || "programmatic";
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return;
+    let source = lastInputSource.get(el) || "programmatic";
+    if (isAutofilled(el, ev)) source = "autofill";
     lastInputSource.delete(el);
-    queue.push({
-      event_type: "input_change",
-      timestamp_ms: serverNow(),
-      page: currentPage(),
-      element_id: el.id.slice(0, 200),
-      input_change: {
-        source: source,
-        length: (el.value || "").length,
-        value: traceable ? String(el.value || "").slice(0, 200) : null,
-      },
-    });
+    emitInputChange(el, source);
+  }, true);
+
+  document.addEventListener("change", function (ev) {
+    const el = ev.target;
+    if (el instanceof HTMLSelectElement) {
+      emitInputChange(el, "typed");
+    }
+  }, true);
+
+  document.addEventListener("blur", function (ev) {
+    const el = ev.target;
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      const cur = String(el.value || "");
+      const prev = lastKnownValues.get(el);
+      if (prev !== undefined && cur !== prev) {
+        emitInputChange(el, isAutofilled(el, null) ? "autofill" : "programmatic");
+      }
+    }
   }, true);
 
   document.addEventListener("mousemove", function (ev) {
@@ -265,8 +284,8 @@
     }
     mousePoints.push({
       dt_ms: Math.max(0, now - mouseBatchStartMs),
-      x: Math.round(ev.clientX),
-      y: Math.round(ev.clientY),
+      x: Math.round(ev.pageX ?? ev.clientX),
+      y: Math.round(ev.pageY ?? ev.clientY),
     });
     if (mousePoints.length >= MAX_MOUSE_POINTS) {
       flushMouseBatch();
@@ -279,7 +298,7 @@
       scrollTimer = null;
       const sx = window.scrollX || 0;
       const sy = window.scrollY || 0;
-      queue.push({
+      enqueue({
         event_type: "scroll",
         timestamp_ms: serverNow(),
         page: currentPage(),
@@ -296,6 +315,7 @@
   }, { passive: true });
 
   document.addEventListener("submit", function (ev) {
+    checkProgrammaticChanges();
     const form = ev.target;
     const evt = {
       event_type: "form_submit",
@@ -305,7 +325,7 @@
     if (form instanceof HTMLFormElement && form.id) {
       evt.element_id = form.id.slice(0, 200);
     }
-    queue.push(evt);
+    enqueue(evt);
     flush(true);
   }, true);
 
@@ -316,8 +336,8 @@
   window.addEventListener("pagehide", function () { flush(true); });
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", syncClockAndSendPageView);
+    document.addEventListener("DOMContentLoaded", initPage);
   } else {
-    syncClockAndSendPageView();
+    initPage();
   }
 })();

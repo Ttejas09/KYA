@@ -6,6 +6,7 @@ from bank.rails.rails import (
     RailSpec,
     execute_payment,
     format_payee_id,
+    is_valid_payee_id,
     lookup_payee_name,
 )
 
@@ -15,5 +16,6 @@ __all__ = [
     "RailSpec",
     "execute_payment",
     "format_payee_id",
+    "is_valid_payee_id",
     "lookup_payee_name",
 ]

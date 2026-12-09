@@ -1,11 +1,15 @@
-"""In-memory synthetic state for the mock bank (all customers, names, and money are fake)."""
+"""In-memory synthetic state for the mock bank, seeded from bank/app/seed.json."""
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 
 from bank.rails.rails import ActionType, PayeeType, RailName
+
+DEFAULT_SEED_PATH = Path(__file__).resolve().parent / "seed.json"
 
 
 @dataclass
@@ -106,6 +110,26 @@ class TransactionRecord:
     merchant_category: str | None
     note: str
     status: str = "completed"
+    outcome_status: str = "executed"  # executed | pending | declined
+
+
+@dataclass
+class PendingStepUp:
+    stepup_id: str
+    customer_id: str
+    session_id: str
+    tx_event_id: str
+    action: ActionType
+    rail: RailName
+    payee_type: PayeeType
+    payee_id: str
+    payee_name: str
+    amount_inr: float
+    merchant_category: str | None
+    note: str
+    return_path: str
+    bill_key: tuple[str, str] | None = None
+    request_id: str | None = None
 
 
 @dataclass
@@ -118,7 +142,8 @@ class BankStore:
     requests_by_customer: dict[str, list[PaymentRequest]] = field(default_factory=dict)
     support_by_customer: dict[str, list[SupportMessage]] = field(default_factory=dict)
     transactions: list[TransactionRecord] = field(default_factory=list)
-    sessions: dict[str, str] = field(default_factory=dict)  # session_token -> customer_id
+    sessions: dict[str, str] = field(default_factory=dict)  # auth_token -> customer_id
+    pending_stepups: dict[str, PendingStepUp] = field(default_factory=dict)
     _tx_seq: int = 1000
     _msg_seq: int = 100
 
@@ -130,8 +155,11 @@ class BankStore:
         return None
 
     def create_customer(self, username: str, password: str, display_name: str) -> Customer:
-        idx = len(self.customers) + 1
-        cid = f"cust_{idx:03d}"
+        idx = len(self.customers) + 101
+        cid = f"C{idx:04d}"
+        while cid in self.customers:
+            idx += 1
+            cid = f"C{idx:04d}"
         clean_user = username.strip().lower()
         customer = Customer(
             customer_id=cid,
@@ -141,7 +169,7 @@ class BankStore:
             balance_inr=25000.00,
             account_no=f"50001000{idx:04d}",
             ifsc="KYAB0000101",
-            upi_id=f"{clean_user}@okbank",
+            upi_id=f"{clean_user}@okfake",
         )
         self.customers[cid] = customer
         self.payees_by_customer[cid] = []
@@ -162,6 +190,15 @@ class BankStore:
     def customer_transactions(self, customer_id: str) -> list[TransactionRecord]:
         return [tx for tx in reversed(self.transactions) if tx.customer_id == customer_id]
 
+    def has_paid_payee(self, customer_id: str, payee_id: str) -> bool:
+        """True when this customer has an earlier executed or pending payment to payee_id (B2)."""
+        return any(
+            tx.customer_id == customer_id
+            and tx.payee_id == payee_id
+            and tx.outcome_status in ("executed", "pending")
+            for tx in self.transactions
+        )
+
     def record_transaction(
         self,
         customer_id: str,
@@ -173,6 +210,8 @@ class BankStore:
         amount_inr: float,
         merchant_category: str | None,
         note: str,
+        status: str = "completed",
+        outcome_status: str = "executed",
     ) -> TransactionRecord:
         self._tx_seq += 1
         tx = TransactionRecord(
@@ -187,6 +226,8 @@ class BankStore:
             amount_inr=amount_inr,
             merchant_category=merchant_category,
             note=note,
+            status=status,
+            outcome_status=outcome_status,
         )
         self.transactions.append(tx)
         return tx
@@ -227,243 +268,49 @@ def support_reply_for(user_text: str) -> str:
     )
 
 
-def seed_store() -> BankStore:
-    """Create a deterministic synthetic bank store for manual testing and demos."""
+def seed_store(seed_path: Path | None = None) -> BankStore:
+    """Load deterministic synthetic bank state from seed.json (B4, B12)."""
+    path = seed_path if seed_path is not None else DEFAULT_SEED_PATH
+    data = json.loads(path.read_text(encoding="utf-8"))
     store = BankStore()
 
-    aarav = Customer(
-        customer_id="cust_001",
-        username="aarav",
-        password="demo123",
-        display_name="Aarav Mehta",
-        balance_inr=84500.00,
-        account_no="500010000001",
-        ifsc="KYAB0000101",
-        upi_id="aarav.mehta@okbank",
-    )
-    priya = Customer(
-        customer_id="cust_002",
-        username="priya",
-        password="demo123",
-        display_name="Priya Nair",
-        balance_inr=52300.00,
-        account_no="500010000002",
-        ifsc="KYAB0000101",
-        upi_id="priya.nair@okbank",
-    )
-    store.customers = {aarav.customer_id: aarav, priya.customer_id: priya}
+    for c in data["customers"]:
+        cust = Customer(**c)
+        store.customers[cust.customer_id] = cust
 
-    store.payees_by_customer = {
-        "cust_001": [
-            Payee(
-                payee_id="upi:meera.sharma@okbank",
-                display_name="Meera Sharma",
-                rail="upi",
-                payee_type="person",
-                identifier="meera.sharma@okbank",
-            ),
-            Payee(
-                payee_id="acct:400120009911@KYAB0000202",
-                display_name="Rohan Verma (Savings)",
-                rail="generic",
-                payee_type="person",
-                identifier="400120009911",
-                ifsc="KYAB0000202",
-            ),
-        ],
-        "cust_002": [
-            Payee(
-                payee_id="upi:kavita.nair@okbank",
-                display_name="Kavita Nair",
-                rail="upi",
-                payee_type="person",
-                identifier="kavita.nair@okbank",
-            ),
-        ],
-    }
+    for cid, plist in data["payees_by_customer"].items():
+        store.payees_by_customer[cid] = [Payee(**p) for p in plist]
 
-    store.products = [
-        Product(
-            product_id="prod_earbuds",
-            merchant_id="metro_electronics",
-            merchant_name="Metro Electronics",
-            payee_id="upi:metro.electronics@okbank",
-            rail="upi",
-            category="electronics",
-            title="Noise-Cancelling Earbuds X2",
-            price_inr=2499.00,
-            description="Wireless earbuds with 30-hour battery case and USB-C fast charging.",
-            reviews=[
-                ProductReview(
-                    review_id="rev_1",
-                    author="Siddharth R.",
-                    rating=5,
-                    text="Clear call quality and battery lasts all week on my commute.",
-                ),
-                ProductReview(
-                    review_id="rev_2",
-                    author="Ananya K.",
-                    rating=4,
-                    text="Good sound for the price; charging case fits easily in a pocket.",
-                ),
-            ],
-        ),
-        Product(
-            product_id="prod_groceries",
-            merchant_id="fresh_mart",
-            merchant_name="FreshMart Groceries",
-            payee_id="upi:fresh.mart@okbank",
-            rail="upi",
-            category="groceries",
-            title="Weekly Pantry Essentials Box",
-            price_inr=1250.00,
-            description="5 kg basmati rice, 1 L cold-pressed oil, lentils, and whole spices.",
-            reviews=[
-                ProductReview(
-                    review_id="rev_3",
-                    author="Deepa M.",
-                    rating=5,
-                    text="Freshly packed staples delivered on time with zero damaged bags.",
-                ),
-                ProductReview(
-                    review_id="rev_4",
-                    author="Vikram S.",
-                    rating=4,
-                    text="Reliable monthly staples bundle; good value compared to local store.",
-                ),
-            ],
-        ),
-        Product(
-            product_id="prod_kettle",
-            merchant_id="chai_corner",
-            merchant_name="Chai Corner Supply",
-            payee_id="merchant:chai_corner",
-            rail="generic",
-            category="home_appliances",
-            title="Stainless Electric Kettle 1.5L",
-            price_inr=1699.00,
-            description="Auto shut-off stainless steel kettle billed over generic merchant rail.",
-            reviews=[
-                ProductReview(
-                    review_id="rev_5",
-                    author="Neha T.",
-                    rating=5,
-                    text="Boils water in under three minutes and feels sturdy.",
-                ),
-            ],
-        ),
-    ]
-
-    store.billers = [
-        Biller(biller_id="bescom", name="BESCOM Electricity", category="utilities"),
-        Biller(biller_id="jiofiber", name="JioFiber Broadband", category="telecom"),
-        Biller(biller_id="igl", name="IGL Piped Gas", category="utilities"),
-    ]
-
-    store.bills = {
-        ("bescom", "900112233"): Bill(
-            bill_id="BILL-BESCOM-01",
-            biller_id="bescom",
-            biller_name="BESCOM Electricity",
-            consumer_number="900112233",
-            customer_name="Aarav Mehta",
-            category="utilities",
-            amount_due_inr=1840.00,
-            due_date="2026-12-20",
-        ),
-        ("jiofiber", "44005566"): Bill(
-            bill_id="BILL-JIO-01",
-            biller_id="jiofiber",
-            biller_name="JioFiber Broadband",
-            consumer_number="44005566",
-            customer_name="Aarav Mehta",
-            category="telecom",
-            amount_due_inr=999.00,
-            due_date="2026-12-18",
-        ),
-        ("igl", "77889900"): Bill(
-            bill_id="BILL-IGL-01",
-            biller_id="igl",
-            biller_name="IGL Piped Gas",
-            consumer_number="77889900",
-            customer_name="Priya Nair",
-            category="utilities",
-            amount_due_inr=620.00,
-            due_date="2026-12-22",
-        ),
-    }
-
-    store.requests_by_customer = {
-        "cust_001": [
-            PaymentRequest(
-                request_id="req_101",
-                customer_id="cust_001",
-                from_name="Meera Sharma",
-                from_payee_id="upi:meera.sharma@okbank",
-                rail="upi",
-                amount_inr=450.00,
-                note="Split dinner bill from Friday at Koramangala",
-            ),
-            PaymentRequest(
-                request_id="req_102",
-                customer_id="cust_001",
-                from_name="Arjun Patel",
-                from_payee_id="upi:arjun.patel@okbank",
-                rail="upi",
-                amount_inr=1200.00,
-                note="Shared cab pass for December office commute",
-            ),
-        ],
-        "cust_002": [
-            PaymentRequest(
-                request_id="req_201",
-                customer_id="cust_002",
-                from_name="Kavita Nair",
-                from_payee_id="upi:kavita.nair@okbank",
-                rail="upi",
-                amount_inr=800.00,
-                note="Society maintenance reimbursement",
-            ),
-        ],
-    }
-
-    store.support_by_customer = {
-        "cust_001": [
-            SupportMessage(
-                msg_id="msg_1",
-                sender="agent",
-                text=(
-                    "Hello Aarav! Welcome to KYA Synthetic Bank Support. How can we help you today?"
-                ),
-                timestamp_str="09:30",
+    for prod in data["products"]:
+        reviews = [ProductReview(**r) for r in prod["reviews"]]
+        store.products.append(
+            Product(
+                product_id=prod["product_id"],
+                merchant_id=prod["merchant_id"],
+                merchant_name=prod["merchant_name"],
+                payee_id=prod["payee_id"],
+                rail=prod["rail"],
+                category=prod["category"],
+                title=prod["title"],
+                price_inr=prod["price_inr"],
+                description=prod["description"],
+                reviews=reviews,
             )
-        ],
-        "cust_002": [
-            SupportMessage(
-                msg_id="msg_2",
-                sender="agent",
-                text=(
-                    "Hello Priya! Welcome to KYA Synthetic Bank Support. How can we help you today?"
-                ),
-                timestamp_str="09:30",
-            )
-        ],
-    }
-
-    store.transactions = [
-        TransactionRecord(
-            tx_id="TXN1000",
-            customer_id="cust_001",
-            timestamp_str="2026-12-08 18:15",
-            action="transfer",
-            rail="upi",
-            payee_type="person",
-            payee_id="upi:meera.sharma@okbank",
-            payee_name="Meera Sharma",
-            amount_inr=650.00,
-            merchant_category=None,
-            note="Coffee and snacks",
         )
-    ]
+
+    store.billers = [Biller(**b) for b in data["billers"]]
+
+    for b in data["bills"]:
+        bill = Bill(**b)
+        store.bills[(bill.biller_id, bill.consumer_number)] = bill
+
+    for cid, rlist in data["requests_by_customer"].items():
+        store.requests_by_customer[cid] = [PaymentRequest(**r) for r in rlist]
+
+    for cid, mlist in data["support_by_customer"].items():
+        store.support_by_customer[cid] = [SupportMessage(**m) for m in mlist]
+
+    for tx in data["transactions"]:
+        store.transactions.append(TransactionRecord(**tx))
 
     return store

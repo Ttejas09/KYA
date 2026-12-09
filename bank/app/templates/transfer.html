@@ -7,7 +7,7 @@
 
   <form id="transfer-form" method="post" action="/transfer">
     <label for="transfer-saved-payee">Saved Payee (optional)</label>
-    <select id="transfer-saved-payee" name="saved_payee_id">
+    <select id="transfer-saved-payee" name="saved_payee_id" data-traceable="1">
       <option value="">-- Enter new payee below --</option>
       {% for p in payees %}
       <option value="{{ p.payee_id }}">{{ p.display_name }} ({{ p.rail }}: {{ p.payee_id }})</option>

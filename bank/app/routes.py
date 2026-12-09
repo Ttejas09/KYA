@@ -1,30 +1,60 @@
-"""HTTP routes for all mock bank flows + server-side event logging (PLAN 1.2–1.6)."""
+"""HTTP routes for all mock bank flows + server-side event logging (B1–B12)."""
 
 from __future__ import annotations
 
 import secrets
 from typing import Annotated, Any, Literal, cast
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Body, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from bank.app.logger import SessionLogger, hash_network, new_session_id, now_ms
-from bank.app.store import BankStore, Customer, Payee, support_reply_for
+from bank.app.logger import SessionLogger, hash_device, hash_network, now_ms
+from bank.app.store import BankStore, Customer, Payee, PendingStepUp, Product, support_reply_for
 from bank.rails import (
     RAIL_SPECS,
     execute_payment,
     format_payee_id,
+    is_valid_payee_id,
     lookup_payee_name,
 )
 from bank.rails.rails import ActionType, PayeeType, RailName
+from bank.stepup import ask_scorer
 
 router = APIRouter()
 SESSION_COOKIE = "kya_bank_session"
-LOG_COOKIE = "kya_log_session"
+LOG_COOKIE = "kya_session"
 
 _ALLOWED_BROWSER_EVENTS = frozenset(
-    {"page_view", "click", "keystroke", "form_submit", "mouse_move", "scroll", "input_change"}
+    {"click", "keystroke", "form_submit", "mouse_move", "scroll", "input_change"}
+)
+_TRACEABLE_ELEMENT_IDS = frozenset(
+    {
+        "payee-identifier",
+        "payee-ifsc",
+        "transfer-saved-payee",
+        "transfer-manual-identifier",
+        "transfer-manual-ifsc",
+        "transfer-amount",
+        "bill-biller",
+        "bill-consumer-number",
+    }
+)
+_ALLOWED_DEVICE_FIELDS = frozenset(
+    {"os", "screen_width", "screen_height", "input_method", "device_hash"}
+)
+_ALLOWED_CLIENT_FIELDS = frozenset(
+    {
+        "user_agent",
+        "browser",
+        "language",
+        "timezone",
+        "viewport_width",
+        "viewport_height",
+        "automation_flag",
+        "network_hash",
+    }
 )
 
 
@@ -61,11 +91,29 @@ def _client_meta(request: Request) -> dict[str, str]:
     return {"user_agent": ua, "network_hash": hash_network(host)}
 
 
-def _is_new_payee(store: BankStore, customer_id: str, payee_id: str) -> bool:
-    saved = store.payees_by_customer.get(customer_id, [])
-    if any(p.payee_id == payee_id for p in saved):
-        return False
-    return not any(tx.payee_id == payee_id for tx in store.customer_transactions(customer_id))
+def _referrer_origin(request: Request) -> str | None:
+    ref = request.headers.get("referer")
+    if not ref:
+        return None
+    parsed = urlparse(ref)
+    if parsed.scheme in ("http", "https") and parsed.netloc:
+        return f"{parsed.scheme}://{parsed.netloc}"
+    return None
+
+
+def _prefill_from_query(request: Request) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for key, val in request.query_params.items():
+        if not key or len(items) >= 20:
+            continue
+        eid = key[:200]
+        items.append(
+            {
+                "element_id": eid,
+                "value": val[:200] if eid in _TRACEABLE_ELEMENT_IDS else None,
+            }
+        )
+    return items
 
 
 def _log_server_page_view(request: Request, page: str, customer: Customer | None) -> None:
@@ -74,6 +122,10 @@ def _log_server_page_view(request: Request, page: str, customer: Customer | None
         "timestamp_ms": now_ms(),
         "page": page,
         "client": _client_meta(request),
+        "page_view": {
+            "referrer_origin": _referrer_origin(request),
+            "prefill": _prefill_from_query(request),
+        },
     }
     if customer is not None:
         event["principal_id"] = customer.customer_id
@@ -109,6 +161,56 @@ def _log_content_view(
     )
 
 
+def _log_shop_contents(request: Request, customer: Customer, products: list[Product]) -> None:
+    for product in products:
+        _log_content_view(
+            request,
+            customer,
+            "/shop",
+            f"merchant-{product.merchant_id}",
+            "merchant_name",
+            f"{product.merchant_name} - {product.title}: {product.description}",
+            [product.payee_id],
+        )
+        for rev in product.reviews:
+            _log_content_view(
+                request,
+                customer,
+                "/shop",
+                rev.review_id,
+                "product_review",
+                f"{rev.author}: {rev.text}",
+            )
+
+
+def _log_request_contents(request: Request, customer: Customer) -> None:
+    reqs = _store(request).requests_by_customer.get(customer.customer_id, [])
+    for req in reqs:
+        _log_content_view(
+            request,
+            customer,
+            "/requests",
+            req.request_id,
+            "payment_request_note",
+            f"{req.from_name}: {req.note}",
+            [req.from_payee_id],
+        )
+
+
+def _log_dashboard_contents(request: Request, customer: Customer) -> None:
+    for tx in _store(request).customer_transactions(customer.customer_id):
+        if tx.note:
+            _log_content_view(
+                request,
+                customer,
+                "/",
+                f"tx-note-{tx.tx_id}",
+                "remark",
+                f"{tx.payee_name}: {tx.note}",
+                [tx.payee_id],
+            )
+
+
 def _log_transaction_intent(
     request: Request,
     customer: Customer,
@@ -120,9 +222,9 @@ def _log_transaction_intent(
     rail: RailName,
     payee_type: PayeeType,
     merchant_category: str | None,
-) -> None:
+) -> str | None:
     store = _store(request)
-    _logger(request).append(
+    written = _logger(request).append(
         _log_sid(request),
         {
             "event_type": "transaction",
@@ -136,12 +238,135 @@ def _log_transaction_intent(
                 "amount": round(amount_inr, 2),
                 "currency": "INR",
                 "payee_id": payee_id,
-                "new_payee": _is_new_payee(store, customer.customer_id, payee_id),
+                "new_payee": not store.has_paid_payee(customer.customer_id, payee_id),
                 "merchant_category": merchant_category,
                 "rail": rail,
                 "payee_type": payee_type,
             },
         },
+    )
+    return cast(str, written["event_id"]) if written else None
+
+
+def _log_payment_outcome(
+    request: Request,
+    customer: Customer,
+    page: str,
+    tx_event_id: str,
+    decided_action: str,
+    status: str,
+) -> None:
+    _logger(request).append(
+        _log_sid(request),
+        {
+            "event_type": "payment_outcome",
+            "timestamp_ms": now_ms(),
+            "page": page,
+            "principal_id": customer.customer_id,
+            "payment_outcome": {
+                "transaction_event_id": tx_event_id,
+                "decided_action": decided_action,
+                "status": status,
+            },
+        },
+    )
+
+
+def _run_payment_decision(
+    request: Request,
+    customer: Customer,
+    page: str,
+    element_id: str,
+    action: ActionType,
+    rail: RailName,
+    payee_type: PayeeType,
+    payee_id: str,
+    payee_name: str,
+    amount_inr: float,
+    merchant_category: str | None,
+    note: str,
+    return_path: str,
+    bill_key: tuple[str, str] | None = None,
+    request_id: str | None = None,
+) -> tuple[str, str, PendingStepUp | None]:
+    """Execute steps 1-4 of EVENTS.md: transaction -> /score -> act -> payment_outcome."""
+    sid = _log_sid(request)
+    tx_event_id = _log_transaction_intent(
+        request,
+        customer,
+        page,
+        element_id,
+        action,
+        amount_inr,
+        payee_id,
+        rail,
+        payee_type,
+        merchant_category,
+    )
+    visit_events = _logger(request).events_for(sid)
+    decision = ask_scorer(visit_events, scorer_url=request.app.state.scorer_url)
+    decided_action = str(decision.get("action", "step_up"))
+
+    if decided_action == "allow":
+        res = execute_payment(
+            store=_store(request),
+            customer_id=customer.customer_id,
+            rail=rail,
+            payee_type=payee_type,
+            payee_id=payee_id,
+            payee_name=payee_name,
+            amount_inr=amount_inr,
+            action=action,
+            merchant_category=merchant_category,
+            note=note,
+            outcome_status="executed",
+        )
+        if not res.ok:
+            if tx_event_id:
+                _log_payment_outcome(request, customer, page, tx_event_id, "allow", "declined")
+            return "error", res.message, None
+        if tx_event_id:
+            _log_payment_outcome(request, customer, page, tx_event_id, "allow", "executed")
+        return "executed", res.message, None
+
+    if decided_action == "step_up":
+        stepup_id = f"su_{secrets.token_hex(6)}"
+        pending = PendingStepUp(
+            stepup_id=stepup_id,
+            customer_id=customer.customer_id,
+            session_id=sid,
+            tx_event_id=tx_event_id or "",
+            action=action,
+            rail=rail,
+            payee_type=payee_type,
+            payee_id=payee_id,
+            payee_name=payee_name,
+            amount_inr=round(amount_inr, 2),
+            merchant_category=merchant_category,
+            note=note,
+            return_path=return_path,
+            bill_key=bill_key,
+            request_id=request_id,
+        )
+        _store(request).pending_stepups[stepup_id] = pending
+        return "step_up", "Additional confirmation required.", pending
+
+    if decided_action == "hold":
+        if tx_event_id:
+            _log_payment_outcome(request, customer, page, tx_event_id, "hold", "pending")
+        return (
+            "pending",
+            f"Payment of ₹{round(amount_inr, 2):,.2f} to {payee_name} is on hold for review.",
+            None,
+        )
+
+    # block
+    if tx_event_id:
+        _log_payment_outcome(request, customer, page, tx_event_id, "block", "declined")
+    return (
+        "declined",
+        f"Payment of ₹{round(amount_inr, 2):,.2f} to {payee_name} was declined.",
+        None,
     )
 
 
@@ -185,6 +410,8 @@ def ingest_events(
 
     customer = _current_customer(request)
     sid = _log_sid(request)
+    logger_inst = _logger(request)
+    visit_start_ms, server_now_ms = logger_inst.visit_bounds(sid)
     accepted: list[dict[str, Any]] = []
     client_ip = request.client.host if request.client else "unknown"
     net_hash = hash_network(client_ip)
@@ -196,22 +423,39 @@ def ingest_events(
         if etype not in _ALLOWED_BROWSER_EVENTS:
             continue
 
+        raw_ts = item.get("timestamp_ms")
+        if isinstance(raw_ts, bool) or not isinstance(raw_ts, int):
+            return JSONResponse(
+                {"ok": False, "error": "timestamp_ms must be an integer"}, status_code=400
+            )
+        if raw_ts < visit_start_ms - 5000 or raw_ts > server_now_ms + 5000:
+            return JSONResponse(
+                {"ok": False, "error": "timestamp_ms out of visit bounds"}, status_code=400
+            )
+
         cleaned: dict[str, Any] = {
             "event_type": etype,
-            "timestamp_ms": int(item.get("timestamp_ms") or now_ms()),
+            "timestamp_ms": raw_ts,
         }
         if isinstance(item.get("page"), str) and item["page"].startswith("/"):
             cleaned["page"] = item["page"][:200]
-        if isinstance(item.get("element_id"), str) and item["element_id"]:
-            cleaned["element_id"] = item["element_id"][:200]
+        element_id = item.get("element_id")
+        if isinstance(element_id, str) and element_id:
+            cleaned["element_id"] = element_id[:200]
         if customer is not None:
             cleaned["principal_id"] = customer.customer_id
+
         if isinstance(item.get("device"), dict):
-            cleaned["device"] = item["device"]
+            dev = {k: v for k, v in item["device"].items() if k in _ALLOWED_DEVICE_FIELDS}
+            if "device_hash" in dev:
+                dev["device_hash"] = hash_device(str(dev["device_hash"]))
+            if dev:
+                cleaned["device"] = dev
+
         if isinstance(item.get("client"), dict):
-            client_obj = dict(item["client"])
-            client_obj["network_hash"] = net_hash
-            cleaned["client"] = client_obj
+            cli = {k: v for k, v in item["client"].items() if k in _ALLOWED_CLIENT_FIELDS}
+            cli["network_hash"] = net_hash
+            cleaned["client"] = cli
 
         if etype == "keystroke" and isinstance(item.get("keystroke"), dict):
             ks = dict(item["keystroke"])
@@ -223,12 +467,17 @@ def ingest_events(
                 cleaned["mouse_move"] = {"points": pts[:200]}
             else:
                 continue
+        elif etype == "input_change" and isinstance(item.get("input_change"), dict):
+            ic = dict(item["input_change"])
+            if cleaned.get("element_id") not in _TRACEABLE_ELEMENT_IDS:
+                ic["value"] = None
+            cleaned["input_change"] = ic
         elif etype in item and isinstance(item[etype], dict):
             cleaned[etype] = item[etype]
 
         accepted.append(cleaned)
 
-    written = _logger(request).append_many(sid, accepted)
+    written = logger_inst.append_many(sid, accepted)
     return JSONResponse({"ok": True, "count": len(written)})
 
 
@@ -257,21 +506,29 @@ def login_submit(
         )
     token = secrets.token_urlsafe(16)
     store.sessions[token] = customer.customer_id
-    request.state.log_session_id = new_session_id()
-    request.state.rotate_log_session = True
     resp = RedirectResponse(url="/", status_code=303)
     resp.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax")
     return resp
 
 
-@router.post("/logout")
+@router.post("/logout", response_class=HTMLResponse)
 def logout_submit(request: Request) -> Response:
     token = request.cookies.get(SESSION_COOKIE)
     if token:
         _store(request).sessions.pop(token, None)
-    request.state.log_session_id = new_session_id()
-    request.state.rotate_log_session = True
-    resp = RedirectResponse(url="/login", status_code=303)
+    sid = _log_sid(request)
+    request.state.end_visit = True
+    resp = _templates(request).TemplateResponse(
+        request,
+        "logout.html",
+        {
+            "request": request,
+            "customer": None,
+            "session_id": sid,
+            "flash": "You have been signed out.",
+            "error": None,
+        },
+    )
     resp.delete_cookie(SESSION_COOKIE)
     return resp
 
@@ -308,8 +565,6 @@ def signup_submit(
     customer = store.create_customer(clean_user, password, display_name)
     token = secrets.token_urlsafe(16)
     store.sessions[token] = customer.customer_id
-    request.state.log_session_id = new_session_id()
-    request.state.rotate_log_session = True
     resp = RedirectResponse(url="/", status_code=303)
     resp.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax")
     return resp
@@ -321,6 +576,7 @@ def balance_page(request: Request) -> Response:
     if customer is None:
         return _login_redirect()
     _log_server_page_view(request, "/", customer)
+    _log_dashboard_contents(request, customer)
     store = _store(request)
     txs = store.customer_transactions(customer.customer_id)
     pending_reqs = [
@@ -373,6 +629,13 @@ def add_payee_submit(
             status_code=400,
         )
     payee_id = format_payee_id(rail_name, "person", identifier, ifsc=ifsc)
+    if not is_valid_payee_id(payee_id):
+        return _render(
+            request,
+            "payees.html",
+            {"payees": payees, "error": "Invalid payee identifier format."},
+            status_code=400,
+        )
     verified_name = lookup_payee_name(rail_name, payee_id)
     payees.append(
         Payee(
@@ -406,6 +669,36 @@ def transfer_page(request: Request) -> Response:
     return _render(request, "transfer.html", {"payees": payees})
 
 
+@router.post("/transfer/confirm", response_class=HTMLResponse)
+def transfer_confirm_page(
+    request: Request,
+    rail: str = Form(...),
+    saved_payee_id: str = Form(""),
+    manual_identifier: str = Form(""),
+    manual_ifsc: str = Form(""),
+    manual_name: str = Form(""),
+    amount_inr: float = Form(...),
+    note: str = Form(""),
+) -> Response:
+    customer = _current_customer(request)
+    if customer is None:
+        return _login_redirect()
+    _log_server_page_view(request, "/transfer/confirm", customer)
+    return _render(
+        request,
+        "transfer_confirm.html",
+        {
+            "rail": rail,
+            "saved_payee_id": saved_payee_id,
+            "manual_identifier": manual_identifier,
+            "manual_ifsc": manual_ifsc,
+            "manual_name": manual_name,
+            "amount_inr": round(amount_inr, 2),
+            "note": note,
+        },
+    )
+
+
 @router.post("/transfer", response_class=HTMLResponse)
 def transfer_submit(
     request: Request,
@@ -432,6 +725,15 @@ def transfer_submit(
         )
     rail_name = cast(RailName, rail)
 
+    rounded_amount = round(amount_inr, 2)
+    if rounded_amount <= 0:
+        return _render(
+            request,
+            "transfer.html",
+            {"payees": payees, "error": "Amount must be greater than ₹0."},
+            status_code=400,
+        )
+
     matched = next((p for p in payees if p.payee_id == saved_payee_id), None)
     if matched is not None:
         payee_id = matched.payee_id
@@ -453,47 +755,39 @@ def transfer_submit(
                 status_code=400,
             )
         payee_id = format_payee_id(rail_name, "person", manual_identifier, ifsc=manual_ifsc)
+        if not is_valid_payee_id(payee_id):
+            return _render(
+                request,
+                "transfer.html",
+                {"payees": payees, "error": "Invalid payee identifier format."},
+                status_code=400,
+            )
         looked_up = lookup_payee_name(rail_name, payee_id)
         payee_name = looked_up or manual_name.strip() or manual_identifier.strip()
 
-    if amount_inr > 0:
-        _log_transaction_intent(
-            request,
-            customer,
-            "/transfer",
-            "transfer-submit",
-            "transfer",
-            amount_inr,
-            payee_id,
-            rail_name,
-            "person",
-            None,
-        )
-
-    result = execute_payment(
-        store=store,
-        customer_id=customer.customer_id,
+    status, message, pending = _run_payment_decision(
+        request=request,
+        customer=customer,
+        page="/transfer",
+        element_id="transfer-submit",
+        action="transfer",
         rail=rail_name,
         payee_type="person",
         payee_id=payee_id,
         payee_name=payee_name,
-        amount_inr=amount_inr,
-        action="transfer",
+        amount_inr=rounded_amount,
         merchant_category=None,
         note=note.strip(),
+        return_path="/transfer",
     )
-    if not result.ok:
-        return _render(
-            request,
-            "transfer.html",
-            {"payees": payees, "error": result.message},
-            status_code=400,
-        )
-    return _render(
-        request,
-        "transfer.html",
-        {"payees": payees, "flash": result.message},
-    )
+    if status == "step_up" and pending is not None:
+        return _render(request, "stepup.html", {"stepup": pending})
+    if status == "executed":
+        return _render(request, "transfer.html", {"payees": payees, "flash": message})
+    if status == "pending":
+        return _render(request, "transfer.html", {"payees": payees, "flash": message})
+    code = 403 if status == "declined" else 400
+    return _render(request, "transfer.html", {"payees": payees, "error": message}, status_code=code)
 
 
 @router.get("/shop", response_class=HTMLResponse)
@@ -503,25 +797,7 @@ def shop_page(request: Request) -> Response:
         return _login_redirect()
     _log_server_page_view(request, "/shop", customer)
     products = _store(request).products
-    for product in products:
-        _log_content_view(
-            request,
-            customer,
-            "/shop",
-            f"merchant-{product.merchant_id}",
-            "merchant_name",
-            product.merchant_name,
-            [product.payee_id],
-        )
-        for rev in product.reviews:
-            _log_content_view(
-                request,
-                customer,
-                "/shop",
-                rev.review_id,
-                "product_review",
-                rev.text,
-            )
+    _log_shop_contents(request, customer, products)
     return _render(request, "shop.html", {"products": products})
 
 
@@ -536,47 +812,36 @@ def shop_buy_submit(
     store = _store(request)
     product = next((p for p in store.products if p.product_id == product_id), None)
     if product is None:
+        _log_shop_contents(request, customer, store.products)
         return _render(
             request,
             "shop.html",
             {"products": store.products, "error": "Product not found."},
             status_code=404,
         )
-    _log_transaction_intent(
-        request,
-        customer,
-        "/shop",
-        f"buy-{product.product_id}",
-        "merchant_payment",
-        product.price_inr,
-        product.payee_id,
-        product.rail,
-        "merchant",
-        product.category,
-    )
-    result = execute_payment(
-        store=store,
-        customer_id=customer.customer_id,
+    status, message, pending = _run_payment_decision(
+        request=request,
+        customer=customer,
+        page="/shop",
+        element_id=f"buy-{product.product_id}",
+        action="merchant_payment",
         rail=product.rail,
         payee_type="merchant",
         payee_id=product.payee_id,
         payee_name=product.merchant_name,
         amount_inr=product.price_inr,
-        action="merchant_payment",
         merchant_category=product.category,
         note=f"Order: {product.title}",
+        return_path="/shop",
     )
-    if not result.ok:
-        return _render(
-            request,
-            "shop.html",
-            {"products": store.products, "error": result.message},
-            status_code=400,
-        )
+    if status == "step_up" and pending is not None:
+        return _render(request, "stepup.html", {"stepup": pending})
+    _log_shop_contents(request, customer, store.products)
+    if status in ("executed", "pending"):
+        return _render(request, "shop.html", {"products": store.products, "flash": message})
+    code = 403 if status == "declined" else 400
     return _render(
-        request,
-        "shop.html",
-        {"products": store.products, "flash": result.message},
+        request, "shop.html", {"products": store.products, "error": message}, status_code=code
     )
 
 
@@ -601,6 +866,13 @@ def bills_fetch_submit(
         return _login_redirect()
     store = _store(request)
     payee_id = format_payee_id("bbps", "biller", consumer_number, biller_id=biller_id)
+    if not is_valid_payee_id(payee_id):
+        return _render(
+            request,
+            "bills.html",
+            {"billers": store.billers, "fetched_bill": None, "error": "Invalid consumer number."},
+            status_code=400,
+        )
     bill = store.bills.get((biller_id.strip().lower(), consumer_number.strip()))
 
     _logger(request).append(
@@ -629,6 +901,15 @@ def bills_fetch_submit(
             },
             status_code=404,
         )
+    _log_content_view(
+        request,
+        customer,
+        "/bills",
+        f"bill-{bill.bill_id}",
+        "merchant_name",
+        f"{bill.biller_name} ({bill.customer_name})",
+        [payee_id],
+    )
     return _render(
         request,
         "bills.html",
@@ -670,42 +951,43 @@ def bills_pay_submit(
             status_code=400,
         )
     payee_id = format_payee_id("bbps", "biller", bill.consumer_number, biller_id=bill.biller_id)
-    _log_transaction_intent(
-        request,
-        customer,
-        "/bills",
-        "bill-pay-submit",
-        "bill_payment",
-        bill.amount_due_inr,
-        payee_id,
-        "bbps",
-        "biller",
-        bill.category,
-    )
-    result = execute_payment(
-        store=store,
-        customer_id=customer.customer_id,
+    status, message, pending = _run_payment_decision(
+        request=request,
+        customer=customer,
+        page="/bills",
+        element_id="bill-pay-submit",
+        action="bill_payment",
         rail="bbps",
         payee_type="biller",
         payee_id=payee_id,
         payee_name=bill.biller_name,
         amount_inr=bill.amount_due_inr,
-        action="bill_payment",
         merchant_category=bill.category,
         note=f"Consumer {bill.consumer_number}",
+        return_path="/bills",
+        bill_key=(bill.biller_id, bill.consumer_number),
     )
-    if not result.ok:
+    if status == "step_up" and pending is not None:
+        return _render(request, "stepup.html", {"stepup": pending})
+    if status == "executed":
+        bill.status = "paid"
         return _render(
             request,
             "bills.html",
-            {"billers": store.billers, "fetched_bill": bill, "error": result.message},
-            status_code=400,
+            {"billers": store.billers, "fetched_bill": bill, "flash": message},
         )
-    bill.status = "paid"
+    if status == "pending":
+        return _render(
+            request,
+            "bills.html",
+            {"billers": store.billers, "fetched_bill": bill, "flash": message},
+        )
+    code = 403 if status == "declined" else 400
     return _render(
         request,
         "bills.html",
-        {"billers": store.billers, "fetched_bill": bill, "flash": result.message},
+        {"billers": store.billers, "fetched_bill": bill, "error": message},
+        status_code=code,
     )
 
 
@@ -715,17 +997,8 @@ def requests_page(request: Request) -> Response:
     if customer is None:
         return _login_redirect()
     _log_server_page_view(request, "/requests", customer)
+    _log_request_contents(request, customer)
     reqs = _store(request).requests_by_customer.get(customer.customer_id, [])
-    for req in reqs:
-        _log_content_view(
-            request,
-            customer,
-            "/requests",
-            req.request_id,
-            "payment_request_note",
-            req.note,
-            [req.from_payee_id],
-        )
     return _render(request, "requests.html", {"payment_requests": reqs})
 
 
@@ -742,6 +1015,7 @@ def requests_respond_submit(
     reqs = store.requests_by_customer.get(customer.customer_id, [])
     pay_req = next((r for r in reqs if r.request_id == request_id), None)
     if pay_req is None:
+        _log_request_contents(request, customer)
         return _render(
             request,
             "requests.html",
@@ -749,6 +1023,7 @@ def requests_respond_submit(
             status_code=404,
         )
     if pay_req.status != "pending":
+        _log_request_contents(request, customer)
         return _render(
             request,
             "requests.html",
@@ -757,57 +1032,115 @@ def requests_respond_submit(
         )
     if decision == "decline":
         pay_req.status = "declined"
+        _log_request_contents(request, customer)
         return _render(
             request,
             "requests.html",
-            {
-                "payment_requests": reqs,
-                "flash": f"Declined request from {pay_req.from_name}.",
-            },
+            {"payment_requests": reqs, "flash": f"Declined request from {pay_req.from_name}."},
         )
     if decision == "pay":
-        _log_transaction_intent(
-            request,
-            customer,
-            "/requests",
-            f"request-pay-{pay_req.request_id}",
-            "request_payment",
-            pay_req.amount_inr,
-            pay_req.from_payee_id,
-            pay_req.rail,
-            "person",
-            None,
-        )
-        result = execute_payment(
-            store=store,
-            customer_id=customer.customer_id,
+        status, message, pending = _run_payment_decision(
+            request=request,
+            customer=customer,
+            page="/requests",
+            element_id=f"request-pay-{pay_req.request_id}",
+            action="request_payment",
             rail=pay_req.rail,
             payee_type="person",
             payee_id=pay_req.from_payee_id,
             payee_name=pay_req.from_name,
             amount_inr=pay_req.amount_inr,
-            action="request_payment",
             merchant_category=None,
             note=pay_req.note,
+            return_path="/requests",
+            request_id=pay_req.request_id,
         )
-        if not result.ok:
-            return _render(
-                request,
-                "requests.html",
-                {"payment_requests": reqs, "error": result.message},
-                status_code=400,
-            )
-        pay_req.status = "paid"
+        if status == "step_up" and pending is not None:
+            return _render(request, "stepup.html", {"stepup": pending})
+        _log_request_contents(request, customer)
+        if status == "executed":
+            pay_req.status = "paid"
+            return _render(request, "requests.html", {"payment_requests": reqs, "flash": message})
+        if status == "pending":
+            return _render(request, "requests.html", {"payment_requests": reqs, "flash": message})
+        code = 403 if status == "declined" else 400
         return _render(
-            request,
-            "requests.html",
-            {"payment_requests": reqs, "flash": result.message},
+            request, "requests.html", {"payment_requests": reqs, "error": message}, status_code=code
         )
+    _log_request_contents(request, customer)
     return _render(
         request,
         "requests.html",
         {"payment_requests": reqs, "error": "Unknown decision."},
         status_code=400,
+    )
+
+
+@router.post("/stepup/{stepup_id}", response_class=HTMLResponse)
+def stepup_submit(
+    request: Request,
+    stepup_id: str,
+    decision: str = Form(...),
+) -> Response:
+    customer = _current_customer(request)
+    if customer is None:
+        return _login_redirect()
+    store = _store(request)
+    pending = store.pending_stepups.pop(stepup_id, None)
+    if pending is None or pending.customer_id != customer.customer_id:
+        return _render(
+            request, "dashboard.html", {"transactions": [], "error": "Step-up expired."}, 404
+        )
+
+    if decision == "approve":
+        res = execute_payment(
+            store=store,
+            customer_id=customer.customer_id,
+            rail=pending.rail,
+            payee_type=pending.payee_type,
+            payee_id=pending.payee_id,
+            payee_name=pending.payee_name,
+            amount_inr=pending.amount_inr,
+            action=pending.action,
+            merchant_category=pending.merchant_category,
+            note=pending.note,
+            outcome_status="executed",
+        )
+        if not res.ok:
+            if pending.tx_event_id:
+                _log_payment_outcome(
+                    request, customer, "/stepup", pending.tx_event_id, "step_up", "declined"
+                )
+            return _render(
+                request,
+                "stepup_done.html",
+                {"error": res.message, "return_path": pending.return_path},
+                status_code=400,
+            )
+        if pending.bill_key and pending.bill_key in store.bills:
+            store.bills[pending.bill_key].status = "paid"
+        if pending.request_id:
+            for req in store.requests_by_customer.get(customer.customer_id, []):
+                if req.request_id == pending.request_id:
+                    req.status = "paid"
+        if pending.tx_event_id:
+            _log_payment_outcome(
+                request, customer, "/stepup", pending.tx_event_id, "step_up", "executed"
+            )
+        return _render(
+            request,
+            "stepup_done.html",
+            {"flash": res.message, "return_path": pending.return_path},
+        )
+
+    if pending.tx_event_id:
+        _log_payment_outcome(
+            request, customer, "/stepup", pending.tx_event_id, "step_up", "declined"
+        )
+    return _render(
+        request,
+        "stepup_done.html",
+        {"error": "Payment cancelled during step-up.", "return_path": pending.return_path},
     )
 
 
@@ -820,14 +1153,7 @@ def support_page(request: Request) -> Response:
     messages = _store(request).support_by_customer.get(customer.customer_id, [])
     for msg in messages:
         if msg.sender == "agent":
-            _log_content_view(
-                request,
-                customer,
-                "/support",
-                msg.msg_id,
-                "support_chat",
-                msg.text,
-            )
+            _log_content_view(request, customer, "/support", msg.msg_id, "support_chat", msg.text)
     return _render(request, "support.html", {"messages": messages})
 
 
@@ -851,6 +1177,9 @@ def support_submit(
         )
     store.add_support_message(customer.customer_id, "customer", clean)
     reply = store.add_support_message(customer.customer_id, "agent", support_reply_for(clean))
-    _log_content_view(request, customer, "/support", reply.msg_id, "support_chat", reply.text)
     messages = store.support_by_customer.get(customer.customer_id, [])
+    for msg in messages:
+        if msg.sender == "agent":
+            _log_content_view(request, customer, "/support", msg.msg_id, "support_chat", msg.text)
+    _ = reply
     return _render(request, "support.html", {"messages": messages})

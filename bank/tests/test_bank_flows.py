@@ -1,4 +1,4 @@
-"""Tests for the mock bank flows and payment rails (PLAN steps 1.2–1.4)."""
+"""Tests for the mock bank flows and payment rails (PLAN steps 1.2–1.4, B4, B12)."""
 
 from __future__ import annotations
 
@@ -55,6 +55,7 @@ def test_signup_flow() -> None:
     assert resp.status_code == 303
     created = store.find_customer_by_username("vikram")
     assert created is not None
+    assert created.customer_id.startswith("C")
     assert created.balance_inr == 25000.00
 
     dash = client.get("/")
@@ -66,20 +67,18 @@ def test_add_payee_and_transfer_across_upi_and_generic_rails() -> None:
     client, store = _make_client()
     _login(client)
 
-    # Add a UPI payee (directory lookup succeeds)
     add_upi = client.post(
         "/payees",
         data={
             "display_name": "Rohan Verma",
             "rail": "upi",
-            "identifier": "rohan.verma@okbank",
+            "identifier": "rohan.verma@okfake",
             "ifsc": "",
         },
     )
     assert add_upi.status_code == 200
     assert "Verified directory name: Rohan Verma" in add_upi.text
 
-    # Add a Generic payee (requires IFSC, no name lookup)
     add_gen = client.post(
         "/payees",
         data={
@@ -92,13 +91,12 @@ def test_add_payee_and_transfer_across_upi_and_generic_rails() -> None:
     assert add_gen.status_code == 200
     assert "No name lookup available on this rail" in add_gen.text
 
-    # Transfer via UPI
     tx_upi = client.post(
         "/transfer",
         data={
             "rail": "upi",
             "saved_payee_id": "",
-            "manual_identifier": "rohan.verma@okbank",
+            "manual_identifier": "rohan.verma@okfake",
             "manual_ifsc": "",
             "manual_name": "",
             "amount_inr": "500",
@@ -108,7 +106,6 @@ def test_add_payee_and_transfer_across_upi_and_generic_rails() -> None:
     assert tx_upi.status_code == 200
     assert "UPI-style" in tx_upi.text
 
-    # Transfer via Generic rail
     tx_gen = client.post(
         "/transfer",
         data={
@@ -124,13 +121,13 @@ def test_add_payee_and_transfer_across_upi_and_generic_rails() -> None:
     assert tx_gen.status_code == 200
     assert "Generic (Account + IFSC)" in tx_gen.text
 
-    txs = store.customer_transactions("cust_001")
+    txs = store.customer_transactions("C0101")
     assert txs[0].rail == "generic"
     assert txs[0].payee_type == "person"
     assert txs[0].payee_id == "acct:9988776655@KYAB0000303"
     assert txs[1].rail == "upi"
     assert txs[1].payee_type == "person"
-    assert store.customers["cust_001"].balance_inr == 83000.00
+    assert store.customers["C0101"].balance_inr == 83000.00
 
 
 def test_merchant_shop_shows_reviews_and_executes_purchase() -> None:
@@ -145,8 +142,8 @@ def test_merchant_shop_shows_reviews_and_executes_purchase() -> None:
 
     buy = client.post("/shop/buy", data={"product_id": "prod_earbuds"})
     assert buy.status_code == 200
-    assert "Metro Electronics" in buy.text
-    latest = store.customer_transactions("cust_001")[0]
+    assert "Demo Metro Electronics" in buy.text
+    latest = store.customer_transactions("C0101")[0]
     assert latest.action == "merchant_payment"
     assert latest.payee_type == "merchant"
     assert latest.rail == "upi"
@@ -158,7 +155,7 @@ def test_bill_fetch_and_bbps_payment() -> None:
 
     fetched = client.post(
         "/bills/fetch",
-        data={"biller_id": "bescom", "consumer_number": "900112233"},
+        data={"biller_id": "citypower", "consumer_number": "900112233"},
     )
     assert fetched.status_code == 200
     assert 'id="bill-pay-submit"' in fetched.text
@@ -166,21 +163,20 @@ def test_bill_fetch_and_bbps_payment() -> None:
 
     paid = client.post(
         "/bills/pay",
-        data={"biller_id": "bescom", "consumer_number": "900112233"},
+        data={"biller_id": "citypower", "consumer_number": "900112233"},
     )
     assert paid.status_code == 200
     assert "BBPS-style" in paid.text
 
-    latest = store.customer_transactions("cust_001")[0]
+    latest = store.customer_transactions("C0101")[0]
     assert latest.action == "bill_payment"
     assert latest.rail == "bbps"
     assert latest.payee_type == "biller"
-    assert latest.payee_id == "bbps:bescom/900112233"
+    assert latest.payee_id == "bbps:citypower/900112233"
 
-    # Paying the same bill again is rejected
     again = client.post(
         "/bills/pay",
-        data={"biller_id": "bescom", "consumer_number": "900112233"},
+        data={"biller_id": "citypower", "consumer_number": "900112233"},
     )
     assert again.status_code == 400
 
@@ -191,13 +187,13 @@ def test_payment_requests_with_notes_and_support_chat() -> None:
 
     reqs = client.get("/requests")
     assert reqs.status_code == 200
-    assert "Split dinner bill from Friday at Koramangala" in reqs.text
+    assert "Split dinner bill from Friday" in reqs.text
     assert 'id="request-pay-req_101"' in reqs.text
     assert 'id="request-decline-req_102"' in reqs.text
 
     pay_resp = client.post("/requests/req_101/respond", data={"decision": "pay"})
     assert pay_resp.status_code == 200
-    assert store.customer_transactions("cust_001")[0].action == "request_payment"
+    assert store.customer_transactions("C0101")[0].action == "request_payment"
 
     dec_resp = client.post("/requests/req_102/respond", data={"decision": "decline"})
     assert dec_resp.status_code == 200
@@ -210,14 +206,14 @@ def test_payment_requests_with_notes_and_support_chat() -> None:
 
 
 def test_rail_helpers() -> None:
-    assert format_payee_id("upi", "person", "Meera.Sharma@okbank") == "upi:meera.sharma@okbank"
+    assert format_payee_id("upi", "person", "Meera.Sharma@okfake") == "upi:meera.sharma@okfake"
     assert (
         format_payee_id("generic", "person", "12345", ifsc="kyab0000101")
         == "acct:12345@KYAB0000101"
     )
     assert (
-        format_payee_id("bbps", "biller", "900112233", biller_id="BESCOM")
-        == "bbps:bescom/900112233"
+        format_payee_id("bbps", "biller", "900112233", biller_id="CityPower")
+        == "bbps:citypower/900112233"
     )
-    assert lookup_payee_name("upi", "upi:meera.sharma@okbank") == "Meera Sharma"
+    assert lookup_payee_name("upi", "upi:meera.sharma@okfake") == "Meera Sharma"
     assert lookup_payee_name("generic", "acct:12345@KYAB0000101") is None

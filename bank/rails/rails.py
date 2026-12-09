@@ -10,6 +10,7 @@ Every transaction carries `rail` and `payee_type` (`person`, `merchant`, `biller
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
@@ -19,6 +20,8 @@ if TYPE_CHECKING:
 RailName = Literal["upi", "bbps", "generic"]
 PayeeType = Literal["person", "merchant", "biller"]
 ActionType = Literal["transfer", "merchant_payment", "bill_payment", "request_payment"]
+
+PAYEE_ID_RE = re.compile(r"^(upi|acct|bbps|merchant):\S+$")
 
 
 @dataclass(frozen=True)
@@ -53,16 +56,17 @@ RAIL_SPECS: dict[RailName, RailSpec] = {
 # Synthetic directory used by the UPI and BBPS name-lookup simulation.
 # Generic rail intentionally has no directory lookup (design p.25).
 SYNTHETIC_DIRECTORY: dict[str, str] = {
-    "upi:meera.sharma@okbank": "Meera Sharma",
-    "upi:rohan.verma@okbank": "Rohan Verma",
-    "upi:kavita.nair@okbank": "Kavita Nair",
-    "upi:arjun.patel@okbank": "Arjun Patel",
-    "upi:chai.corner@okbank": "Chai Corner Merchant",
-    "upi:metro.electronics@okbank": "Metro Electronics",
-    "upi:fresh.mart@okbank": "FreshMart Groceries",
-    "bbps:bescom/900112233": "Aarav Mehta (BESCOM)",
-    "bbps:jiofiber/44005566": "Aarav Mehta (JioFiber)",
-    "bbps:igl/77889900": "Priya Nair (IGL Gas)",
+    "upi:meera.sharma@okfake": "Meera Sharma",
+    "upi:rohan.verma@okfake": "Rohan Verma",
+    "upi:kavita.nair@okfake": "Kavita Nair",
+    "upi:arjun.patel@okfake": "Arjun Patel",
+    "upi:suresh.k@okfake": "Suresh Kumar",
+    "upi:chai.corner@okfake": "Demo Chai Corner Supply",
+    "upi:metro.electronics@okfake": "Demo Metro Electronics",
+    "upi:fresh.mart@okfake": "Demo FreshMart Groceries",
+    "bbps:citypower/900112233": "Aarav Mehta (CityPower)",
+    "bbps:metronet_demo/44005566": "Aarav Mehta (MetroNet Demo)",
+    "bbps:aakash_gas_demo/77889900": "Priya Nair (Aakash Demo Gas)",
 }
 
 
@@ -71,6 +75,11 @@ class PaymentResult:
     ok: bool
     message: str
     transaction: TransactionRecord | None = None
+
+
+def is_valid_payee_id(payee_id: str) -> bool:
+    """True when payee_id matches the contract's scheme:value pattern (no whitespace)."""
+    return bool(PAYEE_ID_RE.match(payee_id)) and len(payee_id) <= 160
 
 
 def format_payee_id(
@@ -112,10 +121,13 @@ def execute_payment(
     action: ActionType,
     merchant_category: str | None = None,
     note: str = "",
+    outcome_status: str = "executed",
 ) -> PaymentResult:
     """Validate and execute a synthetic payment on the chosen rail."""
     if rail not in RAIL_SPECS:
         return PaymentResult(ok=False, message=f"Unsupported rail: {rail}")
+    if not is_valid_payee_id(payee_id):
+        return PaymentResult(ok=False, message="Invalid payee identifier format.")
 
     customer = store.customers.get(customer_id)
     if customer is None:
@@ -142,6 +154,7 @@ def execute_payment(
         amount_inr=rounded,
         merchant_category=merchant_category,
         note=note,
+        outcome_status=outcome_status,
     )
     return PaymentResult(
         ok=True,

@@ -10,7 +10,7 @@
     <span class="badge">{{ product.category }}</span>
     <span class="badge">{{ product.rail }}</span>
     <h2>{{ product.title }}</h2>
-    <p class="muted">Sold by <strong>{{ product.merchant_name }}</strong> (<code>{{ product.payee_id }}</code>)</p>
+    <p class="muted">Sold by <a id="shop-link-{{ product.merchant_id }}" href="/shop#product-card-{{ product.product_id }}"><strong>{{ product.merchant_name }}</strong></a> (<code>{{ product.payee_id }}</code>)</p>
     <p>{{ product.description }}</p>
     <p style="font-size:1.25rem;font-weight:700;">₹{{ "%.2f"|format(product.price_inr) }}</p>
 

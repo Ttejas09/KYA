@@ -4,10 +4,10 @@
 <div class="grid">
   <div class="card">
     <h1>Bill Payment (BBPS-style)</h1>
-    <p class="muted">Demo bills: <code>bescom / 900112233</code>, <code>jiofiber / 44005566</code>, <code>igl / 77889900</code>.</p>
+    <p class="muted">Demo bills: <code>citypower / 900112233</code>, <code>metronet_demo / 44005566</code>, <code>aakash_gas_demo / 77889900</code>.</p>
     <form id="bill-fetch-form" method="post" action="/bills/fetch">
       <label for="bill-biller">Select Biller</label>
-      <select id="bill-biller" name="biller_id">
+      <select id="bill-biller" name="biller_id" data-traceable="1">
         {% for b in billers %}
         <option value="{{ b.biller_id }}" {% if fetched_bill and fetched_bill.biller_id == b.biller_id %}selected{% endif %}>
           {{ b.name }} ({{ b.category }})

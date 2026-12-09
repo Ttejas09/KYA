@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Confirm Transfer - KYA Synthetic Bank{% endblock %}
+{% block content %}
+<div class="card" style="max-width:520px;margin:2rem auto;">
+  <h1>Confirm Transfer</h1>
+  <p><strong>Rail:</strong> <span class="badge">{{ rail }}</span></p>
+  <p><strong>Recipient:</strong> {{ manual_name or saved_payee_id or manual_identifier }}</p>
+  <p><strong>Amount:</strong> ₹{{ "%.2f"|format(amount_inr) }}</p>
+  {% if note %}
+  <p><strong>Note:</strong> {{ note }}</p>
+  {% endif %}
+  <form id="transfer-confirm-form" method="post" action="/transfer">
+    <input type="hidden" name="rail" value="{{ rail }}" />
+    <input type="hidden" name="saved_payee_id" value="{{ saved_payee_id }}" />
+    <input type="hidden" name="manual_identifier" value="{{ manual_identifier }}" />
+    <input type="hidden" name="manual_ifsc" value="{{ manual_ifsc }}" />
+    <input type="hidden" name="manual_name" value="{{ manual_name }}" />
+    <input type="hidden" name="amount_inr" value="{{ amount_inr }}" />
+    <input type="hidden" name="note" value="{{ note }}" />
+    <button id="transfer-confirm-submit" type="submit">Confirm &amp; Send</button>
+  </form>
+</div>
+{% endblock %}
