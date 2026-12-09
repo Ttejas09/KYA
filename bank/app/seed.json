@@ -263,6 +263,21 @@
       "note": "Coffee and snacks",
       "status": "completed",
       "outcome_status": "executed"
+    },
+    {
+      "tx_id": "TXN1001",
+      "customer_id": "C0901",
+      "timestamp_str": "2026-12-08 19:00",
+      "action": "transfer",
+      "rail": "upi",
+      "payee_type": "person",
+      "payee_id": "upi:suresh.k@okfake",
+      "payee_name": "Suresh Kumar",
+      "amount_inr": 500.0,
+      "merchant_category": null,
+      "note": "Previous settlement",
+      "status": "completed",
+      "outcome_status": "executed"
     }
   ]
 }
