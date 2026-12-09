@@ -18,6 +18,8 @@ from common.contracts import event_problems
 logger = logging.getLogger(__name__)
 
 DEFAULT_LOG_DIR = Path(__file__).resolve().parents[2] / "data" / "raw"
+# Tests set this so their sessions never land in data/raw/, which holds the real dataset.
+LOG_DIR_ENV = "KYA_LOG_DIR"
 IDLE_TIMEOUT_MS = 30 * 60 * 1000
 _DEFAULT_SALT = "kya-dev-salt-change-me"
 
@@ -57,7 +59,11 @@ class SessionLogger:
     """Thread-safe append-only per-visit logger; sorts and finalises on visit end."""
 
     def __init__(self, log_dir: Path | None = None) -> None:
-        self.log_dir = log_dir if log_dir is not None else DEFAULT_LOG_DIR
+        if log_dir is None:
+            log_dir = (
+                Path(os.environ[LOG_DIR_ENV]) if os.environ.get(LOG_DIR_ENV) else DEFAULT_LOG_DIR
+            )
+        self.log_dir = log_dir
         self._lock = threading.Lock()
         self._counters: dict[str, int] = {}
         self._visit_start_ms: dict[str, int] = {}

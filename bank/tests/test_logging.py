@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from bank.app.logger import now_ms
+from bank.app.logger import DEFAULT_LOG_DIR, now_ms
 from bank.app.main import create_app
 from bank.app.routes import LOG_COOKIE
 from bank.app.store import seed_store
@@ -273,3 +273,13 @@ def test_decision_actions_and_scorer_fail_safe(tmp_path: Path, monkeypatch) -> N
         ("block", "declined"),
         ("step_up", "executed"),
     ]
+
+
+def test_the_log_folder_can_be_moved_away_from_the_real_dataset(
+    tmp_path: Path, monkeypatch
+) -> None:
+    # Tests (and anyone experimenting) set KYA_LOG_DIR so their sessions never mix into data/raw/.
+    monkeypatch.setenv("KYA_LOG_DIR", str(tmp_path))
+    assert create_app(store=seed_store()).state.logger.log_dir == tmp_path
+    monkeypatch.delenv("KYA_LOG_DIR")
+    assert create_app(store=seed_store()).state.logger.log_dir == DEFAULT_LOG_DIR

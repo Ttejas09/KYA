@@ -25,7 +25,6 @@ from actors.bots import (
 from common.contracts import read_log, session_problems, to_base
 
 ROOT = Path(__file__).resolve().parents[3]
-DATA_RAW = ROOT / "data" / "raw"
 _FORBIDDEN_WORDS_RE = re.compile(r"mule|bot|farm|scam|attack|fraud|stuff|scrap", re.IGNORECASE)
 _RUN_BROWSER = os.environ.get("KYA_BROWSER_TESTS") == "1"
 
@@ -37,7 +36,13 @@ def _free_port() -> int:
 
 
 @pytest.fixture(scope="module")
-def bank_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+def bank_logs(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Where the test bank writes its session logs: never the real data/raw/."""
+    return tmp_path_factory.mktemp("bank-logs")
+
+
+@pytest.fixture(scope="module")
+def bank_url(tmp_path_factory: pytest.TempPathFactory, bank_logs: Path) -> Iterator[str]:
     port = _free_port()
     url = f"http://127.0.0.1:{port}"
     log_file = tmp_path_factory.mktemp("bank") / "uvicorn.log"
@@ -54,6 +59,7 @@ def bank_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
                 str(port),
             ],
             cwd=ROOT,
+            env={**os.environ, "KYA_LOG_DIR": str(bank_logs)},
             stdout=log_fh,
             stderr=subprocess.STDOUT,
         )
@@ -80,11 +86,11 @@ def bank_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
             proc.wait(timeout=5)
 
 
-def _assert_valid_logs(session_ids: list[str]) -> None:
+def _assert_valid_logs(session_ids: list[str], log_dir: Path) -> None:
     assert len(session_ids) >= 1
     for sid in session_ids:
         assert sid.startswith("S-")
-        log_path = DATA_RAW / f"{sid}.jsonl"
+        log_path = log_dir / f"{sid}.jsonl"
         assert log_path.exists(), f"Missing session log: {log_path}"
         raw_text = log_path.read_text(encoding="utf-8")
         assert _FORBIDDEN_WORDS_RE.search(raw_text) is None, f"Answer word leaked in {sid}"
@@ -103,7 +109,7 @@ def _assert_valid_logs(session_ids: list[str]) -> None:
         TaskSpec(kind="mule_forwarding", username="kiran.m", remainder_inr=500.0),
     ],
 )
-def test_http_bot_all_tasks(bank_url: str, stealth: bool, task: TaskSpec) -> None:
+def test_http_bot_all_tasks(bank_url: str, bank_logs: Path, stealth: bool, task: TaskSpec) -> None:
     seed = 101 if stealth else 100
     if task.kind == "mule_forwarding":
         task = TaskSpec(
@@ -122,7 +128,7 @@ def test_http_bot_all_tasks(bank_url: str, stealth: bool, task: TaskSpec) -> Non
         assert len(res.session_ids) == 2
     else:
         assert len(res.session_ids) == 1
-    _assert_valid_logs(res.session_ids)
+    _assert_valid_logs(res.session_ids, bank_logs)
 
 
 def test_bot_mimicry_level_and_failure_handling() -> None:
@@ -155,7 +161,9 @@ def test_bot_determinism(bank_url: str) -> None:
         TaskSpec(kind="mule_forwarding", username="kiran.m", remainder_inr=500.0),
     ],
 )
-def test_playwright_bot_all_tasks(bank_url: str, stealth: bool, task: TaskSpec) -> None:
+def test_playwright_bot_all_tasks(
+    bank_url: str, bank_logs: Path, stealth: bool, task: TaskSpec
+) -> None:
     pytest.importorskip("playwright.sync_api")
     seed = 201 if stealth else 200
     if task.kind == "mule_forwarding":
@@ -170,7 +178,7 @@ def test_playwright_bot_all_tasks(bank_url: str, stealth: bool, task: TaskSpec) 
         BotSettings(stealth=stealth, seed=seed, min_wait_s=0.0, max_wait_s=0.01),
     )
     assert res.completed is True
-    _assert_valid_logs(res.session_ids)
+    _assert_valid_logs(res.session_ids, bank_logs)
 
 
 @pytest.mark.browser
@@ -185,7 +193,9 @@ def test_playwright_bot_all_tasks(bank_url: str, stealth: bool, task: TaskSpec) 
         TaskSpec(kind="mule_forwarding", username="kiran.m", remainder_inr=500.0),
     ],
 )
-def test_selenium_bot_all_tasks(bank_url: str, stealth: bool, task: TaskSpec) -> None:
+def test_selenium_bot_all_tasks(
+    bank_url: str, bank_logs: Path, stealth: bool, task: TaskSpec
+) -> None:
     pytest.importorskip("selenium")
     seed = 301 if stealth else 300
     if task.kind == "mule_forwarding":
@@ -200,4 +210,4 @@ def test_selenium_bot_all_tasks(bank_url: str, stealth: bool, task: TaskSpec) ->
         BotSettings(stealth=stealth, seed=seed, min_wait_s=0.0, max_wait_s=0.01),
     )
     assert res.completed is True
-    _assert_valid_logs(res.session_ids)
+    _assert_valid_logs(res.session_ids, bank_logs)
