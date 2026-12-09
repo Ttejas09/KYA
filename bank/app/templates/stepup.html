@@ -1,19 +1,22 @@
 {% extends "base.html" %}
 {% block title %}Confirm Payment - KYA Synthetic Bank{% endblock %}
 {% block content %}
-<div class="card" style="max-width:520px;margin:2rem auto;">
-  <h1>Additional Confirmation Required</h1>
+<div class="card form-narrow" style="margin:24px auto;">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+    <img src="/static/icons/shield-check.svg" alt="" aria-hidden="true" width="28" height="28" class="icon" />
+    <h1 style="margin:0;">Additional Confirmation Required</h1>
+  </div>
   <p class="muted">Please confirm this payment before it executes.</p>
-  <p><strong>Payee:</strong> {{ stepup.payee_name }} (<code>{{ stepup.payee_id }}</code>)</p>
-  <p><strong>Amount:</strong> <span id="stepup-amount">₹{{ "%.2f"|format(stepup.amount_inr) }}</span></p>
-  <p><strong>Rail:</strong> <span class="badge">{{ stepup.rail }}</span></p>
+  <p><strong>Payee:</strong> {{ stepup.payee_name }} (<span class="mono">{{ stepup.payee_id }}</span>)</p>
+  <p><strong>Amount:</strong> <strong id="stepup-amount" style="font-size:24px;">₹{{ "%.2f"|format(stepup.amount_inr) }}</strong></p>
+  <p><strong>Rail:</strong> <span class="badge">{{ stepup.rail|upper }}</span></p>
   {% if stepup.note %}
   <p><strong>Note:</strong> {{ stepup.note }}</p>
   {% endif %}
-  <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+  <div style="display:flex;gap:12px;flex-wrap:wrap;">
     <form id="stepup-approve-form" method="post" action="/stepup/{{ stepup.stepup_id }}">
       <input type="hidden" name="decision" value="approve" />
-      <button id="stepup-approve" type="submit">Approve Payment</button>
+      <button id="stepup-approve" type="submit">Approve</button>
     </form>
     <form id="stepup-cancel-form" method="post" action="/stepup/{{ stepup.stepup_id }}">
       <input type="hidden" name="decision" value="cancel" />

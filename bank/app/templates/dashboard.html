@@ -1,55 +1,120 @@
 {% extends "base.html" %}
 {% block title %}Balance - KYA Synthetic Bank{% endblock %}
 {% block content %}
-<div class="card">
-  <h1>Welcome, {{ customer.display_name }}</h1>
-  <p style="font-size:1.75rem;font-weight:700;margin:0.25rem 0;" id="account-balance">
-    ₹{{ "%.2f"|format(customer.balance_inr) }}
-  </p>
-  <p class="muted">
-    Account: <code>{{ customer.account_no }}</code> · IFSC: <code>{{ customer.ifsc }}</code> · UPI: <code>{{ customer.upi_id }}</code>
-  </p>
-  {% if pending_count > 0 %}
-  <p>
-    You have <strong>{{ pending_count }}</strong> pending payment request(s).
-    <a id="dashboard-view-requests" href="/requests">Review requests</a>
-  </p>
-  {% endif %}
-</div>
+<div class="dash-grid">
+  <div>
+    <div class="account-card">
+      <div class="card-header" style="margin-bottom:8px;">
+        <h1>Welcome, {{ customer.display_name }}</h1>
+        <span class="badge">Savings account</span>
+      </div>
+      <div class="balance-label">Available balance</div>
+      <div class="balance-figure" id="account-balance">₹{{ "%.2f"|format(customer.balance_inr) }}</div>
+      <div class="account-meta">
+        <span>Account <span class="mono">{{ customer.account_no }}</span></span>
+        <span>IFSC <span class="mono">{{ customer.ifsc }}</span></span>
+        <span>UPI <span class="mono">{{ customer.upi_id }}</span></span>
+      </div>
+    </div>
 
-<div class="card">
-  <h2>Recent Transactions</h2>
-  {% if transactions %}
-  <table id="transactions-table">
-    <thead>
-      <tr>
-        <th>ID</th>
-        <th>Time</th>
-        <th>Action</th>
-        <th>Rail</th>
-        <th>Payee Type</th>
-        <th>Payee</th>
-        <th>Amount</th>
-        <th>Note</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for tx in transactions %}
-      <tr>
-        <td><code>{{ tx.tx_id }}</code></td>
-        <td>{{ tx.timestamp_str }}</td>
-        <td>{{ tx.action }}</td>
-        <td><span class="badge">{{ tx.rail }}</span></td>
-        <td>{{ tx.payee_type }}</td>
-        <td>{{ tx.payee_name }}<br /><span class="muted"><code>{{ tx.payee_id }}</code></span></td>
-        <td>₹{{ "%.2f"|format(tx.amount_inr) }}</td>
-        <td>{{ tx.note }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p class="muted">No transactions yet.</p>
-  {% endif %}
+    <div class="quick-actions" aria-label="Quick actions">
+      <a id="dashboard-action-transfer" class="quick-action-link" href="/transfer">
+        <img src="/static/icons/paper-plane-tilt.svg" alt="" aria-hidden="true" width="24" height="24" class="icon" />
+        <span>Send money</span>
+      </a>
+      <a id="dashboard-action-bills" class="quick-action-link" href="/bills">
+        <img src="/static/icons/receipt.svg" alt="" aria-hidden="true" width="24" height="24" class="icon" />
+        <span>Pay bills</span>
+      </a>
+      <a id="dashboard-action-payees" class="quick-action-link" href="/payees">
+        <img src="/static/icons/users.svg" alt="" aria-hidden="true" width="24" height="24" class="icon" />
+        <span>Add payee</span>
+      </a>
+      <a id="dashboard-action-shop" class="quick-action-link" href="/shop">
+        <img src="/static/icons/shopping-bag.svg" alt="" aria-hidden="true" width="24" height="24" class="icon" />
+        <span>Shop</span>
+      </a>
+      <a id="dashboard-action-requests" class="quick-action-link" href="/requests">
+        <img src="/static/icons/hand-coins.svg" alt="" aria-hidden="true" width="24" height="24" class="icon" />
+        <span>Requests{% if pending_count > 0 %} <span class="badge badge-accent">{{ pending_count }}</span>{% endif %}</span>
+      </a>
+      <a id="dashboard-action-support" class="quick-action-link" href="/support">
+        <img src="/static/icons/headset.svg" alt="" aria-hidden="true" width="24" height="24" class="icon" />
+        <span>Support chat</span>
+      </a>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2>Recent transactions</h2>
+        <a id="dashboard-new-transfer" href="/transfer" class="muted">New transfer</a>
+      </div>
+      {% if transactions %}
+      <div class="table-wrap">
+        <table id="transactions-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Payee</th>
+              <th>Rail</th>
+              <th>Note</th>
+              <th class="num">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for tx in transactions %}
+            <tr>
+              <td><span class="muted">{{ tx.timestamp_str }}</span><br /><span class="mono muted">{{ tx.tx_id }}</span></td>
+              <td>{{ tx.payee_name }}<br /><span class="mono muted">{{ tx.payee_id }}</span></td>
+              <td><span class="badge">{{ tx.rail|upper }}</span></td>
+              <td>{{ tx.note or "—" }}</td>
+              <td class="num debit">−₹{{ "%.2f"|format(tx.amount_inr) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted">No transactions yet. Payments you make will appear here.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <aside>
+    {% if pending_count > 0 %}
+    <div class="notice notice-warn">
+      <img src="/static/icons/bell.svg" alt="" aria-hidden="true" width="20" height="20" class="icon" />
+      <div>
+        <strong>{{ pending_count }} pending payment request(s)</strong>
+        <div style="margin-top:4px;">
+          <a id="dashboard-view-requests" href="/requests">Review payment requests</a>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="offer-banner">
+      <img src="/static/img/banner-home-loan.jpg" alt="Sunlit living room" width="480" height="270" />
+      <div class="offer-scrim">
+        <h3>Your own front door, sooner</h3>
+        <p>Ask us about home loans in Support.</p>
+        <a id="dashboard-banner-home-loan" href="/support">Ask in Support chat</a>
+      </div>
+    </div>
+
+    <div class="offer-banner">
+      <img src="/static/img/banner-travel.jpg" alt="Coastal cliff view" width="480" height="270" />
+      <div class="offer-scrim">
+        <h3>Travelling soon?</h3>
+        <p>Turn on international use for your debit card from Support.</p>
+        <a id="dashboard-banner-travel" href="/support">Open Support chat</a>
+      </div>
+    </div>
+
+    <div class="notice notice-info">
+      <img src="/static/icons/shield-check.svg" alt="" aria-hidden="true" width="20" height="20" class="icon" />
+      <span>KYA Synthetic Bank will never ask for your password, PIN or OTP — not by phone, chat or email.</span>
+    </div>
+  </aside>
 </div>
 {% endblock %}

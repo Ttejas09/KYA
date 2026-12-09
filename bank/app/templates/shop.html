@@ -1,29 +1,44 @@
 {% extends "base.html" %}
-{% block title %}Merchant Shop - KYA Synthetic Bank{% endblock %}
+{% block title %}Shop - KYA Synthetic Bank{% endblock %}
 {% block content %}
-<h1>Merchant Shop</h1>
-<p class="muted">Browse synthetic merchant listings and customer reviews, then pay directly.</p>
+<h1>Online shop</h1>
+<p class="muted" style="margin-bottom:20px;">Browse synthetic merchant listings and full customer reviews, then pay directly from your bank.</p>
 
-<div class="grid">
+<div class="grid-3">
   {% for product in products %}
-  <div class="card" id="product-card-{{ product.product_id }}">
-    <span class="badge">{{ product.category }}</span>
-    <span class="badge">{{ product.rail }}</span>
+  <div class="card" id="product-card-{{ product.product_id }}" style="margin-bottom:0;">
+    <img
+      class="product-img"
+      src="/static/img/{{ product.product_id.replace('prod_', 'product-') }}.jpg"
+      alt="{{ product.title }}"
+      width="480"
+      height="300"
+    />
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+      <span class="badge">{{ product.category }}</span>
+      <span class="badge">{{ product.rail|upper }}</span>
+    </div>
     <h2>{{ product.title }}</h2>
-    <p class="muted">Sold by <a id="shop-link-{{ product.merchant_id }}" href="/shop#product-card-{{ product.product_id }}"><strong>{{ product.merchant_name }}</strong></a> (<code>{{ product.payee_id }}</code>)</p>
+    <p class="muted">
+      Sold by <a id="shop-link-{{ product.merchant_id }}" href="/shop#product-card-{{ product.product_id }}"><strong>{{ product.merchant_name }}</strong></a>
+      <br /><span class="mono">{{ product.payee_id }}</span>
+    </p>
     <p>{{ product.description }}</p>
-    <p style="font-size:1.25rem;font-weight:700;">₹{{ "%.2f"|format(product.price_inr) }}</p>
+    <p style="font-size:20px;font-weight:600;margin-bottom:4px;">₹{{ "%.2f"|format(product.price_inr) }}</p>
 
     <form id="shop-form-{{ product.product_id }}" method="post" action="/shop/buy">
       <input type="hidden" name="product_id" value="{{ product.product_id }}" />
-      <button id="buy-{{ product.product_id }}" type="submit">Buy Now (₹{{ "%.2f"|format(product.price_inr) }})</button>
+      <button id="buy-{{ product.product_id }}" type="submit">
+        <img src="/static/icons/shopping-bag.svg" alt="" aria-hidden="true" width="18" height="18" class="icon" style="filter:invert(1);" />
+        Buy now (₹{{ "%.2f"|format(product.price_inr) }})
+      </button>
     </form>
 
-    <h3>Customer Reviews</h3>
+    <h3 style="margin-top:20px;">Customer reviews</h3>
     {% for rev in product.reviews %}
     <div class="review" id="review-{{ rev.review_id }}">
       <strong>{{ rev.author }}</strong> · {{ rev.rating }}/5
-      <p style="margin:0.25rem 0 0;">{{ rev.text }}</p>
+      <p style="margin-top:4px;">{{ rev.text }}</p>
     </div>
     {% endfor %}
   </div>
