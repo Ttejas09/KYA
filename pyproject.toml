@@ -24,6 +24,11 @@ dev = [
     "pytest>=8",
     "ruff>=0.6",
 ]
+actors = [
+    "selenium>=4.25",
+    "playwright>=1.48",
+    "httpx>=0.27",
+]
 
 [tool.setuptools.packages.find]
 # Only the area folders are Python packages; docs/, data/, models/ and tests/ are not.
