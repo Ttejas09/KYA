@@ -21,4 +21,6 @@ Decided so far:
 - [state-store.md](state-store.md): in-memory store with a write journal, owned by `service/` (not Redis)
 - [assumptions.md](assumptions.md): **every assumption**. The design's eleven, the fourteen we added, and the status of the open questions and builder choices, each pointing to the file or test that enforces it.
 
-Still to write: `licences.md` (PLAN 0.11), and one file for each remaining builder choice as it gets decided.
+- [licences.md](licences.md): every reused standard, model, tool, library and dataset, with its verified licence and any obligations, plus every citation checked against its source.
+
+Still to write: one file for each remaining builder choice as it gets decided.

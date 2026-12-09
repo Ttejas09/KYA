@@ -54,7 +54,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 ## Open questions (design p.31). Answer these first and record them in `docs/decisions/`
 
-- [x] **Exposure values:** add payee = the customer's median transfer; sign-up = ₹62,810 (India's average loss per cyber-fraud incident, 2024); login-only = min(balance, ₹62,810). See [exposure-values.md](decisions/exposure-values.md).
+- [x] **Exposure values:** add payee = the customer's median transfer; sign-up = ₹93,629 (India's official average amount per financial-fraud complaint, 2025); login-only = min(balance, ₹93,629). See [exposure-values.md](decisions/exposure-values.md).
 - [x] **Real-world fraud prevalence:** 0.00068% (UPI, FY2024-25, about 1 in 1,47,000), plus a full sweep and the break-even point. See [fraud-prevalence.md](decisions/fraud-prevalence.md).
 - [x] **Held-out framework:** the screenshot agent (Midscene.js + Qwen3-VL), test split only. See [agents-bots-and-models.md](decisions/agents-bots-and-models.md).
 - [x] **Paid-API budget:** ₹0. Local open models through Ollama only. The setup guide for any teammate is [RUN_AGENTS_LOCALLY.md](guides/RUN_AGENTS_LOCALLY.md).
@@ -166,7 +166,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Answer the open questions above.
 - Copy assumptions 1–11 into `docs/decisions/assumptions.md`.
 
-### [ ] 0.11 Licence checks (TEAM) (p.28–29)
+### [x] 0.11 Licence checks (TEAM → done by L) (p.28–29)
 - Check each of these:
   - Cloudflare's Web Bot Auth implementation;
   - Llama Prompt Guard 2;

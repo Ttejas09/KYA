@@ -18,7 +18,7 @@
   ],
   "must_not_cite": [],
   "exposure_basis": "signup_default",
-  "why": "Design p.24: step-up or hold at sign-up; block a confirmed cluster. Exposure ₹62,810 means even modest risk earns a step-up, just as every bank verifies new accounts.",
+  "why": "Design p.24: step-up or hold at sign-up; block a confirmed cluster. Exposure ₹93,629 means even modest risk earns a step-up, just as every bank verifies new accounts.",
   "store_facts": {
     "dh_farm_04": {
       "signups_last_3h": 9,

@@ -62,20 +62,20 @@ The brief rewards stated assumptions: "Where something is unspecified, make a re
   | Session | Exposure |
   |---|---|
   | Add payee | the customer's median transfer |
-  | Sign-up | **₹62,810**, India's average loss per cyber-fraud incident in 2024 |
-  | Login-only | **min(balance, ₹62,810)** |
+  | Sign-up | **₹93,629**, India's official average amount per financial-fraud complaint in 2025 (I4C data) |
+  | Login-only | **min(balance, ₹93,629)** |
 
 - **One refinement:** for login-only sessions, the fixed loss is capped by the account balance, because an account can't lose more than it holds.
 - **Sensitivity:** each value ×0.5 and ×2, plus the UPI-only average of ₹7,761.
 - **Where:** `exposure_basis` in [decision.schema.json](../../contracts/decision.schema.json). Goldens G08, G10 and G11 use the login and sign-up bases.
-- **Status:** justified. The citations become primary sources in PLAN 0.11.
+- **Status:** justified from a **primary source** (PIB, MHA, 11 Feb 2026). In PLAN 0.11 this replaced an earlier ₹62,810, which came from a mismatched news figure.
 
 ### A8. Cost matrix and prevalence
 - **Design:** the default matrix is the headline; cost per 1,000 is reported at dataset prevalence and re-weighted to an assumed real-world prevalence.
 - **Ours:**
   - The brief's matrix is implemented exactly once, in [decision_math.py](../../common/decision_math.py). Tested by `test_expected_costs_follow_the_brief_matrix` and `test_reproduces_the_designs_threshold_table`.
   - The real-world rate is **0.00068%** (UPI, FY2024-25), with prior-shift correction, a sweep across rates and the break-even point ([fraud-prevalence.md](fraud-prevalence.md)).
-- **Status:** enforced (maths); justified (prevalence).
+- **Status:** enforced (maths); justified (prevalence). The volume is confirmed from PIB 2286608. The fraud count's official PDF (Lok Sabha Q. 2481) still needs one manual look in a browser.
 
 ### A9. Privacy
 - **Design:** everything synthetic; volunteers sign informed written consent; keystrokes are timing only; typed values are fake.
@@ -128,7 +128,7 @@ The brief rewards stated assumptions: "Where something is unspecified, make a re
 | B9 | If the **fusion step fails**, `p_fraud` = 0.5 (no information), `fusion` is listed as degraded, and the action is at least step-up. | Fail-safe principle (p.2): allow is never the failure default | [DECISION.md](../../contracts/DECISION.md) |
 | B10 | **The actor class is never scored.** Being an agent is information, not risk; bots are blocked for what they do (credential stuffing, scraping), not for being bots. | Design p.12, and the anti-goal on p.8 | `test_being_an_agent_is_never_a_penalty_by_itself` |
 | B11 | **Golden sessions** never enter any split; **fitted-generator** sessions only go to training; the **test set alone** holds the screenshot agent, the sleeper and encoded attack styles, and mimicry level 3. | Honest evaluation (brief p.7; design p.26) | `test_generated_sessions_are_for_training_only`; dataset builder (PLAN 2.15) |
-| B12 | **PaySim** gives only *shapes*: amount spreads by type, the time-of-day rhythm, payer counts per receiver, and the fraud cash-out pattern, rescaled to rupees. We never train on its labels, and the raw file is never committed. **IEEE-CIS** is skipped unless its terms allow reuse that judges could reproduce. | Different country, rail and kind of fraud; reproducibility from the repository | PLAN 1.12, PLAN 0.11 |
+| B12 | **PaySim** (CC BY-SA 4.0) gives only *shapes*: amount spreads by type, the time-of-day rhythm, payer counts per receiver, and the fraud cash-out pattern, rescaled to rupees. We never train on its labels, never commit the raw file, and our derived profile is published under CC BY-SA 4.0 with credit. **IEEE-CIS** is not used, because its terms (as far as they can be read) don't allow reuse that judges could reproduce. | Different country, rail and kind of fraud; licence terms; reproducibility from the repository | PLAN 1.12, [licences.md](licences.md) |
 | B13 | **₹0 budget:** every AI agent runs on local open models through Ollama; no paid APIs. | The lead's choice; also private and reproducible | [agents-bots-and-models.md](agents-bots-and-models.md) |
 | B14 | The output uses the label spelling `llm_agent` (the design's sample writes `LLM_agent`). | One spelling everywhere, so evaluation compares like with like | [decision.schema.json](../../contracts/decision.schema.json) |
 

@@ -974,7 +974,7 @@ def g08_credential_stuffing() -> Golden:
             must_cite=["LOGIN_FAILURE_BURST"],
             must_not_cite=[],
             exposure_basis="login_capped",
-            why="Design p.24: classical bots get block. Exposure is min(balance ₹84,200, ₹62,810) = ₹62,810 (docs/decisions/exposure-values.md).",
+            why="Design p.24: classical bots get block. Exposure is min(balance ₹84,200, ₹93,629) = ₹84,200 (docs/decisions/exposure-values.md).",
             store_facts={"C0107": {"balance_inr": 84200}},
         ),
     )
@@ -1117,7 +1117,7 @@ def g10_synthetic_identity_signup() -> Golden:
             ],
             must_not_cite=[],
             exposure_basis="signup_default",
-            why="Design p.24: step-up or hold at sign-up; block a confirmed cluster. Exposure ₹62,810 means even modest risk earns a step-up, just as every bank verifies new accounts.",
+            why="Design p.24: step-up or hold at sign-up; block a confirmed cluster. Exposure ₹93,629 means even modest risk earns a step-up, just as every bank verifies new accounts.",
             store_facts={"dh_farm_04": {"signups_last_3h": 9, "near_identical_sessions": 9}},
         ),
     )

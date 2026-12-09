@@ -165,3 +165,17 @@ Template:
 - **Judge question → answer:**
   - *"What did you assume, and how do we know you actually did it?"*
   - Open `docs/decisions/assumptions.md`. Each assumption names the file or test that enforces it. For example, keystroke privacy is `test_a_keystroke_can_never_carry_the_key`, and the cost matrix is `test_reproduces_the_designs_threshold_table`. A link-checking test guarantees those references never go stale.
+
+## Step 0.11 — Licences and primary sources (2026-12-09)
+- **Built:**
+  - `docs/decisions/licences.md`: every reused standard, model, framework, library and dataset, each licence read from its source of truth (GitHub API, PyPI, Hugging Face, Kaggle API), plus every design citation checked.
+  - Exposure and prevalence decisions moved from news reports to official sources.
+- **Why:** the brief requires citing every dataset and respecting its licence, and a single wrong number on a slide undermines every other number.
+- **What we found:**
+  - **The design's citations are accurate.** The TUM/Kontext paper says exactly 100% agent recall at all five evasion levels, macro-F1 0.926 with two features and 0.991 with five; both RBI rules are as described.
+  - **Our sign-up exposure was wrong:** ₹62,810 paired a loss total with a combined "incidents" count from news reports. The Home Ministry's own table pairs the amount with NCRP complaints, which gives **₹93,629** for 2025. Fixed everywhere, including the goldens.
+  - **Obligations:** Llama Prompt Guard 2 is gated (request access now) and needs "Built with Llama" credit; PaySim is CC BY-SA 4.0 (credit it, don't commit the raw file, share our derived profile under the same licence); Visa TAP is proprietary (reference only).
+  - **IEEE-CIS is not used** (its terms block reproducible reuse).
+- **Judge question → answer:**
+  - *"Where do your numbers come from?"*
+  - Government primary sources, named in `licences.md`: PIB 2286608 (UPI volume), the MHA reply of 11 Feb 2026 (cyber-fraud amounts) and Lok Sabha Q. 2481 (UPI fraud). When we checked them, we found and fixed a number we had taken from the news. That's why we check.

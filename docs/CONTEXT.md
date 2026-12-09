@@ -1,12 +1,15 @@
 # Project context: read this first in every new session
 
-> **Last updated:** 2026-12-09, after step 0.10. **Stage 0 (contracts) is complete.**
+> **Last updated:** 2026-12-09, after step 0.11 (0.12 in progress). **Stage 0 (contracts) is complete except 0.12.**
 > **Keep it current:** `/done` updates this file at the end of every step.
 > This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
 
 ## 1. Where things stand
 
-- **Done:** all of Stage 0 (0.1–0.10; 0.11 and 0.12 are teammate tasks). 385 tests pass (`python kya.py test`), and lint is clean.
+- **Done:** Stage 0 steps 0.1–0.11. **The lead took over 0.11 and 0.12 from teammates** ("can't rely on others"). 386 tests pass (`python kya.py test`), and lint is clean.
+- **Actions for a human, from 0.11:**
+  1. Request access to **Llama Prompt Guard 2** on Hugging Face (gated, manual approval; needed by 3.6).
+  2. Open **Lok Sabha Unstarred Q. 2481** (15 Dec 2025) in a browser once, to confirm the 12.64 lakh / ₹981 crore UPI-fraud row. eparlib.sansad.in doesn't respond from our network.
 - **Next:** Stage 1, starting with 1.1 (Ed25519 signing, RFC 9421 helpers, identifier normalisation; also sign the example and golden mandates for real).
 - **Every assumption** (the design's A1–A11 and our B1–B14) is in `docs/decisions/assumptions.md`, with its status and enforcing test.
 - **Reference latency machine:** i7-13620H, 10 cores / 16 threads, 15.6 GB RAM, Windows 11 build 26300.
@@ -19,11 +22,11 @@
 
 | Who | Task | Status |
 |---|---|---|
-| **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.10, then the scoring core. Builds most of the system and must defend every line. | 0.1–0.3 done |
+| **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.12, then the scoring core. Builds most of the system and must defend every line. | 0.1–0.11 done |
 | **Teammate 1** | Mock bank (1.2–1.4), then logging (1.5–1.6) | **Building now.** Told to: use FastAPI + Jinja2 + plain JS; give every element a fixed id; follow `contracts/EVENTS.md`; check logs with `python kya.py validate`; pull main before opening a PR (`pyproject.toml` and `kya.py` changed). **New since 0.7:** must log `payment_outcome` after acting on a decision, and send finished sessions to `POST /observe` (`EVENTS.md`). |
 | **A teammate (not Teammate 1)** | Scripted bots (2.3), in `actors/bots/` | **Assigned** by the lead after step 0.5 |
 | **Teammate 2** | Attack library (2.5). Must not be the lead, and must not read `engine/` | Message drafted; **not confirmed** as assigned |
-| **Teammate 3** | Licence checks (0.11), plus consent form and task cards (0.12) | Message drafted; **not confirmed** as assigned |
+| ~~Teammate 3~~ | ~~Licence checks (0.11), consent form and task cards (0.12)~~ | **Taken over by the lead** (0.11 done; 0.12 in progress) |
 | **Everyone** | Laptop setup, Steps 1–4 of `docs/guides/RUN_AGENTS_LOCALLY.md` | Requested |
 | **Lead** | Arranges the human volunteers personally | The consent form is still required (brief p.7: "informed written consent") |
 
@@ -37,8 +40,8 @@
 4. **Open questions from design p.31** (each with its own file in `docs/decisions/`):
    - **Exposure:**
      - add-payee = the customer's median transfer;
-     - sign-up = ₹62,810 (₹22,845.73 crore ÷ 36,37,288 incidents, 2024, Lok Sabha 22 Jul 2025);
-     - login-only = min(balance, ₹62,810).
+     - sign-up = ₹93,629 (₹22,495 crore ÷ 24,02,579 financial-fraud complaints on NCRP, 2025; PIB 11 Feb 2026, MHA reply in the Rajya Sabha). Corrected from ₹62,810 in 0.11 (that came from a mismatched news figure);
+     - login-only = min(balance, ₹93,629).
    - **Real-world prevalence:** 0.00068% = 12.64 lakh UPI fraud incidents ÷ ~18,586 crore UPI transactions (FY2024-25). Plus prior-shift correction, a sweep across fraud rates, and the break-even point.
    - **Budget ₹0:** local models through Ollama only, with no paid APIs.
    - **Agents:**
@@ -196,7 +199,8 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `42d8acf` | Step 0.7: state-store spec, `payment_outcome` event, `service/` area |
 | `c181a35` | Step 0.8: reason-code catalogue, enforced on every decision |
 | `2530a0c` | Step 0.9: 11 golden sessions, their builder and tests |
-| (next commit) | Step 0.10: assumptions record, link checker, PaySim role in 1.12 |
+| `cfe7a58` | Step 0.10: assumptions record, link checker, PaySim role in 1.12 |
+| (next commit) | Step 0.11: licences verified, citations checked, exposure corrected to ₹93,629 |
 
 ## 9. Where everything lives
 
