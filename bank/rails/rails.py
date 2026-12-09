@@ -14,6 +14,14 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
+from common.identifiers import (
+    account_payee,
+    biller_payee,
+    merchant_payee,
+    normalise_payee_id,
+    upi_payee,
+)
+
 if TYPE_CHECKING:
     from bank.app.store import BankStore, TransactionRecord
 
@@ -89,17 +97,19 @@ def format_payee_id(
     ifsc: str = "",
     biller_id: str = "",
 ) -> str:
-    """Return a normalised payee_id matching contracts/event.base.schema.json."""
-    clean_id = identifier.strip()
+    """The payee's one normalised id (contracts/EVENTS.md), built by common/identifiers.py.
+
+    Raises ValueError when the typed value can't be a payee (a UPI id with no "@", an IFSC of
+    the wrong shape), so the form can say so instead of saving a broken id. Spaces people type
+    inside account or consumer numbers are removed, so "5010 0012 3456" is accepted.
+    """
     if payee_type == "merchant" and rail == "generic":
-        return f"merchant:{clean_id.lower()}"
+        return merchant_payee(identifier)
     if rail == "upi":
-        return f"upi:{clean_id.lower()}"
+        return upi_payee(identifier)
     if rail == "bbps":
-        biller = biller_id.strip().lower()
-        return f"bbps:{biller}/{clean_id}"
-    clean_ifsc = ifsc.strip().upper()
-    return f"acct:{clean_id}@{clean_ifsc}"
+        return biller_payee(biller_id, identifier)
+    return account_payee(identifier, ifsc)
 
 
 def lookup_payee_name(rail: RailName, payee_id: str) -> str | None:
@@ -107,7 +117,10 @@ def lookup_payee_name(rail: RailName, payee_id: str) -> str | None:
     spec = RAIL_SPECS.get(rail)
     if spec is None or not spec.supports_name_lookup:
         return None
-    return SYNTHETIC_DIRECTORY.get(payee_id.lower())
+    try:
+        return SYNTHETIC_DIRECTORY.get(normalise_payee_id(payee_id))
+    except ValueError:
+        return None
 
 
 def execute_payment(

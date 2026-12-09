@@ -7,6 +7,8 @@ from fastapi.testclient import TestClient
 from bank.app.main import create_app
 from bank.app.store import BankStore, seed_store
 from bank.rails import format_payee_id, lookup_payee_name
+from bank.rails.rails import SYNTHETIC_DIRECTORY
+from common.identifiers import normalise_payee_id
 
 
 def _make_client() -> tuple[TestClient, BankStore]:
@@ -217,3 +219,61 @@ def test_rail_helpers() -> None:
     )
     assert lookup_payee_name("upi", "upi:meera.sharma@okfake") == "Meera Sharma"
     assert lookup_payee_name("generic", "acct:12345@KYAB0000101") is None
+
+
+def _add_payee(client: TestClient, rail: str, identifier: str, ifsc: str = ""):
+    data = {"display_name": "Test Payee", "rail": rail, "identifier": identifier, "ifsc": ifsc}
+    return client.post("/payees", data=data)
+
+
+def test_typed_payees_are_normalised_or_refused() -> None:
+    # Payee ids follow contracts/EVENTS.md, built by common/identifiers.py.
+    client, store = _make_client()
+    _login(client)
+    spaced = _add_payee(client, "generic", "5010 0012 3456", "kyab0000303")
+    assert spaced.status_code == 200
+    saved = [p.payee_id for p in store.payees_by_customer["C0101"]]
+    assert "acct:501000123456@KYAB0000303" in saved
+
+    for rail, identifier, ifsc in [
+        ("upi", "ramesh", ""),  # no "@bank"
+        ("generic", "50100012", "KYAB000010"),  # a 10-character IFSC
+        ("generic", "50100012", "KYABO000101"),  # letter O where RBI puts a zero
+        ("generic", "12a45", "KYAB0000303"),  # letters in an account number
+    ]:
+        refused = _add_payee(client, rail, identifier, ifsc)
+        assert refused.status_code == 400
+        assert "name@bank" in refused.text
+    assert len(store.payees_by_customer["C0101"]) == len(saved)  # nothing broken was saved
+
+
+def test_manual_transfer_and_bill_fetch_accept_spaces_and_casing() -> None:
+    client, store = _make_client()
+    _login(client)
+    data = {
+        "rail": "upi",
+        "saved_payee_id": "",
+        "manual_identifier": " Rohan.Verma@OKFake ",
+        "manual_ifsc": "",
+        "manual_name": "",
+        "amount_inr": "100",
+        "note": "",
+    }
+    assert client.post("/transfer", data=data).status_code == 200
+    assert store.customer_transactions("C0101")[0].payee_id == "upi:rohan.verma@okfake"
+
+    fetched = client.post(
+        "/bills/fetch", data={"biller_id": "CityPower", "consumer_number": "900 112 233"}
+    )
+    assert fetched.status_code == 200
+    assert "1840.00" in fetched.text
+
+
+def test_seed_and_directory_payee_ids_are_already_normalised() -> None:
+    store = seed_store()
+    ids = [p.payee_id for payees in store.payees_by_customer.values() for p in payees]
+    ids += [t.payee_id for cid in store.customers for t in store.customer_transactions(cid)]
+    ids += list(SYNTHETIC_DIRECTORY)
+    assert ids
+    for payee_id in ids:
+        assert normalise_payee_id(payee_id) == payee_id

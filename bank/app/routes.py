@@ -599,6 +599,32 @@ def payees_page(request: Request) -> Response:
     return _render(request, "payees.html", {"payees": payees})
 
 
+PAYEE_FORMAT_HELP = (
+    "Check the payee: a UPI id looks like name@bank; an account needs its number and an "
+    "11-character IFSC such as ABCD0123456."
+)
+
+
+def _payee_id_or_none(
+    rail: RailName, payee_type: PayeeType, identifier: str, ifsc: str = "", biller_id: str = ""
+) -> str | None:
+    """The normalised payee id for what the person typed, or None when it can't be a payee."""
+    try:
+        payee_id = format_payee_id(rail, payee_type, identifier, ifsc=ifsc, biller_id=biller_id)
+    except ValueError:
+        return None
+    return payee_id if is_valid_payee_id(payee_id) else None
+
+
+def _bill_key(biller_id: str, consumer_number: str) -> tuple[str, str] | None:
+    """The (biller, consumer number) key bills are stored under, from what the person typed."""
+    payee_id = _payee_id_or_none("bbps", "biller", consumer_number, biller_id=biller_id)
+    if payee_id is None:
+        return None
+    biller, _, consumer = payee_id.removeprefix("bbps:").partition("/")
+    return biller, consumer
+
+
 @router.post("/payees", response_class=HTMLResponse)
 def add_payee_submit(
     request: Request,
@@ -628,12 +654,12 @@ def add_payee_submit(
             {"payees": payees, "error": "IFSC is required for the generic rail."},
             status_code=400,
         )
-    payee_id = format_payee_id(rail_name, "person", identifier, ifsc=ifsc)
-    if not is_valid_payee_id(payee_id):
+    payee_id = _payee_id_or_none(rail_name, "person", identifier, ifsc=ifsc)
+    if payee_id is None:
         return _render(
             request,
             "payees.html",
-            {"payees": payees, "error": "Invalid payee identifier format."},
+            {"payees": payees, "error": PAYEE_FORMAT_HELP},
             status_code=400,
         )
     verified_name = lookup_payee_name(rail_name, payee_id)
@@ -754,14 +780,17 @@ def transfer_submit(
                 {"payees": payees, "error": "IFSC is required for generic account transfers."},
                 status_code=400,
             )
-        payee_id = format_payee_id(rail_name, "person", manual_identifier, ifsc=manual_ifsc)
-        if not is_valid_payee_id(payee_id):
+        manual_payee_id = _payee_id_or_none(
+            rail_name, "person", manual_identifier, ifsc=manual_ifsc
+        )
+        if manual_payee_id is None:
             return _render(
                 request,
                 "transfer.html",
-                {"payees": payees, "error": "Invalid payee identifier format."},
+                {"payees": payees, "error": PAYEE_FORMAT_HELP},
                 status_code=400,
             )
+        payee_id = manual_payee_id
         looked_up = lookup_payee_name(rail_name, payee_id)
         payee_name = looked_up or manual_name.strip() or manual_identifier.strip()
 
@@ -865,15 +894,16 @@ def bills_fetch_submit(
     if customer is None:
         return _login_redirect()
     store = _store(request)
-    payee_id = format_payee_id("bbps", "biller", consumer_number, biller_id=biller_id)
-    if not is_valid_payee_id(payee_id):
+    bill_key = _bill_key(biller_id, consumer_number)
+    if bill_key is None:
         return _render(
             request,
             "bills.html",
             {"billers": store.billers, "fetched_bill": None, "error": "Invalid consumer number."},
             status_code=400,
         )
-    bill = store.bills.get((biller_id.strip().lower(), consumer_number.strip()))
+    payee_id = f"bbps:{bill_key[0]}/{bill_key[1]}"
+    bill = store.bills.get(bill_key)
 
     _logger(request).append(
         _log_sid(request),
@@ -931,7 +961,8 @@ def bills_pay_submit(
     if customer is None:
         return _login_redirect()
     store = _store(request)
-    bill = store.bills.get((biller_id.strip().lower(), consumer_number.strip()))
+    bill_key = _bill_key(biller_id, consumer_number)
+    bill = store.bills.get(bill_key) if bill_key is not None else None
     if bill is None:
         return _render(
             request,
