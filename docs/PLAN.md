@@ -120,10 +120,10 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - **signature.**
 - Define the canonical form: the exact bytes the principal's device key signs with Ed25519. Include test vectors.
 
-### [ ] 0.4 Agent card schema (L) (p.14)
+### [x] 0.4 Agent card schema (L) (p.14)
 - Fields: agent id, operator, declared framework, public keys (JWK plus thumbprint), status (active or revoked) and registration date. The style follows the Web Bot Auth signature-agent card.
 
-### [ ] 0.5 Label schema (L) (p.26, p.6)
+### [x] 0.5 Label schema (L) (p.26, p.6)
 - Labels exist per session and per segment. Fields:
   - actor class;
   - legitimate or fraud, judged by the principal's true intent;
@@ -195,8 +195,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 ### [ ] 1.1 Shared crypto and normalisation in `common/` (L) (p.11, p.14, p.16)
 - What it includes:
   - canonical JSON: **already built in 0.3** (`common/canonical.py`);
-  - Ed25519 key generation, signing and verification;
-  - JWK SHA-256 thumbprints (base64url);
+  - Ed25519 key generation, signing and verification. Use the RFC 8037 example private key as a published test vector; its public key is already agent A0007's in the examples;
+  - JWK SHA-256 thumbprints: **already built in 0.4** (`common/jwk.py`);
   - RFC 9421 sign and verify helpers;
   - identifier normalisation: UPI ids lower-cased, account plus IFSC joined, biller plus consumer number.
 - Tests: round trips and tampering.
@@ -370,6 +370,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 ### [ ] 2.15 Dataset v1 and splits (L) (p.26)
 - Merge the logs and labels, and validate them.
+- Check each label against its log. For example, in a mixed session with both a bot and an LLM, the class must belong to whoever submitted the payment (design p.6). `label_problems()` can't check this alone.
 - Split 60/20/20 along the simulated timeline, with test last. Volunteers are split by person.
 - The test split holds out the screenshot-reading framework, the sleeper and encoded styles, and mimicry level 3.
 - Leave-one-framework-out folds inside train plus validation.

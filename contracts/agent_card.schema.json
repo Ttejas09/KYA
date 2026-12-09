@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kya.example/contracts/agent_card.schema.json",
+  "title": "KYA agent card",
+  "description": "One entry in the local agent registry (design p.14), in the style of a Web Bot Auth signature-agent card. The bank's gateway checks request signatures against the keys listed here. Human guide: contracts/AGENT_CARD.md.",
+  "x-contract-version": "1.2.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "card_version", "agent_id", "operator_id", "operator_name", "declared_framework",
+    "keys", "status", "registered_at", "revoked_at"
+  ],
+  "properties": {
+    "card_version": { "const": 1, "description": "Version of the card format." },
+    "agent_id": { "$ref": "event.base.schema.json#/$defs/id" },
+    "operator_id": {
+      "$ref": "event.base.schema.json#/$defs/id",
+      "description": "Who runs the agent. Reputation is kept per agent and per operator (design p.15)."
+    },
+    "operator_name": { "type": "string", "maxLength": 100, "description": "Synthetic company name." },
+    "declared_framework": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+      "description": "The framework the operator SAYS the agent uses. It's self-declared, so it's never trusted as ground truth; the true framework lives only in the label."
+    },
+    "keys": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "description": "Public signing keys. More than one allows key rotation.",
+      "items": { "$ref": "#/$defs/ed25519_public_jwk" }
+    },
+    "status": { "enum": ["active", "revoked"] },
+    "registered_at": { "$ref": "event.base.schema.json#/$defs/timestamp_ms" },
+    "revoked_at": {
+      "anyOf": [{ "$ref": "event.base.schema.json#/$defs/timestamp_ms" }, { "type": "null" }],
+      "description": "When the agent was revoked; null while active. Kept as a time so a replay can tell whether the agent was still valid at the moment of a past session (point-in-time, AGENTS.md invariant 8)."
+    }
+  },
+  "allOf": [
+    {
+      "$comment": "Revoked means a revocation time; active means none.",
+      "if": { "properties": { "status": { "const": "revoked" } } },
+      "then": { "properties": { "revoked_at": { "type": "integer" } } },
+      "else": { "properties": { "revoked_at": { "const": null } } }
+    }
+  ],
+  "$defs": {
+    "ed25519_public_jwk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kty", "crv", "x", "kid"],
+      "description": "An Ed25519 public key as a JWK (RFC 8037). Private keys are never stored in the registry.",
+      "properties": {
+        "kty": { "const": "OKP" },
+        "crv": { "const": "Ed25519" },
+        "x": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "description": "The 32-byte public key, base64url without padding."
+        },
+        "kid": {
+          "$ref": "event.base.schema.json#/$defs/key_thumbprint",
+          "description": "Must equal the RFC 7638 thumbprint of this key (checked in common/contracts.py)."
+        }
+      }
+    }
+  }
+}

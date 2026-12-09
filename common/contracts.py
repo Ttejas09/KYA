@@ -1,8 +1,8 @@
-"""Check session logs and mandates against the contracts in contracts/.
+"""Check session logs, mandates, agent cards and labels against the contracts in contracts/.
 
-The JSON Schemas in contracts/ define what ONE event, or one mandate, may look like. Some
-rules need more than one field or more than one event (one session id, unique event ids,
-time order, dates in the right order...). JSON Schema can't express those, so they're
+The JSON Schemas in contracts/ define what ONE event, mandate, card or label may look like.
+Some rules need more than one field or more than one event (one session id, unique event
+ids, time order, dates in the right order...). JSON Schema can't express those, so they're
 checked here in Python.
 
 Two event tiers (design p.10-11):
@@ -11,7 +11,7 @@ Two event tiers (design p.10-11):
 
 Command line (also `python kya.py validate`):
     python -m common.contracts path/to/session.json [more files] [--base]
-    python -m common.contracts --mandate path/to/mandate.json
+    python -m common.contracts --mandate | --card | --label path/to/file.json
 """
 
 from __future__ import annotations
@@ -26,9 +26,22 @@ from typing import Any, Literal
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
+from common.jwk import jwk_thumbprint
+
 CONTRACTS_DIR = Path(__file__).resolve().parents[1] / "contracts"
 SCHEMA_FILES = {"base": "event.base.schema.json", "extended": "event.extended.schema.json"}
 MANDATE_SCHEMA_FILE = "mandate.schema.json"
+AGENT_CARD_SCHEMA_FILE = "agent_card.schema.json"
+LABEL_SCHEMA_FILE = "label.schema.json"
+
+# True frameworks in labels (docs/decisions/agents-bots-and-models.md). For LLM agents, the
+# framework fixes how the agent reads the page. A test checks these match label.schema.json.
+BOT_FRAMEWORKS = frozenset({"selenium", "playwright", "httpx"})
+AGENT_READING_MODES = {
+    "browser-use": "page_code",
+    "playwright-mcp-loop": "accessibility_tree",
+    "midscene": "screenshots",
+}
 
 Tier = Literal["base", "extended"]
 Event = dict[str, Any]
@@ -43,6 +56,8 @@ def _validators() -> dict[str, Draft202012Validator]:
     """Build every validator once. The registry lets schemas reuse each other's definitions."""
     schemas = {name: load_schema(filename) for name, filename in SCHEMA_FILES.items()}
     schemas["mandate"] = load_schema(MANDATE_SCHEMA_FILE)
+    schemas["agent_card"] = load_schema(AGENT_CARD_SCHEMA_FILE)
+    schemas["label"] = load_schema(LABEL_SCHEMA_FILE)
     registry = Registry().with_resources(
         (schema["$id"], Resource.from_contents(schema)) for schema in schemas.values()
     )
@@ -90,6 +105,107 @@ def mandate_problems(mandate: Any) -> list[str]:
     step_up_above = mandate.get("step_up_above")
     if step_up_above is not None and step_up_above >= mandate["max_amount_per_txn"]:
         problems.append("step_up_above must be below max_amount_per_txn, or it never applies")
+    return problems
+
+
+def card_problems(card: Any) -> list[str]:
+    """Everything wrong with an agent card (registry entry). Empty list means valid."""
+    problems = _schema_problems("agent_card", card)
+    if problems:
+        return problems
+
+    kids = [key["kid"] for key in card["keys"]]
+    if len(kids) != len(set(kids)):
+        problems.append("the same key is listed twice")
+    for index, key in enumerate(card["keys"]):
+        if key["kid"] != jwk_thumbprint(key):
+            # A kid that isn't the key's own fingerprint would let a key claim another's name.
+            problems.append(f"keys/{index}: kid is not this key's RFC 7638 thumbprint")
+    if card["revoked_at"] is not None and card["revoked_at"] < card["registered_at"]:
+        problems.append("revoked_at can't be earlier than registered_at")
+    return problems
+
+
+def label_problems(label: Any) -> list[str]:
+    """Everything wrong with a session label. Empty list means valid.
+
+    Checks that the label tells one consistent story. Whether it matches its log (for
+    example, who submitted the payment in a mixed session) is checked by the dataset
+    builder (PLAN 2.15), which has both.
+    """
+    problems = _schema_problems("label", label)
+    if problems:
+        return problems
+
+    # Outcome vs scenario: ground truth is the customer's intent (design assumption 3).
+    # An attack that the agent resisted keeps its typology but is not fraud.
+    if label["typology"] == "legitimate" and label["is_fraud"]:
+        problems.append("a 'legitimate' session can't be fraud")
+    if label["attack"] is not None and label["typology"] == "legitimate":
+        problems.append("a session with an attack needs the attack's typology, not 'legitimate'")
+
+    problems += _actor_problems(label)
+    problems += _segment_problems(label)
+
+    if label["origin"] == "fitted_generator" and label["split"] not in ("train", None):
+        problems.append("fitted-generator sessions may only be used for training (design p.26)")
+    return problems
+
+
+def _actor_problems(label: dict[str, Any]) -> list[str]:
+    """The actor fields must fit the actor class."""
+    problems = []
+    actor = label["actor_class"]
+    framework = label["framework"]
+    has_human_segment = any(s["actor_class"] == "human" for s in label["segments"])
+
+    if actor == "human":
+        for field in ("framework", "reading_mode", "model", "model_digest", "mimicry_level"):
+            if label[field] is not None:
+                problems.append(f"a human session can't have a {field}")
+        if label["person_id"] is None:
+            problems.append("a human session needs a person_id, so we can split by person")
+        return problems
+
+    if label["mimicry_level"] is None:
+        problems.append("a bot or agent session needs a mimicry_level (0-3)")
+    if label["person_id"] is not None and not has_human_segment:
+        problems.append("person_id is only for sessions a human took part in")
+
+    if actor == "scripted_bot":
+        if framework not in BOT_FRAMEWORKS:
+            problems.append(f"a scripted bot's framework must be one of {sorted(BOT_FRAMEWORKS)}")
+        for field in ("reading_mode", "model", "model_digest"):
+            if label[field] is not None:
+                problems.append(f"a scripted bot has no {field}")
+    else:  # llm_agent
+        if framework not in AGENT_READING_MODES:
+            problems.append(
+                f"an LLM agent's framework must be one of {sorted(AGENT_READING_MODES)}"
+            )
+        elif label["reading_mode"] != AGENT_READING_MODES[framework]:
+            problems.append(f"{framework} reads the page as {AGENT_READING_MODES[framework]}")
+        if label["model"] is None:
+            problems.append("an LLM agent session needs its model")
+    return problems
+
+
+def _segment_problems(label: dict[str, Any]) -> list[str]:
+    """Segments must be in time order and agree with the session class (design p.6 rule)."""
+    problems = []
+    starts = [segment["from_ms"] for segment in label["segments"]]
+    if starts != sorted(starts) or len(starts) != len(set(starts)):
+        problems.append("segments must be in strictly increasing time order")
+
+    classes = {segment["actor_class"] for segment in label["segments"]}
+    non_human = classes - {"human"}
+    if not non_human and label["actor_class"] != "human":
+        problems.append("only human segments, so the session class must be human")
+    if non_human and label["actor_class"] not in non_human:
+        problems.append(
+            "any non-human segment makes the session that non-human class (design p.6); "
+            f"expected one of {sorted(non_human)}"
+        )
     return problems
 
 
@@ -153,26 +269,42 @@ def read_log(path: Path) -> list[Event]:
     return json.loads(text)
 
 
+CHECKERS = {"mandate": mandate_problems, "card": card_problems, "label": label_problems}
+
+
+def file_problems(path: Path, kind: str = "log", tier: Tier = "extended") -> list[str]:
+    """Problems in one file. Mandate, card and label files may hold one item or a list."""
+    if kind == "log":
+        return session_problems(read_log(path), tier)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    check = CHECKERS[kind]
+    if isinstance(data, list):
+        return [
+            f"item {index}: {problem}" for index, item in enumerate(data) for problem in check(item)
+        ]
+    return check(data)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python kya.py validate",
-        description="Check session logs or mandates against contracts/.",
+        description="Check session logs, mandates, agent cards or labels against contracts/.",
     )
-    parser.add_argument("files", nargs="+", type=Path, help="session logs (.json or .jsonl)")
+    parser.add_argument("files", nargs="+", type=Path, help="files to check")
     which = parser.add_mutually_exclusive_group()
-    which.add_argument("--base", action="store_true", help="check logs against the base schema")
-    which.add_argument("--mandate", action="store_true", help="the files are mandates, not logs")
+    which.add_argument("--base", action="store_true", help="logs, against the base schema")
+    which.add_argument("--mandate", action="store_true", help="the files are mandates")
+    which.add_argument("--card", action="store_true", help="the files are agent cards")
+    which.add_argument("--label", action="store_true", help="the files are session labels")
     args = parser.parse_args(argv)
     tier: Tier = "base" if args.base else "extended"
-    label = "mandate schema" if args.mandate else f"{tier} schema"
+    kind = next((k for k in ("mandate", "card", "label") if getattr(args, k)), "log")
+    what = f"{tier} schema" if kind == "log" else f"{kind} schema"
 
     invalid = 0
     for path in args.files:
         try:
-            if args.mandate:
-                problems = mandate_problems(json.loads(path.read_text(encoding="utf-8")))
-            else:
-                problems = session_problems(read_log(path), tier)
+            problems = file_problems(path, kind, tier)
         except (OSError, json.JSONDecodeError) as error:
             problems = [f"could not read the file: {error}"]
         if problems:
@@ -183,7 +315,7 @@ def main(argv: list[str] | None = None) -> int:
             if len(problems) > 20:
                 print(f"   ... and {len(problems) - 20} more")
         else:
-            print(f"valid    {path}  ({label})")
+            print(f"valid    {path}  ({what})")
     return 1 if invalid else 0
 
 

@@ -18,7 +18,9 @@ contracts/
   reason_codes.yaml             catalogue: stable id → plain-language template
   EVENTS.md                     the event contract explained for people (start here)
   MANDATE.md                    the mandate and exactly what gets signed, explained for people
-  examples/                     all_event_types.json, mandate.example.json, canonical_vectors.json;
+  AGENT_CARD.md, LABELS.md      the agent card and the session label, explained for people
+  examples/                     all_event_types.json, mandate.example.json, canonical_vectors.json,
+                                agent_card.example.json, labels.example.json;
                                 golden sessions + labels + expected action (step 0.9)
   CHANGELOG.md
 ```

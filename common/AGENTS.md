@@ -8,7 +8,7 @@
 - **Contract validator** (`contracts.py`): checks events and whole sessions against `contracts/`, strips logs to the base schema (`to_base`), and runs from the command line as `python kya.py validate`.
 - **Canonical JSON** (`canonical.py`): the exact bytes that get signed (RFC 8785, built in PLAN 0.3).
 - **Ed25519:** key generation, signing and verification.
-- **JWK SHA-256 thumbprint (base64url):** used as the key id.
+- **JWK SHA-256 thumbprint** (`jwk.py`, built in PLAN 0.4): the key id. Checked against the RFC 8037 worked example.
 - **RFC 9421 HTTP Message Signatures:** agents use it to sign and the bank gateway uses it to verify (choice decided in PLAN 1.9).
 - **Identifier normalisation:** UPI IDs lower-cased, account plus IFSC joined, biller plus consumer number. Payee origin depends on this matching exactly.
 - **Time helpers:** used for point-in-time reads.

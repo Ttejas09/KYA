@@ -4,7 +4,8 @@ Usage:
     python kya.py setup     create .venv with Python 3.13 and install the project
     python kya.py test      run all tests
     python kya.py lint      check code style
-    python kya.py validate  check session logs against the event contract (add --base for base only)
+    python kya.py validate  check files against contracts/: logs by default,
+                            or --base | --mandate | --card | --label
 
 Why a Python script and not a Makefile: Windows has no `make`, and teammates who
 don't code should only ever need to type `python kya.py <command>`.
@@ -144,7 +145,7 @@ def main() -> int:
     ).set_defaults(func=cmd_test, passes_through=True)
     commands.add_parser("lint", help="check code style").set_defaults(func=cmd_lint)
     commands.add_parser(
-        "validate", help="check logs or mandates: <files> [--base | --mandate]"
+        "validate", help="check files: <files> [--base | --mandate | --card | --label]"
     ).set_defaults(func=cmd_validate, passes_through=True)
 
     for name, step in NOT_BUILT_YET.items():

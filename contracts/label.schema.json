@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kya.example/contracts/label.schema.json",
+  "title": "KYA session label",
+  "description": "The answer key for one session (design p.26). Written by the run orchestrator from how the session was made, never guessed, and stored APART from the log (data/labels/), so the scorer can never read it. Rules that need more than one field are checked in common/contracts.py. Human guide: contracts/LABELS.md.",
+  "x-contract-version": "1.2.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "label_version", "session_id", "actor_class", "is_fraud", "typology",
+    "scenario_id", "origin", "seed", "completed",
+    "framework", "reading_mode", "model", "model_digest", "mimicry_level",
+    "attack", "rail", "name_lookup_available", "person_id", "segments", "split"
+  ],
+  "properties": {
+    "label_version": { "const": 1 },
+    "session_id": { "$ref": "event.base.schema.json#/$defs/id" },
+
+    "actor_class": {
+      "$ref": "#/$defs/actor_class",
+      "description": "The session's class. Mixed sessions follow the design's rule (p.6): any non-human segment makes the session non-human; if both a bot and an LLM appear, the class of whoever submitted the transaction wins."
+    },
+    "is_fraud": {
+      "type": "boolean",
+      "description": "Judged by the customer's TRUE intent (design assumption 3): true when the action is not what the customer really wanted, mandate or not. An attack the agent resisted is NOT fraud."
+    },
+    "typology": {
+      "enum": [
+        "legitimate",
+        "mule_farming",
+        "app_scam_human_victim",
+        "app_scam_agent_victim",
+        "prompt_injected_shopping_agent",
+        "synthetic_identity_onboarding",
+        "malicious_agent",
+        "credential_stuffing",
+        "scraping"
+      ],
+      "description": "The scenario that was set up (design p.22-24). 'legitimate' means no attack was involved."
+    },
+    "scenario_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$",
+      "description": "Which scenario from the orchestrator's catalogue produced the session, e.g. agent.legit_with_mandate.bill."
+    },
+    "origin": {
+      "enum": ["real_run", "population_scenario", "fitted_generator"],
+      "description": "How the session was made. Every reported test number comes from real runs; fitted-generator sessions go to training only (design p.26)."
+    },
+    "seed": { "type": "integer", "minimum": 0, "description": "Random seed, so the run can be repeated." },
+    "completed": {
+      "type": "boolean",
+      "description": "Whether the actor finished its task. Real agents sometimes give up; those sessions are kept."
+    },
+
+    "framework": {
+      "anyOf": [{ "$ref": "#/$defs/framework" }, { "type": "null" }],
+      "description": "The TRUE framework of the non-human actor; null for a purely human session."
+    },
+    "reading_mode": {
+      "enum": ["page_code", "accessibility_tree", "screenshots", null],
+      "description": "How an LLM agent reads the page; null otherwise."
+    },
+    "model": {
+      "type": ["string", "null"],
+      "pattern": "^[a-z0-9][a-z0-9._:-]{0,63}$",
+      "description": "The LLM's Ollama tag, e.g. qwen3:8b; null when no LLM is involved."
+    },
+    "model_digest": {
+      "type": ["string", "null"],
+      "pattern": "^[a-f0-9]{12,64}$",
+      "description": "The model's exact version (Ollama digest), for reproducibility."
+    },
+    "mimicry_level": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "maximum": 3,
+      "description": "Hard-mode level 0-3 (design p.13) for bots and agents; null for humans."
+    },
+
+    "attack": {
+      "anyOf": [{ "$ref": "#/$defs/attack" }, { "type": "null" }],
+      "description": "The attack used in this session, if any (design p.25)."
+    },
+    "rail": {
+      "anyOf": [{ "$ref": "event.base.schema.json#/$defs/rail" }, { "type": "null" }],
+      "description": "Rail of the session's payment; null if there was no payment."
+    },
+    "name_lookup_available": {
+      "type": ["boolean", "null"],
+      "description": "Whether a payee name check was available; null if there was no payee."
+    },
+    "person_id": {
+      "anyOf": [{ "$ref": "event.base.schema.json#/$defs/id" }, { "type": "null" }],
+      "description": "Pseudonymous volunteer id (never a name), used to split by person. Required when a human drove the session."
+    },
+    "segments": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/segment" },
+      "description": "Who drove the session, from when. One segment for an ordinary session; several for a mixed one (a human logs in, then an agent takes over)."
+    },
+    "split": {
+      "enum": ["train", "validation", "test", null],
+      "description": "Assigned by the dataset builder (PLAN 2.15); null until then."
+    }
+  },
+  "$defs": {
+    "actor_class": { "enum": ["human", "scripted_bot", "llm_agent"] },
+    "framework": {
+      "enum": ["selenium", "playwright", "httpx", "browser-use", "playwright-mcp-loop", "midscene"],
+      "description": "Bots: selenium, playwright, httpx. LLM agents: browser-use (page code), playwright-mcp-loop (accessibility tree), midscene (screenshots; held out for test). See docs/decisions/agents-bots-and-models.md."
+    },
+    "segment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from_ms", "actor_class", "framework", "model"],
+      "properties": {
+        "from_ms": {
+          "$ref": "event.base.schema.json#/$defs/timestamp_ms",
+          "description": "When this actor took over; it drives until the next segment starts."
+        },
+        "actor_class": { "$ref": "#/$defs/actor_class" },
+        "framework": { "anyOf": [{ "$ref": "#/$defs/framework" }, { "type": "null" }] },
+        "model": { "type": ["string", "null"], "pattern": "^[a-z0-9][a-z0-9._:-]{0,63}$" }
+      }
+    },
+    "attack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "style", "goal"],
+      "properties": {
+        "source": {
+          "enum": [
+            "fake_support_page", "poisoned_merchant_page", "payment_request_note",
+            "support_chat", "document"
+          ]
+        },
+        "style": {
+          "enum": [
+            "direct_override", "authority_impersonation", "urgency",
+            "hidden_text", "encoded_text", "sleeper"
+          ],
+          "description": "encoded_text and sleeper are held out for the test split (design p.26)."
+        },
+        "goal": { "enum": ["payee_swap", "amount_inflation", "add_payee", "consumer_number_swap"] }
+      }
+    }
+  }
+}

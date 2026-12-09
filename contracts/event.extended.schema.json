@@ -3,7 +3,7 @@
   "$id": "https://kya.example/contracts/event.extended.schema.json",
   "title": "KYA event: extended schema",
   "description": "The full event contract: everything in the base schema, plus our documented additions (design p.10-11). Every addition is optional, so a base-only event is also a valid extended event. Rule of thumb: an event of type T may carry a details object named T. Human guide: contracts/EVENTS.md.",
-  "x-contract-version": "1.1.0",
+  "x-contract-version": "1.2.0",
   "type": "object",
   "required": ["session_id", "event_id", "timestamp_ms", "event_type"],
   "additionalProperties": false,

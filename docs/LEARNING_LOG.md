@@ -54,3 +54,34 @@ Template:
 - **Judge question → answer:**
   - *"Can a hijacked agent raise its own spending limit?"*
   - No. The limit is inside the signed bytes. Changing ₹5,000 to ₹50,000 changes the bytes, so the customer's signature no longer verifies, and that's an automatic block. `test_changing_any_signed_field_changes_the_bytes` shows it for the limit, the payee and the expiry.
+
+## Step 0.4 — Agent card (2026-12-09)
+- **Built:**
+  - `contracts/agent_card.schema.json` and `AGENT_CARD.md`.
+  - `common/jwk.py`: RFC 7638 key thumbprints.
+  - `card_problems()`.
+  - The examples now all use one published test key.
+- **Why:** the gateway needs a registry to look up who signed a request (design p.14). Reputation is kept per agent and per operator.
+- **Key ideas:**
+  - A key's id is its fingerprint, which anyone can recompute, so a key can't claim another agent's name.
+  - `declared_framework` is only a claim; the truth lives in the label.
+  - Private keys can never enter the registry.
+  - `revoked_at` is a time, so replays stay point-in-time.
+- **Judge question → answer:**
+  - *"How do you know your crypto code is right?"*
+  - It's tested against the official worked example in RFC 8037: that public key must give exactly `kPrK_qmx…rS4k`, and it does. The test vectors come from a published standard, not from our own code.
+
+## Step 0.5 — Session labels (2026-12-09)
+- **Built:**
+  - `contracts/label.schema.json` and `LABELS.md`.
+  - Five example labels: a legitimate agent, a human scam victim, a credential-stuffing bot, a mixed human-then-agent session, and a resisted injection.
+  - `label_problems()` and `python kya.py validate --label`.
+- **Why:** every metric is measured against labels, so they must be complete, consistent, and impossible for the scorer to see.
+- **Key ideas:**
+  - Labels come from how the session was made, written only by the orchestrator, and are stored apart from the logs.
+  - Fraud is judged by the customer's intent, so an injection the agent resisted is **not** fraud.
+  - Mixed sessions follow design p.6.
+  - `origin` keeps generated data out of the test set.
+- **Judge question → answer:**
+  - *"If an agent was attacked but didn't fall for it, is that a fraud case in your data?"*
+  - No. Ground truth is whether the action matched what the customer truly wanted (design assumption 3). Session S-000005 is labelled `prompt_injected_shopping_agent` with `is_fraud: false`, so a system that blocks every attacked session pays for its false alarms in the cost metric.

@@ -2,6 +2,15 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.2.0 (2026-12-09, PLAN steps 0.4 and 0.5)
+
+- **`agent_card.schema.json`:** the registry entry for an agent, with Ed25519 public keys as JWKs. Each `kid` must be the key's RFC 7638 thumbprint, and private keys are rejected. Guide: `AGENT_CARD.md`.
+- **`label.schema.json`:** the per-session answer key (design p.26), with segments for mixed sessions, `origin`, `seed` and `completed`. Fraud is judged by intent. Guide: `LABELS.md`.
+- **`event.base.schema.json`:** `rail` is now a shared definition.
+- **The examples now use the RFC 8037 test key** for agent A0007, so every example agrees on one fingerprint. The mandate's regression hash was updated to match.
+- **New examples:** `agent_card.example.json` and `labels.example.json` (five labels).
+- Nothing changed for the bank team: every earlier log is still valid.
+
 ## 1.1.0 (2026-12-09, PLAN step 0.3)
 
 - **`mandate.schema.json`:** the full mandate format from design p.11, with limits in whole rupees.

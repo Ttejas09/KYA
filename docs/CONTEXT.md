@@ -1,14 +1,14 @@
 # Project context: read this first in every new session
 
-> **Last updated:** 2026-12-09, after step 0.3 (commit `c0fbaa3`).
+> **Last updated:** 2026-12-09, after steps 0.4 and 0.5.
 > **Keep it current:** `/done` updates this file at the end of every step.
 > This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
 
 ## 1. Where things stand
 
-- **Done:** steps 0.1, 0.2 and 0.3. 95 tests pass (`python kya.py test`), and lint is clean.
-- **Next:** 0.4 (agent card) and 0.5 (label schema), done together. Step 0.5 unlocks the next handover: scripted bots (2.3) for a teammate.
-- **After that:** 0.6 (evidence and decision schemas), 0.7 (state-store spec), 0.8 (reason codes), 0.9 (golden sessions), 0.10 (`assumptions.md`).
+- **Done:** steps 0.1–0.5. 133 tests pass (`python kya.py test`), and lint is clean.
+- **Next:** 0.6 (evidence item and decision output schemas), then 0.7 (state-store spec), 0.8 (reason codes), 0.9 (golden sessions), 0.10 (`assumptions.md`).
+- **Now unlocked for a teammate:** scripted bots (2.3), in `actors/bots/`. They need the bank's pages with fixed element ids. Bot scripts must **not** write labels; the orchestrator (2.1) does that.
 - **Finals:** 15–18 Dec 2026 at IIT Bombay, with a live demo plus judge Q&A. What we must submit and demo is in `docs/brief.pdf` p.11–12.
 
 ## 2. Team: who is doing what
@@ -60,7 +60,20 @@
 
 ## 5. Contract decisions to remember
 
-The full details are in `contracts/EVENTS.md`, `contracts/MANDATE.md` and `contracts/CHANGELOG.md`. The contract is at **v1.1.0**.
+The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md` and `CHANGELOG.md`. The contract is at **v1.2.0**.
+
+**Agent cards and labels (steps 0.4 and 0.5)**
+- **Key ids** are RFC 7638 thumbprints (`common/jwk.py`), tested against the RFC 8037 worked example.
+- **Example agent A0007** uses the RFC 8037 public test key (thumbprint `kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k`) in every example.
+- **`declared_framework` on a card is only a claim.** The true framework lives in the label.
+- Private keys are rejected from cards. `revoked_at` is kept as a time, for point-in-time replays.
+- **Label frameworks** form a closed list:
+  - bots: `selenium`, `playwright`, `httpx`;
+  - agents: `browser-use` (page_code), `playwright-mcp-loop` (accessibility_tree), `midscene` (screenshots).
+- **Fraud = against the customer's intent.** A resisted injection keeps its typology but has `is_fraud: false` (example S-000005).
+- **`origin`** is one of `real_run`, `population_scenario`, `fitted_generator`; the last is train only.
+- **Mixed-session rule** (design p.6): checked in `label_problems()`, except "who submitted the payment", which needs the log and is checked in 2.15.
+- Held-out-for-test rules (`midscene`, the `sleeper` and `encoded_text` styles, mimicry 3) are enforced by the dataset builder in 2.15.
 
 **Events**
 - There are two tiers. **Base** is the brief's 6 event types, checked strictly. **Extended** has 17 event types. `to_base()` strips a log down to base.
@@ -88,7 +101,9 @@ The full details are in `contracts/EVENTS.md`, `contracts/MANDATE.md` and `contr
 
 ## 6. Carried-forward to-dos
 
-- **1.1:** replace the **placeholder** signature and `principal_key_id` in `contracts/examples/` with real ones made from fixed test keys, and add a verify test.
+- **1.1:** replace the **placeholder** signature and `principal_key_id` in `contracts/examples/` with real ones made from fixed test keys, and add a verify test. Use the RFC 8037 example private key as a published signing test vector.
+- **2.1:** the orchestrator writes labels. For injected runs, it must decide `is_fraud` by checking whether the payment matched the customer's task.
+- **2.15:** check each label against its log (who submitted the payment in mixed sessions), and enforce the held-out-for-test rules.
 - **0.11:**
   - replace the news citations in the exposure and prevalence decisions with primary sources (sansad.in or PIB, and NPCI statistics);
   - confirm the TUM/Kontext paper (arXiv 2607.26935) numbers;
@@ -118,6 +133,8 @@ The full details are in `contracts/EVENTS.md`, `contracts/MANDATE.md` and `contr
 | `c8c657d` | Plan: the lead arranges volunteers; consent form stays |
 | `7d3e16e` | Step 0.2: event contract, base + extended, and validator |
 | `c0fbaa3` | Step 0.3: mandate format and canonical signed bytes |
+| `f919509` | `docs/CONTEXT.md` added (session context) |
+| (next commit) | Steps 0.4 + 0.5: agent card, key thumbprints, session labels |
 
 ## 9. Where everything lives
 

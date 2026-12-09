@@ -13,7 +13,7 @@
     },
     "agent_identity": {
       "signature": "verified",
-      "key_thumbprint": "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs",
+      "key_thumbprint": "kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k",
       "failure_reason": null
     }
   },
@@ -268,7 +268,7 @@
       "principal_id": "C0042",
       "principal_key_id": "principalKeyThumbprintPlaceholder0000000000",
       "agent_id": "A0007",
-      "agent_key_thumbprint": "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs",
+      "agent_key_thumbprint": "kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k",
       "purpose_code": "utility_bill",
       "purpose_text": "Pay my monthly electricity bill",
       "permitted_actions": [
