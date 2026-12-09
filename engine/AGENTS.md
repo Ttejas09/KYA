@@ -1,7 +1,7 @@
 # engine/: the scoring path
 
 **Owner:** lead.
-This is the only code that runs between receiving one session's log and returning a decision.
+This is the only code that runs between receiving one session's log and returning a decision. It's a **pure library**: `score(log, state_view) -> decision`. The HTTP endpoint and the state store itself live in `service/` (`contracts/STATE_STORE.md`).
 **Design refs:** p.9 (architecture), p.12–21 (lanes, fusion, decision), p.21–22 (latency, fail-safe).
 
 ## Layout
@@ -9,7 +9,6 @@ This is the only code that runs between receiving one session's log and returnin
 ```
 engine/
   io/              parse and validate the log; bound the input (pointer downsampling cap, last window for long logs + reason code)
-  state/           read-only, point-in-time view of the state store
   lanes/
     actor/         base and extended passive features, probe results, model A (base) and model B (base+extended),
                    conformal novelty, mixed-session change-point segments
@@ -27,9 +26,10 @@ engine/
   decision/        expected cost, strictest of four (cost, rule floor, novelty floor, degraded floor), trust score,
                    agent class + mixed rule, reason ranking, decision line, counterfactual
   runtime/         per-lane time budgets, degraded handling, audit log (input hash + versions), replay
-  api/             POST /score; latency measured from body received to response ready
   tests/
 ```
+
+The state view the engine receives is defined in `common/state_store.py` (PLAN 2.6), because the service, training and evaluation all build the same store.
 
 ## Rules
 
@@ -38,6 +38,8 @@ engine/
 - Missing extended fields produce evidence marked *unavailable*. They never count as a pass.
 - Any exception or budget overrun in a lane marks it degraded, which forces at least `step_up`.
 - Write-time work (injection scanning, name lookups, counter and reputation updates) belongs in `jobs/`. The engine only reads its results.
+- **Never read `payment_outcome` events.** They are written after the decision, so reading one would be reading the future.
+- **Decision maths comes from `common/decision_math.py`,** and every output must pass `decision_problems()`.
 - The actor model's features never include `agent_id`, `agent_mandate` or `agent_identity`.
 - Import only `common/` plus these libraries: numpy, scikit-learn, lightgbm, interpret, mapie, ruptures, datasketches, datasketch, the chosen rule engine and the crypto library.
 - Every rule gets a unit test. The authority rules also get Hypothesis property tests. Decision maths is tested against the p.20 threshold table.

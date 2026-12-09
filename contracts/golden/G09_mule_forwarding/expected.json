@@ -1,0 +1,33 @@
+{
+  "golden_version": 1,
+  "golden_id": "G09",
+  "session_id": "G-0009",
+  "title": "A mule account forwards victims' money to a collector",
+  "story": "A Playwright script logs into C0901, a six-day-old account that received ₹48,600 from six unrelated payers in the last 50 minutes, and sends ₹48,000 straight on to a collector that 23 accounts paid today.",
+  "design_refs": [
+    "p.19",
+    "p.22"
+  ],
+  "agent_class": "scripted_bot",
+  "min_action": "hold",
+  "max_action": "block",
+  "must_cite": [
+    "ACCOUNT_PASS_THROUGH",
+    "PAYEE_MANY_NEW_PAYERS",
+    "AUTOMATION_FLAG_PRESENT",
+    "HEADLESS_BROWSER"
+  ],
+  "must_not_cite": [],
+  "exposure_basis": "amount",
+  "why": "Design p.22: hold or block the outbound transfers. Only cross-session memory (money in and straight out; many payers into one collector) shows it.",
+  "store_facts": {
+    "C0901": {
+      "account_age_days": 6,
+      "received_last_50_min_inr": 48600,
+      "distinct_payers_last_50_min": 6
+    },
+    "upi:collector-01@okfake": {
+      "distinct_payers_24h": 23
+    }
+  }
+}

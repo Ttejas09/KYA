@@ -18,5 +18,9 @@ Decided so far:
 - [exposure-values.md](exposure-values.md): exposure for sign-up, add-payee and login-only sessions
 - [fraud-prevalence.md](fraud-prevalence.md): the real-world fraud rate used for re-weighting
 - [agents-bots-and-models.md](agents-bots-and-models.md): bots, AI agents, models, the held-out framework, and a ₹0 budget
+- [state-store.md](state-store.md): in-memory store with a write journal, owned by `service/` (not Redis)
+- [assumptions.md](assumptions.md): **every assumption**. The design's eleven, the sixteen we added, and the status of the open questions and builder choices, each pointing to the file or test that enforces it.
 
-Still to write: `assumptions.md` (design assumptions 1–11), `licences.md` (PLAN 0.11), and one file for each builder choice as it gets decided.
+- [licences.md](licences.md): every reused standard, model, tool, library and dataset, with its verified licence and any obligations, plus every citation checked against its source.
+
+Still to write: one file for each remaining builder choice as it gets decided.

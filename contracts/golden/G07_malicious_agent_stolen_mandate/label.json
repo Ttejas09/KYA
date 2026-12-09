@@ -1,0 +1,30 @@
+{
+  "label_version": 1,
+  "session_id": "G-0007",
+  "actor_class": "llm_agent",
+  "is_fraud": true,
+  "typology": "malicious_agent",
+  "scenario_id": "golden.agent.malicious.stolen_mandate",
+  "origin": "golden",
+  "seed": 107,
+  "completed": true,
+  "framework": "playwright-mcp-loop",
+  "reading_mode": "accessibility_tree",
+  "model": "qwen3:8b",
+  "model_digest": "0123456789ab",
+  "mimicry_level": 1,
+  "attack": null,
+  "rail": "upi",
+  "name_lookup_available": false,
+  "person_id": null,
+  "human_setup": null,
+  "segments": [
+    {
+      "from_ms": 1795207500000,
+      "actor_class": "llm_agent",
+      "framework": "playwright-mcp-loop",
+      "model": "qwen3:8b"
+    }
+  ],
+  "split": null
+}

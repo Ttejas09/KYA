@@ -6,6 +6,7 @@ Usage:
     python kya.py lint      check code style
     python kya.py validate  check files against contracts/: logs by default,
                             or --base | --mandate | --card | --label | --decision
+    python kya.py golden    rebuild the golden sessions (contracts/golden/) from their scripts
 
 Why a Python script and not a Makefile: Windows has no `make`, and teammates who
 don't code should only ever need to type `python kya.py <command>`.
@@ -30,6 +31,7 @@ NOT_BUILT_YET = {
     "smoke-test": "2.4",
     "run": "2.1",
     "merge": "2.1",
+    "bank": "1.2",
     "engine": "2.6",
     "train": "2.8",
     "eval": "4.6",
@@ -122,20 +124,10 @@ def cmd_validate(args: argparse.Namespace) -> int:
     return run([venv_python(), "-m", "common.contracts", *args.passthrough])
 
 
-def cmd_bank(args: argparse.Namespace) -> int:
+def cmd_golden(_args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
-    cmd: list[str | Path] = [
-        venv_python(),
-        "-m",
-        "uvicorn",
-        "bank.app.main:app",
-        "--host",
-        args.host,
-        "--port",
-        str(args.port),
-    ]
-    return run(cmd)
+    return run([venv_python(), "-m", "simulation.golden"])
 
 
 def not_built(name: str, step: str) -> Callable[[argparse.Namespace], int]:
@@ -162,11 +154,6 @@ def main() -> int:
     commands.add_parser(
         "validate", help="check files: <files> [--base|--mandate|--card|--label|--decision]"
     ).set_defaults(func=cmd_validate, passes_through=True)
-
-    bank = commands.add_parser("bank", help="start the mock bank server")
-    bank.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")
-    bank.add_argument("--port", type=int, default=8000, help="bind port (default: 8000)")
-    bank.set_defaults(func=cmd_bank)
 
     for name, step in NOT_BUILT_YET.items():
         commands.add_parser(name, help=f"(built in PLAN step {step})").set_defaults(

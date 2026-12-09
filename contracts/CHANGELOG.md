@@ -2,6 +2,40 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.7.0 (2026-12-09, PLAN step 0.12)
+
+- **`label.schema.json`:** new required field `human_setup`, for the fairness slice. The design reports the false-positive rate separately for screen-reader, switch-access, voice-control and password-manager users (p.14, p.27), so each session must record which group it belongs to.
+  - It has three parts: `device`, `assistive_tech` and `password_manager`.
+  - It's required when any segment is human, and null otherwise (checked in `label_problems()`).
+  - Answering is optional for volunteers: `null` inside means "chose not to say", kept apart from "none".
+  - It lives only in the label, so the scorer can never use it as a feature.
+- **Examples and goldens updated:** S-000002 (phone, no assistive technology); S-000004 (chose not to say); G01 (password manager, as its story says); G05.
+- **`examples/decision.example.json`** now names the current versions (contract 1.7.0, catalogue 1.1.0).
+
+## 1.6.0 (2026-12-09, PLAN step 0.9)
+
+- **`golden/`:** 11 golden sessions, each with a log, a label and an expected answer. They cover both legitimate cases and every fraud typology, and they're built from the scripts in `simulation/golden/` (`python kya.py golden`). The index is `golden/README.md`.
+- **`label.schema.json`:** new origin `golden` (reference fixtures; never part of any split).
+- **`reason_codes.toml` 1.1.0:** new `ACCOUNT_PASS_THROUGH` (mule forwarding, p.19) and `SCRAPING_PATTERN` (p.24).
+- **The example files use fictional companies:** the electricity biller is now `citypower` (was the name of a real electricity board) and the attacker's UPI handle is `billpay-help`. The mandate regression hash was updated to match.
+
+## 1.5.0 (2026-12-09, PLAN step 0.8)
+
+- **`reason_codes.toml`:** the reason-code catalogue (version 1.0.0). It has 93 evidence codes, each with a lane, a direction (risk / support / info / learned), a rule floor for authority and authenticity rules (exactly the design's p.14–16 tables), a design page and a sentence template. It also has 6 decision-line and 3 counterfactual templates. It's TOML, read by Python's standard `tomllib`, so no new library is needed.
+- **`decision_problems()` now checks every sentence against the catalogue:**
+  - each evidence item's lane, floor and direction ("a risk can never make a payment look safer");
+  - its text is exactly the template filled with its params;
+  - the decision line and counterfactual are catalogue sentences.
+- **Money params** are pre-formatted with Indian digit grouping (`format_inr`: 1,50,000).
+- **The example decision** now uses catalogue sentences.
+- `python kya.py validate` prints UTF-8, so ₹ never crashes a Windows console.
+
+## 1.4.0 (2026-12-09, PLAN step 0.7)
+
+- **`STATE_STORE.md`:** the scorer's memory, with 12 items. For each: who writes it and when; the point-in-time rule (a view as of T is refused once a write at or after T exists); the replay order for training and evaluation; the interface for PLAN 2.6.
+- **New extended event `payment_outcome`:** what the bank did after a decision (executed, declined or pending). It's consistent with the decided action, must follow its transaction in the same session, and is **never read by the scorer**.
+- **For the bank team:** log `payment_outcome` after acting on a decision, and send finished sessions to `POST /observe` (`EVENTS.md`, steps 2 and 3). Earlier logs are still valid.
+
 ## 1.3.0 (2026-12-09, PLAN step 0.6)
 
 - **`evidence.schema.json`:** one ledger item (code, lane, points, available, text, event ids, min_action). Unavailable means exactly 0 points.

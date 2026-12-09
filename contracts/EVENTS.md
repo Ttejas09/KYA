@@ -38,6 +38,7 @@ The machine-checkable versions are [event.base.schema.json](event.base.schema.js
 | `name_lookup` | extended | gateway (PLAN 3.13) | payee_id, result |
 | `bill_fetch` | extended | bank server | payee_id, status, amount_due |
 | `agent_challenge`, `agent_reply` | extended | bank server (PLAN 3.10) | challenge_id, question / claimed_source, cited_event_id, mandate_field |
+| `payment_outcome` | extended | bank server, **after** it acts on the decision | transaction_event_id, decided_action, status (executed / declined / pending). **The scorer never reads it**; only the after-session updaters do (`STATE_STORE.md`). |
 
 ## Payee identifiers
 
@@ -47,7 +48,7 @@ A payee identifier is always written as `scheme:value`, normalised. The exact ca
 |---|---|---|
 | `upi` | `upi:ramesh@okfake` | UPI ID |
 | `acct` | `acct:1234567890@fake0001234` | account number @ IFSC |
-| `bbps` | `bbps:msedcl/123456789` | biller / consumer number |
+| `bbps` | `bbps:citypower/123456789` | biller / consumer number |
 | `merchant` | `merchant:m-0042` | our merchant id |
 
 ## Privacy rules (the schema rejects logs that break them)
@@ -65,6 +66,11 @@ Timestamps are milliseconds since 1970 on the **bank server's clock**. When a pa
 ## For the bank team (PLAN 1.5 and 1.6)
 
 1. `telemetry.js` sends the browser events in the table above to `POST /events`, in small batches.
-2. The server logs `api_call`, `transaction`, `content_view` and `bill_fetch` itself.
-3. Write one `.jsonl` file per session to `data/raw/`.
-4. Check every file with `python kya.py validate data/raw/<file>.jsonl`.
+2. The server logs `api_call`, `transaction`, `content_view` and `bill_fetch` itself. **After acting on a decision, it logs `payment_outcome`:**
+   - allow → executed;
+   - block → declined;
+   - step-up → executed if the customer approves, declined if not;
+   - hold → pending.
+3. **When a session ends, send the finished log to the service's `POST /observe`.** That's how the scorer's memory learns (`STATE_STORE.md`).
+4. Write one `.jsonl` file per session to `data/raw/`.
+5. Check every file with `python kya.py validate data/raw/<file>.jsonl`.

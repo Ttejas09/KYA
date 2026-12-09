@@ -3,7 +3,7 @@
   "$id": "https://kya.example/contracts/event.extended.schema.json",
   "title": "KYA event: extended schema",
   "description": "The full event contract: everything in the base schema, plus our documented additions (design p.10-11). Every addition is optional, so a base-only event is also a valid extended event. Rule of thumb: an event of type T may carry a details object named T. Human guide: contracts/EVENTS.md.",
-  "x-contract-version": "1.3.0",
+  "x-contract-version": "1.7.0",
   "type": "object",
   "required": ["session_id", "event_id", "timestamp_ms", "event_type"],
   "additionalProperties": false,
@@ -16,9 +16,10 @@
         "page_view", "click", "keystroke", "form_submit", "api_call", "transaction",
         "mouse_move", "scroll", "input_change", "content_view",
         "probe_issued", "probe_response", "agent_identity",
-        "name_lookup", "bill_fetch", "agent_challenge", "agent_reply"
+        "name_lookup", "bill_fetch", "agent_challenge", "agent_reply",
+        "payment_outcome"
       ],
-      "description": "The brief's six types, then our eleven additions."
+      "description": "The brief's six types, then our twelve additions."
     },
     "page": { "$ref": "event.base.schema.json#/$defs/page" },
     "element_id": { "$ref": "event.base.schema.json#/$defs/element_id" },
@@ -50,7 +51,8 @@
     "name_lookup": { "$ref": "#/$defs/name_lookup" },
     "bill_fetch": { "$ref": "#/$defs/bill_fetch" },
     "agent_challenge": { "$ref": "#/$defs/agent_challenge" },
-    "agent_reply": { "$ref": "#/$defs/agent_reply" }
+    "agent_reply": { "$ref": "#/$defs/agent_reply" },
+    "payment_outcome": { "$ref": "#/$defs/payment_outcome" }
   },
 
   "$comment": "dependentSchemas: a details object may only appear on an event of the same type. allOf: the event types whose details object is required.",
@@ -71,7 +73,8 @@
     "name_lookup": { "properties": { "event_type": { "const": "name_lookup" } } },
     "bill_fetch": { "properties": { "event_type": { "const": "bill_fetch" } } },
     "agent_challenge": { "properties": { "event_type": { "const": "agent_challenge" } } },
-    "agent_reply": { "properties": { "event_type": { "const": "agent_reply" } } }
+    "agent_reply": { "properties": { "event_type": { "const": "agent_reply" } } },
+    "payment_outcome": { "properties": { "event_type": { "const": "payment_outcome" } } }
   },
 
   "allOf": [
@@ -98,7 +101,9 @@
     { "if": { "properties": { "event_type": { "const": "agent_challenge" } }, "required": ["event_type"] },
       "then": { "required": ["agent_challenge"] } },
     { "if": { "properties": { "event_type": { "const": "agent_reply" } }, "required": ["event_type"] },
-      "then": { "required": ["agent_reply"] } }
+      "then": { "required": ["agent_reply"] } },
+    { "if": { "properties": { "event_type": { "const": "payment_outcome" } }, "required": ["event_type"] },
+      "then": { "required": ["payment_outcome"] } }
   ],
 
   "$defs": {
@@ -364,6 +369,33 @@
         { "$comment": "Citing the mandate means naming the field.",
           "if": { "properties": { "claimed_source": { "const": "mandate_field" } } },
           "then": { "required": ["mandate_field"], "properties": { "mandate_field": { "type": "string" } } } }
+      ]
+    },
+    "payment_outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["transaction_event_id", "decided_action", "status"],
+      "description": "What the bank did with a payment after the decision. It's logged so the after-session updaters can keep mandate counters and payee history right. The SCORER NEVER READS IT: it's after the decision, so reading it would be reading the future (contracts/STATE_STORE.md).",
+      "properties": {
+        "transaction_event_id": {
+          "$ref": "event.base.schema.json#/$defs/id",
+          "description": "The transaction event this outcome is about; it must come earlier in the same session."
+        },
+        "decided_action": { "enum": ["allow", "step_up", "hold", "block"] },
+        "status": {
+          "enum": ["executed", "declined", "pending"],
+          "description": "executed: the money moved. declined: it didn't (blocked, or the customer refused the step-up). pending: on hold when the session ended."
+        }
+      },
+      "allOf": [
+        { "$comment": "Allow always executes; block never does.",
+          "if": { "properties": { "decided_action": { "const": "allow" } } },
+          "then": { "properties": { "status": { "const": "executed" } } } },
+        { "if": { "properties": { "decided_action": { "const": "block" } } },
+          "then": { "properties": { "status": { "const": "declined" } } } },
+        { "$comment": "A step-up ends in approval or refusal, never in limbo.",
+          "if": { "properties": { "decided_action": { "const": "step_up" } } },
+          "then": { "properties": { "status": { "enum": ["executed", "declined"] } } } }
       ]
     }
   }

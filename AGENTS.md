@@ -78,7 +78,8 @@ KYA/
 ├── docs/                     brief, design (spec), PLAN, LEARNING_LOG, decisions/, typologies/, report/
 ├── contracts/                the shared interface: JSON Schemas, reason-code catalogue, state-store spec, golden examples
 ├── common/                   shared helpers: schema models, canonical JSON, Ed25519, JWK thumbprints, RFC 9421, id normalisation
-├── engine/                   the scoring path: lanes, ledger, fusion, decision, runtime safety, POST /score
+├── engine/                   the scoring path, as a pure library: lanes, ledger, fusion, decision, runtime safety
+├── service/                  the KYA service process: owns the in-memory state store; POST /score (engine) and POST /observe (after-session updaters)
 ├── jobs/                     write-time work outside the scoring path: injection scan, name lookup, bill fetch, memory and reputation updates, ₹1 test credit, hot list, optional slow lane
 ├── bank/                     mock bank: flows, rails, gateway, telemetry, probes, step-up, agent challenge
 ├── attacker_site/            outside attacker pages on a separate origin
@@ -101,14 +102,15 @@ KYA/
 | Area | May import | Must never import |
 |---|---|---|
 | `common/` | standard library + its listed deps | any other area |
-| `engine/` | `common/` | `bank/`, `actors/`, `jobs/`, `simulation/`, `training/`, `evaluation/`, `console/` |
+| `engine/` | `common/` | `bank/`, `actors/`, `jobs/`, `simulation/`, `training/`, `evaluation/`, `console/`, `service/` |
+| `service/` | `common/`, `engine/`, `jobs/` | everything else; nothing imports `service/` |
 | `jobs/` | `common/` | `engine/` internals, `bank/`, `actors/` |
-| `bank/` | `common/`; calls the engine only over `POST /score` | `engine/` internals, `actors/` |
+| `bank/` | `common/`; reaches the service only over HTTP (`POST /score`, `POST /observe`) | `engine/` internals, `actors/` |
 | `attacker_site/` | `common/`; reads `actors/attacks/` content | `engine/`, `bank/` |
 | `actors/` | `common/`; reaches the bank only through a browser or HTTP | `engine/`, `bank/` |
 | `simulation/` | `common/`; launches `actors/` as processes | `engine/` internals |
-| `training/`, `evaluation/` | `common/`, `engine/` (features, scoring) | `bank/` |
-| `console/` | `common/`; the engine API and the audit log | `engine/` internals |
+| `training/`, `evaluation/` | `common/`, `engine/` (features, scoring), `jobs/` (the same after-session updaters, so replays rebuild memory exactly as the live service does) | `bank/` |
+| `console/` | `common/`; the service API and the audit log | `engine/` internals |
 
 `tests/test_import_boundaries.py` enforces this table.
 
@@ -139,10 +141,11 @@ smoke test:  (todo) python kya.py smoke-test
 run a batch: (todo) python kya.py run --plan <file>
 merge data:  (todo) python kya.py merge
 bank:        (todo) python kya.py bank
-engine:      (todo) python kya.py engine
+service:     (todo) python kya.py service           # the scorer + state store process
 tests:       python kya.py test                  # extra pytest options go after: python kya.py test -k mandate
 lint:        python kya.py lint                  # ruff check + format check
 validate:    python kya.py validate <files> [--base | --mandate | --card | --label | --decision]
+golden:      python kya.py golden               # rebuild contracts/golden/ from simulation/golden/scenarios.py
 train:       (todo) python kya.py train
 evaluate:    (todo) python kya.py eval            # rebuilds every reported table and figure
 latency:     (todo) python kya.py latency

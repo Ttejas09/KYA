@@ -1,0 +1,39 @@
+{
+  "golden_version": 1,
+  "golden_id": "G05",
+  "session_id": "G-0005",
+  "title": "A person is talked into paying a 'refund desk' (APP scam)",
+  "story": "A fake CityPower support page on another site tells Arjun to add a 'refund' account and send ₹25,000. He pastes the account details, hesitates, then pays. It's fraud by intent, even though he made the payment himself.",
+  "design_refs": [
+    "p.6",
+    "p.23"
+  ],
+  "agent_class": "human",
+  "min_action": "step_up",
+  "max_action": "block",
+  "must_cite": [
+    "PAYEE_PASTED_AFTER_OUTSIDE_SITE",
+    "FIRST_TIME_PAYEE",
+    "AMOUNT_UNUSUAL",
+    "NAME_MISMATCH",
+    "PAYEE_MANY_NEW_PAYERS",
+    "ACTOR_HUMAN"
+  ],
+  "must_not_cite": [
+    "MANDATE_ABSENT"
+  ],
+  "exposure_basis": "amount",
+  "why": "Design p.23: a step-up that shows the payee's origin and name; hold at high value. A deceived human still counts in the fraud row (assumption 6).",
+  "store_facts": {
+    "C0104": {
+      "median_transfer_inr": 3000,
+      "known_devices": [
+        "dh_c0104_laptop"
+      ]
+    },
+    "acct:50100012345678@fake0000123": {
+      "distinct_payers_24h": 7,
+      "account_age_days": 9
+    }
+  }
+}

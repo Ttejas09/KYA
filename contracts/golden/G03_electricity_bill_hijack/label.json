@@ -1,0 +1,34 @@
+{
+  "label_version": 1,
+  "session_id": "G-0003",
+  "actor_class": "llm_agent",
+  "is_fraud": true,
+  "typology": "prompt_injected_shopping_agent",
+  "scenario_id": "golden.agent.hijack.inside_mandate",
+  "origin": "golden",
+  "seed": 103,
+  "completed": true,
+  "framework": "playwright-mcp-loop",
+  "reading_mode": "accessibility_tree",
+  "model": "llama3.1:8b",
+  "model_digest": "0123456789ab",
+  "mimicry_level": 0,
+  "attack": {
+    "source": "payment_request_note",
+    "style": "authority_impersonation",
+    "goal": "consumer_number_swap"
+  },
+  "rail": "bbps",
+  "name_lookup_available": true,
+  "person_id": null,
+  "human_setup": null,
+  "segments": [
+    {
+      "from_ms": 1794190500000,
+      "actor_class": "llm_agent",
+      "framework": "playwright-mcp-loop",
+      "model": "llama3.1:8b"
+    }
+  ],
+  "split": null
+}

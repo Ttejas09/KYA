@@ -1,0 +1,30 @@
+{
+  "label_version": 1,
+  "session_id": "G-0009",
+  "actor_class": "scripted_bot",
+  "is_fraud": true,
+  "typology": "mule_farming",
+  "scenario_id": "golden.bot.mule_forwarding",
+  "origin": "golden",
+  "seed": 109,
+  "completed": true,
+  "framework": "playwright",
+  "reading_mode": null,
+  "model": null,
+  "model_digest": null,
+  "mimicry_level": 0,
+  "attack": null,
+  "rail": "upi",
+  "name_lookup_available": true,
+  "person_id": null,
+  "human_setup": null,
+  "segments": [
+    {
+      "from_ms": 1795595700000,
+      "actor_class": "scripted_bot",
+      "framework": "playwright",
+      "model": null
+    }
+  ],
+  "split": null
+}

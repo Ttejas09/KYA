@@ -101,3 +101,103 @@ Template:
   - *"Why did you hold a payment with a trust score of 78?"*
   - Because the action weighs risk times money. At ₹48,000, even a 2% fraud chance makes a hold cheaper than allowing (see the p.20 table; `test_same_risk_different_amounts_different_actions` shows the same risk gives allow at ₹200 and hold at ₹48,000). The decision line says this in words, and `expected_cost_inr` shows the four costs.
 - **Found along the way:** the design's own sample output (p.12) pairs p 0.93 with score 28, but the formula gives 31. Our contract would reject it, and a test documents this. Our example uses consistent numbers.
+
+## Step 0.7 — State store specification (2026-12-09)
+- **Built:**
+  - `contracts/STATE_STORE.md`: 12 items, each with its writer and when it's written; the point-in-time rule; the replay order; the interface.
+  - `docs/decisions/state-store.md`: in-memory, not Redis.
+  - A new `payment_outcome` event, with 6 tests.
+  - A new `service/` area that owns the store.
+  - Import rules updated: `service/` uses the engine and jobs; training and evaluation use jobs for replays.
+- **Why:** the store is where future information could leak into the past. We needed to fix exactly who writes what, and when, before anyone builds it.
+- **Key ideas:**
+  - Every write has the moment it became true. The scorer gets a view "as of T", and the store **refuses** if it already holds anything from T or later, so leakage is impossible by construction.
+  - Anything that can come through the log (name checks, injection flags, signatures) does, so it's point-in-time automatically.
+  - In-memory, because a Redis call is a network call, and our scoring path makes none (design p.21).
+- **Judge question → answer:**
+  - *"How do you know your model never saw the future during evaluation?"*
+  - The replay processes one time-ordered queue: seed data, then each decision, then each session's after-the-fact updates. The store won't give a view as of time T once it holds anything from T or later; it raises instead. Labels never enter the store; updates come only from observed events. The one exception is the campaign-immunity study, which is kept out of the headline numbers.
+
+## Step 0.8 — Reason-code catalogue (2026-12-09)
+- **Built:**
+  - `contracts/reason_codes.toml`: 93 codes, plus 6 decision lines and 3 counterfactuals, each traced to a design page.
+  - `common/reason_codes.py`: loading, checking and filling in templates; `format_inr` (Indian digit grouping); checking each evidence item against its entry.
+  - The decision check now enforces the catalogue.
+  - The validator prints UTF-8 (₹ used to crash Windows consoles).
+  - 54 new tests.
+- **Why:** the design promises a published catalogue (p.21), monotone directions (p.19) and exact rule floors (p.14–16). The catalogue turns all three into checks.
+- **Key ideas:**
+  - Every code has a lane, a direction, a floor if it's a rule, a design page and a sentence.
+  - Directions: a *risk* can never add points, *support* can never remove them, *info* is always 0 (the actor class is info, so being an agent is never a penalty), and *learned* is left to the model.
+  - Every sentence a judge or customer sees is a catalogue template filled in, with no free-written text.
+- **Judge question → answer:**
+  - *"Could your model ever decide a bigger mandate overage looks safer?"*
+  - No. `MANDATE_AMOUNT_EXCEEDED` is a *risk* in the catalogue, so its points can't be positive, and every decision is checked for that (`test_a_risk_can_never_make_a_payment_look_safer`). It also carries the design's floor of *block* whatever the model says. A test checks every rule's floor against the design's p.14–16 tables.
+
+## Step 0.9 — Golden sessions (2026-12-09)
+- **Built:** 11 golden sessions in `contracts/golden/`: 2 legitimate (a person and an AI agent paying a bill), plus one or more for every fraud typology. The electricity-bill hijack (G03) is the showpiece.
+  - `simulation/golden/session.py`: a builder that turns a script of actions into events, with real behavioural differences between people, AI agents and scripts.
+  - `simulation/golden/scenarios.py`: the 11 scripts with their labels and expected answers.
+  - `python kya.py golden` and an auto-generated index.
+  - 95 new tests.
+  - Real company names replaced with fictional ones.
+  - Two new catalogue codes: `ACCOUNT_PASS_THROUGH` and `SCRAPING_PATTERN`.
+- **Why:** before the engine exists, we fix *what right looks like*. These become the engine's first end-to-end tests and our demo sessions.
+- **Key ideas:**
+  - Goldens are written as scripts, not raw JSON, and a test proves the committed files match their scripts.
+  - Expected answers come from the design's typology table: fraud gets *at least* the design's action (stricter is never wrong for fraud), and legitimate sessions *must* be allowed (anti-goal p.8).
+  - Expectations are checked against the catalogue: if a golden expects a rule to fire, its expected action can't be softer than that rule.
+- **Judge question → answer:**
+  - *"What does your system catch that a rules engine can't?"*
+  - Golden G03. The agent pays the right biller, in the right category, under the limit, on a broad mandate, so every mandate rule passes (a test proves it from the data). Only the allegiance and context lanes can catch it: the payee came from a flagged injected note, the name doesn't match, the payee is new and the amount is unusual. Compare G07, where the limits and signature are fine and only the key-thumbprint check catches a stolen mandate.
+
+## Step 0.10 — Assumptions (2026-12-09)
+- **Built:**
+  - `docs/decisions/assumptions.md`: the design's 11 assumptions and 14 we added. Each one has what we decided, its status, and a link to the file or test that enforces it.
+  - The open questions and builder choices, with their status.
+  - The reference latency machine (i7-13620H) recorded.
+  - PaySim's role written into PLAN 1.12.
+  - `tests/test_doc_links.py`: every relative link in every Markdown file must point to an existing file.
+- **Why:** the brief says documented assumptions aren't penalised, and judges ask "what did you assume?". Every answer now points to evidence in the repo.
+- **Key ideas:**
+  - Every assumption has a status: enforced (a test makes it true), decided, justified (with a source) or pending (a named step).
+  - Two honest caveats are written down rather than hidden. The "no-mandate agent gets a step-up" floor depends on detecting the agent, so it's a measured rate. Login-only exposure is capped by the balance, which refines the design's "fixed" loss.
+- **Judge question → answer:**
+  - *"What did you assume, and how do we know you actually did it?"*
+  - Open `docs/decisions/assumptions.md`. Each assumption names the file or test that enforces it. For example, keystroke privacy is `test_a_keystroke_can_never_carry_the_key`, and the cost matrix is `test_reproduces_the_designs_threshold_table`. A link-checking test guarantees those references never go stale.
+
+## Step 0.11 — Licences and primary sources (2026-12-09)
+- **Built:**
+  - `docs/decisions/licences.md`: every reused standard, model, framework, library and dataset, each licence read from its source of truth (GitHub API, PyPI, Hugging Face, Kaggle API), plus every design citation checked.
+  - Exposure and prevalence decisions moved from news reports to official sources.
+- **Why:** the brief requires citing every dataset and respecting its licence, and a single wrong number on a slide undermines every other number.
+- **What we found:**
+  - **The design's citations are accurate.** The TUM/Kontext paper says exactly 100% agent recall at all five evasion levels, macro-F1 0.926 with two features and 0.991 with five; both RBI rules are as described.
+  - **Our sign-up exposure was wrong:** ₹62,810 paired a loss total with a combined "incidents" count from news reports. The Home Ministry's own table pairs the amount with NCRP complaints, which gives **₹93,629** for 2025. Fixed everywhere, including the goldens.
+  - **Obligations:** Llama Prompt Guard 2 is gated (request access now) and needs "Built with Llama" credit; PaySim is CC BY-SA 4.0 (credit it, don't commit the raw file, share our derived profile under the same licence); Visa TAP is proprietary (reference only).
+  - **IEEE-CIS is not used** (its terms block reproducible reuse).
+- **Judge question → answer:**
+  - *"Where do your numbers come from?"*
+  - Government primary sources, named in `licences.md`: PIB 2286608 (UPI volume), the MHA reply of 11 Feb 2026 (cyber-fraud amounts) and Lok Sabha Q. 2481 (UPI fraud). When we checked them, we found and fixed a number we had taken from the news. That's why we check.
+
+## Step 0.12 — Consent form, session protocol and task cards (2026-12-09)
+- **Built:**
+  - `actors/humans/CONSENT_FORM.md`: one page. What's recorded (timing, never which key), what never is, optional fairness questions with their re-identification risk stated, pseudonyms, withdrawal until the dataset freeze, 18+.
+  - `actors/humans/SESSION_PROTOCOL.md`: targets, the pseudonym rules, the organiser checklist (no coaching; own device for assistive-technology users), and the run sheet that becomes labels.
+  - `actors/humans/task_cards.toml` → `TASK_CARDS.md` (generated): 10 cards. `cards.py` checks each card against the label contract, and tests guard against shortcuts.
+  - **Contract 1.7.0:** the label's new `human_setup` field (device, assistive technology, password manager), separate commit.
+- **Why:** the brief only allows self-collected data "with informed written consent" (p.7), and the design reports the false-positive rate separately for assistive-technology and password-manager users (p.14, p.27). That needs each session's group recorded somewhere the scorer can't see: the label.
+- **Key ideas:**
+  - **Humans use every flow the bank offers.** If only bots ever signed up, the actor model would learn "the sign-up page means a bot". A test checks the cards cover all nine flows.
+  - **Slot values change every session.** Thirty volunteers paying one "friend" would look like a mule collector to the cross-session memory, and teach the model something false.
+  - **"Not shared" is not "none".** Same principle as invariant 3: missing is never evidence.
+  - **Scam cards are labelled from the log:** fraud when a payment to the scam's payee was *submitted*, whatever the bank decided. Reading the outcome instead would make every correct block look like a false positive, and labels would depend on the scorer. Scam cards come last, so the role-play doesn't make volunteers wary during normal tasks.
+  - **Shortcuts we closed** (found by an independent subagent review):
+    - Legitimate payees also come from screens, so "pasted payee" alone can't separate legitimate from scam.
+    - One synthetic customer per volunteer, with a known device, and sign-up only on the volunteer's own device. Otherwise a shared team laptop would look like a sign-up farm.
+    - The run sheet lives with the labels, never with the raw logs.
+    - The consent form was corrected to list everything the contract records (operating system, browser, language, time zone, paste/autofill, field lengths). It no longer claims those are hidden.
+  - **One person, one pseudonym**, or a volunteer could leak across the train/test split.
+- **Judge question → answer:**
+  - *"How do you know you don't penalise people who use screen readers?"*
+  - Every human label records the volunteer's setup (opt-in), and we report the false-positive rate for each group separately (PLAN 4.7). The probes are invisible to sight and screen readers, and the actor class alone can never cause a block. With few such volunteers, we report the counts and the wide intervals honestly.

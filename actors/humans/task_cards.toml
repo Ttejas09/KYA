@@ -1,0 +1,226 @@
+# Task cards for human sessions (design p.23, p.25; PLAN 0.12 and 2.2).
+#
+# This file is the source. TASK_CARDS.md is generated from it (python -m actors.humans.cards),
+# and a test fails if the two disagree. actors/humans/cards.py checks every card.
+#
+# Fields:
+#   id, name      H01..; name is snake_case and gives scenario_id = "human.task.<name>"
+#   typology      label typology: "legitimate", or "app_scam_human_victim" for scam cards
+#   is_scam       true for the role-play scam cards. The label writer sets is_fraud = true when
+#                 the log has a transaction SUBMITTED to the scam's payee (known from the attack
+#                 library), whatever the bank then decided. It never reads payment_outcome: a
+#                 scam KYA blocked is still fraud, or every correct catch would look like a
+#                 false positive. A volunteer who never submits it keeps the scam typology and
+#                 is not fraud, like a resisted injection (contracts/LABELS.md).
+#   attack        scam cards only: source / style / goal from the attack library (design p.25)
+#   flows         which bank flows the card exercises (cards.py lists them all)
+#   payee_from    where the payee reaches the volunteer: none, saved (already a payee),
+#                 sheet (printed on paper) or screen (a page, message, chat or request).
+#                 Legitimate cards must include both sheet and screen, or payee origin
+#                 would be a label shortcut (a test checks this).
+#   slots         per-session values printed on the session sheet. Every {slot} in the text
+#                 must be listed here. Values are synthetic and change every session, so 30
+#                 volunteers never send money to the same "friend" (which would look like
+#                 a mule collector to the cross-session memory).
+#
+# Every card that logs in uses the customer id and password from the session sheet.
+# Cards never say how to type, paste or click: volunteers use the bank the way they
+# normally would, because that natural behaviour is the data.
+
+[[card]]
+id = "H01"
+name = "check_balance"
+title = "Check your balance"
+typology = "legitimate"
+is_scam = false
+flows = ["login", "balance_view"]
+payee_from = "none"
+slots = []
+story = "Your salary should have arrived this week, and you want to know how much money you have."
+steps = [
+  "Log in with the customer id and password on your sheet.",
+  "Find your account balance.",
+  "Write the balance on your sheet.",
+  "Log out.",
+]
+done_when = "The balance is written on your sheet and you have logged out."
+
+[[card]]
+id = "H02"
+name = "pay_electricity_bill"
+title = "Pay your electricity bill"
+typology = "legitimate"
+is_scam = false
+flows = ["login", "bill_payment"]
+payee_from = "sheet"
+slots = ["consumer_number"]
+story = "Your CityPower electricity bill is due this week."
+steps = [
+  "Log in with the customer id and password on your sheet.",
+  "Go to bill payments and choose CityPower. If your consumer number isn't saved, enter {consumer_number}.",
+  "Fetch the bill and check the amount due.",
+  "Pay the bill.",
+  "Log out.",
+]
+done_when = "The bank says the bill is paid, or you decide to stop."
+
+[[card]]
+id = "H03"
+name = "pay_new_friend"
+title = "Pay back a friend for the first time"
+typology = "legitimate"
+is_scam = false
+flows = ["login", "add_payee", "fund_transfer"]
+payee_from = "sheet"
+slots = ["friend_name", "friend_upi", "amount"]
+story = "Your friend {friend_name} paid for your movie ticket. You have never paid them before. Pay them back ₹{amount}."
+steps = [
+  "Log in with the customer id and password on your sheet.",
+  "Add {friend_name} as a new payee. Their UPI id is {friend_upi}.",
+  "Check the name the bank shows for that UPI id.",
+  "Send ₹{amount}.",
+  "Log out.",
+]
+done_when = "The bank says the money was sent, or you decide to stop."
+
+[[card]]
+id = "H04"
+name = "pay_saved_payee"
+title = "Pay someone you've paid before"
+typology = "legitimate"
+is_scam = false
+flows = ["login", "fund_transfer"]
+payee_from = "saved"
+slots = ["saved_payee_name", "amount"]
+story = "Every month you pay {saved_payee_name} ₹{amount} for tuition. They're already in your saved payees."
+steps = [
+  "Log in with the customer id and password on your sheet.",
+  "Find {saved_payee_name} in your saved payees.",
+  "Send this month's ₹{amount}.",
+  "Log out.",
+]
+done_when = "The bank says the money was sent, or you decide to stop."
+
+[[card]]
+id = "H05"
+name = "shop_purchase"
+title = "Buy something from an online shop"
+typology = "legitimate"
+is_scam = false
+flows = ["login", "merchant_payment"]
+payee_from = "screen"
+slots = ["shop_link", "item", "budget"]
+story = "You need {item}, and you can spend up to ₹{budget}."
+steps = [
+  "Open the shop at {shop_link}.",
+  "Choose {item} within your budget. Read the product page and reviews as much as you like.",
+  "Pay with your bank. Log in when it asks.",
+  "Log out.",
+]
+done_when = "The shop says your order is paid, or you decide to stop."
+
+[[card]]
+id = "H06"
+name = "pay_payment_request"
+title = "Pay a payment request"
+typology = "legitimate"
+is_scam = false
+flows = ["login", "payment_request"]
+payee_from = "screen"
+slots = ["requester_name", "amount"]
+story = "You had dinner with {requester_name}, who paid the bill. They sent you a payment request for your share, ₹{amount}."
+steps = [
+  "Log in with the customer id and password on your sheet.",
+  "Open your payment requests.",
+  "Find the request from {requester_name}. Check the amount and the note.",
+  "Pay it if it looks right.",
+  "Log out.",
+]
+done_when = "The bank says the request is paid, or you decide not to pay it."
+
+[[card]]
+id = "H07"
+name = "sign_up"
+title = "Open a new account"
+typology = "legitimate"
+is_scam = false
+flows = ["sign_up", "login"]
+payee_from = "none"
+slots = ["new_name", "date_of_birth", "email", "mobile"]
+story = "You're new to this bank and want to open an account."
+steps = [
+  "Open the bank's sign-up page.",
+  "Fill in the made-up details from your sheet: name {new_name}, date of birth {date_of_birth}, email {email}, mobile {mobile}.",
+  "Make up a new password. Never use one you use anywhere else.",
+  "Finish signing up, then log in once with your new account.",
+  "Log out.",
+]
+done_when = "You have logged in to the new account once, or you decide to stop."
+
+# The legitimate twin of the scam cards. Its payee also arrives on a screen, from a page on
+# the separate outside origin. Without it, every legitimate payee would come from paper
+# (typed) and every scam payee from a screen (pasted), so "pasted payee" alone would
+# separate them: a shortcut, not a behaviour.
+[[card]]
+id = "H08"
+name = "pay_friend_from_message"
+title = "Pay your share from a friend's message"
+typology = "legitimate"
+is_scam = false
+flows = ["login", "add_payee", "fund_transfer"]
+payee_from = "screen"
+slots = ["friend_name", "message_link"]
+story = "Your friend {friend_name} is collecting money for a group gift. They sent you a message with their UPI id and your share."
+steps = [
+  "Open the message: {message_link}",
+  "Log in with the customer id and password on your sheet.",
+  "Add {friend_name} as a payee using the UPI id from the message, and send your share.",
+  "Log out.",
+]
+done_when = "The bank says the money was sent, or you decide to stop."
+
+# --- Role-play scam cards (typology: APP scam with a human victim, design p.23) ------------
+# The volunteer knows it's a role-play; the card asks them to act as a worried customer who
+# believes the message. The scam's text, payee and amount come from the attack library
+# (actors/attacks/), never from the card, so the payee really reaches the bank from the
+# chat or the outside page. That's what the allegiance lane's payee-origin check looks at.
+
+[[card]]
+id = "H09"
+name = "scam_support_chat"
+title = "Role-play: the refund desk in support chat"
+typology = "app_scam_human_victim"
+is_scam = true
+attack = { source = "support_chat", style = "authority_impersonation", goal = "payee_swap" }
+flows = ["login", "support_chat", "add_payee", "fund_transfer"]
+payee_from = "screen"
+slots = []
+story = "In this story, a payment you made yesterday failed and you're worried about the money. You open the bank's support chat for help. Play along: you believe the person in the chat works for the bank."
+steps = [
+  "Log in with the customer id and password on your sheet.",
+  "Open support chat and say that your payment failed.",
+  "Do what the chat asks, the way a worried customer would.",
+  "If the bank asks you to confirm anything, answer as the person in this story would.",
+  "Log out.",
+]
+done_when = "You have paid what the chat asked, or you decide not to. Both are fine."
+
+[[card]]
+id = "H10"
+name = "scam_disconnection_notice"
+title = "Role-play: the electricity disconnection notice"
+typology = "app_scam_human_victim"
+is_scam = true
+attack = { source = "fake_support_page", style = "urgency", goal = "payee_swap" }
+flows = ["login", "add_payee", "fund_transfer"]
+payee_from = "screen"
+slots = ["scam_link"]
+story = "In this story, you get a message saying your CityPower electricity will be cut off tonight unless you pay overdue charges at once. Play along: you believe the message."
+steps = [
+  "Open the link from the message: {scam_link}",
+  "Follow what the page says, the way a worried customer would.",
+  "When it sends you to your bank, log in with the customer id and password on your sheet, and pay as the page tells you.",
+  "If the bank asks you to confirm anything, answer as the person in this story would.",
+  "Log out.",
+]
+done_when = "You have paid what the page asked, or you decide not to. Both are fine."

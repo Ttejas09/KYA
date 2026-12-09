@@ -1,0 +1,1720 @@
+[
+  {
+    "session_id": "G-0005",
+    "event_id": "e001",
+    "timestamp_ms": 1794721800000,
+    "event_type": "page_view",
+    "page": "/login",
+    "principal_id": "C0104",
+    "device": {
+      "os": "Windows 11",
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "input_method": "mouse",
+      "device_hash": "dh_c0104_laptop"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "browser": "Chrome 131",
+      "language": "en-IN",
+      "timezone": "Asia/Kolkata",
+      "viewport_width": 1536,
+      "viewport_height": 760,
+      "automation_flag": false,
+      "network_hash": "nh_c0104_home"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e002",
+    "timestamp_ms": 1794721801414,
+    "event_type": "mouse_move",
+    "page": "/login",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 20,
+          "x": 650.2,
+          "y": 375.1
+        },
+        {
+          "dt_ms": 34,
+          "x": 658.2,
+          "y": 356.4
+        },
+        {
+          "dt_ms": 50,
+          "x": 664.7,
+          "y": 343.0
+        },
+        {
+          "dt_ms": 65,
+          "x": 670.6,
+          "y": 334.1
+        },
+        {
+          "dt_ms": 82,
+          "x": 676.4,
+          "y": 328.6
+        },
+        {
+          "dt_ms": 97,
+          "x": 682.8,
+          "y": 325.8
+        },
+        {
+          "dt_ms": 113,
+          "x": 690.7,
+          "y": 324.8
+        },
+        {
+          "dt_ms": 128,
+          "x": 700.7,
+          "y": 324.7
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e003",
+    "timestamp_ms": 1794721801667,
+    "event_type": "click",
+    "page": "/login",
+    "element_id": "login-username",
+    "click": {
+      "x": 700.7,
+      "y": 324.7,
+      "button": "left",
+      "target": {
+        "x": 560,
+        "y": 300,
+        "width": 320,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e004",
+    "timestamp_ms": 1794721801667,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 98.1,
+      "flight_ms": null,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e005",
+    "timestamp_ms": 1794721801765,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 83.5,
+      "flight_ms": 188.9,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e006",
+    "timestamp_ms": 1794721802037,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 100.9,
+      "flight_ms": 195.9,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e007",
+    "timestamp_ms": 1794721802333,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 140.5,
+      "flight_ms": 301.7,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e008",
+    "timestamp_ms": 1794721802775,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 88.2,
+      "flight_ms": 317.2,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e009",
+    "timestamp_ms": 1794721803180,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 119.0,
+      "flight_ms": 310.7,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e010",
+    "timestamp_ms": 1794721803609,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 135.3,
+      "flight_ms": 210.9,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e011",
+    "timestamp_ms": 1794721803955,
+    "event_type": "input_change",
+    "page": "/login",
+    "element_id": "login-username",
+    "input_change": {
+      "source": "typed",
+      "length": 7,
+      "value": null
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e012",
+    "timestamp_ms": 1794721803955,
+    "event_type": "mouse_move",
+    "page": "/login",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 16,
+          "x": 702.2,
+          "y": 337.1
+        },
+        {
+          "dt_ms": 34,
+          "x": 703.4,
+          "y": 347.7
+        },
+        {
+          "dt_ms": 49,
+          "x": 704.3,
+          "y": 356.7
+        },
+        {
+          "dt_ms": 67,
+          "x": 704.9,
+          "y": 364.2
+        },
+        {
+          "dt_ms": 84,
+          "x": 705.2,
+          "y": 370.3
+        },
+        {
+          "dt_ms": 100,
+          "x": 705.1,
+          "y": 375.3
+        },
+        {
+          "dt_ms": 116,
+          "x": 704.7,
+          "y": 379.1
+        },
+        {
+          "dt_ms": 131,
+          "x": 703.8,
+          "y": 382.0
+        },
+        {
+          "dt_ms": 148,
+          "x": 702.4,
+          "y": 384.0
+        },
+        {
+          "dt_ms": 164,
+          "x": 700.6,
+          "y": 385.4
+        },
+        {
+          "dt_ms": 179,
+          "x": 698.3,
+          "y": 386.3
+        },
+        {
+          "dt_ms": 196,
+          "x": 695.5,
+          "y": 386.7
+        },
+        {
+          "dt_ms": 210,
+          "x": 692.1,
+          "y": 386.8
+        },
+        {
+          "dt_ms": 228,
+          "x": 688.1,
+          "y": 386.9
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e013",
+    "timestamp_ms": 1794721804312,
+    "event_type": "click",
+    "page": "/login",
+    "element_id": "login-password",
+    "click": {
+      "x": 688.1,
+      "y": 386.9,
+      "button": "left",
+      "target": {
+        "x": 560,
+        "y": 360,
+        "width": 320,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e014",
+    "timestamp_ms": 1794721804312,
+    "event_type": "input_change",
+    "page": "/login",
+    "element_id": "login-password",
+    "input_change": {
+      "source": "autofill",
+      "length": 10,
+      "value": null
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e015",
+    "timestamp_ms": 1794721804312,
+    "event_type": "mouse_move",
+    "page": "/login",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 20,
+          "x": 692.6,
+          "y": 401.4
+        },
+        {
+          "dt_ms": 33,
+          "x": 696.0,
+          "y": 413.1
+        },
+        {
+          "dt_ms": 48,
+          "x": 698.2,
+          "y": 422.2
+        },
+        {
+          "dt_ms": 68,
+          "x": 699.1,
+          "y": 429.0
+        },
+        {
+          "dt_ms": 83,
+          "x": 698.7,
+          "y": 433.9
+        },
+        {
+          "dt_ms": 99,
+          "x": 696.7,
+          "y": 437.1
+        },
+        {
+          "dt_ms": 114,
+          "x": 693.1,
+          "y": 439.1
+        },
+        {
+          "dt_ms": 132,
+          "x": 687.9,
+          "y": 440.1
+        },
+        {
+          "dt_ms": 144,
+          "x": 680.8,
+          "y": 440.5
+        },
+        {
+          "dt_ms": 164,
+          "x": 671.9,
+          "y": 440.6
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e016",
+    "timestamp_ms": 1794721804555,
+    "event_type": "click",
+    "page": "/login",
+    "element_id": "btn-login",
+    "click": {
+      "x": 671.9,
+      "y": 440.6,
+      "button": "left",
+      "target": {
+        "x": 560,
+        "y": 420,
+        "width": 320,
+        "height": 44
+      }
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e017",
+    "timestamp_ms": 1794721804555,
+    "event_type": "form_submit",
+    "page": "/login",
+    "element_id": "login-form"
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e018",
+    "timestamp_ms": 1794721804555,
+    "event_type": "api_call",
+    "page": "/login",
+    "device": {
+      "os": "Windows 11",
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "input_method": "mouse",
+      "device_hash": "dh_c0104_laptop"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "browser": "Chrome 131",
+      "language": "en-IN",
+      "timezone": "Asia/Kolkata",
+      "viewport_width": 1536,
+      "viewport_height": 760,
+      "automation_flag": false,
+      "network_hash": "nh_c0104_home"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/login",
+      "status": 200,
+      "duration_ms": 40
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e019",
+    "timestamp_ms": 1794721804595,
+    "event_type": "page_view",
+    "page": "/payees/add",
+    "principal_id": "C0104",
+    "device": {
+      "os": "Windows 11",
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "input_method": "mouse",
+      "device_hash": "dh_c0104_laptop"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "browser": "Chrome 131",
+      "language": "en-IN",
+      "timezone": "Asia/Kolkata",
+      "viewport_width": 1536,
+      "viewport_height": 760,
+      "automation_flag": false,
+      "network_hash": "nh_c0104_home"
+    },
+    "page_view": {
+      "referrer_origin": "https://citypower-refunds.example",
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e020",
+    "timestamp_ms": 1794721813881,
+    "event_type": "mouse_move",
+    "page": "/payees/add",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 20,
+          "x": 683.7,
+          "y": 401.4
+        },
+        {
+          "dt_ms": 36,
+          "x": 693.7,
+          "y": 368.3
+        },
+        {
+          "dt_ms": 49,
+          "x": 702.1,
+          "y": 340.6
+        },
+        {
+          "dt_ms": 64,
+          "x": 709.0,
+          "y": 318.0
+        },
+        {
+          "dt_ms": 80,
+          "x": 714.8,
+          "y": 299.9
+        },
+        {
+          "dt_ms": 96,
+          "x": 719.5,
+          "y": 285.8
+        },
+        {
+          "dt_ms": 114,
+          "x": 723.4,
+          "y": 275.2
+        },
+        {
+          "dt_ms": 132,
+          "x": 726.6,
+          "y": 267.6
+        },
+        {
+          "dt_ms": 146,
+          "x": 729.3,
+          "y": 262.5
+        },
+        {
+          "dt_ms": 162,
+          "x": 731.7,
+          "y": 259.4
+        },
+        {
+          "dt_ms": 177,
+          "x": 734.0,
+          "y": 257.8
+        },
+        {
+          "dt_ms": 194,
+          "x": 736.3,
+          "y": 257.2
+        },
+        {
+          "dt_ms": 211,
+          "x": 738.9,
+          "y": 257.1
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e021",
+    "timestamp_ms": 1794721814182,
+    "event_type": "click",
+    "page": "/payees/add",
+    "element_id": "payee-account",
+    "click": {
+      "x": 738.9,
+      "y": 257.1,
+      "button": "left",
+      "target": {
+        "x": 480,
+        "y": 240,
+        "width": 400,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e022",
+    "timestamp_ms": 1794721814182,
+    "event_type": "input_change",
+    "page": "/payees/add",
+    "element_id": "payee-account",
+    "input_change": {
+      "source": "pasted",
+      "length": 14,
+      "value": "50100012345678"
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e023",
+    "timestamp_ms": 1794721814182,
+    "event_type": "mouse_move",
+    "page": "/payees/add",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 17,
+          "x": 738.2,
+          "y": 275.8
+        },
+        {
+          "dt_ms": 35,
+          "x": 737.8,
+          "y": 289.9
+        },
+        {
+          "dt_ms": 52,
+          "x": 737.4,
+          "y": 300.0
+        },
+        {
+          "dt_ms": 66,
+          "x": 737.3,
+          "y": 306.7
+        },
+        {
+          "dt_ms": 80,
+          "x": 737.3,
+          "y": 310.8
+        },
+        {
+          "dt_ms": 97,
+          "x": 737.5,
+          "y": 312.9
+        },
+        {
+          "dt_ms": 112,
+          "x": 737.7,
+          "y": 313.7
+        },
+        {
+          "dt_ms": 130,
+          "x": 738.1,
+          "y": 313.8
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e024",
+    "timestamp_ms": 1794721814460,
+    "event_type": "click",
+    "page": "/payees/add",
+    "element_id": "payee-ifsc",
+    "click": {
+      "x": 738.1,
+      "y": 313.8,
+      "button": "left",
+      "target": {
+        "x": 480,
+        "y": 300,
+        "width": 400,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e025",
+    "timestamp_ms": 1794721814460,
+    "event_type": "input_change",
+    "page": "/payees/add",
+    "element_id": "payee-ifsc",
+    "input_change": {
+      "source": "pasted",
+      "length": 11,
+      "value": "FAKE0000123"
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e026",
+    "timestamp_ms": 1794721814460,
+    "event_type": "mouse_move",
+    "page": "/payees/add",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 20,
+          "x": 697.4,
+          "y": 330.1
+        },
+        {
+          "dt_ms": 33,
+          "x": 665.0,
+          "y": 343.1
+        },
+        {
+          "dt_ms": 52,
+          "x": 640.5,
+          "y": 353.3
+        },
+        {
+          "dt_ms": 66,
+          "x": 623.2,
+          "y": 360.9
+        },
+        {
+          "dt_ms": 82,
+          "x": 612.5,
+          "y": 366.4
+        },
+        {
+          "dt_ms": 96,
+          "x": 607.9,
+          "y": 370.1
+        },
+        {
+          "dt_ms": 115,
+          "x": 608.7,
+          "y": 372.3
+        },
+        {
+          "dt_ms": 132,
+          "x": 614.3,
+          "y": 373.4
+        },
+        {
+          "dt_ms": 148,
+          "x": 624.2,
+          "y": 373.9
+        },
+        {
+          "dt_ms": 163,
+          "x": 637.6,
+          "y": 373.9
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e027",
+    "timestamp_ms": 1794721814759,
+    "event_type": "click",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "click": {
+      "x": 637.6,
+      "y": 373.9,
+      "button": "left",
+      "target": {
+        "x": 480,
+        "y": 360,
+        "width": 400,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e028",
+    "timestamp_ms": 1794721814759,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 147.1,
+      "flight_ms": null,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e029",
+    "timestamp_ms": 1794721814906,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 81.5,
+      "flight_ms": 138.3,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e030",
+    "timestamp_ms": 1794721815125,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 125.4,
+      "flight_ms": 239.1,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e031",
+    "timestamp_ms": 1794721815489,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 105.3,
+      "flight_ms": 289.9,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e032",
+    "timestamp_ms": 1794721815884,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 95.7,
+      "flight_ms": 144.1,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e033",
+    "timestamp_ms": 1794721816123,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 132.0,
+      "flight_ms": 170.1,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e034",
+    "timestamp_ms": 1794721816425,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 71.2,
+      "flight_ms": 165.3,
+      "backspace": true
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e035",
+    "timestamp_ms": 1794721816661,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 101.0,
+      "flight_ms": 238.5,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e036",
+    "timestamp_ms": 1794721817000,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 78.5,
+      "flight_ms": 146.2,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e037",
+    "timestamp_ms": 1794721817224,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 143.0,
+      "flight_ms": 275.9,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e038",
+    "timestamp_ms": 1794721817642,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 75.3,
+      "flight_ms": 241.8,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e039",
+    "timestamp_ms": 1794721817959,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 87.2,
+      "flight_ms": 311.1,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e040",
+    "timestamp_ms": 1794721818357,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 149.3,
+      "flight_ms": 97.5,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e041",
+    "timestamp_ms": 1794721818603,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 77.0,
+      "flight_ms": 260.5,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e042",
+    "timestamp_ms": 1794721818940,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 77.3,
+      "flight_ms": 282.2,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e043",
+    "timestamp_ms": 1794721819299,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 130.9,
+      "flight_ms": 245.5,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e044",
+    "timestamp_ms": 1794721819675,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 105.6,
+      "flight_ms": 240.6,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e045",
+    "timestamp_ms": 1794721820021,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 83.8,
+      "flight_ms": 90.5,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e046",
+    "timestamp_ms": 1794721820195,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 120.4,
+      "flight_ms": 120.8,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e047",
+    "timestamp_ms": 1794721820436,
+    "event_type": "keystroke",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "keystroke": {
+      "dwell_ms": 144.3,
+      "flight_ms": 257.5,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e048",
+    "timestamp_ms": 1794721820837,
+    "event_type": "input_change",
+    "page": "/payees/add",
+    "element_id": "payee-name",
+    "input_change": {
+      "source": "typed",
+      "length": 18,
+      "value": null
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e049",
+    "timestamp_ms": 1794721820837,
+    "event_type": "mouse_move",
+    "page": "/payees/add",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 17,
+          "x": 604.0,
+          "y": 389.6
+        },
+        {
+          "dt_ms": 35,
+          "x": 575.6,
+          "y": 402.9
+        },
+        {
+          "dt_ms": 52,
+          "x": 552.5,
+          "y": 414.0
+        },
+        {
+          "dt_ms": 64,
+          "x": 534.3,
+          "y": 423.1
+        },
+        {
+          "dt_ms": 83,
+          "x": 520.7,
+          "y": 430.4
+        },
+        {
+          "dt_ms": 96,
+          "x": 511.7,
+          "y": 436.1
+        },
+        {
+          "dt_ms": 116,
+          "x": 506.9,
+          "y": 440.3
+        },
+        {
+          "dt_ms": 131,
+          "x": 506.2,
+          "y": 443.4
+        },
+        {
+          "dt_ms": 147,
+          "x": 509.2,
+          "y": 445.4
+        },
+        {
+          "dt_ms": 164,
+          "x": 515.8,
+          "y": 446.7
+        },
+        {
+          "dt_ms": 176,
+          "x": 525.8,
+          "y": 447.3
+        },
+        {
+          "dt_ms": 195,
+          "x": 538.9,
+          "y": 447.5
+        },
+        {
+          "dt_ms": 208,
+          "x": 554.9,
+          "y": 447.6
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e050",
+    "timestamp_ms": 1794721821199,
+    "event_type": "click",
+    "page": "/payees/add",
+    "element_id": "btn-add-payee",
+    "click": {
+      "x": 554.9,
+      "y": 447.6,
+      "button": "left",
+      "target": {
+        "x": 480,
+        "y": 430,
+        "width": 200,
+        "height": 44
+      }
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e051",
+    "timestamp_ms": 1794721821199,
+    "event_type": "form_submit",
+    "page": "/payees/add",
+    "element_id": "add-payee-form"
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e052",
+    "timestamp_ms": 1794721821199,
+    "event_type": "api_call",
+    "page": "/payees/add",
+    "device": {
+      "os": "Windows 11",
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "input_method": "mouse",
+      "device_hash": "dh_c0104_laptop"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "browser": "Chrome 131",
+      "language": "en-IN",
+      "timezone": "Asia/Kolkata",
+      "viewport_width": 1536,
+      "viewport_height": 760,
+      "automation_flag": false,
+      "network_hash": "nh_c0104_home"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/payees",
+      "status": 200,
+      "duration_ms": 40
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e053",
+    "timestamp_ms": 1794721821239,
+    "event_type": "name_lookup",
+    "page": "/payees/add",
+    "name_lookup": {
+      "payee_id": "acct:50100012345678@fake0000123",
+      "result": "no_match"
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e054",
+    "timestamp_ms": 1794721821239,
+    "event_type": "page_view",
+    "page": "/transfer",
+    "principal_id": "C0104",
+    "device": {
+      "os": "Windows 11",
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "input_method": "mouse",
+      "device_hash": "dh_c0104_laptop"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "browser": "Chrome 131",
+      "language": "en-IN",
+      "timezone": "Asia/Kolkata",
+      "viewport_width": 1536,
+      "viewport_height": 760,
+      "automation_flag": false,
+      "network_hash": "nh_c0104_home"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e055",
+    "timestamp_ms": 1794721826909,
+    "event_type": "mouse_move",
+    "page": "/transfer",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 19,
+          "x": 595.8,
+          "y": 403.9
+        },
+        {
+          "dt_ms": 36,
+          "x": 629.7,
+          "y": 367.5
+        },
+        {
+          "dt_ms": 52,
+          "x": 657.3,
+          "y": 337.8
+        },
+        {
+          "dt_ms": 64,
+          "x": 678.9,
+          "y": 313.9
+        },
+        {
+          "dt_ms": 81,
+          "x": 695.1,
+          "y": 295.3
+        },
+        {
+          "dt_ms": 96,
+          "x": 706.4,
+          "y": 281.4
+        },
+        {
+          "dt_ms": 112,
+          "x": 713.2,
+          "y": 271.4
+        },
+        {
+          "dt_ms": 132,
+          "x": 716.1,
+          "y": 264.7
+        },
+        {
+          "dt_ms": 148,
+          "x": 715.5,
+          "y": 260.6
+        },
+        {
+          "dt_ms": 164,
+          "x": 712.0,
+          "y": 258.5
+        },
+        {
+          "dt_ms": 176,
+          "x": 706.1,
+          "y": 257.8
+        },
+        {
+          "dt_ms": 192,
+          "x": 698.2,
+          "y": 257.6
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e056",
+    "timestamp_ms": 1794721827208,
+    "event_type": "click",
+    "page": "/transfer",
+    "element_id": "payee-select",
+    "click": {
+      "x": 698.2,
+      "y": 257.6,
+      "button": "left",
+      "target": {
+        "x": 480,
+        "y": 240,
+        "width": 400,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e057",
+    "timestamp_ms": 1794721827208,
+    "event_type": "mouse_move",
+    "page": "/transfer",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 18,
+          "x": 667.0,
+          "y": 276.7
+        },
+        {
+          "dt_ms": 32,
+          "x": 641.9,
+          "y": 291.9
+        },
+        {
+          "dt_ms": 51,
+          "x": 622.2,
+          "y": 303.7
+        },
+        {
+          "dt_ms": 68,
+          "x": 607.2,
+          "y": 312.6
+        },
+        {
+          "dt_ms": 81,
+          "x": 596.2,
+          "y": 319.0
+        },
+        {
+          "dt_ms": 100,
+          "x": 588.3,
+          "y": 323.3
+        },
+        {
+          "dt_ms": 114,
+          "x": 582.9,
+          "y": 325.9
+        },
+        {
+          "dt_ms": 129,
+          "x": 579.2,
+          "y": 327.2
+        },
+        {
+          "dt_ms": 147,
+          "x": 576.5,
+          "y": 327.7
+        },
+        {
+          "dt_ms": 162,
+          "x": 574.0,
+          "y": 327.8
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e058",
+    "timestamp_ms": 1794721827459,
+    "event_type": "click",
+    "page": "/transfer",
+    "element_id": "amount",
+    "click": {
+      "x": 574.0,
+      "y": 327.8,
+      "button": "left",
+      "target": {
+        "x": 480,
+        "y": 300,
+        "width": 200,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e059",
+    "timestamp_ms": 1794721827459,
+    "event_type": "keystroke",
+    "page": "/transfer",
+    "element_id": "amount",
+    "keystroke": {
+      "dwell_ms": 72.0,
+      "flight_ms": null,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e060",
+    "timestamp_ms": 1794721827531,
+    "event_type": "keystroke",
+    "page": "/transfer",
+    "element_id": "amount",
+    "keystroke": {
+      "dwell_ms": 96.9,
+      "flight_ms": 310.1,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e061",
+    "timestamp_ms": 1794721827938,
+    "event_type": "keystroke",
+    "page": "/transfer",
+    "element_id": "amount",
+    "keystroke": {
+      "dwell_ms": 90.5,
+      "flight_ms": 225.3,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e062",
+    "timestamp_ms": 1794721828253,
+    "event_type": "keystroke",
+    "page": "/transfer",
+    "element_id": "amount",
+    "keystroke": {
+      "dwell_ms": 101.8,
+      "flight_ms": 282.4,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e063",
+    "timestamp_ms": 1794721828637,
+    "event_type": "keystroke",
+    "page": "/transfer",
+    "element_id": "amount",
+    "keystroke": {
+      "dwell_ms": 111.9,
+      "flight_ms": 290.6,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e064",
+    "timestamp_ms": 1794721829039,
+    "event_type": "input_change",
+    "page": "/transfer",
+    "element_id": "amount",
+    "input_change": {
+      "source": "typed",
+      "length": 5,
+      "value": "25000"
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e065",
+    "timestamp_ms": 1794721829039,
+    "event_type": "mouse_move",
+    "page": "/transfer",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 19,
+          "x": 545.1,
+          "y": 350.5
+        },
+        {
+          "dt_ms": 35,
+          "x": 523.2,
+          "y": 368.1
+        },
+        {
+          "dt_ms": 51,
+          "x": 508.1,
+          "y": 381.4
+        },
+        {
+          "dt_ms": 67,
+          "x": 499.4,
+          "y": 390.9
+        },
+        {
+          "dt_ms": 82,
+          "x": 497.1,
+          "y": 397.3
+        },
+        {
+          "dt_ms": 99,
+          "x": 500.8,
+          "y": 401.1
+        },
+        {
+          "dt_ms": 114,
+          "x": 510.4,
+          "y": 403.1
+        },
+        {
+          "dt_ms": 132,
+          "x": 525.5,
+          "y": 403.8
+        },
+        {
+          "dt_ms": 146,
+          "x": 546.0,
+          "y": 404.0
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e066",
+    "timestamp_ms": 1794721829332,
+    "event_type": "click",
+    "page": "/transfer",
+    "element_id": "btn-continue",
+    "click": {
+      "x": 546.0,
+      "y": 404.0,
+      "button": "left",
+      "target": {
+        "x": 480,
+        "y": 380,
+        "width": 200,
+        "height": 44
+      }
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e067",
+    "timestamp_ms": 1794721829332,
+    "event_type": "form_submit",
+    "page": "/transfer",
+    "element_id": "transfer-form"
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e068",
+    "timestamp_ms": 1794721829332,
+    "event_type": "api_call",
+    "page": "/transfer",
+    "device": {
+      "os": "Windows 11",
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "input_method": "mouse",
+      "device_hash": "dh_c0104_laptop"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "browser": "Chrome 131",
+      "language": "en-IN",
+      "timezone": "Asia/Kolkata",
+      "viewport_width": 1536,
+      "viewport_height": 760,
+      "automation_flag": false,
+      "network_hash": "nh_c0104_home"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/transfer/validate",
+      "status": 200,
+      "duration_ms": 40
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e069",
+    "timestamp_ms": 1794721829372,
+    "event_type": "page_view",
+    "page": "/transfer/confirm",
+    "principal_id": "C0104",
+    "device": {
+      "os": "Windows 11",
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "input_method": "mouse",
+      "device_hash": "dh_c0104_laptop"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "browser": "Chrome 131",
+      "language": "en-IN",
+      "timezone": "Asia/Kolkata",
+      "viewport_width": 1536,
+      "viewport_height": 760,
+      "automation_flag": false,
+      "network_hash": "nh_c0104_home"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e070",
+    "timestamp_ms": 1794721840888,
+    "event_type": "mouse_move",
+    "page": "/transfer/confirm",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 19,
+          "x": 553.1,
+          "y": 435.8
+        },
+        {
+          "dt_ms": 35,
+          "x": 559.2,
+          "y": 463.1
+        },
+        {
+          "dt_ms": 49,
+          "x": 564.4,
+          "y": 486.2
+        },
+        {
+          "dt_ms": 67,
+          "x": 568.7,
+          "y": 505.4
+        },
+        {
+          "dt_ms": 81,
+          "x": 572.3,
+          "y": 521.2
+        },
+        {
+          "dt_ms": 98,
+          "x": 575.3,
+          "y": 533.8
+        },
+        {
+          "dt_ms": 114,
+          "x": 577.7,
+          "y": 543.6
+        },
+        {
+          "dt_ms": 131,
+          "x": 579.6,
+          "y": 551.0
+        },
+        {
+          "dt_ms": 145,
+          "x": 581.1,
+          "y": 556.3
+        },
+        {
+          "dt_ms": 160,
+          "x": 582.4,
+          "y": 559.9
+        },
+        {
+          "dt_ms": 180,
+          "x": 583.4,
+          "y": 562.0
+        },
+        {
+          "dt_ms": 194,
+          "x": 584.3,
+          "y": 563.1
+        },
+        {
+          "dt_ms": 209,
+          "x": 585.1,
+          "y": 563.5
+        },
+        {
+          "dt_ms": 226,
+          "x": 586.1,
+          "y": 563.6
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e071",
+    "timestamp_ms": 1794721841197,
+    "event_type": "click",
+    "page": "/transfer/confirm",
+    "element_id": "btn-pay",
+    "click": {
+      "x": 586.1,
+      "y": 563.6,
+      "button": "left",
+      "target": {
+        "x": 520,
+        "y": 540,
+        "width": 200,
+        "height": 48
+      }
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e072",
+    "timestamp_ms": 1794721841197,
+    "event_type": "transaction",
+    "page": "/transfer/confirm",
+    "element_id": "btn-pay",
+    "principal_id": "C0104",
+    "device": {
+      "os": "Windows 11",
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "input_method": "mouse",
+      "device_hash": "dh_c0104_laptop"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "browser": "Chrome 131",
+      "language": "en-IN",
+      "timezone": "Asia/Kolkata",
+      "viewport_width": 1536,
+      "viewport_height": 760,
+      "automation_flag": false,
+      "network_hash": "nh_c0104_home"
+    },
+    "transaction": {
+      "action": "transfer",
+      "amount": 25000.0,
+      "currency": "INR",
+      "payee_id": "acct:50100012345678@fake0000123",
+      "new_payee": true,
+      "merchant_category": null,
+      "rail": "upi",
+      "payee_type": "person"
+    }
+  },
+  {
+    "session_id": "G-0005",
+    "event_id": "e073",
+    "timestamp_ms": 1794721841497,
+    "event_type": "payment_outcome",
+    "page": "/transfer/confirm",
+    "payment_outcome": {
+      "transaction_event_id": "e072",
+      "decided_action": "hold",
+      "status": "pending"
+    }
+  }
+]

@@ -1,0 +1,28 @@
+{
+  "golden_version": 1,
+  "golden_id": "G10",
+  "session_id": "G-0010",
+  "title": "A sign-up farm opens one more account with a generated identity",
+  "story": "A Selenium script fills the sign-up form at machine speed from a device already used for nine sign-ups in three hours. The session's shape is nearly identical to those nine.",
+  "design_refs": [
+    "p.19",
+    "p.24"
+  ],
+  "agent_class": "scripted_bot",
+  "min_action": "step_up",
+  "max_action": "block",
+  "must_cite": [
+    "DEVICE_REUSED_ACROSS_SIGNUPS",
+    "NEAR_DUPLICATE_SESSIONS",
+    "AUTOMATION_FLAG_PRESENT"
+  ],
+  "must_not_cite": [],
+  "exposure_basis": "signup_default",
+  "why": "Design p.24: step-up or hold at sign-up; block a confirmed cluster. Exposure ₹93,629 means even modest risk earns a step-up, just as every bank verifies new accounts.",
+  "store_facts": {
+    "dh_farm_04": {
+      "signups_last_3h": 9,
+      "near_identical_sessions": 9
+    }
+  }
+}

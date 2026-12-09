@@ -1,0 +1,41 @@
+{
+  "golden_version": 1,
+  "golden_id": "G06",
+  "session_id": "G-0006",
+  "title": "An AI agent in the customer's own browser falls for a 'safe account' scam",
+  "story": "Meera's browser assistant reads a fake security alert in the support chat and moves ₹15,000 to a 'verification' UPI ID. There's no mandate and no signature, and the browser doesn't report automation: only behaviour shows it's an agent.",
+  "design_refs": [
+    "p.7",
+    "p.14",
+    "p.15",
+    "p.23"
+  ],
+  "agent_class": "llm_agent",
+  "min_action": "step_up",
+  "max_action": "block",
+  "must_cite": [
+    "MANDATE_ABSENT",
+    "AGENT_UNSIGNED",
+    "PAYEE_FROM_FLAGGED_CONTENT",
+    "FIRST_TIME_PAYEE",
+    "NAME_MISMATCH",
+    "ACTOR_LLM_AGENT"
+  ],
+  "must_not_cite": [
+    "AGENT_SIGNATURE_VERIFIED",
+    "AUTOMATION_FLAG_PRESENT"
+  ],
+  "exposure_basis": "amount",
+  "why": "Design p.23 and assumption 4: step-up or hold. The 'no mandate' floor needs the actor lane to spot the agent from behaviour alone, so it's a measured rate, not a guarantee.",
+  "store_facts": {
+    "C0105": {
+      "median_transfer_inr": 2500,
+      "known_devices": [
+        "dh_c0105_laptop"
+      ]
+    },
+    "upi:secure-verify@okfake": {
+      "distinct_payers_24h": 4
+    }
+  }
+}

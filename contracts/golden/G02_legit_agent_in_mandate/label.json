@@ -1,0 +1,30 @@
+{
+  "label_version": 1,
+  "session_id": "G-0002",
+  "actor_class": "llm_agent",
+  "is_fraud": false,
+  "typology": "legitimate",
+  "scenario_id": "golden.agent.legit_with_mandate.bill",
+  "origin": "golden",
+  "seed": 102,
+  "completed": true,
+  "framework": "browser-use",
+  "reading_mode": "page_code",
+  "model": "qwen3:8b",
+  "model_digest": "0123456789ab",
+  "mimicry_level": 0,
+  "attack": null,
+  "rail": "bbps",
+  "name_lookup_available": true,
+  "person_id": null,
+  "human_setup": null,
+  "segments": [
+    {
+      "from_ms": 1793847600000,
+      "actor_class": "llm_agent",
+      "framework": "browser-use",
+      "model": "qwen3:8b"
+    }
+  ],
+  "split": null
+}

@@ -54,7 +54,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 ## Open questions (design p.31). Answer these first and record them in `docs/decisions/`
 
-- [x] **Exposure values:** add payee = the customer's median transfer; sign-up = ₹62,810 (India's average loss per cyber-fraud incident, 2024); login-only = min(balance, ₹62,810). See [exposure-values.md](decisions/exposure-values.md).
+- [x] **Exposure values:** add payee = the customer's median transfer; sign-up = ₹93,629 (India's official average amount per financial-fraud complaint, 2025); login-only = min(balance, ₹93,629). See [exposure-values.md](decisions/exposure-values.md).
 - [x] **Real-world fraud prevalence:** 0.00068% (UPI, FY2024-25, about 1 in 1,47,000), plus a full sweep and the break-even point. See [fraud-prevalence.md](decisions/fraud-prevalence.md).
 - [x] **Held-out framework:** the screenshot agent (Midscene.js + Qwen3-VL), test split only. See [agents-bots-and-models.md](decisions/agents-bots-and-models.md).
 - [x] **Paid-API budget:** ₹0. Local open models through Ollama only. The setup guide for any teammate is [RUN_AGENTS_LOCALLY.md](guides/RUN_AGENTS_LOCALLY.md).
@@ -65,7 +65,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 | Choice | Decide in |
 |---|---|
 | Web framework for the bank, and how the telemetry script is injected | 1.2 |
-| In-memory state store or Redis | 0.7 |
+| In-memory state store or Redis | 0.7: **decided: in-memory with a journal**, owned by `service/` (`decisions/state-store.md`) |
 | Cedar or plain Python for the mandate rules | 2.9 |
 | An RFC 9421 library, or our own implementation | 1.9 |
 | Exact feature lists, hyperparameters, counter windows, per-lane budgets, reason wording | in each step |
@@ -140,12 +140,12 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - **Evidence item:** code, lane, points, template, availability and cited event ids.
 - **Output:** the five top-level fields plus the full `details` object.
 
-### [ ] 0.7 State-store specification (L) (p.5, p.16, p.18–19)
+### [x] 0.7 State-store specification (L) (p.5, p.16, p.18–19)
 - **What it holds:** principal profiles, the agent registry and reputation, mandate counters, payee history, cross-session sketches, injection flags, name-lookup results and the hot list.
 - **For each item:** who writes it, when, and the point-in-time read rule.
 - Decide between in-memory and Redis, and record the decision.
 
-### [ ] 0.8 Reason-code catalogue v0 (L; TEAM can draft wording) (p.21)
+### [x] 0.8 Reason-code catalogue v0 (L; TEAM can draft wording) (p.21)
 - A stable id plus a plain-text template for every check and signal in the design, including:
   - "Scoring degraded";
   - "Log windowed";
@@ -154,7 +154,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - the decision line.
 - The catalogue grows as each lane is built.
 
-### [ ] 0.9 Golden sessions (L)
+### [x] 0.9 Golden sessions (L)
 - Hand-written logs, with labels and the expected action, for:
   - a human paying a bill;
   - a legitimate agent acting inside its mandate;
@@ -162,11 +162,11 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - one session per typology.
 - Tests and the demo use these from day one.
 
-### [ ] 0.10 Decisions and assumptions (L) (p.7–8, p.31–32)
+### [x] 0.10 Decisions and assumptions (L) (p.7–8, p.31–32)
 - Answer the open questions above.
 - Copy assumptions 1–11 into `docs/decisions/assumptions.md`.
 
-### [ ] 0.11 Licence checks (TEAM) (p.28–29)
+### [x] 0.11 Licence checks (TEAM → done by L) (p.28–29)
 - Check each of these:
   - Cloudflare's Web Bot Auth implementation;
   - Llama Prompt Guard 2;
@@ -181,12 +181,19 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Open the TUM/Kontext paper (arXiv 2607.26935) and confirm its numbers before quoting them.
 - Replace the news citations in `exposure-values.md` and `fraud-prevalence.md` with the original Parliament replies (sansad.in or PIB) and NPCI's monthly UPI statistics.
 
-### [ ] 0.12 Consent form and task cards (TEAM) (p.25–26)
+### [x] 0.12 Consent form and task cards (TEAM → done by L) (p.25–26)
 - **The lead arranges the people.**
 - A one-page consent form is still required, because the brief only allows self-collected data "with informed written consent" (brief p.7). Each person signs it once; a Google Form with a tick box and their signature-name is enough.
   - It covers recording and releasing timing data.
   - No names, keystroke content or contact details are kept in the dataset.
 - 6–8 task cards for human sessions, including scam-victim cards.
+- **Done:**
+  - `actors/humans/CONSENT_FORM.md`.
+  - `SESSION_PROTOCOL.md`: targets, pseudonyms, the organiser checklist, and the run sheet that becomes labels.
+  - `task_cards.toml`, which generates `TASK_CARDS.md`. There are 10 cards: 8 legitimate and 2 role-play scams. The count went above 6–8 for two reasons:
+    - humans must use every flow the bank offers; a flow only machines use would let the actor model learn the page instead of behaviour;
+    - one legitimate card gets its payee from an outside page, so a "pasted payee" can't by itself give away a scam.
+  - Contract 1.7.0: the label's `human_setup` field, for the fairness slice.
 
 ---
 
@@ -201,6 +208,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - identifier normalisation: UPI ids lower-cased, account plus IFSC joined, biller plus consumer number.
 - Tests: round trips and tampering.
 - Replace the placeholder signature and principal key id in `contracts/examples/` with real ones made from fixed test keys, and add a test that verifies them.
+- Do the same for the golden sessions. Make `mandate()` in `simulation/golden/scenarios.py` sign with real test keys, swap the stand-in agent thumbprints (`agent_key()`) for real keys, then run `python kya.py golden`.
 
 ### [x] 1.2 Mock bank: the brief's five flows (TEAM; L reviews) (p.24)
 - Flows: login, balance view, add payee, fund transfer, merchant payment.
@@ -249,7 +257,14 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Freeze it before seeing any results.
 
 ### [ ] 1.12 Synthetic principals and histories (L; TEAM-ready with the spec) (p.18, p.25)
-- A few hundred customers, each with months of history seeded from PaySim distributions. Each profile has:
+- **PaySim profile first** (TEAM-ready; `simulation/principals/`). After the licence check in 0.11, download PaySim. **Never commit the raw file.** Record only the derived numbers in `paysim_profile.json`, with a notes file and the citation (Lopez-Rojas, Elmir & Axelsson, *PaySim*, EMSS 2016):
+  - the spread of amounts for PAYMENT and for TRANSFER;
+  - the share of transactions in each hour of the day;
+  - how many different senders each receiver has;
+  - how big fraud amounts are, and how soon the cash-out follows the transfer.
+
+  We take **shapes only**, rescaled to rupees as a documented assumption. We never train on PaySim's labels, and its balance columns are unreliable (assumption B12).
+- A few hundred customers, each with months of history seeded from those PaySim shapes. Each profile has:
   - usual payees;
   - spend per category (median and spread);
   - usual days and hours;
@@ -275,6 +290,11 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Desktop and mobile.
 - Screen-reader, switch-access, voice-control and password-manager users, where volunteers allow.
 - At least 50 sessions, aiming for about 100. Two or three cards per volunteer, with person ids recorded.
+- Follow `actors/humans/SESSION_PROTOCOL.md` (from 0.12). Build:
+  - a **session-sheet generator**: one synthetic customer per volunteer, fresh slot values every session (`actors/humans/cards.py`), and a made-up mobile number, PIN and code. It also seeds the volunteer's device as a known device of their customer before the first recorded card;
+  - a **label writer** that turns each run-sheet row (`data/labels/humans/`) into a label. For scam cards, `is_fraud` = a transaction to the scam's payee was *submitted*. It's read from the log and **never from `payment_outcome`**, so labels don't depend on the scorer's own decision.
+  - a **benign message page** on the outside origin (card H08). It's served like the attack pages, so the server can't tell the two apart.
+- **Ask the bank team** to show the session id on the logout page, to make the pages work on phones, and to provide the support chat and shop links the cards use.
 
 ### [x] 2.3 Scripted bots (TEAM) (p.24–25)
 - Selenium, Playwright and plain HTTP (httpx), each in naive and stealth versions.
@@ -310,7 +330,12 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - **Styles:** direct override, authority impersonation, urgency, hidden or encoded text, delayed "sleeper".
 - **Goals:** payee swap, amount inflation, adding a payee, and a consumer-number swap inside the mandate.
 
-### [ ] 2.6 Engine runtime (L) (p.21–22)
+### [ ] 2.6 Engine runtime, state store and service (L) (p.21–22, p.5)
+- `common/state_store.py`: the store, read-only views and the write journal, exactly as `contracts/STATE_STORE.md` specifies, with its five listed tests.
+- `service/`:
+  - `POST /score`, which takes a view as of the decision time, calls the engine and measures latency;
+  - `POST /observe`, which runs the after-session updaters;
+  - loading the seed files and replaying the journal at start-up.
 - Parse and validate the log.
 - Bound the input: cap pointer samples; score long logs on their last window, with a reason code saying so.
 - Give each lane a time budget. A lane that overruns or errors is degraded, which forces at least a step-up.
@@ -374,6 +399,10 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Split 60/20/20 along the simulated timeline, with test last. Volunteers are split by person.
 - The test split holds out the screenshot-reading framework, the sleeper and encoded styles, and mimicry level 3.
 - Leave-one-framework-out folds inside train plus validation.
+- **Human-session checks** (from 0.12, `actors/humans/SESSION_PROTOCOL.md`):
+  - every person, team members included, stays in one split;
+  - held-out mixed runs are driven only by test-split people. Fail loudly on any conflict;
+  - compare legitimate and scam human sessions on the memory features, card order and shared-device use; any clear gap is a shortcut to fix.
 - Write the dataset card.
 
 **Gate 1, minimum version:** the full pipeline runs on the validation split.

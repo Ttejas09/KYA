@@ -28,6 +28,7 @@ from referencing import Registry, Resource
 
 from common.decision_math import cost_optimal_action, expected_costs, strictest, trust_score
 from common.jwk import jwk_thumbprint
+from common.reason_codes import item_problems, matches_template
 
 CONTRACTS_DIR = Path(__file__).resolve().parents[1] / "contracts"
 SCHEMA_FILES = {"base": "event.base.schema.json", "extended": "event.extended.schema.json"}
@@ -161,6 +162,8 @@ def label_problems(label: Any) -> list[str]:
 
     if label["origin"] == "fitted_generator" and label["split"] not in ("train", None):
         problems.append("fitted-generator sessions may only be used for training (design p.26)")
+    if label["origin"] == "golden" and label["split"] is not None:
+        problems.append("golden sessions are reference fixtures and never belong to a split")
     return problems
 
 
@@ -177,12 +180,13 @@ def _actor_problems(label: dict[str, Any]) -> list[str]:
                 problems.append(f"a human session can't have a {field}")
         if label["person_id"] is None:
             problems.append("a human session needs a person_id, so we can split by person")
-        return problems
+        return problems + _human_setup_problems(label, has_human_segment)
 
     if label["mimicry_level"] is None:
         problems.append("a bot or agent session needs a mimicry_level (0-3)")
     if label["person_id"] is not None and not has_human_segment:
         problems.append("person_id is only for sessions a human took part in")
+    problems += _human_setup_problems(label, has_human_segment)
 
     if actor == "scripted_bot":
         if framework not in BOT_FRAMEWORKS:
@@ -200,6 +204,15 @@ def _actor_problems(label: dict[str, Any]) -> list[str]:
         if label["model"] is None:
             problems.append("an LLM agent session needs its model")
     return problems
+
+
+def _human_setup_problems(label: dict[str, Any], has_human_segment: bool) -> list[str]:
+    """The fairness slice (design p.27) needs every human's setup, and nobody else's."""
+    if has_human_segment and label["human_setup"] is None:
+        return ["a session a human took part in needs human_setup, for the fairness slice"]
+    if not has_human_segment and label["human_setup"] is not None:
+        return ["human_setup is only for sessions a human took part in"]
+    return []
 
 
 def _segment_problems(label: dict[str, Any]) -> list[str]:
@@ -240,7 +253,9 @@ def decision_problems(decision: Any) -> list[str]:
     - the expected costs follow from the brief's matrix;
     - the final action is the strictest of the four candidates;
     - the ledger adds up;
-    - every reason shown is one of the ledger's own sentences.
+    - every evidence item matches its catalogue entry (lane, floor, direction, sentence);
+    - every reason shown is one of the ledger's own sentences;
+    - the decision line and the counterfactual are catalogue sentences.
     """
     problems = _schema_problems("decision", decision)
     if problems:
@@ -256,7 +271,22 @@ def decision_problems(decision: Any) -> list[str]:
         + _ledger_problems(decision)
         + _reason_problems(decision)
         + _class_problems(decision)
+        + _catalogue_problems(decision)
     )
+
+
+def _catalogue_problems(decision: dict[str, Any]) -> list[str]:
+    """Every sentence in a decision comes from the reason-code catalogue (design p.21)."""
+    details = decision["details"]
+    problems = []
+    for index, item in enumerate(details["evidence"]):
+        problems += [f"details/evidence/{index}: {problem}" for problem in item_problems(item)]
+    if not matches_template(details["decision_line"], "decision_lines"):
+        problems.append("decision_line must be one of the catalogue's decision lines")
+    counterfactual = details["counterfactual"]
+    if counterfactual is not None and not matches_template(counterfactual, "counterfactuals"):
+        problems.append("counterfactual must be one of the catalogue's counterfactuals")
+    return problems
 
 
 def _score_and_cost_problems(decision: dict[str, Any]) -> list[str]:
@@ -412,6 +442,23 @@ def session_problems(events: Any, tier: Tier = "extended") -> list[str]:
     if len(principals) > 1:
         problems.append(f"one session acts for one customer, found {sorted(principals)}")
 
+    problems += _outcome_problems(events)
+    return problems
+
+
+def _outcome_problems(events: list[Event]) -> list[str]:
+    """Each payment_outcome must point to a transaction earlier in the same session."""
+    problems = []
+    transactions_so_far: set[str] = set()
+    for event in events:
+        if event["event_type"] == "transaction":
+            transactions_so_far.add(event["event_id"])
+        elif event["event_type"] == "payment_outcome":
+            target = event["payment_outcome"]["transaction_event_id"]
+            if target not in transactions_so_far:
+                problems.append(
+                    f"payment_outcome '{event['event_id']}' must follow its transaction '{target}'"
+                )
     return problems
 
 
@@ -460,6 +507,9 @@ def file_problems(path: Path, kind: str = "log", tier: Tier = "extended") -> lis
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Windows consoles default to a code page without ₹; print UTF-8 so messages never crash.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(
         prog="python kya.py validate",
         description="Check logs, mandates, agent cards, labels or decisions against contracts/.",

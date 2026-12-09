@@ -26,9 +26,12 @@ ALLOWED: dict[str, set[str]] = {
     "attacker_site": {"common"},
     "actors": {"common"},
     "simulation": {"common"},
-    "training": {"common", "engine"},
-    "evaluation": {"common", "engine"},
+    # Replays rebuild the state store with the same after-session updaters as the live service.
+    "training": {"common", "engine", "jobs"},
+    "evaluation": {"common", "engine", "jobs"},
     "console": {"common"},
+    # The one process that owns the state store: wires the engine (reads) and jobs (writes).
+    "service": {"common", "engine", "jobs"},
 }
 AREAS = set(ALLOWED)
 

@@ -1,0 +1,1172 @@
+[
+  {
+    "session_id": "G-0001",
+    "event_id": "e001",
+    "timestamp_ms": 1793626500000,
+    "event_type": "page_view",
+    "page": "/login",
+    "principal_id": "C0101",
+    "device": {
+      "os": "Windows 11",
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "input_method": "mouse",
+      "device_hash": "dh_c0101_laptop"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "browser": "Chrome 131",
+      "language": "en-IN",
+      "timezone": "Asia/Kolkata",
+      "viewport_width": 1536,
+      "viewport_height": 760,
+      "automation_flag": false,
+      "network_hash": "nh_c0101_home"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e002",
+    "timestamp_ms": 1793626501206,
+    "event_type": "mouse_move",
+    "page": "/login",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 20,
+          "x": 649.7,
+          "y": 380.3
+        },
+        {
+          "dt_ms": 33,
+          "x": 657.4,
+          "y": 364.6
+        },
+        {
+          "dt_ms": 52,
+          "x": 663.6,
+          "y": 352.3
+        },
+        {
+          "dt_ms": 65,
+          "x": 668.3,
+          "y": 343.1
+        },
+        {
+          "dt_ms": 82,
+          "x": 671.9,
+          "y": 336.5
+        },
+        {
+          "dt_ms": 99,
+          "x": 674.5,
+          "y": 332.1
+        },
+        {
+          "dt_ms": 113,
+          "x": 676.5,
+          "y": 329.4
+        },
+        {
+          "dt_ms": 130,
+          "x": 678.1,
+          "y": 328.0
+        },
+        {
+          "dt_ms": 147,
+          "x": 679.5,
+          "y": 327.5
+        },
+        {
+          "dt_ms": 160,
+          "x": 680.9,
+          "y": 327.4
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e003",
+    "timestamp_ms": 1793626501451,
+    "event_type": "click",
+    "page": "/login",
+    "element_id": "login-username",
+    "click": {
+      "x": 680.9,
+      "y": 327.4,
+      "button": "left",
+      "target": {
+        "x": 560,
+        "y": 300,
+        "width": 320,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e004",
+    "timestamp_ms": 1793626501451,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 82.9,
+      "flight_ms": null,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e005",
+    "timestamp_ms": 1793626501533,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 105.6,
+      "flight_ms": 213.6,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e006",
+    "timestamp_ms": 1793626501852,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 85.3,
+      "flight_ms": 270.8,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e007",
+    "timestamp_ms": 1793626502208,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 89.1,
+      "flight_ms": 272.0,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e008",
+    "timestamp_ms": 1793626502569,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 103.8,
+      "flight_ms": 104.5,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e009",
+    "timestamp_ms": 1793626502777,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 107.4,
+      "flight_ms": 138.7,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e010",
+    "timestamp_ms": 1793626503023,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 122.2,
+      "flight_ms": 233.7,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e011",
+    "timestamp_ms": 1793626503378,
+    "event_type": "input_change",
+    "page": "/login",
+    "element_id": "login-username",
+    "input_change": {
+      "source": "typed",
+      "length": 7,
+      "value": null
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e012",
+    "timestamp_ms": 1793626503378,
+    "event_type": "mouse_move",
+    "page": "/login",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 19,
+          "x": 681.0,
+          "y": 343.2
+        },
+        {
+          "dt_ms": 33,
+          "x": 681.2,
+          "y": 355.9
+        },
+        {
+          "dt_ms": 51,
+          "x": 681.6,
+          "y": 365.7
+        },
+        {
+          "dt_ms": 64,
+          "x": 682.2,
+          "y": 373.1
+        },
+        {
+          "dt_ms": 83,
+          "x": 683.3,
+          "y": 378.5
+        },
+        {
+          "dt_ms": 99,
+          "x": 684.8,
+          "y": 382.0
+        },
+        {
+          "dt_ms": 112,
+          "x": 687.0,
+          "y": 384.2
+        },
+        {
+          "dt_ms": 131,
+          "x": 689.8,
+          "y": 385.3
+        },
+        {
+          "dt_ms": 145,
+          "x": 693.5,
+          "y": 385.7
+        },
+        {
+          "dt_ms": 164,
+          "x": 698.1,
+          "y": 385.7
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e013",
+    "timestamp_ms": 1793626503611,
+    "event_type": "click",
+    "page": "/login",
+    "element_id": "login-password",
+    "click": {
+      "x": 698.1,
+      "y": 385.7,
+      "button": "left",
+      "target": {
+        "x": 560,
+        "y": 360,
+        "width": 320,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e014",
+    "timestamp_ms": 1793626503611,
+    "event_type": "input_change",
+    "page": "/login",
+    "element_id": "login-password",
+    "input_change": {
+      "source": "autofill",
+      "length": 10,
+      "value": null
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e015",
+    "timestamp_ms": 1793626503611,
+    "event_type": "mouse_move",
+    "page": "/login",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 20,
+          "x": 693.1,
+          "y": 400.4
+        },
+        {
+          "dt_ms": 33,
+          "x": 689.6,
+          "y": 412.1
+        },
+        {
+          "dt_ms": 48,
+          "x": 687.9,
+          "y": 421.2
+        },
+        {
+          "dt_ms": 67,
+          "x": 688.4,
+          "y": 428.1
+        },
+        {
+          "dt_ms": 81,
+          "x": 691.5,
+          "y": 433.0
+        },
+        {
+          "dt_ms": 98,
+          "x": 697.5,
+          "y": 436.3
+        },
+        {
+          "dt_ms": 112,
+          "x": 706.8,
+          "y": 438.3
+        },
+        {
+          "dt_ms": 129,
+          "x": 719.7,
+          "y": 439.3
+        },
+        {
+          "dt_ms": 147,
+          "x": 736.6,
+          "y": 439.7
+        },
+        {
+          "dt_ms": 162,
+          "x": 757.8,
+          "y": 439.7
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e016",
+    "timestamp_ms": 1793626503922,
+    "event_type": "click",
+    "page": "/login",
+    "element_id": "btn-login",
+    "click": {
+      "x": 757.8,
+      "y": 439.7,
+      "button": "left",
+      "target": {
+        "x": 560,
+        "y": 420,
+        "width": 320,
+        "height": 44
+      }
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e017",
+    "timestamp_ms": 1793626503922,
+    "event_type": "form_submit",
+    "page": "/login",
+    "element_id": "login-form"
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e018",
+    "timestamp_ms": 1793626503922,
+    "event_type": "api_call",
+    "page": "/login",
+    "device": {
+      "os": "Windows 11",
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "input_method": "mouse",
+      "device_hash": "dh_c0101_laptop"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "browser": "Chrome 131",
+      "language": "en-IN",
+      "timezone": "Asia/Kolkata",
+      "viewport_width": 1536,
+      "viewport_height": 760,
+      "automation_flag": false,
+      "network_hash": "nh_c0101_home"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/login",
+      "status": 200,
+      "duration_ms": 40
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e019",
+    "timestamp_ms": 1793626503962,
+    "event_type": "page_view",
+    "page": "/bills",
+    "principal_id": "C0101",
+    "device": {
+      "os": "Windows 11",
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "input_method": "mouse",
+      "device_hash": "dh_c0101_laptop"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "browser": "Chrome 131",
+      "language": "en-IN",
+      "timezone": "Asia/Kolkata",
+      "viewport_width": 1536,
+      "viewport_height": 760,
+      "automation_flag": false,
+      "network_hash": "nh_c0101_home"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e020",
+    "timestamp_ms": 1793626506315,
+    "event_type": "mouse_move",
+    "page": "/bills",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 17,
+          "x": 720.8,
+          "y": 395.1
+        },
+        {
+          "dt_ms": 36,
+          "x": 690.0,
+          "y": 357.9
+        },
+        {
+          "dt_ms": 48,
+          "x": 665.0,
+          "y": 327.4
+        },
+        {
+          "dt_ms": 64,
+          "x": 645.4,
+          "y": 303.1
+        },
+        {
+          "dt_ms": 80,
+          "x": 630.6,
+          "y": 284.1
+        },
+        {
+          "dt_ms": 96,
+          "x": 620.4,
+          "y": 269.8
+        },
+        {
+          "dt_ms": 116,
+          "x": 614.1,
+          "y": 259.6
+        },
+        {
+          "dt_ms": 130,
+          "x": 611.3,
+          "y": 252.7
+        },
+        {
+          "dt_ms": 148,
+          "x": 611.7,
+          "y": 248.5
+        },
+        {
+          "dt_ms": 163,
+          "x": 614.6,
+          "y": 246.4
+        },
+        {
+          "dt_ms": 176,
+          "x": 619.8,
+          "y": 245.6
+        },
+        {
+          "dt_ms": 196,
+          "x": 626.6,
+          "y": 245.5
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e021",
+    "timestamp_ms": 1793626506648,
+    "event_type": "click",
+    "page": "/bills",
+    "element_id": "biller-select",
+    "click": {
+      "x": 626.6,
+      "y": 245.5,
+      "button": "left",
+      "target": {
+        "x": 480,
+        "y": 220,
+        "width": 400,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e022",
+    "timestamp_ms": 1793626507733,
+    "event_type": "mouse_move",
+    "page": "/bills",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 17,
+          "x": 676.5,
+          "y": 254.2
+        },
+        {
+          "dt_ms": 36,
+          "x": 714.8,
+          "y": 261.0
+        },
+        {
+          "dt_ms": 51,
+          "x": 742.4,
+          "y": 266.1
+        },
+        {
+          "dt_ms": 65,
+          "x": 759.9,
+          "y": 269.8
+        },
+        {
+          "dt_ms": 80,
+          "x": 768.3,
+          "y": 272.2
+        },
+        {
+          "dt_ms": 97,
+          "x": 768.3,
+          "y": 273.7
+        },
+        {
+          "dt_ms": 114,
+          "x": 760.9,
+          "y": 274.5
+        },
+        {
+          "dt_ms": 130,
+          "x": 746.7,
+          "y": 274.8
+        },
+        {
+          "dt_ms": 147,
+          "x": 726.8,
+          "y": 274.8
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e023",
+    "timestamp_ms": 1793626507946,
+    "event_type": "click",
+    "page": "/bills",
+    "element_id": "biller-option-citypower",
+    "click": {
+      "x": 726.8,
+      "y": 274.8,
+      "button": "left",
+      "target": {
+        "x": 480,
+        "y": 262,
+        "width": 400,
+        "height": 36
+      }
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e024",
+    "timestamp_ms": 1793626507946,
+    "event_type": "mouse_move",
+    "page": "/bills",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 17,
+          "x": 714.6,
+          "y": 293.3
+        },
+        {
+          "dt_ms": 34,
+          "x": 704.9,
+          "y": 308.1
+        },
+        {
+          "dt_ms": 50,
+          "x": 697.4,
+          "y": 319.6
+        },
+        {
+          "dt_ms": 64,
+          "x": 691.9,
+          "y": 328.3
+        },
+        {
+          "dt_ms": 82,
+          "x": 688.2,
+          "y": 334.5
+        },
+        {
+          "dt_ms": 97,
+          "x": 686.0,
+          "y": 338.7
+        },
+        {
+          "dt_ms": 114,
+          "x": 685.1,
+          "y": 341.2
+        },
+        {
+          "dt_ms": 131,
+          "x": 685.2,
+          "y": 342.5
+        },
+        {
+          "dt_ms": 145,
+          "x": 686.2,
+          "y": 343.0
+        },
+        {
+          "dt_ms": 163,
+          "x": 687.8,
+          "y": 343.0
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e025",
+    "timestamp_ms": 1793626508180,
+    "event_type": "click",
+    "page": "/bills",
+    "element_id": "consumer-number",
+    "click": {
+      "x": 687.8,
+      "y": 343.0,
+      "button": "left",
+      "target": {
+        "x": 480,
+        "y": 320,
+        "width": 400,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e026",
+    "timestamp_ms": 1793626508180,
+    "event_type": "keystroke",
+    "page": "/bills",
+    "element_id": "consumer-number",
+    "keystroke": {
+      "dwell_ms": 89.5,
+      "flight_ms": null,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e027",
+    "timestamp_ms": 1793626508269,
+    "event_type": "keystroke",
+    "page": "/bills",
+    "element_id": "consumer-number",
+    "keystroke": {
+      "dwell_ms": 92.4,
+      "flight_ms": 314.8,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e028",
+    "timestamp_ms": 1793626508676,
+    "event_type": "keystroke",
+    "page": "/bills",
+    "element_id": "consumer-number",
+    "keystroke": {
+      "dwell_ms": 84.1,
+      "flight_ms": 93.3,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e029",
+    "timestamp_ms": 1793626508853,
+    "event_type": "keystroke",
+    "page": "/bills",
+    "element_id": "consumer-number",
+    "keystroke": {
+      "dwell_ms": 101.6,
+      "flight_ms": 231.0,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e030",
+    "timestamp_ms": 1793626509185,
+    "event_type": "keystroke",
+    "page": "/bills",
+    "element_id": "consumer-number",
+    "keystroke": {
+      "dwell_ms": 122.5,
+      "flight_ms": 100.2,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e031",
+    "timestamp_ms": 1793626509407,
+    "event_type": "keystroke",
+    "page": "/bills",
+    "element_id": "consumer-number",
+    "keystroke": {
+      "dwell_ms": 96.9,
+      "flight_ms": 271.9,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e032",
+    "timestamp_ms": 1793626509775,
+    "event_type": "keystroke",
+    "page": "/bills",
+    "element_id": "consumer-number",
+    "keystroke": {
+      "dwell_ms": 107.7,
+      "flight_ms": 135.0,
+      "backspace": true
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e033",
+    "timestamp_ms": 1793626510017,
+    "event_type": "keystroke",
+    "page": "/bills",
+    "element_id": "consumer-number",
+    "keystroke": {
+      "dwell_ms": 117.4,
+      "flight_ms": 162.5,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e034",
+    "timestamp_ms": 1793626510296,
+    "event_type": "keystroke",
+    "page": "/bills",
+    "element_id": "consumer-number",
+    "keystroke": {
+      "dwell_ms": 71.5,
+      "flight_ms": 120.8,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e035",
+    "timestamp_ms": 1793626510488,
+    "event_type": "keystroke",
+    "page": "/bills",
+    "element_id": "consumer-number",
+    "keystroke": {
+      "dwell_ms": 97.6,
+      "flight_ms": 173.8,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e036",
+    "timestamp_ms": 1793626510759,
+    "event_type": "keystroke",
+    "page": "/bills",
+    "element_id": "consumer-number",
+    "keystroke": {
+      "dwell_ms": 102.3,
+      "flight_ms": 236.8,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e037",
+    "timestamp_ms": 1793626511098,
+    "event_type": "input_change",
+    "page": "/bills",
+    "element_id": "consumer-number",
+    "input_change": {
+      "source": "typed",
+      "length": 9,
+      "value": "123456789"
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e038",
+    "timestamp_ms": 1793626511098,
+    "event_type": "mouse_move",
+    "page": "/bills",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 16,
+          "x": 637.7,
+          "y": 360.1
+        },
+        {
+          "dt_ms": 33,
+          "x": 599.2,
+          "y": 373.3
+        },
+        {
+          "dt_ms": 50,
+          "x": 571.4,
+          "y": 383.3
+        },
+        {
+          "dt_ms": 64,
+          "x": 553.2,
+          "y": 390.4
+        },
+        {
+          "dt_ms": 82,
+          "x": 543.8,
+          "y": 395.2
+        },
+        {
+          "dt_ms": 96,
+          "x": 542.3,
+          "y": 398.1
+        },
+        {
+          "dt_ms": 115,
+          "x": 547.7,
+          "y": 399.6
+        },
+        {
+          "dt_ms": 129,
+          "x": 559.2,
+          "y": 400.2
+        },
+        {
+          "dt_ms": 146,
+          "x": 575.7,
+          "y": 400.3
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e039",
+    "timestamp_ms": 1793626511355,
+    "event_type": "click",
+    "page": "/bills",
+    "element_id": "btn-fetch-bill",
+    "click": {
+      "x": 575.7,
+      "y": 400.3,
+      "button": "left",
+      "target": {
+        "x": 480,
+        "y": 380,
+        "width": 160,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e040",
+    "timestamp_ms": 1793626511355,
+    "event_type": "form_submit",
+    "page": "/bills",
+    "element_id": "bill-fetch-form"
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e041",
+    "timestamp_ms": 1793626511355,
+    "event_type": "api_call",
+    "page": "/bills",
+    "device": {
+      "os": "Windows 11",
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "input_method": "mouse",
+      "device_hash": "dh_c0101_laptop"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "browser": "Chrome 131",
+      "language": "en-IN",
+      "timezone": "Asia/Kolkata",
+      "viewport_width": 1536,
+      "viewport_height": 760,
+      "automation_flag": false,
+      "network_hash": "nh_c0101_home"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/bills/fetch",
+      "status": 200,
+      "duration_ms": 40
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e042",
+    "timestamp_ms": 1793626511395,
+    "event_type": "bill_fetch",
+    "page": "/bills",
+    "bill_fetch": {
+      "payee_id": "bbps:citypower/123456789",
+      "status": "ok",
+      "amount_due": 1840.0
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e043",
+    "timestamp_ms": 1793626511395,
+    "event_type": "name_lookup",
+    "page": "/bills",
+    "name_lookup": {
+      "payee_id": "bbps:citypower/123456789",
+      "result": "match"
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e044",
+    "timestamp_ms": 1793626511395,
+    "event_type": "page_view",
+    "page": "/bills/confirm",
+    "principal_id": "C0101",
+    "device": {
+      "os": "Windows 11",
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "input_method": "mouse",
+      "device_hash": "dh_c0101_laptop"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "browser": "Chrome 131",
+      "language": "en-IN",
+      "timezone": "Asia/Kolkata",
+      "viewport_width": 1536,
+      "viewport_height": 760,
+      "automation_flag": false,
+      "network_hash": "nh_c0101_home"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e045",
+    "timestamp_ms": 1793626511395,
+    "event_type": "scroll",
+    "page": "/bills/confirm",
+    "scroll": {
+      "dx": 0,
+      "dy": 220,
+      "viewport_top": 220,
+      "viewport_height": 800
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e046",
+    "timestamp_ms": 1793626517274,
+    "event_type": "mouse_move",
+    "page": "/bills/confirm",
+    "mouse_move": {
+      "points": [
+        {
+          "dt_ms": 18,
+          "x": 573.9,
+          "y": 437.7
+        },
+        {
+          "dt_ms": 34,
+          "x": 572.4,
+          "y": 468.9
+        },
+        {
+          "dt_ms": 49,
+          "x": 571.5,
+          "y": 494.5
+        },
+        {
+          "dt_ms": 67,
+          "x": 571.1,
+          "y": 514.9
+        },
+        {
+          "dt_ms": 81,
+          "x": 571.3,
+          "y": 530.9
+        },
+        {
+          "dt_ms": 99,
+          "x": 572.3,
+          "y": 542.8
+        },
+        {
+          "dt_ms": 114,
+          "x": 574.0,
+          "y": 551.4
+        },
+        {
+          "dt_ms": 128,
+          "x": 576.6,
+          "y": 557.2
+        },
+        {
+          "dt_ms": 145,
+          "x": 580.0,
+          "y": 560.7
+        },
+        {
+          "dt_ms": 160,
+          "x": 584.5,
+          "y": 562.4
+        },
+        {
+          "dt_ms": 180,
+          "x": 590.0,
+          "y": 563.1
+        },
+        {
+          "dt_ms": 194,
+          "x": 596.7,
+          "y": 563.2
+        }
+      ]
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e047",
+    "timestamp_ms": 1793626517601,
+    "event_type": "click",
+    "page": "/bills/confirm",
+    "element_id": "btn-pay",
+    "click": {
+      "x": 596.7,
+      "y": 563.2,
+      "button": "left",
+      "target": {
+        "x": 520,
+        "y": 540,
+        "width": 200,
+        "height": 48
+      }
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e048",
+    "timestamp_ms": 1793626517601,
+    "event_type": "transaction",
+    "page": "/bills/confirm",
+    "element_id": "btn-pay",
+    "principal_id": "C0101",
+    "device": {
+      "os": "Windows 11",
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "input_method": "mouse",
+      "device_hash": "dh_c0101_laptop"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "browser": "Chrome 131",
+      "language": "en-IN",
+      "timezone": "Asia/Kolkata",
+      "viewport_width": 1536,
+      "viewport_height": 760,
+      "automation_flag": false,
+      "network_hash": "nh_c0101_home"
+    },
+    "transaction": {
+      "action": "bill_payment",
+      "amount": 1840.0,
+      "currency": "INR",
+      "payee_id": "bbps:citypower/123456789",
+      "new_payee": false,
+      "merchant_category": "utilities",
+      "rail": "bbps",
+      "payee_type": "biller"
+    }
+  },
+  {
+    "session_id": "G-0001",
+    "event_id": "e049",
+    "timestamp_ms": 1793626517901,
+    "event_type": "payment_outcome",
+    "page": "/bills/confirm",
+    "payment_outcome": {
+      "transaction_event_id": "e048",
+      "decided_action": "allow",
+      "status": "executed"
+    }
+  }
+]

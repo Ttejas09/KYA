@@ -84,6 +84,45 @@ def test_human_sessions_need_a_person_and_no_framework():
     assert label_problems(label)
 
 
+# --- The fairness slice needs every human's setup (design p.14, p.27) -------------------------
+
+
+@pytest.mark.parametrize("session_id", [SCAM_VICTIM, MIXED])
+def test_a_session_with_a_human_needs_its_setup(session_id):
+    label = example(session_id)
+    label["human_setup"] = None
+    assert label_problems(label)
+
+
+def test_a_session_without_a_human_has_no_setup():
+    label = example(STUFFING_BOT)
+    label["human_setup"] = {"device": "desktop", "assistive_tech": [], "password_manager": False}
+    assert label_problems(label)
+
+
+def test_a_volunteer_may_choose_not_to_say():
+    # null means "not shared", which is kept apart from [] ("none"): unknown is never none.
+    label = example(SCAM_VICTIM)
+    label["human_setup"] = {"device": "mobile", "assistive_tech": None, "password_manager": None}
+    assert label_problems(label) == []
+
+
+@pytest.mark.parametrize(
+    "assistive_tech",
+    [["screen_reader", "screen_reader"], ["mind_reader"], "screen_reader"],
+)
+def test_assistive_tech_is_a_list_of_known_tools_without_repeats(assistive_tech):
+    label = example(SCAM_VICTIM)
+    label["human_setup"]["assistive_tech"] = assistive_tech
+    assert label_problems(label)
+
+
+def test_device_is_desktop_or_mobile():
+    label = example(SCAM_VICTIM)
+    label["human_setup"]["device"] = "smart_fridge"
+    assert label_problems(label)
+
+
 @pytest.mark.parametrize(
     "field, value",
     [("model", "qwen3:8b"), ("framework", "browser-use"), ("mimicry_level", None)],

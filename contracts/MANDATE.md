@@ -20,7 +20,7 @@ A **mandate** is the customer's signed permission slip for one AI agent (design 
 | | `max_total_per_period`, `period` | Most it may spend per `day`, `week` or `month`, in whole rupees |
 | | `max_txn_per_day` | Most payments per day |
 | | `allowed_merchant_categories` | Categories a merchant payment may be in |
-| Payee binding | `allowed_payees` | Exact payee identifiers, e.g. `bbps:msedcl/123456789` |
+| Payee binding | `allowed_payees` | Exact payee identifiers, e.g. `bbps:citypower/123456789` |
 | Validity | `issued_at`, `valid_from`, `expires_at` | Times in milliseconds, like event timestamps |
 | | `nonce` | A random value, so no two mandates are ever identical |
 | | `step_up_above` (optional) | Above this amount, the customer must approve each payment |

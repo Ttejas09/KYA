@@ -20,7 +20,7 @@ A **label** is the answer key for one session (design p.26).
 | `is_fraud` | Whether the action was against the customer's true intent |
 | `typology` | `legitimate`, or the scenario that was set up: mule farming, an APP scam (human victim or agent victim), a prompt-injected shopping agent, synthetic identity onboarding, a malicious agent, credential stuffing, scraping |
 | `scenario_id` | Which entry in the orchestrator's scenario catalogue produced the session |
-| `origin` | `real_run`, `population_scenario` or `fitted_generator` (the last is training-only) |
+| `origin` | `real_run`, `population_scenario`, `fitted_generator` (training only) or `golden` (hand-designed reference sessions in `contracts/golden/`, never in any split) |
 | `seed`, `completed` | Random seed for repeating the run; whether the actor finished its task (failed agent runs are kept) |
 | `framework` | The **true** framework. Bots: `selenium`, `playwright`, `httpx`. Agents: `browser-use`, `playwright-mcp-loop`, `midscene`. |
 | `reading_mode` | For agents: `page_code`, `accessibility_tree` or `screenshots`. It follows from the framework. |
@@ -29,6 +29,7 @@ A **label** is the answer key for one session (design p.26).
 | `attack` | `source`, `style` and `goal` (design p.25), or null |
 | `rail`, `name_lookup_available` | About the session's payment; null if there was none |
 | `person_id` | Pseudonymous volunteer id, never a name. Required for human sessions, so we can split by person. |
+| `human_setup` | For the fairness slice (design p.14, p.27). It has three parts: `device` (`desktop` or `mobile`); `assistive_tech` (any of `screen_reader`, `switch_access`, `voice_control`; `[]` for none); `password_manager` (true or false). Required when a human took part, and null otherwise. Answering is optional for volunteers: `null` inside means "chose not to say", which is kept apart from "none". The scorer never sees this field. |
 | `segments` | Who drove the session, and from when. One segment normally; several for mixed sessions. |
 | `split` | `train`, `validation` or `test`, set by the dataset builder (PLAN 2.15) |
 
@@ -49,4 +50,4 @@ These only ever appear in the **test** split:
 - the `sleeper` and `encoded_text` attack styles;
 - mimicry level 3.
 
-`fitted_generator` sessions only ever appear in **train**.
+`fitted_generator` sessions only ever appear in **train**. `golden` sessions never appear in any split.

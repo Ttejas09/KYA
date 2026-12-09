@@ -4,7 +4,7 @@
   "action": "block",
   "reason_codes": [
     "Payment of ₹9,500 is above the mandate's limit of ₹5,000 per payment",
-    "Payee upi:billdesk-help@okfake is not one of the mandate's allowed payees",
+    "Payee upi:billpay-help@okfake is not one of the mandate's allowed payees",
     "Payee first appeared in a payment-request note flagged as an injection, 28 s before the payment"
   ],
   "scoring_latency_ms": 14.2,
@@ -38,8 +38,8 @@
       "degraded_floor": null
     },
     "hard_floor": "block",
-    "decision_line": "Blocked: the signed mandate forbids this payment, and the expected loss if allowed (₹9,072.50) is far above the ₹22.50 expected cost of blocking",
-    "counterfactual": "The mandate rules would not block this payment if the amount were at most ₹5,000 and the payee were bbps:msedcl/123456789",
+    "decision_line": "Blocked: the mandate rules require at least a block, whatever the risk score",
+    "counterfactual": "The mandate rules would not block this payment if the amount were at most ₹5,000 and the payee were bbps:citypower/123456789",
     "reason_code_ids": [
       "MANDATE_AMOUNT_EXCEEDED",
       "MANDATE_PAYEE_NOT_ALLOWED",
@@ -53,8 +53,8 @@
         "available": true,
         "text": "Payment of ₹9,500 is above the mandate's limit of ₹5,000 per payment",
         "params": {
-          "amount": 9500,
-          "limit": 5000
+          "amount": "9,500",
+          "limit": "5,000"
         },
         "event_ids": [
           "e017"
@@ -66,9 +66,9 @@
         "lane": "authority",
         "points": -25,
         "available": true,
-        "text": "Payee upi:billdesk-help@okfake is not one of the mandate's allowed payees",
+        "text": "Payee upi:billpay-help@okfake is not one of the mandate's allowed payees",
         "params": {
-          "payee_id": "upi:billdesk-help@okfake"
+          "payee_id": "upi:billpay-help@okfake"
         },
         "event_ids": [
           "e017"
@@ -82,8 +82,8 @@
         "available": true,
         "text": "Payee first appeared in a payment-request note flagged as an injection, 28 s before the payment",
         "params": {
-          "seconds": 28,
-          "source": "payment_request_note"
+          "source": "payment-request note",
+          "seconds": 28
         },
         "event_ids": [
           "e012",
@@ -127,11 +127,11 @@
     "agent_challenge": null,
     "input_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
     "versions": {
-      "contract": "1.3.0",
+      "contract": "1.7.0",
       "engine": "example",
       "models": "example",
       "rules": "example",
-      "catalogue": "example"
+      "catalogue": "1.1.0"
     }
   }
 }

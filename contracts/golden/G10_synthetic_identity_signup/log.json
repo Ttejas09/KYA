@@ -1,0 +1,1054 @@
+[
+  {
+    "session_id": "G-0010",
+    "event_id": "e001",
+    "timestamp_ms": 1795755600000,
+    "event_type": "page_view",
+    "page": "/signup",
+    "principal_id": "C9001",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_farm_04"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_farm_proxy"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e002",
+    "timestamp_ms": 1795755600386,
+    "event_type": "click",
+    "page": "/signup",
+    "element_id": "signup-name",
+    "click": {
+      "x": 680.0,
+      "y": 240.0,
+      "button": "left",
+      "target": {
+        "x": 480,
+        "y": 220,
+        "width": 400,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e003",
+    "timestamp_ms": 1795755600386,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-name",
+    "keystroke": {
+      "dwell_ms": 1.8,
+      "flight_ms": null,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e004",
+    "timestamp_ms": 1795755600387,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-name",
+    "keystroke": {
+      "dwell_ms": 2.6,
+      "flight_ms": 0.5,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e005",
+    "timestamp_ms": 1795755600390,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-name",
+    "keystroke": {
+      "dwell_ms": 2.0,
+      "flight_ms": 0.5,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e006",
+    "timestamp_ms": 1795755600392,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-name",
+    "keystroke": {
+      "dwell_ms": 2.1,
+      "flight_ms": 0.1,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e007",
+    "timestamp_ms": 1795755600394,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-name",
+    "keystroke": {
+      "dwell_ms": 1.8,
+      "flight_ms": 0.6,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e008",
+    "timestamp_ms": 1795755600396,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-name",
+    "keystroke": {
+      "dwell_ms": 1.1,
+      "flight_ms": 1.6,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e009",
+    "timestamp_ms": 1795755600398,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-name",
+    "keystroke": {
+      "dwell_ms": 2.8,
+      "flight_ms": 0.3,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e010",
+    "timestamp_ms": 1795755600401,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-name",
+    "keystroke": {
+      "dwell_ms": 2.3,
+      "flight_ms": 1.1,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e011",
+    "timestamp_ms": 1795755600404,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-name",
+    "keystroke": {
+      "dwell_ms": 1.9,
+      "flight_ms": 1.2,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e012",
+    "timestamp_ms": 1795755600407,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-name",
+    "keystroke": {
+      "dwell_ms": 2.3,
+      "flight_ms": 0.6,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e013",
+    "timestamp_ms": 1795755600409,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-name",
+    "keystroke": {
+      "dwell_ms": 1.7,
+      "flight_ms": 1.0,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e014",
+    "timestamp_ms": 1795755600411,
+    "event_type": "input_change",
+    "page": "/signup",
+    "element_id": "signup-name",
+    "input_change": {
+      "source": "typed",
+      "length": 11,
+      "value": null
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e015",
+    "timestamp_ms": 1795755600411,
+    "event_type": "click",
+    "page": "/signup",
+    "element_id": "signup-dob",
+    "click": {
+      "x": 680.0,
+      "y": 300.0,
+      "button": "left",
+      "target": {
+        "x": 480,
+        "y": 280,
+        "width": 400,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e016",
+    "timestamp_ms": 1795755600411,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-dob",
+    "keystroke": {
+      "dwell_ms": 3.0,
+      "flight_ms": null,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e017",
+    "timestamp_ms": 1795755600414,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-dob",
+    "keystroke": {
+      "dwell_ms": 2.9,
+      "flight_ms": 1.6,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e018",
+    "timestamp_ms": 1795755600418,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-dob",
+    "keystroke": {
+      "dwell_ms": 1.9,
+      "flight_ms": 1.8,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e019",
+    "timestamp_ms": 1795755600421,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-dob",
+    "keystroke": {
+      "dwell_ms": 3.0,
+      "flight_ms": 1.8,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e020",
+    "timestamp_ms": 1795755600425,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-dob",
+    "keystroke": {
+      "dwell_ms": 1.4,
+      "flight_ms": 0.8,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e021",
+    "timestamp_ms": 1795755600427,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-dob",
+    "keystroke": {
+      "dwell_ms": 1.5,
+      "flight_ms": 0.9,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e022",
+    "timestamp_ms": 1795755600429,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-dob",
+    "keystroke": {
+      "dwell_ms": 2.7,
+      "flight_ms": 1.0,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e023",
+    "timestamp_ms": 1795755600432,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-dob",
+    "keystroke": {
+      "dwell_ms": 1.7,
+      "flight_ms": 0.3,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e024",
+    "timestamp_ms": 1795755600434,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-dob",
+    "keystroke": {
+      "dwell_ms": 1.3,
+      "flight_ms": 1.6,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e025",
+    "timestamp_ms": 1795755600436,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-dob",
+    "keystroke": {
+      "dwell_ms": 2.9,
+      "flight_ms": 1.8,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e026",
+    "timestamp_ms": 1795755600440,
+    "event_type": "input_change",
+    "page": "/signup",
+    "element_id": "signup-dob",
+    "input_change": {
+      "source": "typed",
+      "length": 10,
+      "value": null
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e027",
+    "timestamp_ms": 1795755600440,
+    "event_type": "click",
+    "page": "/signup",
+    "element_id": "signup-phone",
+    "click": {
+      "x": 680.0,
+      "y": 360.0,
+      "button": "left",
+      "target": {
+        "x": 480,
+        "y": 340,
+        "width": 400,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e028",
+    "timestamp_ms": 1795755600440,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-phone",
+    "keystroke": {
+      "dwell_ms": 1.0,
+      "flight_ms": null,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e029",
+    "timestamp_ms": 1795755600441,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-phone",
+    "keystroke": {
+      "dwell_ms": 1.5,
+      "flight_ms": 0.3,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e030",
+    "timestamp_ms": 1795755600442,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-phone",
+    "keystroke": {
+      "dwell_ms": 1.9,
+      "flight_ms": 0.4,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e031",
+    "timestamp_ms": 1795755600444,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-phone",
+    "keystroke": {
+      "dwell_ms": 2.0,
+      "flight_ms": 0.9,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e032",
+    "timestamp_ms": 1795755600446,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-phone",
+    "keystroke": {
+      "dwell_ms": 2.3,
+      "flight_ms": 1.0,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e033",
+    "timestamp_ms": 1795755600449,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-phone",
+    "keystroke": {
+      "dwell_ms": 2.0,
+      "flight_ms": 0.1,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e034",
+    "timestamp_ms": 1795755600451,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-phone",
+    "keystroke": {
+      "dwell_ms": 2.9,
+      "flight_ms": 0.9,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e035",
+    "timestamp_ms": 1795755600454,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-phone",
+    "keystroke": {
+      "dwell_ms": 2.7,
+      "flight_ms": 0.6,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e036",
+    "timestamp_ms": 1795755600457,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-phone",
+    "keystroke": {
+      "dwell_ms": 1.2,
+      "flight_ms": 2.0,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e037",
+    "timestamp_ms": 1795755600460,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-phone",
+    "keystroke": {
+      "dwell_ms": 2.0,
+      "flight_ms": 0.3,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e038",
+    "timestamp_ms": 1795755600462,
+    "event_type": "input_change",
+    "page": "/signup",
+    "element_id": "signup-phone",
+    "input_change": {
+      "source": "typed",
+      "length": 10,
+      "value": null
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e039",
+    "timestamp_ms": 1795755600462,
+    "event_type": "click",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "click": {
+      "x": 680.0,
+      "y": 420.0,
+      "button": "left",
+      "target": {
+        "x": 480,
+        "y": 400,
+        "width": 400,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e040",
+    "timestamp_ms": 1795755600462,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 2.9,
+      "flight_ms": null,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e041",
+    "timestamp_ms": 1795755600464,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 2.9,
+      "flight_ms": 0.2,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e042",
+    "timestamp_ms": 1795755600467,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 2.9,
+      "flight_ms": 0.3,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e043",
+    "timestamp_ms": 1795755600470,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 1.3,
+      "flight_ms": 0.3,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e044",
+    "timestamp_ms": 1795755600471,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 2.8,
+      "flight_ms": 1.2,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e045",
+    "timestamp_ms": 1795755600475,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 2.1,
+      "flight_ms": 1.4,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e046",
+    "timestamp_ms": 1795755600478,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 1.6,
+      "flight_ms": 0.1,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e047",
+    "timestamp_ms": 1795755600479,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 1.2,
+      "flight_ms": 0.5,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e048",
+    "timestamp_ms": 1795755600480,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 2.2,
+      "flight_ms": 0.1,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e049",
+    "timestamp_ms": 1795755600482,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 1.1,
+      "flight_ms": 0.4,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e050",
+    "timestamp_ms": 1795755600483,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 1.0,
+      "flight_ms": 0.1,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e051",
+    "timestamp_ms": 1795755600484,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 1.3,
+      "flight_ms": 0.2,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e052",
+    "timestamp_ms": 1795755600485,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 1.7,
+      "flight_ms": 1.7,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e053",
+    "timestamp_ms": 1795755600488,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 2.3,
+      "flight_ms": 0.0,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e054",
+    "timestamp_ms": 1795755600490,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 1.1,
+      "flight_ms": 0.7,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e055",
+    "timestamp_ms": 1795755600491,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 1.9,
+      "flight_ms": 0.9,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e056",
+    "timestamp_ms": 1795755600493,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 2.1,
+      "flight_ms": 1.4,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e057",
+    "timestamp_ms": 1795755600496,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 2.3,
+      "flight_ms": 0.5,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e058",
+    "timestamp_ms": 1795755600498,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 1.5,
+      "flight_ms": 2.0,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e059",
+    "timestamp_ms": 1795755600501,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 2.0,
+      "flight_ms": 1.8,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e060",
+    "timestamp_ms": 1795755600504,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "keystroke": {
+      "dwell_ms": 2.9,
+      "flight_ms": 1.6,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e061",
+    "timestamp_ms": 1795755600508,
+    "event_type": "input_change",
+    "page": "/signup",
+    "element_id": "signup-email",
+    "input_change": {
+      "source": "typed",
+      "length": 21,
+      "value": null
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e062",
+    "timestamp_ms": 1795755600508,
+    "event_type": "click",
+    "page": "/signup",
+    "element_id": "signup-pan",
+    "click": {
+      "x": 680.0,
+      "y": 480.0,
+      "button": "left",
+      "target": {
+        "x": 480,
+        "y": 460,
+        "width": 400,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e063",
+    "timestamp_ms": 1795755600508,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-pan",
+    "keystroke": {
+      "dwell_ms": 2.3,
+      "flight_ms": null,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e064",
+    "timestamp_ms": 1795755600510,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-pan",
+    "keystroke": {
+      "dwell_ms": 2.5,
+      "flight_ms": 0.6,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e065",
+    "timestamp_ms": 1795755600513,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-pan",
+    "keystroke": {
+      "dwell_ms": 1.4,
+      "flight_ms": 0.8,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e066",
+    "timestamp_ms": 1795755600515,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-pan",
+    "keystroke": {
+      "dwell_ms": 1.4,
+      "flight_ms": 0.4,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e067",
+    "timestamp_ms": 1795755600516,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-pan",
+    "keystroke": {
+      "dwell_ms": 1.2,
+      "flight_ms": 0.4,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e068",
+    "timestamp_ms": 1795755600517,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-pan",
+    "keystroke": {
+      "dwell_ms": 1.0,
+      "flight_ms": 0.3,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e069",
+    "timestamp_ms": 1795755600518,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-pan",
+    "keystroke": {
+      "dwell_ms": 2.5,
+      "flight_ms": 0.1,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e070",
+    "timestamp_ms": 1795755600520,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-pan",
+    "keystroke": {
+      "dwell_ms": 2.4,
+      "flight_ms": 1.4,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e071",
+    "timestamp_ms": 1795755600523,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-pan",
+    "keystroke": {
+      "dwell_ms": 1.3,
+      "flight_ms": 1.0,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e072",
+    "timestamp_ms": 1795755600525,
+    "event_type": "keystroke",
+    "page": "/signup",
+    "element_id": "signup-pan",
+    "keystroke": {
+      "dwell_ms": 2.2,
+      "flight_ms": 1.9,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e073",
+    "timestamp_ms": 1795755600529,
+    "event_type": "input_change",
+    "page": "/signup",
+    "element_id": "signup-pan",
+    "input_change": {
+      "source": "typed",
+      "length": 10,
+      "value": null
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e074",
+    "timestamp_ms": 1795755600529,
+    "event_type": "click",
+    "page": "/signup",
+    "element_id": "btn-signup",
+    "click": {
+      "x": 620.0,
+      "y": 644.0,
+      "button": "left",
+      "target": {
+        "x": 520,
+        "y": 620,
+        "width": 200,
+        "height": 48
+      }
+    }
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e075",
+    "timestamp_ms": 1795755600529,
+    "event_type": "form_submit",
+    "page": "/signup",
+    "element_id": "signup-form"
+  },
+  {
+    "session_id": "G-0010",
+    "event_id": "e076",
+    "timestamp_ms": 1795755600529,
+    "event_type": "api_call",
+    "page": "/signup",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_farm_04"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_farm_proxy"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/signup",
+      "status": 201,
+      "duration_ms": 40
+    }
+  }
+]

@@ -1,0 +1,30 @@
+{
+  "label_version": 1,
+  "session_id": "G-0010",
+  "actor_class": "scripted_bot",
+  "is_fraud": true,
+  "typology": "synthetic_identity_onboarding",
+  "scenario_id": "golden.bot.signup_farm",
+  "origin": "golden",
+  "seed": 110,
+  "completed": true,
+  "framework": "selenium",
+  "reading_mode": null,
+  "model": null,
+  "model_digest": null,
+  "mimicry_level": 0,
+  "attack": null,
+  "rail": null,
+  "name_lookup_available": null,
+  "person_id": null,
+  "human_setup": null,
+  "segments": [
+    {
+      "from_ms": 1795755600000,
+      "actor_class": "scripted_bot",
+      "framework": "selenium",
+      "model": null
+    }
+  ],
+  "split": null
+}
