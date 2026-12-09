@@ -21,7 +21,7 @@
 | `merchant` | `merchant:m-0042` | the merchant id, lower-cased |
 
 - **In one line:** names people type online (UPI IDs, our biller and merchant ids) are lower case; codes printed on paper (IFSC, consumer numbers) are upper case.
-- **Spaces** are always removed. **Hyphens** are also removed from account numbers, which people type in groups.
+- **Spaces** around a value are always trimmed. Spaces *inside* a value are removed only from account and consumer numbers, which people type in groups ("5010 0012 3456"); hyphens are also removed from account numbers. Anywhere else a space inside is **refused**: joining `ramesh k@bank` into `rameshk@bank` could silently turn one payee into a different, valid one. (Corrected on 2026-12-09: the first version removed every space; the bank's own test caught it.)
 - **The IFSC shape** is checked: 11 characters, 4 letters for the bank, then `0`, then 6 for the branch. Source: RBI, NEFT FAQ, question 4, "What is Indian Financial System Code?" (https://www.rbi.org.in/commonman/english/scripts/FAQs.aspx?Id=274, checked 2026-12-09).
 - **The UPI ID shape** (`handle@provider`, letters, digits, `.`, `-`, `_`) is our rule for synthetic data, not NPCI's full grammar.
 - Anything that can't be a payee raises `ValueError`, so a malformed id never silently matches, or fails to match, a real one.

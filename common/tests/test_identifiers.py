@@ -41,6 +41,10 @@ def test_merchant_ids_are_lower_cased():
         (upi_payee, ("a@b@c",)),
         (upi_payee, ("ramesh@",)),
         (upi_payee, ("rämesh@okfake",)),
+        (upi_payee, ("ramesh k@okfake",)),  # joining would make a different, valid UPI id
+        (account_payee, ("12345", "KYAB 0000303")),  # a space inside a code
+        (biller_payee, ("city power", "123")),
+        (merchant_payee, ("m 42",)),
         (account_payee, ("", "FAKE0000123")),
         (account_payee, ("12a45", "FAKE0000123")),
         (account_payee, ("12345", "FAKEO000123")),  # letter O, not zero: RBI's own warning
@@ -64,7 +68,8 @@ def test_anything_that_cannot_be_a_payee_is_refused(build, args):
     "messy, clean",
     [
         ("upi:Ramesh@OKFake", "upi:ramesh@okfake"),
-        ("UPI: ramesh@okfake ", "upi:ramesh@okfake"),
+        ("UPI: ramesh@okfake ", "upi:ramesh@okfake"),  # spaces around a part are trimmed
+        ("acct:5010 0012 3456@FAKE0000123", "acct:501000123456@FAKE0000123"),
         ("acct:50100012345678@fake0000123", "acct:50100012345678@FAKE0000123"),
         ("bbps:CityPower/123456789", "bbps:citypower/123456789"),
         ("merchant:M-0042", "merchant:m-0042"),
@@ -77,7 +82,15 @@ def test_existing_ids_are_rewritten_in_their_one_spelling(messy, clean):
 
 @pytest.mark.parametrize(
     "payee_id",
-    ["ramesh@okfake", "iban:DE89", "acct:50100012345678", "bbps:citypower", "upi:", None],
+    [
+        "ramesh@okfake",
+        "iban:DE89",
+        "acct:50100012345678",
+        "bbps:citypower",
+        "upi:",
+        "upi:ram esh@okfake",
+        None,
+    ],
 )
 def test_malformed_ids_are_refused(payee_id):
     with pytest.raises(ValueError):
