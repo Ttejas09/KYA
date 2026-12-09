@@ -202,25 +202,25 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Tests: round trips and tampering.
 - Replace the placeholder signature and principal key id in `contracts/examples/` with real ones made from fixed test keys, and add a test that verifies them.
 
-### [ ] 1.2 Mock bank: the brief's five flows (TEAM; L reviews) (p.24)
+### [x] 1.2 Mock bank: the brief's five flows (TEAM; L reviews) (p.24)
 - Flows: login, balance view, add payee, fund transfer, merchant payment.
 - Customers, balances and merchants are synthetic.
 - Choose the web framework and how telemetry is injected, and record the choice.
 
-### [ ] 1.3 Mock bank: the design's added flows (TEAM) (p.7, p.24)
+### [x] 1.3 Mock bank: the design's added flows (TEAM) (p.7, p.24)
 - Flows: bill payment with bill fetch, payment requests with notes, a sign-up flow, a support chat.
 - Every piece of third-party text shown (notes, remarks, merchant names, reviews, chat) is logged as a `content_view` event.
 
-### [ ] 1.4 Payment rails (TEAM) (p.25)
+### [x] 1.4 Payment rails (TEAM) (p.25)
 - Three rails: UPI-style, BBPS-style, and a generic rail with no name lookup.
 - Every transaction carries its rail and payee type.
 
-### [ ] 1.5 Telemetry recorder (TEAM; L reviews privacy) (p.10–11)
+### [x] 1.5 Telemetry recorder (TEAM; L reviews privacy) (p.10–11)
 - `telemetry.js` records the extended schema.
 - Pointer samples are capped.
 - Keystrokes are recorded as timing only.
 
-### [ ] 1.6 Server-side logging (TEAM) (p.10)
+### [x] 1.6 Server-side logging (TEAM) (p.10)
 - The server logs page views, form submits, API calls and transactions itself, so plain-HTTP bots (which run no JS) still produce valid logs.
 - One log per session, validated against the schema.
 
