@@ -243,3 +243,17 @@ def test_selenium_bot_all_tasks(
     assert res.completed is True
     _assert_valid_logs(res.session_ids, bank_logs)
     _assert_browser_identity(res.session_ids, bank_logs, stealth)
+
+
+def test_watch_options_only_change_the_window_and_the_pace() -> None:
+    from actors.bots.__main__ import build_parser, settings_from
+
+    normal = settings_from(build_parser().parse_args(["--framework", "playwright", "--task", "x"]))
+    assert normal == BotSettings()  # data-generating runs keep the defaults
+    watched = settings_from(
+        build_parser().parse_args(
+            ["--framework", "playwright", "--task", "x", "--show", "--pause", "1.5"]
+        )
+    )
+    assert watched.headless is False
+    assert (watched.min_wait_s, watched.max_wait_s) == (1.5, 1.5)

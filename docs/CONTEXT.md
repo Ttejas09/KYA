@@ -35,7 +35,7 @@
 - **Unlocked but on hold by the lead's choice:** the analyst console (5.1). It can be built against `examples/decision.example.json`.
 - **Running things:**
   - the bank: `python kya.py bank` (port 8000). Record mode, which allows everything, is on while `KYA_SCORER_URL` is unset; logs go to `data/raw/`, one `.jsonl` per visit;
-  - one bot: `python -m actors.bots --framework httpx --task balance_scraping --seed 7`;
+  - one bot: `python -m actors.bots --framework httpx --task balance_scraping --seed 7`. To **watch** a browser bot, add `--show --pause 1` (Playwright or Selenium). Watched runs change the timing, so start that bank with `KYA_LOG_DIR` pointing outside `data/raw/`;
   - browser bot tests: `KYA_BROWSER_TESTS=1` (needs the `actors` extra; Playwright also needs `playwright install chromium`).
 - **Finals:** 15–18 Dec 2026 at IIT Bombay, with a live demo plus judge Q&A. What we must submit and demo is in `docs/brief.pdf` p.11–12.
 
