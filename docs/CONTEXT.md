@@ -1,0 +1,132 @@
+# Project context: read this first in every new session
+
+> **Last updated:** 2026-12-09, after step 0.3 (commit `c0fbaa3`).
+> **Keep it current:** `/done` updates this file at the end of every step.
+> This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
+
+## 1. Where things stand
+
+- **Done:** steps 0.1, 0.2 and 0.3. 95 tests pass (`python kya.py test`), and lint is clean.
+- **Next:** 0.4 (agent card) and 0.5 (label schema), done together. Step 0.5 unlocks the next handover: scripted bots (2.3) for a teammate.
+- **After that:** 0.6 (evidence and decision schemas), 0.7 (state-store spec), 0.8 (reason codes), 0.9 (golden sessions), 0.10 (`assumptions.md`).
+- **Finals:** 15–18 Dec 2026 at IIT Bombay, with a live demo plus judge Q&A. What we must submit and demo is in `docs/brief.pdf` p.11–12.
+
+## 2. Team: who is doing what
+
+| Who | Task | Status |
+|---|---|---|
+| **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.10, then the scoring core. Builds most of the system and must defend every line. | 0.1–0.3 done |
+| **Teammate 1** | Mock bank (1.2–1.4), then logging (1.5–1.6) | **Building now.** Told to: use FastAPI + Jinja2 + plain JS; give every element a fixed id; follow `contracts/EVENTS.md`; check logs with `python kya.py validate`; pull main before opening a PR (`pyproject.toml` and `kya.py` changed). |
+| **Teammate 2** | Attack library (2.5). Must not be the lead, and must not read `engine/` | Message drafted; **not confirmed** as assigned |
+| **Teammate 3** | Licence checks (0.11), plus consent form and task cards (0.12) | Message drafted; **not confirmed** as assigned |
+| **Everyone** | Laptop setup, Steps 1–4 of `docs/guides/RUN_AGENTS_LOCALLY.md` | Requested |
+| **Lead** | Arranges the human volunteers personally | The consent form is still required (brief p.7: "informed written consent") |
+
+**At every step, say which tasks a teammate could take without touching anyone else's folder.** The lead wants to hand work off.
+
+## 3. Decisions made in conversation (binding)
+
+1. **Build the full design (`docs/design-original.pdf`). Never simplify.** The lead rejected a cut-down plan: simplified stand-ins could be broken by one judge question. Order the work instead. If something looks infeasible, raise it with options; never quietly build a lighter version.
+2. **Ignore the design's 4-week timeline.** Days are limited; follow the gates in `docs/PLAN.md`.
+3. **Explain before coding, in short, simple English.** At each step: what we're building and why, then build it, then a "judge question → answer" line. The lead says "go" or "next" to start a step.
+4. **Open questions from design p.31** (each with its own file in `docs/decisions/`):
+   - **Exposure:**
+     - add-payee = the customer's median transfer;
+     - sign-up = ₹62,810 (₹22,845.73 crore ÷ 36,37,288 incidents, 2024, Lok Sabha 22 Jul 2025);
+     - login-only = min(balance, ₹62,810).
+   - **Real-world prevalence:** 0.00068% = 12.64 lakh UPI fraud incidents ÷ ~18,586 crore UPI transactions (FY2024-25). Plus prior-shift correction, a sweep across fraud rates, and the break-even point.
+   - **Budget ₹0:** local models through Ollama only, with no paid APIs.
+   - **Agents:**
+     - browser-use for page code;
+     - Microsoft Playwright MCP plus our own tool-calling loop for the accessibility tree;
+     - Midscene.js + Qwen3-VL for screenshots. **This one is held out, test set only.**
+   - **Models:** `qwen3:8b`, `llama3.1:8b`, `qwen3:4b`, `qwen3-vl:8b`, `qwen3-vl:4b`.
+   - **Bots:** Selenium, Playwright and httpx. Stealth comes from configuration only.
+   - **Targets:** about 330 page-code, 270 accessibility-tree and 100 screenshot runs; about 400 bot sessions; at least 50 human sessions, aiming for about 100.
+5. **Commands go through `python kya.py <command>`.** There's no `make`, because Windows doesn't have it.
+6. **Python 3.13 is pinned** on every machine.
+7. **Git workflow:** the lead commits to `main` directly and pushes after each step. Teammates use branches named `step-<id>-<name>` and open pull requests for the lead to review.
+8. **The repo stays private** until submission.
+9. **Additions on top of the design** are listed in `docs/PLAN.md`. Examples: the actor model never sees identity fields; authority evidence also enters the ledger; precise wording for the "100%" claim; a "block every agent" baseline.
+
+## 4. Environment facts (the lead's machine)
+
+- **Repo:** `D:\KYA`, pushed to `https://github.com/Ttejas09/KYA`. It's **private**; an anonymous check returns 404.
+- **The whole `D:\` drive is also a git repository** (owned by SYSTEM, probably created by accident). Never run git from `D:\`. KYA has its own repo.
+- **The GitHub CLI (`gh`) isn't installed.** `git push` works through Git Credential Manager.
+- **Python:** `py -V:3.13` exists, and `.venv` uses it. Python 3.10 and 3.15 are also installed, and plain `python` is 3.14.
+- **Node:** v22.12 is installed.
+- **PDF page rendering isn't available** (no `pdftoppm`). The design text was read from the uploaded PDF earlier.
+
+## 5. Contract decisions to remember
+
+The full details are in `contracts/EVENTS.md`, `contracts/MANDATE.md` and `contracts/CHANGELOG.md`. The contract is at **v1.1.0**.
+
+**Events**
+- There are two tiers. **Base** is the brief's 6 event types, checked strictly. **Extended** has 17 event types. `to_base()` strips a log down to base.
+- An event of type T carries a details object named T.
+- **`payee_id`** is always `scheme:value`, where the scheme is `upi`, `acct`, `bbps` or `merchant`.
+- **`transaction`** carries:
+  - `action`: transfer, merchant_payment, bill_payment or request_payment;
+  - `rail`: upi, bbps or generic;
+  - `payee_type`;
+  - `merchant_category`: required, but may be null.
+- **Privacy:**
+  - A keystroke never records which key was pressed.
+  - Input values are kept only for payee and amount fields.
+  - Labels and unknown fields are rejected.
+- **`agent_mandate` inside events is deliberately an open object.** A forged mandate must still make a valid log, so the authority lane can block it.
+- **`injection_flag: null`** means unavailable, never safe.
+
+**Mandates**
+- Limits are **whole rupees**.
+- Periods are calendar periods in India time; weeks start on Monday.
+- An empty `allowed_payees` list means any payee in the allowed categories (a broad mandate). An empty category list means no merchant payments.
+- **Signed bytes** = `KYA-MANDATE-v1\n` + RFC 8785 canonical JSON of the mandate without its signature. No decimals, ASCII keys only, safe integers only.
+- The signature is 86 characters of base64url.
+- **Code:** `common/contracts.py` (`event_problems`, `session_problems`, `mandate_problems`, `to_base`, `read_log`, and the command line) and `common/canonical.py`.
+
+## 6. Carried-forward to-dos
+
+- **1.1:** replace the **placeholder** signature and `principal_key_id` in `contracts/examples/` with real ones made from fixed test keys, and add a verify test.
+- **0.11:**
+  - replace the news citations in the exposure and prevalence decisions with primary sources (sansad.in or PIB, and NPCI statistics);
+  - confirm the TUM/Kontext paper (arXiv 2607.26935) numbers;
+  - write `licences.md`.
+- **0.10:** write `docs/decisions/assumptions.md` (design assumptions 1–11).
+- **2.4:** the Midscene + Ollama combination hasn't been tested. Smoke-test one run first; the fallback is our own screenshot-only loop around Qwen3-VL.
+- **2.6:** `jsonschema` may be too slow for the scoring hot path. Decide then: validate when logs are written, or use a faster validator.
+- **Builder choices still open:**
+  - in-memory store or Redis (0.7);
+  - Cedar or plain Python for mandate rules (2.9);
+  - RFC 9421 library or our own (1.9);
+  - recording the bank's framework choice (1.2, Teammate 1).
+
+## 7. Lessons learned (don't repeat these)
+
+- **In JSON Schema, `dependentSchemas` maps field names to schemas.** A `"$comment"` inside it is read as a field called "$comment". The meta-schema tests now catch malformed schemas.
+- **argparse `REMAINDER` doesn't capture options that start with `-`.** `kya.py` uses `parse_known_args` pass-through for `test` and `validate`.
+- **Never invent numbers or citations.** Search first, cite the source, and mark anything that still needs a primary source.
+- **Test vectors must be written independently of the code they test.** The canonical vectors were hand-written from RFC 8785.
+
+## 8. Commit history (main)
+
+| Commit | What |
+|---|---|
+| `3c10114` | Plan, agent rules, area briefs, decisions, guide |
+| `9e1600a` | Step 0.1: repo skeleton, `kya.py`, import-boundary test |
+| `c8c657d` | Plan: the lead arranges volunteers; consent form stays |
+| `7d3e16e` | Step 0.2: event contract, base + extended, and validator |
+| `c0fbaa3` | Step 0.3: mandate format and canonical signed bytes |
+
+## 9. Where everything lives
+
+| What | Where |
+|---|---|
+| Spec and brief | `docs/design-original.pdf`, `docs/brief.pdf` |
+| Plan and pick-up list | `docs/PLAN.md` |
+| What each step taught | `docs/LEARNING_LOG.md` |
+| Decisions | `docs/decisions/` |
+| Teammate setup guide | `docs/guides/RUN_AGENTS_LOCALLY.md` |
+| Rules for agents | `AGENTS.md`, plus one `AGENTS.md` per area folder |
+| Contracts | `contracts/` (start with `EVENTS.md` and `MANDATE.md`) |

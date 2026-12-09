@@ -66,6 +66,7 @@ The lead builds most of this and will defend it to judges. Work like a senior en
 3. `contracts/`: frozen formats derived from the design (schemas, reason codes, state-store rules).
 4. `docs/PLAN.md`: the order of work, the current step (`[~]`), owners, and additions on top of the design.
 5. `docs/decisions/`: answers to the design's open questions and the builder choices.
+6. `docs/CONTEXT.md`: **read it first in every new session.** It records where we are, who is doing what, decisions made in conversation, environment facts, to-dos carried forward and lessons learned.
 
 ## 5. Repo layout and ownership
 
