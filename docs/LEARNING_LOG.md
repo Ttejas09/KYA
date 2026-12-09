@@ -251,3 +251,20 @@ Template:
 - **Judge question → answer:**
   - *"An attacker types `Ramesh@OKFAKE` instead of `ramesh@okfake`. Does that dodge your payee checks?"*
   - No. Every payee id, whether in the mandate, the customer's records or the payment, goes through the same functions, so both spellings become `upi:ramesh@okfake` and match. A value that can't be a payee at all is refused, never silently treated as "different".
+
+## Step 1.1 (c) — HTTP request signatures, RFC 9421 (2026-12-09)
+- **Built:**
+  - `common/http_signatures.py`: `sign_request`, `verify_request`, `signature_base`, `component_value`, and `content_digest` / `content_digest_matches` (RFC 9530).
+  - `common/structured_fields.py`: writes and reads the few header shapes signatures use (RFC 8941), and refuses everything else: duplicate keys or parameters, tokens, bare flags, and non-canonical base64.
+- **How it works:** the agent lists which parts of the request it covers (method, host, path, query, the Content-Digest header). Each becomes one line `"name": value`, and a last line repeats the list and the parameters (`created`, `expires`, `nonce`, `keyid`, `alg`, `tag`). The agent signs those bytes with Ed25519. The gateway rebuilds the same lines from the request it received, so any change to a covered part breaks the signature.
+- **Results use the `agent_identity` event's own words:** `verified`, `failed` (`malformed`, `unknown_key`, `bad_signature`) or `absent`. Freshness, nonce replay and revocation need a clock, memory and the registry, so they are the gateway's job (PLAN 1.9).
+- **Key idea in one line:** a signature protects exactly the parts it covers, so we require the method, host and path, and agents cover Content-Digest to protect the body.
+- **Tested against independent vectors:** RFC 9421 B.2.6 (the signature base, both headers, and the check, byte for byte); RFC 9421 B.2 and RFC 9530 B.1–B.2 (digests).
+- **The independent review found three real bugs, all fixed and tested:**
+  - **A signature made for another site verified at the bank.** The request's host comes from its Host header, which the sender chooses. So an agent's genuine signed request to `attacker.example` could be replayed to the bank with that Host header. `verify_request` now takes the bank's own `authority` (required) and fails anything else.
+  - **Parameter types weren't checked** (`created="soon"` verified). They now are, and unknown parameters are refused.
+  - **Non-text header values raised** instead of returning "malformed".
+  - Also hardened: URLs with user info (`bank@attacker`), fragments, whitespace or non-ASCII are refused; header names compare in plain ASCII (no look-alike Unicode letters); the duplicate-parameter check is linear.
+- **Judge question → answer:**
+  - *"Why write your own RFC 9421 instead of using a library?"*
+  - We need about 200 lines of it: Ed25519 only, the parts Web Bot Auth uses. Our code reproduces the RFC's own Ed25519 example byte for byte, so it interoperates. It refuses every header shape it doesn't need, which keeps the attack surface small. And every line can be explained, which a library's code can't be in a five-minute Q&A.

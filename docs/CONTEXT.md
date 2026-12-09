@@ -1,6 +1,6 @@
 # Project context: read this first in every new session
 
-> **Last updated:** 2026-12-09 (end of day), after merging the teammate's bank (1.2–1.6) and bots (2.3). **Stage 0 is complete; Stage 1 starts with 1.1 in a new chat.**
+> **Last updated:** 2026-12-09 (night), after **step 1.1** (shared crypto and payee ids). **Next: step 1.7 (keys and mandate issuance), in a new chat.**
 > **Keep it current:** `/done` updates this file at the end of every step.
 > This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
 
@@ -8,24 +8,26 @@
 
 - **Done:**
   - all of Stage 0 (0.1–0.12); **the lead took over 0.11 and 0.12 from teammates** ("can't rely on others");
-  - the teammate's **mock bank (1.2–1.6) and scripted bots (2.3)**, reviewed twice by the lead and merged (`31f0b68`).
-  - **Tests:** 443 pass and 16 browser tests are skipped (`python kya.py test`); lint is clean.
-  - **After pulling,** rerun `python kya.py setup`: the bank added FastAPI, uvicorn, Jinja2, python-multipart and httpx.
+  - the teammate's **mock bank (1.2–1.6) and scripted bots (2.3)**, reviewed twice by the lead and merged (`31f0b68`);
+  - **step 1.1**, in 5 local commits (see §8):
+    - `common/ed25519.py`, `identifiers.py`, `structured_fields.py` and `http_signatures.py`;
+    - contracts 1.8.0 (real signatures) and 1.9.0 (payee-id spelling);
+    - each piece had an independent subagent review.
+  - **The browser bots work on the lead's machine.** The `actors` extra and Playwright's Chromium are installed, and with `KYA_BROWSER_TESTS=1`, all 16 browser tests pass (Playwright 8 in ~10 s, Selenium 8 in ~41 s; Chrome 158 is installed).
+  - **Tests:** 670 pass and 16 browser tests are skipped (`python kya.py test`); lint is clean.
+  - **After pulling,** rerun `python kya.py setup`: 1.1 added `cryptography` (51.0.1 installed).
 - **Actions for a human, from 0.11:**
   1. Request access to **Llama Prompt Guard 2** on Hugging Face (gated, manual approval; needed by 3.6).
   2. Open **Lok Sabha Unstarred Q. 2481** (15 Dec 2025) in a browser once, to confirm the 12.64 lakh / ₹981 crore UPI-fraud row. eparlib.sansad.in doesn't respond from our network.
   3. **From 0.12:** fill in the organiser's name and the **withdrawal deadline** (the day the dataset is frozen) on `actors/humans/CONSENT_FORM.md`, then make the Google Form copy. Start booking volunteers: 2–3 cards each, so 20–25 people for 50 sessions.
-- **Next: step 1.1**, in a new chat. The plan has been explained, and the lead hasn't said "go" yet. It comes in three commits:
-  - (a) `common/ed25519.py`, plus real signatures on the example and golden mandates;
-  - (b) `common/identifiers.py`, and write the casing rules into `EVENTS.md`;
-  - (c) `common/http_signatures.py`, our own RFC 9421 code for Ed25519 only.
-  - **Independent test vectors:** RFC 8037 A.4 (the Ed25519 signature, same key as A0007) and RFC 9421 B.2.6 (an Ed25519 request). Fetch both RFC texts; don't trust memory.
-  - **Contract bump** to 1.8.0.
-  - **Four decisions await the lead,** each with a recommendation:
-    1. the `cryptography` library (not PyNaCl);
-    2. our own RFC 9421 code (not the `http-message-signatures` library);
-    3. test keys derived from a label, e.g. SHA-256 of "KYA test key: principal C0042";
-    4. lower-case IFSC in normalised ids (`acct:…@fake0001234`).
+- **Next: step 1.7** (keys and mandate issuance: principals' device keys, a command-line tool that issues and signs mandates). It builds directly on `common/ed25519.py`. Then 1.8 (agent registry) and 1.9 (the gateway; PLAN 1.9 lists what 1.1 left for it).
+- **The commits of 1.1 are local; push them** (`git push`) once the lead has read them.
+- **Decided by the lead in 1.1:**
+  - the `cryptography` library;
+  - our own RFC 9421 code;
+  - synthetic keys whose seed is SHA-256 of `KYA test key: <label>`;
+  - **upper-case IFSC** (the recommendation was lower case; the lead chose upper case).
+  - Files: `decisions/signatures-and-keys.md` and `decisions/payee-identifiers.md`.
 - **Every assumption** (the design's A1–A11 and our B1–B16) is in `docs/decisions/assumptions.md`, with its status and enforcing test.
 - **Reference latency machine:** i7-13620H, 10 cores / 16 threads, 15.6 GB RAM, Windows 11 build 26300.
 - **Optional handover:** polishing the wording of the templates in `contracts/reason_codes.toml`, through a pull request. The tests protect the codes, placeholders, floors and length.
@@ -85,7 +87,27 @@
 
 ## 5. Contract decisions to remember
 
-The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md`, `STATE_STORE.md` and `CHANGELOG.md`. The contract is at **v1.7.0**; the catalogue is at 1.1.0.
+The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md`, `STATE_STORE.md` and `CHANGELOG.md`. The contract is at **v1.9.0**; the catalogue is at 1.1.0.
+
+**Crypto and payee ids (step 1.1)**
+- **Synthetic keys:** `synthetic_key("principal C0042")` / `synthetic_key("agent A0008")`; A0007 keeps the RFC 8037 key. Test fixtures only, never secrets.
+- **`sign_mandate`:**
+  - fills in `principal_key_id` (refuses a mandate that names another key);
+  - `mandate_signature_valid` fails if the key isn't the one named;
+  - malformed input of any kind returns False, never raises.
+- **Weak (small-order) and non-canonical public keys are refused.** Their five y values are recomputed from the curve equation in the test.
+- **Goldens:** each mandate's customer has `device_key` in `store_facts`.
+- **Payee ids:**
+  - `upi:` lower case;
+  - `acct:<digits>@<IFSC upper>`, with the IFSC shape from RBI's NEFT FAQ Q4;
+  - `bbps:<biller lower>/<consumer upper>`;
+  - `merchant:` lower case;
+  - `normalise_payee_id` rewrites any id.
+- **RFC 9421:**
+  - `verify_request` returns the `agent_identity` words (`verified` / `failed` + `malformed`, `unknown_key`, `bad_signature` / `absent`);
+  - it requires `@method`, `@authority` and `@path` to be covered;
+  - it takes the bank's own `authority=`, so a signature made for another site fails (found by the review);
+  - with several signatures, it needs a label.
 
 **The bank and bots as merged (1.2–1.6, 2.3)**
 - **Defaults the teammate built from the lead's fix guide (D1–D6).** They were accepted with the merge, but the lead never explicitly confirmed them:
@@ -214,23 +236,28 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 
 ## 6. Carried-forward to-dos
 
-- **1.1:** replace the **placeholder** signature and `principal_key_id` in `contracts/examples/` with real ones made from fixed test keys, and add a verify test. Use the RFC 8037 example private key as a published signing test vector. Do the same for the golden mandates (`mandate()` and `agent_key()` in `simulation/golden/scenarios.py`), then run `python kya.py golden`.
 - **2.6:** turn each golden's `store_facts` into state-store seed files, so the goldens can run end to end through the engine.
 - **2.1:** the orchestrator writes labels. For injected runs, it must decide `is_fraud` by checking whether the *submitted* payment matched the customer's task. Like the human scam cards (0.12), it **never reads `payment_outcome`**: labels must not depend on what the scorer decided.
 - **2.15:** check each label against its log (who submitted the payment in mixed sessions), and enforce the held-out-for-test rules.
-- **After 1.1:** make the bank use `common/identifiers.py`, replacing its own payee-id cleaning. Ask Teammate 1, or do it as part of 1.9.
+- **Teammate 1 (bank and bots), each inside their own folders:**
+  - make the bank build payee ids with `common/identifiers.py` instead of `format_payee_id`. It doesn't upper-case consumer numbers, remove spaces inside values, or check shapes;
+  - **tests write into the real `data/raw/`** (132 test logs on 2026-12-09). Make the test fixture start the bank with a temporary log folder (`create_app(log_dir=…)` exists);
+  - the Selenium stealth bot claims Chrome 131 while running Chrome 159. Pass the real browser version, as the Playwright bot does.
+- **4.1 (mimicry), the lead decides:**
+  - stealth bots override `navigator.webdriver` to `undefined`, so telemetry logs `automation_flag: null`; a person's Chrome logs `false`;
+  - the actor model could learn "null means bot". Keep it (a common real-world trick) or drop the override?
+- **1.9 and 2.9:** notes from the 1.1 reviews are written into those PLAN steps.
 - **2.6:** freeze the `/score` and `/observe` request body (the bank sends `{"events": [...]}`).
 - **Before data collection:**
   - set `KYA_HASH_SALT` in `.env`;
-  - run the Playwright bot tests once (`playwright install chromium`, then `KYA_BROWSER_TESTS=1`).
+  - delete the test logs in `data/raw/` (or fix the fixture first; see above).
 - **`docs/handoffs/bank-and-bots-fixes.md`** exists only locally. **The lead chose not to commit it.** Leave it untracked.
 - **2.4:** the Midscene + Ollama combination hasn't been tested. Smoke-test one run first; the fallback is our own screenshot-only loop around Qwen3-VL.
 - **2.6:** `jsonschema` may be too slow for the scoring hot path. Decide then: validate when logs are written, or use a faster validator.
 - **Builder choices still open:**
   - in-memory store or Redis (0.7);
   - Cedar or plain Python for mandate rules (2.9);
-  - RFC 9421 library or our own: **our own is proposed in 1.1**, awaiting the lead.
-- **Decided:** the bank framework (FastAPI + Jinja2 + plain JS), in `docs/decisions/bank-framework.md`.
+- **Decided:** the bank framework (`docs/decisions/bank-framework.md`); RFC 9421 = our own code (`docs/decisions/signatures-and-keys.md`).
 
 ## 7. Lessons learned (don't repeat these)
 
@@ -242,6 +269,13 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 
 - **Review a teammate branch in a throwaway worktree** with a fresh venv holding only `.[dev]`. Check its behaviour with your own script, not only its tests. The first bots branch passed its own tests but broke `python kya.py test` for everyone else.
 - **Reading the design PDF:** `pdftoppm` is missing, but text extraction works. Install `pypdf` into the scratchpad (`pip install --target <scratch>/pylib pypdf`; it's not a project dependency).
+- **Get a subagent to review security code, giving it the code, not your conclusions.** In 1.1 it found two real bugs the author's tests missed:
+  - small-order keys verifying any message;
+  - `RecursionError` escaping a "never raises" check.
+- **RFC vectors:** `curl` the `.txt` from rfc-editor.org into the scratchpad and copy the vectors from there.
+- **`python -I` ignores `PYTHONIOENCODING`.** A script that prints ₹ must call `sys.stdout.reconfigure` itself.
+- **Never name a library function `test_…`.** pytest collects any such function imported into a test module (hence `synthetic_key`, not `test_key`).
+- **Keep each commit green on its own:** stash the later commit's files and run the suite before committing.
 
 ## 8. Commit history (main)
 
@@ -263,7 +297,12 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `190a2a7` | Contract 1.7.0: label `human_setup` for the fairness slice |
 | `0353153` | Step 0.12: consent form, session protocol, 10 task cards (Stage 0 complete) |
 | `31f0b68` | Merge `step-2.3-bots`: mock bank (1.2–1.6) and scripted bots (2.3), after the lead's review |
-| (next commit) | PLAN ticks 1.2–1.6 and 2.3; CONTEXT for the next chat |
+| `81936c0` | PLAN ticks 1.2–1.6 and 2.3; CONTEXT for the next chat |
+| `02a5754` | Step 1.1 (a): Ed25519 keys and signatures (`common/ed25519.py`) |
+| `6139f91` | Contract 1.8.0: real signatures on the example and golden mandates |
+| `3bb868e` | Step 1.1 (b): payee identifiers (`common/identifiers.py`) |
+| `8ba3a43` | Contract 1.9.0: payee-id spelling, IFSC upper case |
+| (next commit) | Step 1.1 (c): RFC 9421 request signatures; PLAN and CONTEXT for the next chat |
 
 ## 9. Where everything lives
 

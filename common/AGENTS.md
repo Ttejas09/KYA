@@ -11,7 +11,7 @@
 - **Canonical JSON** (`canonical.py`): the exact bytes that get signed (RFC 8785, built in PLAN 0.3).
 - **Ed25519** (`ed25519.py`, built in PLAN 1.1): keys, signing and verification, signing and checking mandates, and synthetic test keys derived from a public label. Checked against RFC 8037 and RFC 8032 vectors.
 - **JWK SHA-256 thumbprint** (`jwk.py`, built in PLAN 0.4): the key id. Checked against the RFC 8037 worked example.
-- **RFC 9421 HTTP Message Signatures:** agents use it to sign and the bank gateway uses it to verify (choice decided in PLAN 1.9).
+- **RFC 9421 HTTP Message Signatures** (`http_signatures.py`, built in PLAN 1.1; our own code, Ed25519 only): agents use `sign_request` and the bank gateway uses `verify_request`, plus `content_digest` (RFC 9530) for the body. Reproduces RFC 9421 B.2.6 byte for byte. The headers are read and written by `structured_fields.py`, a deliberately small RFC 8941 subset that refuses everything else. Freshness, nonces and the registry are the gateway's checks (PLAN 1.9).
 - **Identifier normalisation** (`identifiers.py`, built in PLAN 1.1): `upi_payee`, `account_payee`, `biller_payee`, `merchant_payee` and `normalise_payee_id`. UPI IDs lower-cased; account digits joined to an upper-case IFSC; biller (lower) plus consumer number (upper). Payee origin depends on this matching exactly; the rules are in `contracts/EVENTS.md`.
 - **Time helpers:** used for point-in-time reads.
 

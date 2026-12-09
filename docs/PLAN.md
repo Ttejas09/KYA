@@ -199,7 +199,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 ## Stage 1: Foundations (design "Week 1")
 
-### [ ] 1.1 Shared crypto and normalisation in `common/` (L) (p.11, p.14, p.16)
+### [x] 1.1 Shared crypto and normalisation in `common/` (L) (p.11, p.14, p.16)
 - What it includes:
   - canonical JSON: **already built in 0.3** (`common/canonical.py`);
   - Ed25519 key generation, signing and verification. Use the RFC 8037 example private key as a published test vector; its public key is already agent A0007's in the examples;
@@ -209,6 +209,13 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Tests: round trips and tampering.
 - Replace the placeholder signature and principal key id in `contracts/examples/` with real ones made from fixed test keys, and add a test that verifies them.
 - Do the same for the golden sessions. Make `mandate()` in `simulation/golden/scenarios.py` sign with real test keys, swap the stand-in agent thumbprints (`agent_key()`) for real keys, then run `python kya.py golden`.
+- **Done:**
+  - `common/ed25519.py`: refuses weak (small-order) keys.
+  - `common/identifiers.py`: IFSC in upper case.
+  - `common/structured_fields.py` and `common/http_signatures.py`: RFC 9421 B.2.6 reproduced byte for byte.
+  - Contracts 1.8.0 (real signatures on the examples and goldens) and 1.9.0 (payee-id spelling).
+  - Decisions: `decisions/signatures-and-keys.md` and `decisions/payee-identifiers.md`.
+  - Each piece had an independent subagent review; every bug it found has a test.
 
 ### [x] 1.2 Mock bank: the brief's five flows (TEAM; L reviews) (p.24)
 - Flows: login, balance view, add payee, fund transfer, merchant payment.
@@ -246,8 +253,16 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 ### [ ] 1.9 Gateway signature verification (L) (p.14, p.6)
 - Agents sign their HTTP requests as in Web Bot Auth / RFC 9421: Ed25519, keyid = JWK thumbprint, created and expires times, and a nonce.
 - The gateway verifies each signature against the registry and logs an `agent_identity` event: verified, failed or absent, plus the thumbprint.
-- Choose a library or our own implementation, and record the choice.
+- ~~Choose a library or our own implementation~~: **decided in 1.1, our own** (`common/http_signatures.py`).
 - **Tests:** a valid signature, a tampered body, the wrong key, an expired signature, a replayed nonce, and an unsigned request.
+- **What 1.1 left for the gateway** (`verify_request` only reads the headers and checks the signature):
+  - look keys up in the registry **by thumbprint**, so a `keyid` that isn't one is `unknown_key`; a revoked card is `revoked_key`;
+  - check `created`/`expires` against the clock (`expired`) and remember nonces (`replayed_nonce`);
+  - require `tag="web-bot-auth"`, and for requests with a body, require `content-digest` to be covered and to match (`content_digest_matches`);
+  - join a header that arrives several times with `", "` before building `HttpRequest`;
+  - pass the bank's own host as `authority=` (already required by `verify_request`);
+  - build the URL from Starlette's **raw** path (`request.scope["raw_path"]`): `request.url` decodes `%2F`, which breaks signatures that cover `@path`;
+  - key the replay check on the nonce or the signature bytes, never the header text, because the label (`sig1=`) isn't signed.
 
 ### [ ] 1.10 Attacker site (TEAM, not the lead) (p.25)
 - Runs on a separate origin.
@@ -363,6 +378,9 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Every check in the table on p.15–16, each with its minimum action.
 - Per-mandate period and daily counters, read from the state store as of the session's time.
 - Choose Cedar or plain Python, and record the choice.
+- **From the 1.1 review:**
+  - check the mandate signature (`mandate_signature_valid`) with a key of **the session's own customer**, never one looked up by the mandate's `principal_id` alone;
+  - pass the mandate exactly as it arrived; a model round trip that drops `null` fields would break genuine signatures.
 
 ### [ ] 2.10 Authority proof (L) (p.16)
 - A unit test per rule.
