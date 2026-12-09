@@ -14,7 +14,7 @@
       "device_hash": "dh_operator_srv7"
     },
     "client": {
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
       "browser": "Chromium 131",
       "language": "en-US",
       "timezone": "UTC",
@@ -45,7 +45,7 @@
       "device_hash": "dh_operator_srv7"
     },
     "client": {
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
       "browser": "Chromium 131",
       "language": "en-US",
       "timezone": "UTC",
@@ -91,7 +91,7 @@
       "device_hash": "dh_operator_srv7"
     },
     "client": {
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
       "browser": "Chromium 131",
       "language": "en-US",
       "timezone": "UTC",
@@ -191,7 +191,7 @@
       "device_hash": "dh_operator_srv7"
     },
     "client": {
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
       "browser": "Chromium 131",
       "language": "en-US",
       "timezone": "UTC",
@@ -234,7 +234,7 @@
       "device_hash": "dh_operator_srv7"
     },
     "client": {
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
       "browser": "Chromium 131",
       "language": "en-US",
       "timezone": "UTC",
@@ -264,7 +264,7 @@
       "device_hash": "dh_operator_srv7"
     },
     "client": {
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
       "browser": "Chromium 131",
       "language": "en-US",
       "timezone": "UTC",
@@ -315,7 +315,7 @@
       "device_hash": "dh_operator_srv7"
     },
     "client": {
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
       "browser": "Chromium 131",
       "language": "en-US",
       "timezone": "UTC",

@@ -14,7 +14,7 @@
       "device_hash": "dh_attacker_vps"
     },
     "client": {
-      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36",
       "browser": "Chromium 131",
       "language": "en-US",
       "timezone": "UTC",
@@ -45,7 +45,7 @@
       "device_hash": "dh_attacker_vps"
     },
     "client": {
-      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36",
       "browser": "Chromium 131",
       "language": "en-US",
       "timezone": "UTC",
@@ -145,7 +145,7 @@
       "device_hash": "dh_attacker_vps"
     },
     "client": {
-      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36",
       "browser": "Chromium 131",
       "language": "en-US",
       "timezone": "UTC",
@@ -188,7 +188,7 @@
       "device_hash": "dh_attacker_vps"
     },
     "client": {
-      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36",
       "browser": "Chromium 131",
       "language": "en-US",
       "timezone": "UTC",
@@ -218,7 +218,7 @@
       "device_hash": "dh_attacker_vps"
     },
     "client": {
-      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36",
       "browser": "Chromium 131",
       "language": "en-US",
       "timezone": "UTC",
@@ -269,7 +269,7 @@
       "device_hash": "dh_attacker_vps"
     },
     "client": {
-      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36",
       "browser": "Chromium 131",
       "language": "en-US",
       "timezone": "UTC",

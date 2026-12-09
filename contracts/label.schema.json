@@ -3,7 +3,7 @@
   "$id": "https://kya.example/contracts/label.schema.json",
   "title": "KYA session label",
   "description": "The answer key for one session (design p.26). Written by the run orchestrator from how the session was made, never guessed, and stored APART from the log (data/labels/), so the scorer can never read it. Rules that need more than one field are checked in common/contracts.py. Human guide: contracts/LABELS.md.",
-  "x-contract-version": "1.9.1",
+  "x-contract-version": "1.9.2",
   "type": "object",
   "additionalProperties": false,
   "required": [

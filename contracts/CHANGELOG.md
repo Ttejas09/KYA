@@ -2,6 +2,11 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.9.2 (2026-12-09, bug fix)
+
+- **Goldens:** browser user agents now use the form real Chrome sends, `Chrome/131.0.0.0` (was `Chrome/131.0`). Chrome's reduced user agent always shows the major version followed by `.0.0.0`. A format no real browser sends would make the golden human look odd to the actor model for the wrong reason.
+- **The validator** now gives schema patterns JSON Schema's meaning of `$` (end of text): Python's `re` also let a value with a trailing newline through every `^...$` pattern (`common/contracts.py`, `ContractValidator`). No schema file changed for this.
+
 ## 1.9.1 (2026-12-09, bug fix after PLAN step 1.1)
 
 - **Payee ids: spaces inside a value are no longer removed everywhere.** They are removed only from account and consumer numbers, which people type in groups. Anywhere else (UPI ids, IFSC, biller and merchant ids) a space inside is refused, because joining `ramesh k@bank` into `rameshk@bank` could silently turn one payee into a different, valid one. Spaces around a value are still trimmed. Found by the bank's own test, which expects `bad id@okfake` to be refused.
