@@ -18,12 +18,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from functools import cache
 from pathlib import Path
 from typing import Any, Literal
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, ValidationError, validators
 from referencing import Registry, Resource
 
 from common.decision_math import cost_optimal_action, expected_costs, strictest, trust_score
@@ -62,8 +63,30 @@ def load_schema(filename: str) -> dict[str, Any]:
     return json.loads((CONTRACTS_DIR / filename).read_text(encoding="utf-8"))
 
 
+def end_of_text_only(pattern: str) -> str:
+    """A schema pattern with JSON Schema's meaning of a final $: the end of the text.
+
+    In Python's re, $ also matches just before a final newline, so "^...$" would accept
+    "upi:ramesh@okfake\n". Python's \\Z means the end of the text only. Every pattern in our
+    schemas has at most one $, at the very end (common/tests/test_schema_patterns.py).
+    """
+    if pattern.endswith("$") and not pattern.endswith("\\$"):
+        return pattern[:-1] + r"\Z"
+    return pattern
+
+
+def _pattern_keyword(validator: Any, pattern: str, instance: Any, schema: Any) -> Any:
+    """JSON Schema's "pattern" keyword, with $ meaning the end of the text."""
+    if validator.is_type(instance, "string") and not re.search(end_of_text_only(pattern), instance):
+        yield ValidationError(f"{instance!r} does not match {pattern!r}")
+
+
+# The standard Draft 2020-12 validator, except for how "pattern" treats a final $.
+ContractValidator = validators.extend(Draft202012Validator, {"pattern": _pattern_keyword})
+
+
 @cache
-def _validators() -> dict[str, Draft202012Validator]:
+def _validators() -> dict[str, Any]:
     """Build every validator once. The registry lets schemas reuse each other's definitions."""
     schemas = {name: load_schema(filename) for name, filename in SCHEMA_FILES.items()}
     schemas["mandate"] = load_schema(MANDATE_SCHEMA_FILE)
@@ -74,9 +97,7 @@ def _validators() -> dict[str, Draft202012Validator]:
     registry = Registry().with_resources(
         (schema["$id"], Resource.from_contents(schema)) for schema in schemas.values()
     )
-    return {
-        name: Draft202012Validator(schema, registry=registry) for name, schema in schemas.items()
-    }
+    return {name: ContractValidator(schema, registry=registry) for name, schema in schemas.items()}
 
 
 def _schema_problems(validator_name: str, instance: Any) -> list[str]:

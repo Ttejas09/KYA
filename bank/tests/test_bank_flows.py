@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from bank.app.main import create_app
 from bank.app.store import BankStore, seed_store
 from bank.rails import format_payee_id, lookup_payee_name
-from bank.rails.rails import SYNTHETIC_DIRECTORY
+from bank.rails.rails import SYNTHETIC_DIRECTORY, is_valid_payee_id
 from common.identifiers import normalise_payee_id
 
 
@@ -267,6 +267,12 @@ def test_manual_transfer_and_bill_fetch_accept_spaces_and_casing() -> None:
     )
     assert fetched.status_code == 200
     assert "1840.00" in fetched.text
+
+
+def test_a_payee_id_with_a_trailing_newline_is_invalid() -> None:
+    # Python's $ also matches before a final newline; the check must not.
+    assert is_valid_payee_id("upi:ramesh@okfake")
+    assert not is_valid_payee_id("upi:ramesh@okfake\n")
 
 
 def test_seed_and_directory_payee_ids_are_already_normalised() -> None:

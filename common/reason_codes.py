@@ -22,7 +22,7 @@ from typing import Any
 
 CATALOGUE_FILE = Path(__file__).resolve().parents[1] / "contracts" / "reason_codes.toml"
 
-CODE_PATTERN = re.compile(r"^[A-Z][A-Z0-9_]{2,63}$")
+CODE_PATTERN = re.compile(r"[A-Z][A-Z0-9_]{2,63}")
 LANES = frozenset({"actor", "authenticity", "authority", "allegiance", "context", "runtime"})
 FLOOR_LANES = frozenset({"authority", "authenticity"})
 FLOOR_ACTIONS = frozenset({"step_up", "hold", "block"})
@@ -90,7 +90,7 @@ def catalogue_problems(catalogue: dict[str, Any] | None = None) -> list[str]:
         problems += [f"codes.{code}: {problem}" for problem in _entry_problems(code, entry)]
     for section in ("decision_lines", "counterfactuals"):
         for name, template in catalogue.get(section, {}).items():
-            if not CODE_PATTERN.match(name):
+            if not CODE_PATTERN.fullmatch(name):
                 problems.append(f"{section}.{name}: names are UPPER_SNAKE_CASE")
             problems += [f"{section}.{name}: {p}" for p in _template_problems(template)]
     return problems
@@ -98,7 +98,7 @@ def catalogue_problems(catalogue: dict[str, Any] | None = None) -> list[str]:
 
 def _entry_problems(code: str, entry: dict[str, Any]) -> list[str]:
     problems = []
-    if not CODE_PATTERN.match(code):
+    if not CODE_PATTERN.fullmatch(code):
         problems.append("codes are UPPER_SNAKE_CASE, 3-64 characters")
     allowed_keys = {"lane", "direction", "min_action", "design", "template"}
     if set(entry) - allowed_keys:

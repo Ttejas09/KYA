@@ -29,7 +29,7 @@ RailName = Literal["upi", "bbps", "generic"]
 PayeeType = Literal["person", "merchant", "biller"]
 ActionType = Literal["transfer", "merchant_payment", "bill_payment", "request_payment"]
 
-PAYEE_ID_RE = re.compile(r"^(upi|acct|bbps|merchant):\S+$")
+PAYEE_ID_RE = re.compile(r"(upi|acct|bbps|merchant):\S+")
 
 
 @dataclass(frozen=True)
@@ -87,7 +87,7 @@ class PaymentResult:
 
 def is_valid_payee_id(payee_id: str) -> bool:
     """True when payee_id matches the contract's scheme:value pattern (no whitespace)."""
-    return bool(PAYEE_ID_RE.match(payee_id)) and len(payee_id) <= 160
+    return bool(PAYEE_ID_RE.fullmatch(payee_id)) and len(payee_id) <= 160
 
 
 def format_payee_id(
