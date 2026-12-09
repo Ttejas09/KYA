@@ -179,3 +179,25 @@ Template:
 - **Judge question → answer:**
   - *"Where do your numbers come from?"*
   - Government primary sources, named in `licences.md`: PIB 2286608 (UPI volume), the MHA reply of 11 Feb 2026 (cyber-fraud amounts) and Lok Sabha Q. 2481 (UPI fraud). When we checked them, we found and fixed a number we had taken from the news. That's why we check.
+
+## Step 0.12 — Consent form, session protocol and task cards (2026-12-09)
+- **Built:**
+  - `actors/humans/CONSENT_FORM.md`: one page. What's recorded (timing, never which key), what never is, optional fairness questions with their re-identification risk stated, pseudonyms, withdrawal until the dataset freeze, 18+.
+  - `actors/humans/SESSION_PROTOCOL.md`: targets, the pseudonym rules, the organiser checklist (no coaching; own device for assistive-technology users), and the run sheet that becomes labels.
+  - `actors/humans/task_cards.toml` → `TASK_CARDS.md` (generated): 10 cards. `cards.py` checks each card against the label contract, and tests guard against shortcuts.
+  - **Contract 1.7.0:** the label's new `human_setup` field (device, assistive technology, password manager), separate commit.
+- **Why:** the brief only allows self-collected data "with informed written consent" (p.7), and the design reports the false-positive rate separately for assistive-technology and password-manager users (p.14, p.27). That needs each session's group recorded somewhere the scorer can't see: the label.
+- **Key ideas:**
+  - **Humans use every flow the bank offers.** If only bots ever signed up, the actor model would learn "the sign-up page means a bot". A test checks the cards cover all nine flows.
+  - **Slot values change every session.** Thirty volunteers paying one "friend" would look like a mule collector to the cross-session memory, and teach the model something false.
+  - **"Not shared" is not "none".** Same principle as invariant 3: missing is never evidence.
+  - **Scam cards are labelled from the log:** fraud when a payment to the scam's payee was *submitted*, whatever the bank decided. Reading the outcome instead would make every correct block look like a false positive, and labels would depend on the scorer. Scam cards come last, so the role-play doesn't make volunteers wary during normal tasks.
+  - **Shortcuts we closed** (found by an independent subagent review):
+    - Legitimate payees also come from screens, so "pasted payee" alone can't separate legitimate from scam.
+    - One synthetic customer per volunteer, with a known device, and sign-up only on the volunteer's own device. Otherwise a shared team laptop would look like a sign-up farm.
+    - The run sheet lives with the labels, never with the raw logs.
+    - The consent form was corrected to list everything the contract records (operating system, browser, language, time zone, paste/autofill, field lengths). It no longer claims those are hidden.
+  - **One person, one pseudonym**, or a volunteer could leak across the train/test split.
+- **Judge question → answer:**
+  - *"How do you know you don't penalise people who use screen readers?"*
+  - Every human label records the volunteer's setup (opt-in), and we report the false-positive rate for each group separately (PLAN 4.7). The probes are invisible to sight and screen readers, and the actor class alone can never cause a block. With few such volunteers, we report the counts and the wide intervals honestly.

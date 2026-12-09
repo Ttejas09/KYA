@@ -1,17 +1,18 @@
 # Project context: read this first in every new session
 
-> **Last updated:** 2026-12-09, after step 0.11 (0.12 in progress). **Stage 0 (contracts) is complete except 0.12.**
+> **Last updated:** 2026-12-09, after step 0.12. **Stage 0 (contracts) is complete.**
 > **Keep it current:** `/done` updates this file at the end of every step.
 > This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
 
 ## 1. Where things stand
 
-- **Done:** Stage 0 steps 0.1–0.11. **The lead took over 0.11 and 0.12 from teammates** ("can't rely on others"). 386 tests pass (`python kya.py test`), and lint is clean.
+- **Done:** all of Stage 0 (0.1–0.12). **The lead took over 0.11 and 0.12 from teammates** ("can't rely on others"). 419 tests pass (`python kya.py test`), and lint is clean.
 - **Actions for a human, from 0.11:**
   1. Request access to **Llama Prompt Guard 2** on Hugging Face (gated, manual approval; needed by 3.6).
   2. Open **Lok Sabha Unstarred Q. 2481** (15 Dec 2025) in a browser once, to confirm the 12.64 lakh / ₹981 crore UPI-fraud row. eparlib.sansad.in doesn't respond from our network.
+  3. **From 0.12:** fill in the organiser's name and the **withdrawal deadline** (the day the dataset is frozen) on `actors/humans/CONSENT_FORM.md`, then make the Google Form copy. Start booking volunteers: 2–3 cards each, so 20–25 people for 50 sessions.
 - **Next:** Stage 1, starting with 1.1 (Ed25519 signing, RFC 9421 helpers, identifier normalisation; also sign the example and golden mandates for real).
-- **Every assumption** (the design's A1–A11 and our B1–B14) is in `docs/decisions/assumptions.md`, with its status and enforcing test.
+- **Every assumption** (the design's A1–A11 and our B1–B16) is in `docs/decisions/assumptions.md`, with its status and enforcing test.
 - **Reference latency machine:** i7-13620H, 10 cores / 16 threads, 15.6 GB RAM, Windows 11 build 26300.
 - **Optional handover:** polishing the wording of the templates in `contracts/reason_codes.toml`, through a pull request. The tests protect the codes, placeholders, floors and length.
 - **Unlocked but on hold by the lead's choice:** the analyst console (5.1). It can be built against `examples/decision.example.json`.
@@ -22,11 +23,11 @@
 
 | Who | Task | Status |
 |---|---|---|
-| **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.12, then the scoring core. Builds most of the system and must defend every line. | 0.1–0.11 done |
-| **Teammate 1** | Mock bank (1.2–1.4), then logging (1.5–1.6) | **Building now.** Told to: use FastAPI + Jinja2 + plain JS; give every element a fixed id; follow `contracts/EVENTS.md`; check logs with `python kya.py validate`; pull main before opening a PR (`pyproject.toml` and `kya.py` changed). **New since 0.7:** must log `payment_outcome` after acting on a decision, and send finished sessions to `POST /observe` (`EVENTS.md`). |
+| **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.12, then the scoring core. Builds most of the system and must defend every line. | Stage 0 done (0.1–0.12) |
+| **Teammate 1** | Mock bank (1.2–1.4), then logging (1.5–1.6) | **Building now.** Told to: use FastAPI + Jinja2 + plain JS; give every element a fixed id; follow `contracts/EVENTS.md`; check logs with `python kya.py validate`; pull main before opening a PR (`pyproject.toml` and `kya.py` changed). **New since 0.7:** must log `payment_outcome` after acting on a decision, and send finished sessions to `POST /observe` (`EVENTS.md`). **New since 0.12 (for human sessions):** show the session id on the logout page; make pages work on phones; provide the support chat and shop pages the task cards use. |
 | **A teammate (not Teammate 1)** | Scripted bots (2.3), in `actors/bots/` | **Assigned** by the lead after step 0.5 |
 | **Teammate 2** | Attack library (2.5). Must not be the lead, and must not read `engine/` | Message drafted; **not confirmed** as assigned |
-| ~~Teammate 3~~ | ~~Licence checks (0.11), consent form and task cards (0.12)~~ | **Taken over by the lead** (0.11 done; 0.12 in progress) |
+| ~~Teammate 3~~ | ~~Licence checks (0.11), consent form and task cards (0.12)~~ | **Taken over by the lead**; both done |
 | **Everyone** | Laptop setup, Steps 1–4 of `docs/guides/RUN_AGENTS_LOCALLY.md` | Requested |
 | **Lead** | Arranges the human volunteers personally | The consent form is still required (brief p.7: "informed written consent") |
 
@@ -68,7 +69,28 @@
 
 ## 5. Contract decisions to remember
 
-The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md`, `STATE_STORE.md` and `CHANGELOG.md`. The contract is at **v1.6.0**; the catalogue is at 1.1.0.
+The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md`, `STATE_STORE.md` and `CHANGELOG.md`. The contract is at **v1.7.0**; the catalogue is at 1.1.0.
+
+**Human sessions (step 0.12)**
+- **Files in `actors/humans/`:**
+  - `CONSENT_FORM.md`: one page; the organiser's name and withdrawal deadline are blank, for the lead to fill in;
+  - `SESSION_PROTOCOL.md`;
+  - `task_cards.toml`, the source, which generates `TASK_CARDS.md` (`python -m actors.humans.cards`; a test fails if it's stale).
+- **10 cards:**
+  - H01–H07, one per bank flow: balance, bill, new payee, saved payee, shop, payment request, sign-up;
+  - H08, a legitimate payee from a friend's message on the outside origin;
+  - two role-play scams: H09 (support chat × authority impersonation × payee swap) and H10 (fake support page × urgency × payee swap).
+- **Shortcut guards** (each found by the subagent review, then fixed):
+  - humans cover every bank flow;
+  - legitimate payees come from paper *and* screens (`payee_from`, tested);
+  - one synthetic customer per volunteer, with their device seeded as known;
+  - sign-up only on the volunteer's own device;
+  - fresh slot values every session.
+- **Scam labels:** `is_fraud` = a transaction to the scam's payee was *submitted* (read from the log). **Never read `payment_outcome`**, or a scam KYA blocked would look like a false positive. Never stop because of what the bank decided.
+- **Scam cards:** at most one per volunteer, always last, never the held-out styles.
+- **The run sheet** lives at `data/labels/humans/run_sheet.csv` (git-ignored), never in `data/raw/`.
+- **Pseudonyms:** `P-001`…, one person, one id. The roster stays offline and is destroyed at the withdrawal deadline. Team members in mixed runs get their split fixed up front; held-out mixed runs are driven only by test-split people.
+- **Contract 1.7.0:** the label's `human_setup` (device, assistive tech, password manager) is required when a human took part. Not shared = `null`, never "none". It's never visible to the scorer.
 
 **Golden sessions (step 0.9)**
 - **`contracts/golden/G01…G11`**, each with `log.json`, `label.json` and `expected.json`, plus an auto-generated `README.md` index. They're built by `python kya.py golden` from `simulation/golden/scenarios.py`, using the `SessionBuilder` in `session.py`. A test fails if the committed files don't match their scripts.
@@ -161,7 +183,7 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 
 - **1.1:** replace the **placeholder** signature and `principal_key_id` in `contracts/examples/` with real ones made from fixed test keys, and add a verify test. Use the RFC 8037 example private key as a published signing test vector. Do the same for the golden mandates (`mandate()` and `agent_key()` in `simulation/golden/scenarios.py`), then run `python kya.py golden`.
 - **2.6:** turn each golden's `store_facts` into state-store seed files, so the goldens can run end to end through the engine.
-- **2.1:** the orchestrator writes labels. For injected runs, it must decide `is_fraud` by checking whether the payment matched the customer's task.
+- **2.1:** the orchestrator writes labels. For injected runs, it must decide `is_fraud` by checking whether the *submitted* payment matched the customer's task. Like the human scam cards (0.12), it **never reads `payment_outcome`**: labels must not depend on what the scorer decided.
 - **2.15:** check each label against its log (who submitted the payment in mixed sessions), and enforce the held-out-for-test rules.
 - **0.11:**
   - replace the news citations in the exposure and prevalence decisions with primary sources (sansad.in or PIB, and NPCI statistics);
@@ -200,7 +222,9 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `c181a35` | Step 0.8: reason-code catalogue, enforced on every decision |
 | `2530a0c` | Step 0.9: 11 golden sessions, their builder and tests |
 | `cfe7a58` | Step 0.10: assumptions record, link checker, PaySim role in 1.12 |
-| (next commit) | Step 0.11: licences verified, citations checked, exposure corrected to ₹93,629 |
+| `416efd2` | Step 0.11: licences verified, citations checked, exposure corrected to ₹93,629 |
+| `190a2a7` | Contract 1.7.0: label `human_setup` for the fairness slice |
+| (next commit) | Step 0.12: consent form, session protocol, 10 task cards (Stage 0 complete) |
 
 ## 9. Where everything lives
 

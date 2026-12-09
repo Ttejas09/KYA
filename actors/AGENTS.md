@@ -10,6 +10,11 @@ Every run's label is written by `simulation/orchestrator/` by construction, neve
 - A consent form, a session protocol and pseudonymous person ids (used to split by person).
 - Desktop and mobile. Screen-reader, switch-access, voice-control and password-manager users where volunteers allow.
 - At least 50 sessions, aiming for about 100, with 2–3 cards per volunteer.
+- **Built in 0.12:**
+  - `CONSENT_FORM.md`;
+  - `SESSION_PROTOCOL.md` (the organiser checklist and the run-sheet columns);
+  - `task_cards.toml`, the source of the cards. Run `python -m actors.humans.cards` to regenerate `TASK_CARDS.md`. Tests check every card against the label contract.
+- Each human label carries `human_setup` (device, assistive technology, password manager) for the fairness slice. "Not shared" is `null`, never "none".
 
 ## bots/ (TEAM)
 - Selenium, Playwright and plain HTTP, each in naive and stealth versions.

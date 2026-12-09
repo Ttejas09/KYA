@@ -16,6 +16,8 @@ node_modules/
 
 # Generated data too big or too personal for git (shared separately, see PLAN 2.15)
 data/raw/
+# Human run sheets: they map sessions to cards (the answer) and to pseudonyms
+data/labels/humans/
 outbox/
 
 # Personal editor and agent settings

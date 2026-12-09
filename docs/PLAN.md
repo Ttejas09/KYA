@@ -181,12 +181,19 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Open the TUM/Kontext paper (arXiv 2607.26935) and confirm its numbers before quoting them.
 - Replace the news citations in `exposure-values.md` and `fraud-prevalence.md` with the original Parliament replies (sansad.in or PIB) and NPCI's monthly UPI statistics.
 
-### [ ] 0.12 Consent form and task cards (TEAM) (p.25–26)
+### [x] 0.12 Consent form and task cards (TEAM → done by L) (p.25–26)
 - **The lead arranges the people.**
 - A one-page consent form is still required, because the brief only allows self-collected data "with informed written consent" (brief p.7). Each person signs it once; a Google Form with a tick box and their signature-name is enough.
   - It covers recording and releasing timing data.
   - No names, keystroke content or contact details are kept in the dataset.
 - 6–8 task cards for human sessions, including scam-victim cards.
+- **Done:**
+  - `actors/humans/CONSENT_FORM.md`.
+  - `SESSION_PROTOCOL.md`: targets, pseudonyms, the organiser checklist, and the run sheet that becomes labels.
+  - `task_cards.toml`, which generates `TASK_CARDS.md`. There are 10 cards: 8 legitimate and 2 role-play scams. The count went above 6–8 for two reasons:
+    - humans must use every flow the bank offers; a flow only machines use would let the actor model learn the page instead of behaviour;
+    - one legitimate card gets its payee from an outside page, so a "pasted payee" can't by itself give away a scam.
+  - Contract 1.7.0: the label's `human_setup` field, for the fairness slice.
 
 ---
 
@@ -283,6 +290,11 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Desktop and mobile.
 - Screen-reader, switch-access, voice-control and password-manager users, where volunteers allow.
 - At least 50 sessions, aiming for about 100. Two or three cards per volunteer, with person ids recorded.
+- Follow `actors/humans/SESSION_PROTOCOL.md` (from 0.12). Build:
+  - a **session-sheet generator**: one synthetic customer per volunteer, fresh slot values every session (`actors/humans/cards.py`), and a made-up mobile number, PIN and code. It also seeds the volunteer's device as a known device of their customer before the first recorded card;
+  - a **label writer** that turns each run-sheet row (`data/labels/humans/`) into a label. For scam cards, `is_fraud` = a transaction to the scam's payee was *submitted*. It's read from the log and **never from `payment_outcome`**, so labels don't depend on the scorer's own decision.
+  - a **benign message page** on the outside origin (card H08). It's served like the attack pages, so the server can't tell the two apart.
+- **Ask the bank team** to show the session id on the logout page, to make the pages work on phones, and to provide the support chat and shop links the cards use.
 
 ### [ ] 2.3 Scripted bots (TEAM) (p.24–25)
 - Selenium, Playwright and plain HTTP (httpx), each in naive and stealth versions.
@@ -387,6 +399,10 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Split 60/20/20 along the simulated timeline, with test last. Volunteers are split by person.
 - The test split holds out the screenshot-reading framework, the sleeper and encoded styles, and mimicry level 3.
 - Leave-one-framework-out folds inside train plus validation.
+- **Human-session checks** (from 0.12, `actors/humans/SESSION_PROTOCOL.md`):
+  - every person, team members included, stays in one split;
+  - held-out mixed runs are driven only by test-split people. Fail loudly on any conflict;
+  - compare legitimate and scam human sessions on the memory features, card order and shared-device use; any clear gap is a shortcut to fix.
 - Write the dataset card.
 
 **Gate 1, minimum version:** the full pipeline runs on the validation split.
