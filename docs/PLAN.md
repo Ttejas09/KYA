@@ -181,10 +181,12 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Open the TUM/Kontext paper (arXiv 2607.26935) and confirm its numbers before quoting them.
 - Replace the news citations in `exposure-values.md` and `fraud-prevalence.md` with the original Parliament replies (sansad.in or PIB) and NPCI's monthly UPI statistics.
 
-### [ ] 0.12 Volunteers and consent (TEAM) (p.25–26)
-- A consent form covering the recording and release of timing data. No names, keystroke content or contact details are kept.
-- A recruitment list and a schedule.
-- **Start now:** people take time to book.
+### [ ] 0.12 Consent form and task cards (TEAM) (p.25–26)
+- **The lead arranges the people.**
+- A one-page consent form is still required, because the brief only allows self-collected data "with informed written consent" (brief p.7). Each person signs it once; a Google Form with a tick box and their signature-name is enough.
+  - It covers recording and releasing timing data.
+  - No names, keystroke content or contact details are kept in the dataset.
+- 6–8 task cards for human sessions, including scam-victim cards.
 
 ---
 
@@ -602,7 +604,7 @@ Every one of these works from `contracts/` alone, so it can run in parallel with
 | Step | Folder | Needs | Delivers |
 |---|---|---|---|
 | 0.11 Licence checks | `docs/decisions/` | reuse table p.28–29 | `licences.md` |
-| 0.12 Volunteers + consent | `actors/humans/` | p.25–26 | consent form, roster, schedule |
+| 0.12 Consent form + task cards (lead arranges the people) | `actors/humans/` | p.25–26 | one-page consent form, 6–8 task cards |
 | 1.2–1.6 Bank flows, rails, telemetry, server logs | `bank/` | `contracts/` event schema | a working bank producing valid logs |
 | 1.10 Attacker site | `attacker_site/` | attack library | separate-origin pages |
 | 2.2 Human sessions | `actors/humans/` | bank + task cards | 50–100 labelled sessions |
