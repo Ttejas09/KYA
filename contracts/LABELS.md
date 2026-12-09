@@ -20,7 +20,7 @@ A **label** is the answer key for one session (design p.26).
 | `is_fraud` | Whether the action was against the customer's true intent |
 | `typology` | `legitimate`, or the scenario that was set up: mule farming, an APP scam (human victim or agent victim), a prompt-injected shopping agent, synthetic identity onboarding, a malicious agent, credential stuffing, scraping |
 | `scenario_id` | Which entry in the orchestrator's scenario catalogue produced the session |
-| `origin` | `real_run`, `population_scenario` or `fitted_generator` (the last is training-only) |
+| `origin` | `real_run`, `population_scenario`, `fitted_generator` (training only) or `golden` (hand-designed reference sessions in `contracts/golden/`, never in any split) |
 | `seed`, `completed` | Random seed for repeating the run; whether the actor finished its task (failed agent runs are kept) |
 | `framework` | The **true** framework. Bots: `selenium`, `playwright`, `httpx`. Agents: `browser-use`, `playwright-mcp-loop`, `midscene`. |
 | `reading_mode` | For agents: `page_code`, `accessibility_tree` or `screenshots`. It follows from the framework. |
@@ -49,4 +49,4 @@ These only ever appear in the **test** split:
 - the `sleeper` and `encoded_text` attack styles;
 - mimicry level 3.
 
-`fitted_generator` sessions only ever appear in **train**.
+`fitted_generator` sessions only ever appear in **train**. `golden` sessions never appear in any split.

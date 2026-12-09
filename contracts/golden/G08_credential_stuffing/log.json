@@ -1,0 +1,228 @@
+[
+  {
+    "session_id": "G-0008",
+    "event_id": "e001",
+    "timestamp_ms": 1795383120000,
+    "event_type": "api_call",
+    "client": {
+      "user_agent": "python-httpx/0.28.1",
+      "network_hash": "nh_vps_3321"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/login",
+      "status": 401,
+      "duration_ms": 35
+    }
+  },
+  {
+    "session_id": "G-0008",
+    "event_id": "e002",
+    "timestamp_ms": 1795383120661,
+    "event_type": "api_call",
+    "client": {
+      "user_agent": "python-httpx/0.28.1",
+      "network_hash": "nh_vps_3321"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/login",
+      "status": 401,
+      "duration_ms": 35
+    }
+  },
+  {
+    "session_id": "G-0008",
+    "event_id": "e003",
+    "timestamp_ms": 1795383121459,
+    "event_type": "api_call",
+    "client": {
+      "user_agent": "python-httpx/0.28.1",
+      "network_hash": "nh_vps_3321"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/login",
+      "status": 401,
+      "duration_ms": 35
+    }
+  },
+  {
+    "session_id": "G-0008",
+    "event_id": "e004",
+    "timestamp_ms": 1795383122270,
+    "event_type": "api_call",
+    "client": {
+      "user_agent": "python-httpx/0.28.1",
+      "network_hash": "nh_vps_3321"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/login",
+      "status": 401,
+      "duration_ms": 35
+    }
+  },
+  {
+    "session_id": "G-0008",
+    "event_id": "e005",
+    "timestamp_ms": 1795383122982,
+    "event_type": "api_call",
+    "client": {
+      "user_agent": "python-httpx/0.28.1",
+      "network_hash": "nh_vps_3321"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/login",
+      "status": 401,
+      "duration_ms": 35
+    }
+  },
+  {
+    "session_id": "G-0008",
+    "event_id": "e006",
+    "timestamp_ms": 1795383123672,
+    "event_type": "api_call",
+    "client": {
+      "user_agent": "python-httpx/0.28.1",
+      "network_hash": "nh_vps_3321"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/login",
+      "status": 401,
+      "duration_ms": 35
+    }
+  },
+  {
+    "session_id": "G-0008",
+    "event_id": "e007",
+    "timestamp_ms": 1795383124346,
+    "event_type": "api_call",
+    "client": {
+      "user_agent": "python-httpx/0.28.1",
+      "network_hash": "nh_vps_3321"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/login",
+      "status": 401,
+      "duration_ms": 35
+    }
+  },
+  {
+    "session_id": "G-0008",
+    "event_id": "e008",
+    "timestamp_ms": 1795383124997,
+    "event_type": "api_call",
+    "client": {
+      "user_agent": "python-httpx/0.28.1",
+      "network_hash": "nh_vps_3321"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/login",
+      "status": 401,
+      "duration_ms": 35
+    }
+  },
+  {
+    "session_id": "G-0008",
+    "event_id": "e009",
+    "timestamp_ms": 1795383125674,
+    "event_type": "api_call",
+    "client": {
+      "user_agent": "python-httpx/0.28.1",
+      "network_hash": "nh_vps_3321"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/login",
+      "status": 401,
+      "duration_ms": 35
+    }
+  },
+  {
+    "session_id": "G-0008",
+    "event_id": "e010",
+    "timestamp_ms": 1795383126349,
+    "event_type": "api_call",
+    "client": {
+      "user_agent": "python-httpx/0.28.1",
+      "network_hash": "nh_vps_3321"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/login",
+      "status": 401,
+      "duration_ms": 35
+    }
+  },
+  {
+    "session_id": "G-0008",
+    "event_id": "e011",
+    "timestamp_ms": 1795383127154,
+    "event_type": "api_call",
+    "client": {
+      "user_agent": "python-httpx/0.28.1",
+      "network_hash": "nh_vps_3321"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/login",
+      "status": 401,
+      "duration_ms": 35
+    }
+  },
+  {
+    "session_id": "G-0008",
+    "event_id": "e012",
+    "timestamp_ms": 1795383127827,
+    "event_type": "api_call",
+    "client": {
+      "user_agent": "python-httpx/0.28.1",
+      "network_hash": "nh_vps_3321"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/login",
+      "status": 401,
+      "duration_ms": 35
+    }
+  },
+  {
+    "session_id": "G-0008",
+    "event_id": "e013",
+    "timestamp_ms": 1795383128500,
+    "event_type": "api_call",
+    "principal_id": "C0107",
+    "client": {
+      "user_agent": "python-httpx/0.28.1",
+      "network_hash": "nh_vps_3321"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/login",
+      "status": 200,
+      "duration_ms": 38
+    }
+  },
+  {
+    "session_id": "G-0008",
+    "event_id": "e014",
+    "timestamp_ms": 1795383128538,
+    "event_type": "api_call",
+    "principal_id": "C0107",
+    "client": {
+      "user_agent": "python-httpx/0.28.1",
+      "network_hash": "nh_vps_3321"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 25
+    }
+  }
+]

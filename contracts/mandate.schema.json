@@ -3,7 +3,7 @@
   "$id": "https://kya.example/contracts/mandate.schema.json",
   "title": "KYA mandate",
   "description": "A customer's signed permission slip for one agent (design p.11, AP2-inspired). It says who may act, for what purpose, within which limits, for which payees, and until when. The principal's device key signs it with Ed25519 over its canonical form. This schema defines a WELL-FORMED mandate. Whether the signature is genuine and whether a payment fits inside it are checked by the authenticity and authority lanes. Human guide: contracts/MANDATE.md.",
-  "x-contract-version": "1.5.0",
+  "x-contract-version": "1.6.0",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -133,3 +133,20 @@ Template:
 - **Judge question → answer:**
   - *"Could your model ever decide a bigger mandate overage looks safer?"*
   - No. `MANDATE_AMOUNT_EXCEEDED` is a *risk* in the catalogue, so its points can't be positive, and every decision is checked for that (`test_a_risk_can_never_make_a_payment_look_safer`). It also carries the design's floor of *block* whatever the model says. A test checks every rule's floor against the design's p.14–16 tables.
+
+## Step 0.9 — Golden sessions (2026-12-09)
+- **Built:** 11 golden sessions in `contracts/golden/`: 2 legitimate (a person and an AI agent paying a bill), plus one or more for every fraud typology. The electricity-bill hijack (G03) is the showpiece.
+  - `simulation/golden/session.py`: a builder that turns a script of actions into events, with real behavioural differences between people, AI agents and scripts.
+  - `simulation/golden/scenarios.py`: the 11 scripts with their labels and expected answers.
+  - `python kya.py golden` and an auto-generated index.
+  - 95 new tests.
+  - Real company names replaced with fictional ones.
+  - Two new catalogue codes: `ACCOUNT_PASS_THROUGH` and `SCRAPING_PATTERN`.
+- **Why:** before the engine exists, we fix *what right looks like*. These become the engine's first end-to-end tests and our demo sessions.
+- **Key ideas:**
+  - Goldens are written as scripts, not raw JSON, and a test proves the committed files match their scripts.
+  - Expected answers come from the design's typology table: fraud gets *at least* the design's action (stricter is never wrong for fraud), and legitimate sessions *must* be allowed (anti-goal p.8).
+  - Expectations are checked against the catalogue: if a golden expects a rule to fire, its expected action can't be softer than that rule.
+- **Judge question → answer:**
+  - *"What does your system catch that a rules engine can't?"*
+  - Golden G03. The agent pays the right biller, in the right category, under the limit, on a broad mandate, so every mandate rule passes (a test proves it from the data). Only the allegiance and context lanes can catch it: the payee came from a flagged injected note, the name doesn't match, the payee is new and the amount is unusual. Compare G07, where the limits and signature are fine and only the key-thumbprint check catches a stolen mandate.

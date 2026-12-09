@@ -1,0 +1,27 @@
+{
+  "golden_version": 1,
+  "golden_id": "G11",
+  "session_id": "G-0011",
+  "title": "A headless Selenium script scrapes an account's balance",
+  "story": "With stolen credentials, a script reads the balance page 25 times in about ten seconds at 4:40 a.m. and does nothing else.",
+  "design_refs": [
+    "p.24"
+  ],
+  "agent_class": "scripted_bot",
+  "min_action": "block",
+  "max_action": "block",
+  "must_cite": [
+    "SCRAPING_PATTERN",
+    "HEADLESS_BROWSER",
+    "AUTOMATION_FLAG_PRESENT"
+  ],
+  "must_not_cite": [],
+  "exposure_basis": "login_capped",
+  "why": "Design p.24: classical bots get block, for what they do (scraping), not for being bots.",
+  "store_facts": {
+    "C0108": {
+      "balance_inr": 31500,
+      "usual_hours_ist": "08:00-23:00"
+    }
+  }
+}

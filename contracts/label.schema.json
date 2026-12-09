@@ -3,7 +3,7 @@
   "$id": "https://kya.example/contracts/label.schema.json",
   "title": "KYA session label",
   "description": "The answer key for one session (design p.26). Written by the run orchestrator from how the session was made, never guessed, and stored APART from the log (data/labels/), so the scorer can never read it. Rules that need more than one field are checked in common/contracts.py. Human guide: contracts/LABELS.md.",
-  "x-contract-version": "1.5.0",
+  "x-contract-version": "1.6.0",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -44,8 +44,8 @@
       "description": "Which scenario from the orchestrator's catalogue produced the session, e.g. agent.legit_with_mandate.bill."
     },
     "origin": {
-      "enum": ["real_run", "population_scenario", "fitted_generator"],
-      "description": "How the session was made. Every reported test number comes from real runs; fitted-generator sessions go to training only (design p.26)."
+      "enum": ["real_run", "population_scenario", "fitted_generator", "golden"],
+      "description": "How the session was made. Every reported test number comes from real runs; fitted-generator sessions go to training only (design p.26). golden = a hand-designed reference session (contracts/golden/): used for tests and the demo, never part of any split."
     },
     "seed": { "type": "integer", "minimum": 0, "description": "Random seed, so the run can be repeated." },
     "completed": {

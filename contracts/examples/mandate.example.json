@@ -19,7 +19,7 @@
     "utilities"
   ],
   "allowed_payees": [
-    "bbps:msedcl/123456789"
+    "bbps:citypower/123456789"
   ],
   "issued_at": 1765400000000,
   "valid_from": 1765400000000,

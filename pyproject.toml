@@ -61,3 +61,8 @@ target-version = "py313"
 [tool.ruff.lint]
 # E/F: real errors; I: sorted imports; B: common bug patterns; UP: modern Python syntax.
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# The golden scenarios hold long prose (each session's story and the design's reason). Wrapping
+# sentences across lines would make them harder to read, so line length isn't checked there.
+"simulation/golden/scenarios.py" = ["E501"]

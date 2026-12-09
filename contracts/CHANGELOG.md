@@ -2,6 +2,13 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.6.0 (2026-12-09, PLAN step 0.9)
+
+- **`golden/`:** 11 golden sessions, each with a log, a label and an expected answer. They cover both legitimate cases and every fraud typology, and they're built from the scripts in `simulation/golden/` (`python kya.py golden`). The index is `golden/README.md`.
+- **`label.schema.json`:** new origin `golden` (reference fixtures; never part of any split).
+- **`reason_codes.toml` 1.1.0:** new `ACCOUNT_PASS_THROUGH` (mule forwarding, p.19) and `SCRAPING_PATTERN` (p.24).
+- **The example files use fictional companies:** the electricity biller is now `citypower` (was the name of a real electricity board) and the attacker's UPI handle is `billpay-help`. The mandate regression hash was updated to match.
+
 ## 1.5.0 (2026-12-09, PLAN step 0.8)
 
 - **`reason_codes.toml`:** the reason-code catalogue (version 1.0.0). It has 93 evidence codes, each with a lane, a direction (risk / support / info / learned), a rule floor for authority and authenticity rules (exactly the design's p.14–16 tables), a design page and a sentence template. It also has 6 decision-line and 3 counterfactual templates. It's TOML, read by Python's standard `tomllib`, so no new library is needed.

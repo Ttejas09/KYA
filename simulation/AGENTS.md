@@ -13,6 +13,9 @@ simulation/
   orchestrator/  simulated timeline; picks principal, mandate, agent, task/attack; launches the actor; writes the label
   population/    population scenarios: thousands of cheap scripted sessions for mule farming and sign-up farms
   generator/     fitted generator; adds sessions to the TRAIN split only
+  golden/        the golden sessions (PLAN 0.9): session.py turns a script of actions into contract-valid
+                 events; scenarios.py holds the 11 scripts with their labels and expected answers;
+                 `python kya.py golden` writes them to contracts/golden/
   scenarios/     legitimate name mismatches (a child paying a parent's bill, a shop's trading name), unavailable lookups
 ```
 
@@ -20,5 +23,5 @@ simulation/
 
 - Fixed seeds. Every run can be rebuilt from its config.
 - Generator output never enters the validation or test splits.
-- The orchestrator is the only writer of labels.
+- The orchestrator is the only writer of labels for runs. The golden scripts write the labels of their own hand-designed sessions (origin `golden`, never in any split).
 - All identities are synthetic, and PaySim is cited (licence checked in PLAN 0.11).

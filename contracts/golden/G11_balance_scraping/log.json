@@ -1,0 +1,1848 @@
+[
+  {
+    "session_id": "G-0011",
+    "event_id": "e001",
+    "timestamp_ms": 1795907400000,
+    "event_type": "page_view",
+    "page": "/login",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e002",
+    "timestamp_ms": 1795907400000,
+    "event_type": "click",
+    "page": "/login",
+    "element_id": "login-username",
+    "click": {
+      "x": 720.0,
+      "y": 320.0,
+      "button": "left",
+      "target": {
+        "x": 560,
+        "y": 300,
+        "width": 320,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e003",
+    "timestamp_ms": 1795907400000,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 2.7,
+      "flight_ms": null,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e004",
+    "timestamp_ms": 1795907400002,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 1.4,
+      "flight_ms": 1.9,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e005",
+    "timestamp_ms": 1795907400005,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 2.0,
+      "flight_ms": 0.8,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e006",
+    "timestamp_ms": 1795907400007,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 2.2,
+      "flight_ms": 0.3,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e007",
+    "timestamp_ms": 1795907400009,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 1.4,
+      "flight_ms": 0.8,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e008",
+    "timestamp_ms": 1795907400011,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 1.5,
+      "flight_ms": 1.3,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e009",
+    "timestamp_ms": 1795907400013,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-username",
+    "keystroke": {
+      "dwell_ms": 1.8,
+      "flight_ms": 0.8,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e010",
+    "timestamp_ms": 1795907400015,
+    "event_type": "input_change",
+    "page": "/login",
+    "element_id": "login-username",
+    "input_change": {
+      "source": "typed",
+      "length": 7,
+      "value": null
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e011",
+    "timestamp_ms": 1795907400015,
+    "event_type": "click",
+    "page": "/login",
+    "element_id": "login-password",
+    "click": {
+      "x": 720.0,
+      "y": 380.0,
+      "button": "left",
+      "target": {
+        "x": 560,
+        "y": 360,
+        "width": 320,
+        "height": 40
+      }
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e012",
+    "timestamp_ms": 1795907400015,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-password",
+    "keystroke": {
+      "dwell_ms": 1.6,
+      "flight_ms": null,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e013",
+    "timestamp_ms": 1795907400016,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-password",
+    "keystroke": {
+      "dwell_ms": 1.4,
+      "flight_ms": 1.4,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e014",
+    "timestamp_ms": 1795907400018,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-password",
+    "keystroke": {
+      "dwell_ms": 2.8,
+      "flight_ms": 0.7,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e015",
+    "timestamp_ms": 1795907400021,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-password",
+    "keystroke": {
+      "dwell_ms": 2.6,
+      "flight_ms": 0.6,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e016",
+    "timestamp_ms": 1795907400024,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-password",
+    "keystroke": {
+      "dwell_ms": 2.5,
+      "flight_ms": 0.5,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e017",
+    "timestamp_ms": 1795907400027,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-password",
+    "keystroke": {
+      "dwell_ms": 2.1,
+      "flight_ms": 0.8,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e018",
+    "timestamp_ms": 1795907400029,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-password",
+    "keystroke": {
+      "dwell_ms": 2.7,
+      "flight_ms": 1.5,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e019",
+    "timestamp_ms": 1795907400033,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-password",
+    "keystroke": {
+      "dwell_ms": 1.2,
+      "flight_ms": 0.2,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e020",
+    "timestamp_ms": 1795907400034,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-password",
+    "keystroke": {
+      "dwell_ms": 1.9,
+      "flight_ms": 0.4,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e021",
+    "timestamp_ms": 1795907400036,
+    "event_type": "keystroke",
+    "page": "/login",
+    "element_id": "login-password",
+    "keystroke": {
+      "dwell_ms": 1.5,
+      "flight_ms": 1.9,
+      "backspace": false
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e022",
+    "timestamp_ms": 1795907400039,
+    "event_type": "input_change",
+    "page": "/login",
+    "element_id": "login-password",
+    "input_change": {
+      "source": "typed",
+      "length": 10,
+      "value": null
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e023",
+    "timestamp_ms": 1795907400039,
+    "event_type": "click",
+    "page": "/login",
+    "element_id": "btn-login",
+    "click": {
+      "x": 720.0,
+      "y": 442.0,
+      "button": "left",
+      "target": {
+        "x": 560,
+        "y": 420,
+        "width": 320,
+        "height": 44
+      }
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e024",
+    "timestamp_ms": 1795907400039,
+    "event_type": "form_submit",
+    "page": "/login",
+    "element_id": "login-form"
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e025",
+    "timestamp_ms": 1795907400039,
+    "event_type": "api_call",
+    "page": "/login",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "POST",
+      "path": "/api/login",
+      "status": 200,
+      "duration_ms": 40
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e026",
+    "timestamp_ms": 1795907400079,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e027",
+    "timestamp_ms": 1795907400079,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e028",
+    "timestamp_ms": 1795907400443,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e029",
+    "timestamp_ms": 1795907400443,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e030",
+    "timestamp_ms": 1795907400714,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e031",
+    "timestamp_ms": 1795907400714,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e032",
+    "timestamp_ms": 1795907400986,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e033",
+    "timestamp_ms": 1795907400986,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e034",
+    "timestamp_ms": 1795907401318,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e035",
+    "timestamp_ms": 1795907401318,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e036",
+    "timestamp_ms": 1795907401682,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e037",
+    "timestamp_ms": 1795907401682,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e038",
+    "timestamp_ms": 1795907402040,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e039",
+    "timestamp_ms": 1795907402040,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e040",
+    "timestamp_ms": 1795907402379,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e041",
+    "timestamp_ms": 1795907402379,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e042",
+    "timestamp_ms": 1795907402722,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e043",
+    "timestamp_ms": 1795907402722,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e044",
+    "timestamp_ms": 1795907403040,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e045",
+    "timestamp_ms": 1795907403040,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e046",
+    "timestamp_ms": 1795907403358,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e047",
+    "timestamp_ms": 1795907403358,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e048",
+    "timestamp_ms": 1795907403713,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e049",
+    "timestamp_ms": 1795907403713,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e050",
+    "timestamp_ms": 1795907403993,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e051",
+    "timestamp_ms": 1795907403993,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e052",
+    "timestamp_ms": 1795907404331,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e053",
+    "timestamp_ms": 1795907404331,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e054",
+    "timestamp_ms": 1795907404672,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e055",
+    "timestamp_ms": 1795907404672,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e056",
+    "timestamp_ms": 1795907404957,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e057",
+    "timestamp_ms": 1795907404957,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e058",
+    "timestamp_ms": 1795907405304,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e059",
+    "timestamp_ms": 1795907405304,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e060",
+    "timestamp_ms": 1795907405590,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e061",
+    "timestamp_ms": 1795907405590,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e062",
+    "timestamp_ms": 1795907405956,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e063",
+    "timestamp_ms": 1795907405956,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e064",
+    "timestamp_ms": 1795907406302,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e065",
+    "timestamp_ms": 1795907406302,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e066",
+    "timestamp_ms": 1795907406617,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e067",
+    "timestamp_ms": 1795907406617,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e068",
+    "timestamp_ms": 1795907406945,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e069",
+    "timestamp_ms": 1795907406945,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e070",
+    "timestamp_ms": 1795907407312,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e071",
+    "timestamp_ms": 1795907407312,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e072",
+    "timestamp_ms": 1795907407618,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e073",
+    "timestamp_ms": 1795907407618,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e074",
+    "timestamp_ms": 1795907407908,
+    "event_type": "page_view",
+    "page": "/balance",
+    "principal_id": "C0108",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "page_view": {
+      "referrer_origin": null,
+      "prefill": []
+    }
+  },
+  {
+    "session_id": "G-0011",
+    "event_id": "e075",
+    "timestamp_ms": 1795907407908,
+    "event_type": "api_call",
+    "page": "/balance",
+    "device": {
+      "os": "Linux",
+      "screen_width": 1280,
+      "screen_height": 720,
+      "input_method": "mouse",
+      "device_hash": "dh_scraper_01"
+    },
+    "client": {
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36",
+      "browser": "Chromium 131",
+      "language": "en-US",
+      "timezone": "UTC",
+      "viewport_width": 1280,
+      "viewport_height": 720,
+      "automation_flag": true,
+      "network_hash": "nh_scraper_vps"
+    },
+    "api_call": {
+      "method": "GET",
+      "path": "/api/balance",
+      "status": 200,
+      "duration_ms": 20
+    }
+  }
+]

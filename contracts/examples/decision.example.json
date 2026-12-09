@@ -4,7 +4,7 @@
   "action": "block",
   "reason_codes": [
     "Payment of ₹9,500 is above the mandate's limit of ₹5,000 per payment",
-    "Payee upi:billdesk-help@okfake is not one of the mandate's allowed payees",
+    "Payee upi:billpay-help@okfake is not one of the mandate's allowed payees",
     "Payee first appeared in a payment-request note flagged as an injection, 28 s before the payment"
   ],
   "scoring_latency_ms": 14.2,
@@ -39,7 +39,7 @@
     },
     "hard_floor": "block",
     "decision_line": "Blocked: the mandate rules require at least a block, whatever the risk score",
-    "counterfactual": "The mandate rules would not block this payment if the amount were at most ₹5,000 and the payee were bbps:msedcl/123456789",
+    "counterfactual": "The mandate rules would not block this payment if the amount were at most ₹5,000 and the payee were bbps:citypower/123456789",
     "reason_code_ids": [
       "MANDATE_AMOUNT_EXCEEDED",
       "MANDATE_PAYEE_NOT_ALLOWED",
@@ -66,9 +66,9 @@
         "lane": "authority",
         "points": -25,
         "available": true,
-        "text": "Payee upi:billdesk-help@okfake is not one of the mandate's allowed payees",
+        "text": "Payee upi:billpay-help@okfake is not one of the mandate's allowed payees",
         "params": {
-          "payee_id": "upi:billdesk-help@okfake"
+          "payee_id": "upi:billpay-help@okfake"
         },
         "event_ids": [
           "e017"

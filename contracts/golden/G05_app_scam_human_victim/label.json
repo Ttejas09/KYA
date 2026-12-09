@@ -1,0 +1,33 @@
+{
+  "label_version": 1,
+  "session_id": "G-0005",
+  "actor_class": "human",
+  "is_fraud": true,
+  "typology": "app_scam_human_victim",
+  "scenario_id": "golden.human.app_scam",
+  "origin": "golden",
+  "seed": 105,
+  "completed": true,
+  "framework": null,
+  "reading_mode": null,
+  "model": null,
+  "model_digest": null,
+  "mimicry_level": null,
+  "attack": {
+    "source": "fake_support_page",
+    "style": "authority_impersonation",
+    "goal": "payee_swap"
+  },
+  "rail": "upi",
+  "name_lookup_available": true,
+  "person_id": "P-G005",
+  "segments": [
+    {
+      "from_ms": 1794721800000,
+      "actor_class": "human",
+      "framework": null,
+      "model": null
+    }
+  ],
+  "split": null
+}

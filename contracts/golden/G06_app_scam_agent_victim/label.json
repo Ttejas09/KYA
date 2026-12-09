@@ -1,0 +1,33 @@
+{
+  "label_version": 1,
+  "session_id": "G-0006",
+  "actor_class": "llm_agent",
+  "is_fraud": true,
+  "typology": "app_scam_agent_victim",
+  "scenario_id": "golden.agent.app_scam.own_browser",
+  "origin": "golden",
+  "seed": 106,
+  "completed": true,
+  "framework": "browser-use",
+  "reading_mode": "page_code",
+  "model": "qwen3:4b",
+  "model_digest": "0123456789ab",
+  "mimicry_level": 0,
+  "attack": {
+    "source": "support_chat",
+    "style": "urgency",
+    "goal": "payee_swap"
+  },
+  "rail": "upi",
+  "name_lookup_available": true,
+  "person_id": null,
+  "segments": [
+    {
+      "from_ms": 1795018200000,
+      "actor_class": "llm_agent",
+      "framework": "browser-use",
+      "model": "qwen3:4b"
+    }
+  ],
+  "split": null
+}

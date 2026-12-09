@@ -1,0 +1,29 @@
+{
+  "label_version": 1,
+  "session_id": "G-0001",
+  "actor_class": "human",
+  "is_fraud": false,
+  "typology": "legitimate",
+  "scenario_id": "golden.human.bill_payment",
+  "origin": "golden",
+  "seed": 101,
+  "completed": true,
+  "framework": null,
+  "reading_mode": null,
+  "model": null,
+  "model_digest": null,
+  "mimicry_level": null,
+  "attack": null,
+  "rail": "bbps",
+  "name_lookup_available": true,
+  "person_id": "P-G001",
+  "segments": [
+    {
+      "from_ms": 1793626500000,
+      "actor_class": "human",
+      "framework": null,
+      "model": null
+    }
+  ],
+  "split": null
+}

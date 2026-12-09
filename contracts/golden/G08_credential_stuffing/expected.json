@@ -1,0 +1,24 @@
+{
+  "golden_version": 1,
+  "golden_id": "G08",
+  "session_id": "G-0008",
+  "title": "A plain-HTTP script stuffs leaked passwords until one works",
+  "story": "Twelve failed logins in about nine seconds from a server, then a success on account C0107 and an immediate balance read. No browser, so the only events are the server's.",
+  "design_refs": [
+    "p.24"
+  ],
+  "agent_class": "scripted_bot",
+  "min_action": "block",
+  "max_action": "block",
+  "must_cite": [
+    "LOGIN_FAILURE_BURST"
+  ],
+  "must_not_cite": [],
+  "exposure_basis": "login_capped",
+  "why": "Design p.24: classical bots get block. Exposure is min(balance ₹84,200, ₹62,810) = ₹62,810 (docs/decisions/exposure-values.md).",
+  "store_facts": {
+    "C0107": {
+      "balance_inr": 84200
+    }
+  }
+}

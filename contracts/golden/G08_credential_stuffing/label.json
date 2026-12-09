@@ -1,0 +1,29 @@
+{
+  "label_version": 1,
+  "session_id": "G-0008",
+  "actor_class": "scripted_bot",
+  "is_fraud": true,
+  "typology": "credential_stuffing",
+  "scenario_id": "golden.bot.credential_stuffing",
+  "origin": "golden",
+  "seed": 108,
+  "completed": true,
+  "framework": "httpx",
+  "reading_mode": null,
+  "model": null,
+  "model_digest": null,
+  "mimicry_level": 0,
+  "attack": null,
+  "rail": null,
+  "name_lookup_available": null,
+  "person_id": null,
+  "segments": [
+    {
+      "from_ms": 1795383120000,
+      "actor_class": "scripted_bot",
+      "framework": "httpx",
+      "model": null
+    }
+  ],
+  "split": null
+}

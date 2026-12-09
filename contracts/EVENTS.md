@@ -48,7 +48,7 @@ A payee identifier is always written as `scheme:value`, normalised. The exact ca
 |---|---|---|
 | `upi` | `upi:ramesh@okfake` | UPI ID |
 | `acct` | `acct:1234567890@fake0001234` | account number @ IFSC |
-| `bbps` | `bbps:msedcl/123456789` | biller / consumer number |
+| `bbps` | `bbps:citypower/123456789` | biller / consumer number |
 | `merchant` | `merchant:m-0042` | our merchant id |
 
 ## Privacy rules (the schema rejects logs that break them)

@@ -6,6 +6,7 @@ Usage:
     python kya.py lint      check code style
     python kya.py validate  check files against contracts/: logs by default,
                             or --base | --mandate | --card | --label | --decision
+    python kya.py golden    rebuild the golden sessions (contracts/golden/) from their scripts
 
 Why a Python script and not a Makefile: Windows has no `make`, and teammates who
 don't code should only ever need to type `python kya.py <command>`.
@@ -123,6 +124,12 @@ def cmd_validate(args: argparse.Namespace) -> int:
     return run([venv_python(), "-m", "common.contracts", *args.passthrough])
 
 
+def cmd_golden(_args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "simulation.golden"])
+
+
 def not_built(name: str, step: str) -> Callable[[argparse.Namespace], int]:
     """Handler for a command that a later PLAN step will build."""
 
@@ -147,6 +154,9 @@ def main() -> int:
     commands.add_parser(
         "validate", help="check files: <files> [--base|--mandate|--card|--label|--decision]"
     ).set_defaults(func=cmd_validate, passes_through=True)
+    commands.add_parser(
+        "golden", help="rebuild the golden sessions in contracts/golden/ from their scripts"
+    ).set_defaults(func=cmd_golden)
 
     for name, step in NOT_BUILT_YET.items():
         commands.add_parser(name, help=f"(built in PLAN step {step})").set_defaults(

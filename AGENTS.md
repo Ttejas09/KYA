@@ -145,6 +145,7 @@ service:     (todo) python kya.py service           # the scorer + state store p
 tests:       python kya.py test                  # extra pytest options go after: python kya.py test -k mandate
 lint:        python kya.py lint                  # ruff check + format check
 validate:    python kya.py validate <files> [--base | --mandate | --card | --label | --decision]
+golden:      python kya.py golden               # rebuild contracts/golden/ from simulation/golden/scenarios.py
 train:       (todo) python kya.py train
 evaluate:    (todo) python kya.py eval            # rebuilds every reported table and figure
 latency:     (todo) python kya.py latency

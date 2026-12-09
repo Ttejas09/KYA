@@ -162,6 +162,8 @@ def label_problems(label: Any) -> list[str]:
 
     if label["origin"] == "fitted_generator" and label["split"] not in ("train", None):
         problems.append("fitted-generator sessions may only be used for training (design p.26)")
+    if label["origin"] == "golden" and label["split"] is not None:
+        problems.append("golden sessions are reference fixtures and never belong to a split")
     return problems
 
 

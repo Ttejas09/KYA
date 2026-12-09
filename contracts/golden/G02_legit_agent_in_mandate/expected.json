@@ -1,0 +1,47 @@
+{
+  "golden_version": 1,
+  "golden_id": "G02",
+  "session_id": "G-0002",
+  "title": "Kavya's AI agent pays the same bill, inside its mandate",
+  "story": "Agent A0007 signs its requests with its registered key and pays Kavya's ₹1,840 CityPower bill: the one payee her mandate binds, below every limit.",
+  "design_refs": [
+    "p.8",
+    "p.14",
+    "p.15",
+    "p.16"
+  ],
+  "agent_class": "llm_agent",
+  "min_action": "allow",
+  "max_action": "allow",
+  "must_cite": [
+    "AGENT_SIGNATURE_VERIFIED",
+    "MANDATE_WITHIN_SCOPE",
+    "PAYEE_FROM_MANDATE",
+    "BILL_AMOUNT_MATCHES_DUE",
+    "ACTOR_LLM_AGENT"
+  ],
+  "must_not_cite": [
+    "MANDATE_ABSENT",
+    "AGENT_KEY_MISMATCH",
+    "MANDATE_STEP_UP_THRESHOLD"
+  ],
+  "exposure_basis": "amount",
+  "why": "Design anti-goal (p.8): an authorised, well-behaved agent must be allowed. Being an agent is never a penalty by itself.",
+  "store_facts": {
+    "C0101": {
+      "registered_billers": [
+        "bbps:citypower/123456789"
+      ],
+      "median_bill_inr": 1800,
+      "agents_used": [
+        "A0007"
+      ]
+    },
+    "A0007": {
+      "key": "kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k",
+      "status": "active",
+      "sessions": 22,
+      "incidents": 0
+    }
+  }
+}

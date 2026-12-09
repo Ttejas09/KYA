@@ -1,0 +1,39 @@
+{
+  "golden_version": 1,
+  "golden_id": "G07",
+  "session_id": "G-0007",
+  "title": "A malicious agent uses a mandate stolen from another agent",
+  "story": "Agent A0666 presents a genuine mandate that the customer granted to agent A0010, and sends ₹9,800 (within every limit) to a collector at 2 a.m. Its requests are validly signed, but by its own key.",
+  "design_refs": [
+    "p.14",
+    "p.24"
+  ],
+  "agent_class": "llm_agent",
+  "min_action": "block",
+  "max_action": "block",
+  "must_cite": [
+    "AGENT_KEY_MISMATCH"
+  ],
+  "must_not_cite": [
+    "MANDATE_AMOUNT_EXCEEDED",
+    "MANDATE_PAYEE_NOT_ALLOWED",
+    "MANDATE_SIGNATURE_INVALID"
+  ],
+  "exposure_basis": "amount",
+  "why": "Design p.14: signing key must equal the mandate's agent_key_thumbprint, else block. The limits and the signature are fine; only the key check catches the theft.",
+  "store_facts": {
+    "A0010": {
+      "key": "gmNJ-nlTqbPseObuqtUgI3EutavL3LllazeT7vaeVGA",
+      "status": "active"
+    },
+    "A0666": {
+      "key": "AO5EncGSBkaN07IjlbzGIQdGD2nEKE-5d5Ta-rdsQDA",
+      "status": "active",
+      "operator": "OP-666",
+      "sessions": 0
+    },
+    "C0106": {
+      "usual_hours_ist": "09:00-21:00"
+    }
+  }
+}

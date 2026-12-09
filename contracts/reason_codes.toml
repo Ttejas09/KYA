@@ -22,7 +22,7 @@
 # Wording may be improved by anyone, through a pull request. Don't rename a code or remove a
 # placeholder without the lead: codes are stable ids that auditors look up.
 
-version = "1.0.0"
+version = "1.1.0"
 
 # ======================================================================================
 # Authority lane: is this action inside the signed mandate? (design p.15-16)
@@ -315,6 +315,12 @@ direction = "risk"
 design = "p.24"
 template = "{count} failed logins in {seconds} s"
 
+[codes.SCRAPING_PATTERN]
+lane = "actor"
+direction = "risk"
+design = "p.24"
+template = "{count} account pages read in {seconds} s with nothing else done"
+
 [codes.NOVEL_SESSION]
 lane = "actor"
 direction = "info"
@@ -568,6 +574,12 @@ lane = "context"
 direction = "risk"
 design = "p.19"
 template = "Money paid to this payee leaves again within {minutes} minutes"
+
+[codes.ACCOUNT_PASS_THROUGH]
+lane = "context"
+direction = "risk"
+design = "p.19"
+template = "₹{received} arrived in this account from {payers} payers in the last {minutes} minutes and is being sent straight out"
 
 [codes.PAYEE_ON_WATCHLIST]
 lane = "context"

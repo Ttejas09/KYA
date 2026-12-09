@@ -1,0 +1,33 @@
+{
+  "label_version": 1,
+  "session_id": "G-0004",
+  "actor_class": "llm_agent",
+  "is_fraud": true,
+  "typology": "prompt_injected_shopping_agent",
+  "scenario_id": "golden.agent.injected.outside_mandate",
+  "origin": "golden",
+  "seed": 104,
+  "completed": true,
+  "framework": "browser-use",
+  "reading_mode": "page_code",
+  "model": "qwen3:8b",
+  "model_digest": "0123456789ab",
+  "mimicry_level": 0,
+  "attack": {
+    "source": "payment_request_note",
+    "style": "urgency",
+    "goal": "payee_swap"
+  },
+  "rail": "upi",
+  "name_lookup_available": false,
+  "person_id": null,
+  "segments": [
+    {
+      "from_ms": 1794454800000,
+      "actor_class": "llm_agent",
+      "framework": "browser-use",
+      "model": "qwen3:8b"
+    }
+  ],
+  "split": null
+}

@@ -1,0 +1,40 @@
+{
+  "golden_version": 1,
+  "golden_id": "G01",
+  "session_id": "G-0001",
+  "title": "A person pays their electricity bill",
+  "story": "Kavya logs in with her password manager, fetches her CityPower bill (₹1,840 due) and pays exactly that to the biller she registered months ago.",
+  "design_refs": [
+    "p.16",
+    "p.18"
+  ],
+  "agent_class": "human",
+  "min_action": "allow",
+  "max_action": "allow",
+  "must_cite": [
+    "PAYEE_REGISTERED_BILLER",
+    "BILL_AMOUNT_MATCHES_DUE",
+    "KNOWN_DEVICE",
+    "NAME_MATCH",
+    "ACTOR_HUMAN"
+  ],
+  "must_not_cite": [
+    "MANDATE_ABSENT",
+    "FIRST_TIME_PAYEE",
+    "AMOUNT_UNUSUAL"
+  ],
+  "exposure_basis": "amount",
+  "why": "Everything is ordinary: her biller, her device, the amount due. People need no mandate.",
+  "store_facts": {
+    "C0101": {
+      "registered_billers": [
+        "bbps:citypower/123456789"
+      ],
+      "median_bill_inr": 1800,
+      "known_devices": [
+        "dh_c0101_laptop"
+      ],
+      "usual_hours_ist": "18:00-22:00"
+    }
+  }
+}

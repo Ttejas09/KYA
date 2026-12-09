@@ -22,9 +22,9 @@ contracts/
   DECISION.md                   the scorer's output and the rules every decision obeys
   STATE_STORE.md                the scorer's memory: what it holds, who writes it, the point-in-time rule
 
+  golden/                       11 golden sessions (log + label + expected answer); index in golden/README.md
   examples/                     all_event_types.json, mandate.example.json, canonical_vectors.json,
-                                agent_card.example.json, labels.example.json, decision.example.json;
-                                golden sessions + labels + expected action (PLAN 0.9)
+                                agent_card.example.json, labels.example.json, decision.example.json
   CHANGELOG.md
 ```
 

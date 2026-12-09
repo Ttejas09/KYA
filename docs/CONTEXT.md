@@ -1,13 +1,13 @@
 # Project context: read this first in every new session
 
-> **Last updated:** 2026-12-09, after step 0.8.
+> **Last updated:** 2026-12-09, after step 0.9.
 > **Keep it current:** `/done` updates this file at the end of every step.
 > This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
 
 ## 1. Where things stand
 
-- **Done:** steps 0.1–0.8. 248 tests pass (`python kya.py test`), and lint is clean.
-- **Next:** 0.9 (golden sessions), then 0.10 (`assumptions.md`), then Stage 1.
+- **Done:** steps 0.1–0.9. 343 tests pass (`python kya.py test`), and lint is clean.
+- **Next:** 0.10 (`docs/decisions/assumptions.md`), which completes Stage 0. Then Stage 1 (foundations), starting with 1.1 (crypto and normalisation; also sign the example and golden mandates for real).
 - **Optional handover:** polishing the wording of the templates in `contracts/reason_codes.toml`, through a pull request. The tests protect the codes, placeholders, floors and length.
 - **Unlocked but on hold by the lead's choice:** the analyst console (5.1). It can be built against `examples/decision.example.json`.
 - **Now unlocked for a teammate:** scripted bots (2.3), in `actors/bots/`. They need the bank's pages with fixed element ids. Bot scripts must **not** write labels; the orchestrator (2.1) does that.
@@ -63,7 +63,26 @@
 
 ## 5. Contract decisions to remember
 
-The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md`, `STATE_STORE.md` and `CHANGELOG.md`. The contract is at **v1.5.0**; the catalogue is at 1.0.0.
+The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md`, `STATE_STORE.md` and `CHANGELOG.md`. The contract is at **v1.6.0**; the catalogue is at 1.1.0.
+
+**Golden sessions (step 0.9)**
+- **`contracts/golden/G01…G11`**, each with `log.json`, `label.json` and `expected.json`, plus an auto-generated `README.md` index. They're built by `python kya.py golden` from `simulation/golden/scenarios.py`, using the `SessionBuilder` in `session.py`. A test fails if the committed files don't match their scripts.
+- **Coverage:**
+  - G01 human bill payment (allow);
+  - G02 legitimate agent inside its mandate (allow);
+  - **G03 electricity-bill hijack inside a broad mandate** (at least step-up; no mandate rule fires; the showpiece);
+  - G04 injected agent outside the mandate (block; the design's p.12 example);
+  - G05 APP scam with a human victim (at least step-up);
+  - G06 APP scam with an agent victim in the customer's own browser (at least step-up; no automation flag);
+  - G07 stolen mandate (block, via key mismatch only);
+  - G08 credential stuffing over plain HTTP (block);
+  - G09 mule forwarding (at least hold);
+  - G10 sign-up farm (at least step-up);
+  - G11 balance scraping (block).
+- **Expectations:** `min_action` and `max_action`; `must_cite` and `must_not_cite` codes; `exposure_basis`; `store_facts` (the state the golden assumes; to become seed files in 2.6).
+- **Label origin `golden`:** never in any split.
+- **The biller is now the fictional `citypower`** (the old name was a real electricity board), and the attacker's UPI handle is `billpay-help@okfake`.
+- **Ruff line length is not checked in `simulation/golden/scenarios.py`** (long prose stories).
 
 **Reason-code catalogue (step 0.8)**
 - **`contracts/reason_codes.toml`** is TOML, read by the standard library's `tomllib`. It has 93 codes, plus `decision_lines` and `counterfactuals`.
@@ -135,7 +154,8 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 
 ## 6. Carried-forward to-dos
 
-- **1.1:** replace the **placeholder** signature and `principal_key_id` in `contracts/examples/` with real ones made from fixed test keys, and add a verify test. Use the RFC 8037 example private key as a published signing test vector.
+- **1.1:** replace the **placeholder** signature and `principal_key_id` in `contracts/examples/` with real ones made from fixed test keys, and add a verify test. Use the RFC 8037 example private key as a published signing test vector. Do the same for the golden mandates (`mandate()` and `agent_key()` in `simulation/golden/scenarios.py`), then run `python kya.py golden`.
+- **2.6:** turn each golden's `store_facts` into state-store seed files, so the goldens can run end to end through the engine.
 - **2.1:** the orchestrator writes labels. For injected runs, it must decide `is_fraud` by checking whether the payment matched the customer's task.
 - **2.15:** check each label against its log (who submitted the payment in mixed sessions), and enforce the held-out-for-test rules.
 - **0.11:**
@@ -172,7 +192,8 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `bb81729` | Steps 0.4 + 0.5: agent card, key thumbprints, session labels |
 | `0956769` | Step 0.6: evidence and decision formats, shared decision maths |
 | `42d8acf` | Step 0.7: state-store spec, `payment_outcome` event, `service/` area |
-| (next commit) | Step 0.8: reason-code catalogue, enforced on every decision |
+| `c181a35` | Step 0.8: reason-code catalogue, enforced on every decision |
+| (next commit) | Step 0.9: 11 golden sessions, their builder and tests |
 
 ## 9. Where everything lives
 

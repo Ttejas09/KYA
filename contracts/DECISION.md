@@ -31,7 +31,7 @@ Each lane writes **evidence items** into a ledger (design p.19). Every item has:
 
 ## How the action is chosen: walking through the example
 
-The example is an injected agent trying to pay **₹9,500** to `upi:billdesk-help@okfake` under a bill mandate that allows **₹5,000** to one biller.
+The example is an injected agent trying to pay **₹9,500** to `upi:billpay-help@okfake` under a bill mandate that allows **₹5,000** to one biller.
 
 1. **The ledger** (ranked by size):
    - amount over the mandate limit: **−30**, floor block;

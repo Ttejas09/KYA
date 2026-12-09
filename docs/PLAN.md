@@ -154,7 +154,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - the decision line.
 - The catalogue grows as each lane is built.
 
-### [ ] 0.9 Golden sessions (L)
+### [x] 0.9 Golden sessions (L)
 - Hand-written logs, with labels and the expected action, for:
   - a human paying a bill;
   - a legitimate agent acting inside its mandate;
@@ -201,6 +201,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - identifier normalisation: UPI ids lower-cased, account plus IFSC joined, biller plus consumer number.
 - Tests: round trips and tampering.
 - Replace the placeholder signature and principal key id in `contracts/examples/` with real ones made from fixed test keys, and add a test that verifies them.
+- Do the same for the golden sessions. Make `mandate()` in `simulation/golden/scenarios.py` sign with real test keys, swap the stand-in agent thumbprints (`agent_key()`) for real keys, then run `python kya.py golden`.
 
 ### [ ] 1.2 Mock bank: the brief's five flows (TEAM; L reviews) (p.24)
 - Flows: login, balance view, add payee, fund transfer, merchant payment.
