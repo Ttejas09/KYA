@@ -74,5 +74,10 @@ Points show how strongly each piece of evidence pushed **before calibration**. C
 7. **Every reason shown is the ledger's own sentence** for a code in the ledger, with at least 3 reasons. An allow decision lists supporting evidence, never risks.
 8. **Classes:** probabilities add up to 1, and mixed sessions follow the design p.6 rule.
 9. **An agent challenge** only comes with a step-up and the reason `AGENT_CHALLENGE_ISSUED`.
+10. **Every sentence comes from the reason-code catalogue** ([reason_codes.toml](reason_codes.toml)):
+    - each evidence item uses its code's lane and rule floor;
+    - it pushes the score the way the code's direction says. A *risk* can never add points, which is the design's monotone constraint (p.19);
+    - its text is exactly the template filled with its params;
+    - the decision line and the counterfactual are catalogue sentences too.
 
 **A note on the design's own sample** (p.12): it pairs `p_fraud` 0.93 with score 28, but the formula gives **31**. Our contract would reject that output, so our example uses 0.955, which really does give 28. A test documents this.

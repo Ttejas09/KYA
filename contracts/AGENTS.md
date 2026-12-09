@@ -14,7 +14,7 @@ contracts/
   label.schema.json             per-session labels (kept apart from the logs)
   evidence.schema.json          one evidence-ledger item
   decision.schema.json          the scorer's output: five top-level fields + details
-  reason_codes.yaml             catalogue: stable id → plain-language template (PLAN 0.8)
+  reason_codes.toml             the reason-code catalogue: code, lane, direction, rule floor, sentence (PLAN 0.8)
 
   EVENTS.md                     the event contract explained for people (start here)
   MANDATE.md                    the mandate and exactly what gets signed

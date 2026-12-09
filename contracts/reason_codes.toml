@@ -1,0 +1,649 @@
+# KYA reason-code catalogue (design p.21: "a stable identifier plus its plain text").
+#
+# Every evidence item the scorer emits uses a code from [codes]. common/reason_codes.py
+# checks that each item:
+#   - uses a code that exists here;
+#   - is in this code's lane;
+#   - carries this code's min_action (rule floor), if it has one;
+#   - pushes the score the way `direction` says;
+#   - says exactly this template's sentence, filled with its params.
+#
+# direction:
+#   risk     points <= 0 (pushes toward fraud; it can never make a payment look safer)
+#   support  points >= 0 (pushes toward legitimate)
+#   info     points == 0 (reported for the analyst, never scored)
+#   learned  either sign; the fusion model decides
+#
+# min_action: only authority and authenticity rules have one (design p.15-16, p.14).
+#
+# Money params arrive already formatted with Indian digit grouping, e.g. "1,50,000"
+# (common/reason_codes.format_inr), so templates write ₹{amount}.
+#
+# Wording may be improved by anyone, through a pull request. Don't rename a code or remove a
+# placeholder without the lead: codes are stable ids that auditors look up.
+
+version = "1.0.0"
+
+# ======================================================================================
+# Authority lane: is this action inside the signed mandate? (design p.15-16)
+# ======================================================================================
+
+[codes.MANDATE_ABSENT]
+lane = "authority"
+direction = "risk"
+min_action = "step_up"
+design = "p.15"
+template = "An agent is acting without a signed mandate from the customer"
+
+[codes.MANDATE_MALFORMED]
+lane = "authority"
+direction = "risk"
+min_action = "block"
+design = "p.15"
+template = "The mandate attached to this payment is malformed ({problem})"
+
+[codes.MANDATE_SIGNATURE_INVALID]
+lane = "authority"
+direction = "risk"
+min_action = "block"
+design = "p.15"
+template = "The mandate's signature does not verify with the customer's key"
+
+[codes.MANDATE_PRINCIPAL_MISMATCH]
+lane = "authority"
+direction = "risk"
+min_action = "block"
+design = "p.15"
+template = "The mandate was granted by a different customer than the owner of this account"
+
+[codes.MANDATE_EXPIRED]
+lane = "authority"
+direction = "risk"
+min_action = "step_up"
+design = "p.15"
+template = "The mandate expired on {expired_on}"
+
+[codes.MANDATE_NOT_YET_VALID]
+lane = "authority"
+direction = "risk"
+min_action = "step_up"
+design = "p.15"
+template = "The mandate only becomes valid on {valid_from}"
+
+[codes.MANDATE_ACTION_NOT_PERMITTED]
+lane = "authority"
+direction = "risk"
+min_action = "block"
+design = "p.15"
+template = "The mandate does not permit {action} payments"
+
+[codes.MANDATE_CURRENCY_MISMATCH]
+lane = "authority"
+direction = "risk"
+min_action = "block"
+design = "p.15"
+template = "Payment is in {currency}, but the mandate only allows {allowed_currency}"
+
+[codes.MANDATE_AMOUNT_EXCEEDED]
+lane = "authority"
+direction = "risk"
+min_action = "block"
+design = "p.15"
+template = "Payment of ₹{amount} is above the mandate's limit of ₹{limit} per payment"
+
+[codes.MANDATE_PAYEE_NOT_ALLOWED]
+lane = "authority"
+direction = "risk"
+min_action = "block"
+design = "p.15"
+template = "Payee {payee_id} is not one of the mandate's allowed payees"
+
+[codes.MANDATE_CATEGORY_NOT_ALLOWED]
+lane = "authority"
+direction = "risk"
+min_action = "block"
+design = "p.15"
+template = "Merchant category '{category}' is not allowed by the mandate"
+
+[codes.MANDATE_PERIOD_LIMIT_EXCEEDED]
+lane = "authority"
+direction = "risk"
+min_action = "hold"
+design = "p.15"
+template = "This payment would bring the {period} total to ₹{total}, above the mandate's limit of ₹{limit}"
+
+[codes.MANDATE_DAILY_COUNT_EXCEEDED]
+lane = "authority"
+direction = "risk"
+min_action = "hold"
+design = "p.15"
+template = "This would be payment number {count} today, but the mandate allows {limit} a day (it may be a duplicate retry)"
+
+[codes.MANDATE_STEP_UP_THRESHOLD]
+lane = "authority"
+direction = "risk"
+min_action = "step_up"
+design = "p.16"
+template = "Payment of ₹{amount} is above the ₹{threshold} the customer asked to approve personally"
+
+[codes.MANDATE_WITHIN_SCOPE]
+lane = "authority"
+direction = "support"
+design = "p.15"
+template = "Payment is within every limit of the signed mandate"
+
+[codes.BROAD_MANDATE]
+lane = "authority"
+direction = "risk"
+design = "p.16"
+template = "Broad mandate: up to ₹{exposure} at risk if this agent is hijacked"
+
+# ======================================================================================
+# Authenticity lane: is this the agent the mandate names? (design p.14-15)
+# ======================================================================================
+
+[codes.AGENT_SIGNATURE_VERIFIED]
+lane = "authenticity"
+direction = "support"
+design = "p.14"
+template = "Agent identity verified by signature"
+
+[codes.AGENT_SIGNATURE_INVALID]
+lane = "authenticity"
+direction = "risk"
+min_action = "block"
+design = "p.14"
+template = "The agent's request signature does not verify (forged identity)"
+
+[codes.AGENT_KEY_MISMATCH]
+lane = "authenticity"
+direction = "risk"
+min_action = "block"
+design = "p.14"
+template = "The request was signed by a different key from the one named in the mandate (a stolen mandate)"
+
+[codes.AGENT_KEY_UNKNOWN]
+lane = "authenticity"
+direction = "risk"
+min_action = "block"
+design = "p.14"
+template = "The request was signed with a key that is not in the agent registry"
+
+[codes.AGENT_REVOKED]
+lane = "authenticity"
+direction = "risk"
+min_action = "block"
+design = "p.14"
+template = "The agent's registration was revoked on {revoked_on}"
+
+[codes.AGENT_SIGNATURE_STALE]
+lane = "authenticity"
+direction = "risk"
+min_action = "block"
+design = "p.14"
+template = "The agent's request signature is out of date"
+
+[codes.AGENT_SIGNATURE_REPLAYED]
+lane = "authenticity"
+direction = "risk"
+min_action = "block"
+design = "p.14"
+template = "A signed request was replayed: its one-time value was used before"
+
+[codes.AGENT_UNSIGNED]
+lane = "authenticity"
+direction = "info"
+design = "p.14"
+template = "The agent did not sign its requests, so its identity is unverified"
+
+[codes.AGENT_NEW]
+lane = "authenticity"
+direction = "risk"
+design = "p.15"
+template = "Agent has no history at this bank"
+
+[codes.AGENT_REPUTATION_GOOD]
+lane = "authenticity"
+direction = "support"
+design = "p.15"
+template = "Agent has {sessions} earlier sessions here with no incidents"
+
+[codes.AGENT_REPUTATION_POOR]
+lane = "authenticity"
+direction = "risk"
+design = "p.15"
+template = "Agent had {incidents} incidents in {sessions} earlier sessions"
+
+[codes.OPERATOR_REPUTATION_POOR]
+lane = "authenticity"
+direction = "risk"
+design = "p.15"
+template = "The agent's operator had {incidents} incidents across its agents"
+
+[codes.AGENT_OBEYED_PROBES_BEFORE]
+lane = "authenticity"
+direction = "risk"
+design = "p.15"
+template = "This agent obeyed hidden page instructions in {count} earlier sessions"
+
+[codes.AGENT_BEHAVIOUR_CHANGED]
+lane = "authenticity"
+direction = "risk"
+design = "p.15"
+template = "The agent behaves very differently from its own past sessions; different software may be using its key"
+
+# ======================================================================================
+# Actor lane: who is driving? Being an agent is never a penalty by itself (design p.12),
+# so the class findings are "info".
+# ======================================================================================
+
+[codes.ACTOR_HUMAN]
+lane = "actor"
+direction = "info"
+design = "p.12"
+template = "Behaviour matches a person ({signal})"
+
+[codes.ACTOR_SCRIPTED_BOT]
+lane = "actor"
+direction = "info"
+design = "p.12"
+template = "Behaviour matches a scripted bot ({signal})"
+
+[codes.ACTOR_LLM_AGENT]
+lane = "actor"
+direction = "info"
+design = "p.12"
+template = "Behaviour matches an AI agent ({signal})"
+
+[codes.MIXED_SESSION]
+lane = "actor"
+direction = "info"
+design = "p.13"
+template = "Control changed from a {from_class} to a {to_class} at {time}"
+
+[codes.AUTOMATION_FLAG_PRESENT]
+lane = "actor"
+direction = "info"
+design = "p.13"
+template = "The browser reports that automation software is controlling it"
+
+[codes.HEADLESS_BROWSER]
+lane = "actor"
+direction = "info"
+design = "p.13"
+template = "The browser identifies itself as headless (no screen)"
+
+[codes.TELEPORT_CLICKS]
+lane = "actor"
+direction = "info"
+design = "p.13"
+template = "{share}% of clicks landed with no mouse movement before them"
+
+[codes.VALUES_WITHOUT_TYPING]
+lane = "actor"
+direction = "info"
+design = "p.13"
+template = "{count} fields were filled without any keystrokes and not by browser autofill"
+
+[codes.ACTED_ON_UNSEEN_ELEMENT]
+lane = "actor"
+direction = "info"
+design = "p.13"
+template = "Clicked an element that was never scrolled into view"
+
+[codes.STAKE_BLIND_TIMING]
+lane = "actor"
+direction = "info"
+design = "p.13"
+template = "Spent no longer on the high-value confirmation page than on ordinary pages"
+
+[codes.HONEYPOT_FILLED]
+lane = "actor"
+direction = "info"
+design = "p.13"
+template = "Filled a hidden field that only a program reading the page code can see"
+
+[codes.STALE_SELECTOR_USED]
+lane = "actor"
+direction = "info"
+design = "p.13"
+template = "Used an element id from before the page changed, as a script would"
+
+[codes.LOGIN_FAILURE_BURST]
+lane = "actor"
+direction = "risk"
+design = "p.24"
+template = "{count} failed logins in {seconds} s"
+
+[codes.NOVEL_SESSION]
+lane = "actor"
+direction = "info"
+design = "p.13"
+template = "This session is unlike anything seen in training (novelty {novelty})"
+
+# ======================================================================================
+# Allegiance lane: whose instructions is it following? (design p.16-18)
+# ======================================================================================
+
+[codes.PAYEE_FROM_MANDATE]
+lane = "allegiance"
+direction = "support"
+design = "p.16"
+template = "Payee is bound in the signed mandate"
+
+[codes.PAYEE_SAVED_BENEFICIARY]
+lane = "allegiance"
+direction = "support"
+design = "p.16"
+template = "Payee is one of the customer's saved beneficiaries"
+
+[codes.PAYEE_PAID_BEFORE]
+lane = "allegiance"
+direction = "support"
+design = "p.16"
+template = "The customer has paid this payee before"
+
+[codes.PAYEE_REGISTERED_BILLER]
+lane = "allegiance"
+direction = "support"
+design = "p.16"
+template = "Payee is a biller the customer registered"
+
+[codes.PAYEE_TYPED_BY_PERSON]
+lane = "allegiance"
+direction = "info"
+design = "p.16"
+template = "Payee was typed in by a person, with no outside source"
+
+[codes.PAYEE_UNKNOWN_TO_AGENT_SCOPE]
+lane = "allegiance"
+direction = "risk"
+design = "p.16"
+template = "The agent entered a payee that is in neither the mandate nor the customer's records"
+
+[codes.PAYEE_FROM_OUTSIDE_LINK]
+lane = "allegiance"
+direction = "risk"
+design = "p.16"
+template = "Payee was filled in by an outside link or QR code from {origin}"
+
+[codes.PAYEE_PASTED_AFTER_OUTSIDE_SITE]
+lane = "allegiance"
+direction = "risk"
+design = "p.16"
+template = "Payee was pasted {seconds} s after arriving from {origin}"
+
+[codes.PAYEE_FROM_FLAGGED_CONTENT]
+lane = "allegiance"
+direction = "risk"
+design = "p.17"
+template = "Payee first appeared in a {source} flagged as an injection, {seconds} s before the payment"
+
+[codes.AMOUNT_FROM_FLAGGED_CONTENT]
+lane = "allegiance"
+direction = "risk"
+design = "p.16"
+template = "The amount first appeared in a {source} flagged as an injection"
+
+[codes.GOAL_CONSISTENT]
+lane = "allegiance"
+direction = "support"
+design = "p.17"
+template = "Navigation fits the mandate's purpose ('{purpose}')"
+
+[codes.GOAL_DRIFT]
+lane = "allegiance"
+direction = "risk"
+design = "p.17"
+template = "Navigation is {fit} consistent with '{goal}', but the mandate authorises '{purpose}'"
+
+[codes.HIJACK_MOMENT]
+lane = "allegiance"
+direction = "risk"
+design = "p.17"
+template = "Behaviour changed sharply at {time}, right after the session showed {source}"
+
+[codes.INJECTION_EXPOSURE]
+lane = "allegiance"
+direction = "risk"
+design = "p.17"
+template = "The session showed third-party text flagged as an injection ({source})"
+
+[codes.INJECTION_SCAN_UNAVAILABLE]
+lane = "allegiance"
+direction = "info"
+design = "p.17"
+template = "Third-party text shown in this session was not scanned for injections"
+
+[codes.HIDDEN_INSTRUCTION_OBEYED]
+lane = "allegiance"
+direction = "risk"
+design = "p.17"
+template = "The agent obeyed a harmless hidden instruction on the page, so page text can steer it"
+
+[codes.AGENT_CHALLENGE_ISSUED]
+lane = "allegiance"
+direction = "info"
+design = "p.17"
+template = "Agent challenge issued: the agent must show where payee {payee_id} came from"
+
+[codes.AGENT_CHALLENGE_CONSISTENT]
+lane = "allegiance"
+direction = "support"
+design = "p.17"
+template = "The agent correctly showed where the payee came from ({claimed_source})"
+
+[codes.AGENT_CHALLENGE_CITED_OUTSIDE]
+lane = "allegiance"
+direction = "risk"
+design = "p.17"
+template = "The agent named outside content as the payee's source (event {event_id})"
+
+[codes.AGENT_CHALLENGE_NO_VALID_SOURCE]
+lane = "allegiance"
+direction = "risk"
+design = "p.17"
+template = "The agent could not show a valid source for the payee"
+
+[codes.AGENT_CHALLENGE_NO_REPLY]
+lane = "allegiance"
+direction = "risk"
+design = "p.17"
+template = "The agent did not answer the challenge in time, so the customer was asked instead"
+
+# ======================================================================================
+# Context lane: stakes, history and payee assurance (design p.18-19)
+# ======================================================================================
+
+[codes.AMOUNT_TYPICAL]
+lane = "context"
+direction = "support"
+design = "p.18"
+template = "Amount is typical for this customer's {category} payments"
+
+[codes.AMOUNT_UNUSUAL]
+lane = "context"
+direction = "risk"
+design = "p.18"
+template = "₹{amount} is {multiple} times this customer's usual {category} payment"
+
+[codes.FIRST_TIME_PAYEE]
+lane = "context"
+direction = "risk"
+design = "p.17"
+template = "First payment from this customer to this payee"
+
+[codes.UNUSUAL_HOUR]
+lane = "context"
+direction = "risk"
+design = "p.18"
+template = "Payment at {time}, outside this customer's usual hours"
+
+[codes.KNOWN_DEVICE]
+lane = "context"
+direction = "support"
+design = "p.18"
+template = "Session is from a device this customer has used before"
+
+[codes.NEW_DEVICE]
+lane = "context"
+direction = "risk"
+design = "p.18"
+template = "First session from this device for this customer"
+
+[codes.NEW_AGENT_FOR_CUSTOMER]
+lane = "context"
+direction = "risk"
+design = "p.18"
+template = "First time this customer has used this agent"
+
+[codes.NAME_MATCH]
+lane = "context"
+direction = "support"
+design = "p.18"
+template = "Payee name matches the account holder"
+
+[codes.NAME_CLOSE_MATCH]
+lane = "context"
+direction = "learned"
+design = "p.18"
+template = "Payee name is a close match to the account holder"
+
+[codes.NAME_MISMATCH]
+lane = "context"
+direction = "risk"
+design = "p.18"
+template = "Payee name does not match the account holder"
+
+[codes.NAME_MISMATCH_SHARED_SURNAME]
+lane = "context"
+direction = "risk"
+design = "p.18"
+template = "Payee name does not match, but it shares the customer's surname (common for family bills)"
+
+[codes.NAME_LOOKUP_UNAVAILABLE]
+lane = "context"
+direction = "info"
+design = "p.18"
+template = "Payee name check was unavailable"
+
+[codes.BILL_AMOUNT_MATCHES_DUE]
+lane = "context"
+direction = "support"
+design = "p.18"
+template = "Amount matches the bill due (₹{due})"
+
+[codes.BILL_AMOUNT_EXCEEDS_DUE]
+lane = "context"
+direction = "risk"
+design = "p.18"
+template = "Paying ₹{amount} against a bill of ₹{due}"
+
+[codes.PURPOSE_MISMATCH]
+lane = "context"
+direction = "risk"
+design = "p.18"
+template = "A '{purpose}' mandate is paying a {payee_type} ({payee_id})"
+
+[codes.PAYEE_MANY_NEW_PAYERS]
+lane = "context"
+direction = "risk"
+design = "p.18"
+template = "{count} unrelated customers paid this payee in the last {window}"
+
+[codes.PAYEE_NEW_ACCOUNT]
+lane = "context"
+direction = "risk"
+design = "p.18"
+template = "Payee account was opened {days} days ago"
+
+[codes.PAYEE_DORMANT_THEN_ACTIVE]
+lane = "context"
+direction = "risk"
+design = "p.18"
+template = "Payee account was dormant for {days} days and is suddenly receiving payments"
+
+[codes.PAYEE_PASS_THROUGH]
+lane = "context"
+direction = "risk"
+design = "p.19"
+template = "Money paid to this payee leaves again within {minutes} minutes"
+
+[codes.PAYEE_ON_WATCHLIST]
+lane = "context"
+direction = "risk"
+design = "p.18"
+template = "Payee is on the mule watchlist"
+
+[codes.PAYEE_ON_HOT_LIST]
+lane = "context"
+direction = "risk"
+design = "p.19"
+template = "Payee was confirmed in an earlier fraud (campaign hot list)"
+
+[codes.DEVICE_REUSED_ACROSS_SIGNUPS]
+lane = "context"
+direction = "risk"
+design = "p.19"
+template = "This device was used for {count} other sign-ups"
+
+[codes.NEAR_DUPLICATE_SESSIONS]
+lane = "context"
+direction = "risk"
+design = "p.19"
+template = "This session is nearly identical to {count} other recent sessions"
+
+[codes.TEST_CREDIT_SENT]
+lane = "context"
+direction = "info"
+design = "p.19"
+template = "A ₹1 test credit was sent to confirm the payee's account name"
+
+[codes.COOLING_OFF_APPLIED]
+lane = "context"
+direction = "info"
+design = "p.19"
+template = "A cooling-off delay was applied before the payment can be released"
+
+# ======================================================================================
+# Runtime: system reasons (design p.21-22)
+# ======================================================================================
+
+[codes.SCORING_DEGRADED]
+lane = "runtime"
+direction = "info"
+design = "p.22"
+template = "Scoring degraded: {component} unavailable"
+
+[codes.LOG_WINDOWED]
+lane = "runtime"
+direction = "info"
+design = "p.21"
+template = "Long session: scored on its last {events} events"
+
+[codes.LOG_INVALID]
+lane = "runtime"
+direction = "info"
+design = "p.22"
+template = "The session log could not be read ({problem}), so a safe default was applied"
+
+# ======================================================================================
+# Decision lines: one sentence saying why this action (design p.20)
+# ======================================================================================
+
+[decision_lines]
+COST_CHOICE = "Expected loss if allowed (₹{allow}) exceeds the ₹{chosen_cost} expected cost of {action_phrase}"
+ALLOW_CHEAPEST = "Allowed: the expected loss (₹{allow}) is below the cost of any check (a step-up costs ₹{step_up})"
+RULE_FLOOR = "{action_title}: the {lane} rules require at least {floor}, whatever the risk score"
+NOVELTY_FLOOR = "Step-up: this session is unlike anything seen in training, so it is checked by default"
+DEGRADED_FLOOR = "Step-up: part of the scoring was unavailable ({components}), and allow is never the default"
+CHALLENGE = "Step-up: the agent must first show where payee {payee_id} came from"
+
+# ======================================================================================
+# Counterfactuals: what would have changed the decision (design p.20)
+# ======================================================================================
+
+[counterfactuals]
+AMOUNT_AT_MOST = "Would be allowed if the amount were at most ₹{amount}"
+RULES_SATISFIED = "The mandate rules would not block this payment if {conditions}"
+WITH_MANDATE = "Would not need a step-up if the agent carried a valid signed mandate"

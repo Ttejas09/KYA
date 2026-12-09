@@ -20,23 +20,42 @@ from common.contracts import (
     load_schema,
 )
 from common.decision_math import cost_optimal_action, expected_costs, strictest, trust_score
+from common.reason_codes import format_inr, load_catalogue, render, render_code
 
 LANES = ("actor", "authenticity", "authority", "allegiance", "context")
+CATALOGUE = load_catalogue()
 
 
 # --- A builder that makes a fully consistent decision, so each test can break one thing ---
 
 
-def item(code, lane, points, *, floor=None, available=True):
-    return {
+def item(code, points, **params):
+    """An evidence item exactly as the engine will make it: everything else from the catalogue."""
+    entry = CATALOGUE["codes"][code]
+    evidence = {
         "code": code,
-        "lane": lane,
+        "lane": entry["lane"],
         "points": points,
-        "available": available,
-        "text": f"Sentence for {code}",
+        "available": True,
+        "text": render_code(code, params),
         "event_ids": ["e001"],
-        "min_action": floor,
+        "min_action": entry.get("min_action"),
     }
+    if params:
+        evidence["params"] = params
+    return evidence
+
+
+def decision_line(action, costs):
+    if action == "allow":
+        params = {"allow": format_inr(costs["allow"]), "step_up": format_inr(costs["step_up"])}
+        return render(CATALOGUE["decision_lines"]["ALLOW_CHEAPEST"], params)
+    params = {
+        "allow": format_inr(costs["allow"]),
+        "chosen_cost": format_inr(costs[action]),
+        "action_phrase": action.replace("_", "-"),
+    }
+    return render(CATALOGUE["decision_lines"]["COST_CHOICE"], params)
 
 
 def make_decision(p_fraud, exposure, evidence, *, degraded=(), novelty_floor=None):
@@ -70,7 +89,7 @@ def make_decision(p_fraud, exposure, evidence, *, degraded=(), novelty_floor=Non
                 "degraded_floor": degraded_floor,
             },
             "hard_floor": rule_floor,
-            "decision_line": "Why this action, in one sentence",
+            "decision_line": decision_line(action, expected_costs(p_fraud, exposure)),
             "counterfactual": None,
             "reason_code_ids": [entry["code"] for entry in shown],
             "evidence": evidence,
@@ -99,10 +118,10 @@ def make_decision(p_fraud, exposure, evidence, *, degraded=(), novelty_floor=Non
 def allowed() -> dict:
     """A small bill to a saved payee: allowed."""
     evidence = [
-        item("PAYEE_SAVED_BENEFICIARY", "allegiance", 8),
-        item("KNOWN_DEVICE", "context", 5),
-        item("AMOUNT_TYPICAL", "context", 4),
-        item("NEW_AGENT_FOR_CUSTOMER", "context", -2),
+        item("PAYEE_SAVED_BENEFICIARY", 8),
+        item("KNOWN_DEVICE", 5),
+        item("AMOUNT_TYPICAL", 4, category="electricity"),
+        item("NEW_AGENT_FOR_CUSTOMER", -2),
     ]
     return make_decision(0.001, 1840, evidence)
 
@@ -281,3 +300,38 @@ def test_unknown_fields_are_rejected(example):
     bad = copy.deepcopy(example)
     bad["confidence"] = "high"
     assert decision_problems(bad)
+
+
+# --- Every sentence comes from the reason-code catalogue (design p.21) ------------------------
+
+
+def test_an_evidence_code_must_be_in_the_catalogue(allowed):
+    allowed["details"]["evidence"][0]["code"] = "I_MADE_THIS_UP"
+    assert decision_problems(allowed)
+
+
+def test_a_risk_can_never_make_a_payment_look_safer(example):
+    """The design's monotone constraint (p.19), checked on every decision."""
+    risk = example["details"]["evidence"][0]  # MANDATE_AMOUNT_EXCEEDED
+    risk["points"] = abs(risk["points"])
+    assert any("can't add points" in problem for problem in decision_problems(example))
+
+
+def test_a_rule_carries_the_designs_minimum_action(example):
+    example["details"]["evidence"][0]["min_action"] = "hold"  # the design's table says block
+    assert decision_problems(example)
+
+
+def test_evidence_text_is_the_catalogue_sentence_with_its_params(example):
+    example["details"]["evidence"][0]["params"]["limit"] = "50,000"  # text no longer matches
+    assert decision_problems(example)
+
+
+def test_decision_line_must_come_from_the_catalogue(example):
+    example["details"]["decision_line"] = "Blocked because it felt wrong"
+    assert decision_problems(example)
+
+
+def test_counterfactual_must_come_from_the_catalogue(example):
+    example["details"]["counterfactual"] = "Try again later"
+    assert decision_problems(example)

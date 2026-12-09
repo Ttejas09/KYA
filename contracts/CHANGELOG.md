@@ -2,6 +2,17 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.5.0 (2026-12-09, PLAN step 0.8)
+
+- **`reason_codes.toml`:** the reason-code catalogue (version 1.0.0). It has 93 evidence codes, each with a lane, a direction (risk / support / info / learned), a rule floor for authority and authenticity rules (exactly the design's p.14–16 tables), a design page and a sentence template. It also has 6 decision-line and 3 counterfactual templates. It's TOML, read by Python's standard `tomllib`, so no new library is needed.
+- **`decision_problems()` now checks every sentence against the catalogue:**
+  - each evidence item's lane, floor and direction ("a risk can never make a payment look safer");
+  - its text is exactly the template filled with its params;
+  - the decision line and counterfactual are catalogue sentences.
+- **Money params** are pre-formatted with Indian digit grouping (`format_inr`: 1,50,000).
+- **The example decision** now uses catalogue sentences.
+- `python kya.py validate` prints UTF-8, so ₹ never crashes a Windows console.
+
 ## 1.4.0 (2026-12-09, PLAN step 0.7)
 
 - **`STATE_STORE.md`:** the scorer's memory, with 12 items. For each: who writes it and when; the point-in-time rule (a view as of T is refused once a write at or after T exists); the replay order for training and evaluation; the interface for PLAN 2.6.

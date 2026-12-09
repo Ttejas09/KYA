@@ -145,7 +145,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - **For each item:** who writes it, when, and the point-in-time read rule.
 - Decide between in-memory and Redis, and record the decision.
 
-### [ ] 0.8 Reason-code catalogue v0 (L; TEAM can draft wording) (p.21)
+### [x] 0.8 Reason-code catalogue v0 (L; TEAM can draft wording) (p.21)
 - A stable id plus a plain-text template for every check and signal in the design, including:
   - "Scoring degraded";
   - "Log windowed";

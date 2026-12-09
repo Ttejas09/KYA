@@ -117,3 +117,19 @@ Template:
 - **Judge question → answer:**
   - *"How do you know your model never saw the future during evaluation?"*
   - The replay processes one time-ordered queue: seed data, then each decision, then each session's after-the-fact updates. The store won't give a view as of time T once it holds anything from T or later; it raises instead. Labels never enter the store; updates come only from observed events. The one exception is the campaign-immunity study, which is kept out of the headline numbers.
+
+## Step 0.8 — Reason-code catalogue (2026-12-09)
+- **Built:**
+  - `contracts/reason_codes.toml`: 93 codes, plus 6 decision lines and 3 counterfactuals, each traced to a design page.
+  - `common/reason_codes.py`: loading, checking and filling in templates; `format_inr` (Indian digit grouping); checking each evidence item against its entry.
+  - The decision check now enforces the catalogue.
+  - The validator prints UTF-8 (₹ used to crash Windows consoles).
+  - 54 new tests.
+- **Why:** the design promises a published catalogue (p.21), monotone directions (p.19) and exact rule floors (p.14–16). The catalogue turns all three into checks.
+- **Key ideas:**
+  - Every code has a lane, a direction, a floor if it's a rule, a design page and a sentence.
+  - Directions: a *risk* can never add points, *support* can never remove them, *info* is always 0 (the actor class is info, so being an agent is never a penalty), and *learned* is left to the model.
+  - Every sentence a judge or customer sees is a catalogue template filled in, with no free-written text.
+- **Judge question → answer:**
+  - *"Could your model ever decide a bigger mandate overage looks safer?"*
+  - No. `MANDATE_AMOUNT_EXCEEDED` is a *risk* in the catalogue, so its points can't be positive, and every decision is checked for that (`test_a_risk_can_never_make_a_payment_look_safer`). It also carries the design's floor of *block* whatever the model says. A test checks every rule's floor against the design's p.14–16 tables.

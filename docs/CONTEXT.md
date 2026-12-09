@@ -1,13 +1,14 @@
 # Project context: read this first in every new session
 
-> **Last updated:** 2026-12-09, after step 0.7.
+> **Last updated:** 2026-12-09, after step 0.8.
 > **Keep it current:** `/done` updates this file at the end of every step.
 > This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
 
 ## 1. Where things stand
 
-- **Done:** steps 0.1–0.7. 193 tests pass (`python kya.py test`), and lint is clean.
-- **Next:** 0.8 (reason-code catalogue), then 0.9 (golden sessions), 0.10 (`assumptions.md`).
+- **Done:** steps 0.1–0.8. 248 tests pass (`python kya.py test`), and lint is clean.
+- **Next:** 0.9 (golden sessions), then 0.10 (`assumptions.md`), then Stage 1.
+- **Optional handover:** polishing the wording of the templates in `contracts/reason_codes.toml`, through a pull request. The tests protect the codes, placeholders, floors and length.
 - **Unlocked but on hold by the lead's choice:** the analyst console (5.1). It can be built against `examples/decision.example.json`.
 - **Now unlocked for a teammate:** scripted bots (2.3), in `actors/bots/`. They need the bank's pages with fixed element ids. Bot scripts must **not** write labels; the orchestrator (2.1) does that.
 - **Finals:** 15–18 Dec 2026 at IIT Bombay, with a live demo plus judge Q&A. What we must submit and demo is in `docs/brief.pdf` p.11–12.
@@ -62,7 +63,15 @@
 
 ## 5. Contract decisions to remember
 
-The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md`, `STATE_STORE.md` and `CHANGELOG.md`. The contract is at **v1.4.0**.
+The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md`, `STATE_STORE.md` and `CHANGELOG.md`. The contract is at **v1.5.0**; the catalogue is at 1.0.0.
+
+**Reason-code catalogue (step 0.8)**
+- **`contracts/reason_codes.toml`** is TOML, read by the standard library's `tomllib`. It has 93 codes, plus `decision_lines` and `counterfactuals`.
+- **Each code has:** lane, direction, `min_action` (authority and authenticity only, matching the design's p.14–16 tables, with a test for each), design page, template.
+- **Directions:** risk ≤ 0, support ≥ 0, info = 0, learned = either. The actor-class codes are info.
+- **`decision_problems()` checks every evidence item against the catalogue:** lane, floor, direction, and text = template filled with params. The decision line and counterfactual must match catalogue templates.
+- **Templates use plain `{name}` placeholders.** Money is pre-formatted with `format_inr` (Indian grouping), and templates write `₹{amount}`. Params hold human words (e.g. "payment-request note").
+- Our additions to the design's codes: `MANDATE_MALFORMED` (block), `AGENT_KEY_UNKNOWN` and `AGENT_REVOKED` (block), and `LOG_INVALID`.
 
 **State store (step 0.7)**
 - **In-memory, with a journal** (`data/state/journal.jsonl`), owned by one process, `service/`. Not Redis: that would be a network call in the scoring path.
@@ -148,6 +157,7 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 - **argparse `REMAINDER` doesn't capture options that start with `-`.** `kya.py` uses `parse_known_args` pass-through for `test` and `validate`.
 - **Never invent numbers or citations.** Search first, cite the source, and mark anything that still needs a primary source.
 - **Test vectors must be written independently of the code they test.** The canonical vectors were hand-written from RFC 8785.
+- **Windows consoles can't print ₹ by default (cp1252).** Any command-line tool that prints user-facing text must call `sys.stdout.reconfigure(encoding="utf-8", errors="replace")`. The validator does.
 
 ## 8. Commit history (main)
 
@@ -161,7 +171,8 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `f919509` | `docs/CONTEXT.md` added (session context) |
 | `bb81729` | Steps 0.4 + 0.5: agent card, key thumbprints, session labels |
 | `0956769` | Step 0.6: evidence and decision formats, shared decision maths |
-| (next commit) | Step 0.7: state-store spec, `payment_outcome` event, `service/` area |
+| `42d8acf` | Step 0.7: state-store spec, `payment_outcome` event, `service/` area |
+| (next commit) | Step 0.8: reason-code catalogue, enforced on every decision |
 
 ## 9. Where everything lives
 

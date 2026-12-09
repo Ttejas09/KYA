@@ -28,6 +28,7 @@ from referencing import Registry, Resource
 
 from common.decision_math import cost_optimal_action, expected_costs, strictest, trust_score
 from common.jwk import jwk_thumbprint
+from common.reason_codes import item_problems, matches_template
 
 CONTRACTS_DIR = Path(__file__).resolve().parents[1] / "contracts"
 SCHEMA_FILES = {"base": "event.base.schema.json", "extended": "event.extended.schema.json"}
@@ -240,7 +241,9 @@ def decision_problems(decision: Any) -> list[str]:
     - the expected costs follow from the brief's matrix;
     - the final action is the strictest of the four candidates;
     - the ledger adds up;
-    - every reason shown is one of the ledger's own sentences.
+    - every evidence item matches its catalogue entry (lane, floor, direction, sentence);
+    - every reason shown is one of the ledger's own sentences;
+    - the decision line and the counterfactual are catalogue sentences.
     """
     problems = _schema_problems("decision", decision)
     if problems:
@@ -256,7 +259,22 @@ def decision_problems(decision: Any) -> list[str]:
         + _ledger_problems(decision)
         + _reason_problems(decision)
         + _class_problems(decision)
+        + _catalogue_problems(decision)
     )
+
+
+def _catalogue_problems(decision: dict[str, Any]) -> list[str]:
+    """Every sentence in a decision comes from the reason-code catalogue (design p.21)."""
+    details = decision["details"]
+    problems = []
+    for index, item in enumerate(details["evidence"]):
+        problems += [f"details/evidence/{index}: {problem}" for problem in item_problems(item)]
+    if not matches_template(details["decision_line"], "decision_lines"):
+        problems.append("decision_line must be one of the catalogue's decision lines")
+    counterfactual = details["counterfactual"]
+    if counterfactual is not None and not matches_template(counterfactual, "counterfactuals"):
+        problems.append("counterfactual must be one of the catalogue's counterfactuals")
+    return problems
 
 
 def _score_and_cost_problems(decision: dict[str, Any]) -> list[str]:
@@ -477,6 +495,9 @@ def file_problems(path: Path, kind: str = "log", tier: Tier = "extended") -> lis
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Windows consoles default to a code page without ₹; print UTF-8 so messages never crash.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(
         prog="python kya.py validate",
         description="Check logs, mandates, agent cards, labels or decisions against contracts/.",
