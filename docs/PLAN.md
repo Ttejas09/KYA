@@ -276,7 +276,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Screen-reader, switch-access, voice-control and password-manager users, where volunteers allow.
 - At least 50 sessions, aiming for about 100. Two or three cards per volunteer, with person ids recorded.
 
-### [ ] 2.3 Scripted bots (TEAM) (p.24–25)
+### [x] 2.3 Scripted bots (TEAM) (p.24–25)
 - Selenium, Playwright and plain HTTP (httpx), each in naive and stealth versions.
 - Stealth comes from configuration only (no stealth plug-ins), which avoids licence risk.
 - Tasks: credential stuffing, balance scraping, mule operations, sign-up farms.
