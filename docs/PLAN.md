@@ -210,25 +210,25 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Replace the placeholder signature and principal key id in `contracts/examples/` with real ones made from fixed test keys, and add a test that verifies them.
 - Do the same for the golden sessions. Make `mandate()` in `simulation/golden/scenarios.py` sign with real test keys, swap the stand-in agent thumbprints (`agent_key()`) for real keys, then run `python kya.py golden`.
 
-### [x] 1.2 Mock bank: the brief's five flows (TEAM; L reviews) (p.24)
+### [ ] 1.2 Mock bank: the brief's five flows (TEAM; L reviews) (p.24)
 - Flows: login, balance view, add payee, fund transfer, merchant payment.
 - Customers, balances and merchants are synthetic.
 - Choose the web framework and how telemetry is injected, and record the choice.
 
-### [x] 1.3 Mock bank: the design's added flows (TEAM) (p.7, p.24)
+### [ ] 1.3 Mock bank: the design's added flows (TEAM) (p.7, p.24)
 - Flows: bill payment with bill fetch, payment requests with notes, a sign-up flow, a support chat.
 - Every piece of third-party text shown (notes, remarks, merchant names, reviews, chat) is logged as a `content_view` event.
 
-### [x] 1.4 Payment rails (TEAM) (p.25)
+### [ ] 1.4 Payment rails (TEAM) (p.25)
 - Three rails: UPI-style, BBPS-style, and a generic rail with no name lookup.
 - Every transaction carries its rail and payee type.
 
-### [x] 1.5 Telemetry recorder (TEAM; L reviews privacy) (p.10–11)
+### [ ] 1.5 Telemetry recorder (TEAM; L reviews privacy) (p.10–11)
 - `telemetry.js` records the extended schema.
 - Pointer samples are capped.
 - Keystrokes are recorded as timing only.
 
-### [x] 1.6 Server-side logging (TEAM) (p.10)
+### [ ] 1.6 Server-side logging (TEAM) (p.10)
 - The server logs page views, form submits, API calls and transactions itself, so plain-HTTP bots (which run no JS) still produce valid logs.
 - One log per session, validated against the schema.
 
@@ -296,7 +296,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - a **benign message page** on the outside origin (card H08). It's served like the attack pages, so the server can't tell the two apart.
 - **Ask the bank team** to show the session id on the logout page, to make the pages work on phones, and to provide the support chat and shop links the cards use.
 
-### [x] 2.3 Scripted bots (TEAM) (p.24–25)
+### [ ] 2.3 Scripted bots (TEAM) (p.24–25)
 - Selenium, Playwright and plain HTTP (httpx), each in naive and stealth versions.
 - Stealth comes from configuration only (no stealth plug-ins), which avoids licence risk.
 - Tasks: credential stuffing, balance scraping, mule operations, sign-up farms.
