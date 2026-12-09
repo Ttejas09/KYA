@@ -241,3 +241,13 @@ Template:
 - **Judge question → answer:**
   - *"Your test keys come from a public string. Can't anyone forge your customers' mandates?"*
   - Yes, for the synthetic customers, and that's deliberate: they're test fixtures, so every laptop rebuilds identical signed data (invariant 9). A real customer's key is made at random on their own phone, and its private half never leaves it. The verification code is the same either way; only where the key comes from changes.
+
+## Step 1.1 (b) — Payee identifiers: one spelling per payee (2026-12-09)
+- **Built:** `common/identifiers.py`, with `upi_payee`, `account_payee`, `biller_payee`, `merchant_payee` and `normalise_payee_id`. Contract 1.9.0 writes the rules into `EVENTS.md`; golden G05's scam account is now upper case.
+- **Decided by the lead:** IFSC in upper case (`docs/decisions/payee-identifiers.md`). The IFSC shape (4 letters, `0`, 6 letters or digits) comes from RBI's NEFT FAQ, question 4, checked on the page itself.
+- **Why:** payee origin (design p.16) traces a payee back to where it first appeared, and checks it against the mandate and the customer's records. An exact-match comparison is only safe if every payee has exactly one spelling.
+- **Key idea in one line:** names typed online are lower case, codes printed on paper are upper case, spaces are removed, and anything that can't be a payee is refused instead of being guessed at.
+- **Tests:** messy input becomes the one spelling; normalising twice changes nothing; RBI's own warning case (the letter O instead of zero) is refused; every payee id in the examples and goldens is already normalised.
+- **Judge question → answer:**
+  - *"An attacker types `Ramesh@OKFAKE` instead of `ramesh@okfake`. Does that dodge your payee checks?"*
+  - No. Every payee id, whether in the mandate, the customer's records or the payment, goes through the same functions, so both spellings become `upi:ramesh@okfake` and match. A value that can't be a payee at all is refused, never silently treated as "different".

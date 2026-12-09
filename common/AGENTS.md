@@ -12,7 +12,7 @@
 - **Ed25519** (`ed25519.py`, built in PLAN 1.1): keys, signing and verification, signing and checking mandates, and synthetic test keys derived from a public label. Checked against RFC 8037 and RFC 8032 vectors.
 - **JWK SHA-256 thumbprint** (`jwk.py`, built in PLAN 0.4): the key id. Checked against the RFC 8037 worked example.
 - **RFC 9421 HTTP Message Signatures:** agents use it to sign and the bank gateway uses it to verify (choice decided in PLAN 1.9).
-- **Identifier normalisation:** UPI IDs lower-cased, account plus IFSC joined, biller plus consumer number. Payee origin depends on this matching exactly.
+- **Identifier normalisation** (`identifiers.py`, built in PLAN 1.1): `upi_payee`, `account_payee`, `biller_payee`, `merchant_payee` and `normalise_payee_id`. UPI IDs lower-cased; account digits joined to an upper-case IFSC; biller (lower) plus consumer number (upper). Payee origin depends on this matching exactly; the rules are in `contracts/EVENTS.md`.
 - **Time helpers:** used for point-in-time reads.
 
 ## Rules
