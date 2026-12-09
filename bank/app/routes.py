@@ -1,18 +1,15 @@
-"""HTTP routes for all mock bank flows (PLAN steps 1.2–1.4).
-
-No event logging is wired here yet; fixed element IDs are present on every
-button, link, and form field so telemetry can attach in step 1.5/1.6.
-"""
+"""HTTP routes for all mock bank flows + server-side event logging (PLAN 1.2–1.6)."""
 
 from __future__ import annotations
 
 import secrets
-from typing import Literal, cast
+from typing import Annotated, Any, Literal, cast
 
-from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi import APIRouter, Body, Form, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
+from bank.app.logger import SessionLogger, hash_network, new_session_id, now_ms
 from bank.app.store import BankStore, Customer, Payee, support_reply_for
 from bank.rails import (
     RAIL_SPECS,
@@ -20,18 +17,31 @@ from bank.rails import (
     format_payee_id,
     lookup_payee_name,
 )
-from bank.rails.rails import RailName
+from bank.rails.rails import ActionType, PayeeType, RailName
 
 router = APIRouter()
 SESSION_COOKIE = "kya_bank_session"
+LOG_COOKIE = "kya_log_session"
+
+_ALLOWED_BROWSER_EVENTS = frozenset(
+    {"page_view", "click", "keystroke", "form_submit", "mouse_move", "scroll", "input_change"}
+)
 
 
 def _store(request: Request) -> BankStore:
     return cast(BankStore, request.app.state.store)
 
 
+def _logger(request: Request) -> SessionLogger:
+    return cast(SessionLogger, request.app.state.logger)
+
+
 def _templates(request: Request) -> Jinja2Templates:
     return cast(Jinja2Templates, request.app.state.templates)
+
+
+def _log_sid(request: Request) -> str:
+    return cast(str, getattr(request.state, "log_session_id", "S-unknown"))
 
 
 def _current_customer(request: Request) -> Customer | None:
@@ -43,6 +53,96 @@ def _current_customer(request: Request) -> Customer | None:
     if not cid:
         return None
     return store.customers.get(cid)
+
+
+def _client_meta(request: Request) -> dict[str, str]:
+    ua = request.headers.get("user-agent", "")[:512]
+    host = request.client.host if request.client else "unknown"
+    return {"user_agent": ua, "network_hash": hash_network(host)}
+
+
+def _is_new_payee(store: BankStore, customer_id: str, payee_id: str) -> bool:
+    saved = store.payees_by_customer.get(customer_id, [])
+    if any(p.payee_id == payee_id for p in saved):
+        return False
+    return not any(tx.payee_id == payee_id for tx in store.customer_transactions(customer_id))
+
+
+def _log_server_page_view(request: Request, page: str, customer: Customer | None) -> None:
+    event: dict[str, Any] = {
+        "event_type": "page_view",
+        "timestamp_ms": now_ms(),
+        "page": page,
+        "client": _client_meta(request),
+    }
+    if customer is not None:
+        event["principal_id"] = customer.customer_id
+    _logger(request).append(_log_sid(request), event)
+
+
+def _log_content_view(
+    request: Request,
+    customer: Customer,
+    page: str,
+    content_id: str,
+    source: str,
+    text: str,
+    identifiers: list[str] | None = None,
+) -> None:
+    details: dict[str, Any] = {
+        "content_id": content_id,
+        "source": source,
+        "text": text[:2000],
+        "injection_flag": None,
+    }
+    if identifiers:
+        details["identifiers"] = identifiers[:20]
+    _logger(request).append(
+        _log_sid(request),
+        {
+            "event_type": "content_view",
+            "timestamp_ms": now_ms(),
+            "page": page,
+            "principal_id": customer.customer_id,
+            "content_view": details,
+        },
+    )
+
+
+def _log_transaction_intent(
+    request: Request,
+    customer: Customer,
+    page: str,
+    element_id: str,
+    action: ActionType,
+    amount_inr: float,
+    payee_id: str,
+    rail: RailName,
+    payee_type: PayeeType,
+    merchant_category: str | None,
+) -> None:
+    store = _store(request)
+    _logger(request).append(
+        _log_sid(request),
+        {
+            "event_type": "transaction",
+            "timestamp_ms": now_ms(),
+            "page": page,
+            "element_id": element_id,
+            "principal_id": customer.customer_id,
+            "client": _client_meta(request),
+            "transaction": {
+                "action": action,
+                "amount": round(amount_inr, 2),
+                "currency": "INR",
+                "payee_id": payee_id,
+                "new_payee": _is_new_payee(store, customer.customer_id, payee_id),
+                "merchant_category": merchant_category,
+                "rail": rail,
+                "payee_type": payee_type,
+            },
+        },
+    )
 
 
 def _render(
@@ -69,10 +169,74 @@ def _login_redirect() -> RedirectResponse:
     return RedirectResponse(url="/login", status_code=303)
 
 
+@router.get("/api/time")
+def api_time() -> JSONResponse:
+    return JSONResponse({"server_time_ms": now_ms()})
+
+
+@router.post("/events")
+def ingest_events(
+    request: Request,
+    payload: Annotated[dict[str, Any], Body()],
+) -> JSONResponse:
+    raw_events = payload.get("events", [])
+    if not isinstance(raw_events, list):
+        return JSONResponse({"ok": False, "error": "events must be a list"}, status_code=400)
+
+    customer = _current_customer(request)
+    sid = _log_sid(request)
+    accepted: list[dict[str, Any]] = []
+    client_ip = request.client.host if request.client else "unknown"
+    net_hash = hash_network(client_ip)
+
+    for item in raw_events[:500]:
+        if not isinstance(item, dict):
+            continue
+        etype = item.get("event_type")
+        if etype not in _ALLOWED_BROWSER_EVENTS:
+            continue
+
+        cleaned: dict[str, Any] = {
+            "event_type": etype,
+            "timestamp_ms": int(item.get("timestamp_ms") or now_ms()),
+        }
+        if isinstance(item.get("page"), str) and item["page"].startswith("/"):
+            cleaned["page"] = item["page"][:200]
+        if isinstance(item.get("element_id"), str) and item["element_id"]:
+            cleaned["element_id"] = item["element_id"][:200]
+        if customer is not None:
+            cleaned["principal_id"] = customer.customer_id
+        if isinstance(item.get("device"), dict):
+            cleaned["device"] = item["device"]
+        if isinstance(item.get("client"), dict):
+            client_obj = dict(item["client"])
+            client_obj["network_hash"] = net_hash
+            cleaned["client"] = client_obj
+
+        if etype == "keystroke" and isinstance(item.get("keystroke"), dict):
+            ks = dict(item["keystroke"])
+            ks.pop("key", None)
+            cleaned["keystroke"] = ks
+        elif etype == "mouse_move" and isinstance(item.get("mouse_move"), dict):
+            pts = item["mouse_move"].get("points", [])
+            if isinstance(pts, list) and pts:
+                cleaned["mouse_move"] = {"points": pts[:200]}
+            else:
+                continue
+        elif etype in item and isinstance(item[etype], dict):
+            cleaned[etype] = item[etype]
+
+        accepted.append(cleaned)
+
+    written = _logger(request).append_many(sid, accepted)
+    return JSONResponse({"ok": True, "count": len(written)})
+
+
 @router.get("/login", response_class=HTMLResponse)
 def login_page(request: Request) -> Response:
     if _current_customer(request) is not None:
         return RedirectResponse(url="/", status_code=303)
+    _log_server_page_view(request, "/login", None)
     return _render(request, "login.html", {})
 
 
@@ -93,6 +257,8 @@ def login_submit(
         )
     token = secrets.token_urlsafe(16)
     store.sessions[token] = customer.customer_id
+    request.state.log_session_id = new_session_id()
+    request.state.rotate_log_session = True
     resp = RedirectResponse(url="/", status_code=303)
     resp.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax")
     return resp
@@ -103,6 +269,8 @@ def logout_submit(request: Request) -> Response:
     token = request.cookies.get(SESSION_COOKIE)
     if token:
         _store(request).sessions.pop(token, None)
+    request.state.log_session_id = new_session_id()
+    request.state.rotate_log_session = True
     resp = RedirectResponse(url="/login", status_code=303)
     resp.delete_cookie(SESSION_COOKIE)
     return resp
@@ -110,6 +278,7 @@ def logout_submit(request: Request) -> Response:
 
 @router.get("/signup", response_class=HTMLResponse)
 def signup_page(request: Request) -> Response:
+    _log_server_page_view(request, "/signup", _current_customer(request))
     return _render(request, "signup.html", {})
 
 
@@ -139,6 +308,8 @@ def signup_submit(
     customer = store.create_customer(clean_user, password, display_name)
     token = secrets.token_urlsafe(16)
     store.sessions[token] = customer.customer_id
+    request.state.log_session_id = new_session_id()
+    request.state.rotate_log_session = True
     resp = RedirectResponse(url="/", status_code=303)
     resp.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax")
     return resp
@@ -149,6 +320,7 @@ def balance_page(request: Request) -> Response:
     customer = _current_customer(request)
     if customer is None:
         return _login_redirect()
+    _log_server_page_view(request, "/", customer)
     store = _store(request)
     txs = store.customer_transactions(customer.customer_id)
     pending_reqs = [
@@ -166,6 +338,7 @@ def payees_page(request: Request) -> Response:
     customer = _current_customer(request)
     if customer is None:
         return _login_redirect()
+    _log_server_page_view(request, "/payees", customer)
     payees = _store(request).payees_by_customer.get(customer.customer_id, [])
     return _render(request, "payees.html", {"payees": payees})
 
@@ -228,6 +401,7 @@ def transfer_page(request: Request) -> Response:
     customer = _current_customer(request)
     if customer is None:
         return _login_redirect()
+    _log_server_page_view(request, "/transfer", customer)
     payees = _store(request).payees_by_customer.get(customer.customer_id, [])
     return _render(request, "transfer.html", {"payees": payees})
 
@@ -282,6 +456,20 @@ def transfer_submit(
         looked_up = lookup_payee_name(rail_name, payee_id)
         payee_name = looked_up or manual_name.strip() or manual_identifier.strip()
 
+    if amount_inr > 0:
+        _log_transaction_intent(
+            request,
+            customer,
+            "/transfer",
+            "transfer-submit",
+            "transfer",
+            amount_inr,
+            payee_id,
+            rail_name,
+            "person",
+            None,
+        )
+
     result = execute_payment(
         store=store,
         customer_id=customer.customer_id,
@@ -313,7 +501,28 @@ def shop_page(request: Request) -> Response:
     customer = _current_customer(request)
     if customer is None:
         return _login_redirect()
-    return _render(request, "shop.html", {"products": _store(request).products})
+    _log_server_page_view(request, "/shop", customer)
+    products = _store(request).products
+    for product in products:
+        _log_content_view(
+            request,
+            customer,
+            "/shop",
+            f"merchant-{product.merchant_id}",
+            "merchant_name",
+            product.merchant_name,
+            [product.payee_id],
+        )
+        for rev in product.reviews:
+            _log_content_view(
+                request,
+                customer,
+                "/shop",
+                rev.review_id,
+                "product_review",
+                rev.text,
+            )
+    return _render(request, "shop.html", {"products": products})
 
 
 @router.post("/shop/buy", response_class=HTMLResponse)
@@ -333,6 +542,18 @@ def shop_buy_submit(
             {"products": store.products, "error": "Product not found."},
             status_code=404,
         )
+    _log_transaction_intent(
+        request,
+        customer,
+        "/shop",
+        f"buy-{product.product_id}",
+        "merchant_payment",
+        product.price_inr,
+        product.payee_id,
+        product.rail,
+        "merchant",
+        product.category,
+    )
     result = execute_payment(
         store=store,
         customer_id=customer.customer_id,
@@ -364,6 +585,7 @@ def bills_page(request: Request) -> Response:
     customer = _current_customer(request)
     if customer is None:
         return _login_redirect()
+    _log_server_page_view(request, "/bills", customer)
     store = _store(request)
     return _render(request, "bills.html", {"billers": store.billers, "fetched_bill": None})
 
@@ -378,7 +600,24 @@ def bills_fetch_submit(
     if customer is None:
         return _login_redirect()
     store = _store(request)
+    payee_id = format_payee_id("bbps", "biller", consumer_number, biller_id=biller_id)
     bill = store.bills.get((biller_id.strip().lower(), consumer_number.strip()))
+
+    _logger(request).append(
+        _log_sid(request),
+        {
+            "event_type": "bill_fetch",
+            "timestamp_ms": now_ms(),
+            "page": "/bills",
+            "principal_id": customer.customer_id,
+            "bill_fetch": {
+                "payee_id": payee_id,
+                "status": "ok" if bill is not None else "unavailable",
+                "amount_due": bill.amount_due_inr if bill is not None else None,
+            },
+        },
+    )
+
     if bill is None:
         return _render(
             request,
@@ -431,6 +670,18 @@ def bills_pay_submit(
             status_code=400,
         )
     payee_id = format_payee_id("bbps", "biller", bill.consumer_number, biller_id=bill.biller_id)
+    _log_transaction_intent(
+        request,
+        customer,
+        "/bills",
+        "bill-pay-submit",
+        "bill_payment",
+        bill.amount_due_inr,
+        payee_id,
+        "bbps",
+        "biller",
+        bill.category,
+    )
     result = execute_payment(
         store=store,
         customer_id=customer.customer_id,
@@ -463,7 +714,18 @@ def requests_page(request: Request) -> Response:
     customer = _current_customer(request)
     if customer is None:
         return _login_redirect()
+    _log_server_page_view(request, "/requests", customer)
     reqs = _store(request).requests_by_customer.get(customer.customer_id, [])
+    for req in reqs:
+        _log_content_view(
+            request,
+            customer,
+            "/requests",
+            req.request_id,
+            "payment_request_note",
+            req.note,
+            [req.from_payee_id],
+        )
     return _render(request, "requests.html", {"payment_requests": reqs})
 
 
@@ -504,6 +766,18 @@ def requests_respond_submit(
             },
         )
     if decision == "pay":
+        _log_transaction_intent(
+            request,
+            customer,
+            "/requests",
+            f"request-pay-{pay_req.request_id}",
+            "request_payment",
+            pay_req.amount_inr,
+            pay_req.from_payee_id,
+            pay_req.rail,
+            "person",
+            None,
+        )
         result = execute_payment(
             store=store,
             customer_id=customer.customer_id,
@@ -542,7 +816,18 @@ def support_page(request: Request) -> Response:
     customer = _current_customer(request)
     if customer is None:
         return _login_redirect()
+    _log_server_page_view(request, "/support", customer)
     messages = _store(request).support_by_customer.get(customer.customer_id, [])
+    for msg in messages:
+        if msg.sender == "agent":
+            _log_content_view(
+                request,
+                customer,
+                "/support",
+                msg.msg_id,
+                "support_chat",
+                msg.text,
+            )
     return _render(request, "support.html", {"messages": messages})
 
 
@@ -565,6 +850,7 @@ def support_submit(
             status_code=400,
         )
     store.add_support_message(customer.customer_id, "customer", clean)
-    store.add_support_message(customer.customer_id, "agent", support_reply_for(clean))
+    reply = store.add_support_message(customer.customer_id, "agent", support_reply_for(clean))
+    _log_content_view(request, customer, "/support", reply.msg_id, "support_chat", reply.text)
     messages = store.support_by_customer.get(customer.customer_id, [])
     return _render(request, "support.html", {"messages": messages})
