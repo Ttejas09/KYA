@@ -1,0 +1,30 @@
+{
+  "mandate_id": "M-0001",
+  "version": 1,
+  "principal_id": "C0042",
+  "principal_key_id": "principalKeyThumbprintPlaceholder0000000000",
+  "agent_id": "A0007",
+  "agent_key_thumbprint": "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs",
+  "purpose_code": "utility_bill",
+  "purpose_text": "Pay my monthly electricity bill",
+  "permitted_actions": [
+    "bill_payment"
+  ],
+  "currency": "INR",
+  "max_amount_per_txn": 5000,
+  "max_total_per_period": 5000,
+  "period": "month",
+  "max_txn_per_day": 1,
+  "allowed_merchant_categories": [
+    "utilities"
+  ],
+  "allowed_payees": [
+    "bbps:msedcl/123456789"
+  ],
+  "issued_at": 1765400000000,
+  "valid_from": 1765400000000,
+  "expires_at": 1768000000000,
+  "nonce": "q8Jz3kV1xYp0RmT6",
+  "step_up_above": 3000,
+  "signature": "PLACEHOLDER_not_a_real_signature_until_PLAN_step_1_1_000000000000000000000000000000000"
+}

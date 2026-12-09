@@ -37,3 +37,20 @@ Template:
 - **Judge question → answer:**
   - *"How do you protect privacy in keystroke data?"*
   - The contract itself makes it impossible to record. A keystroke event has only timing fields, and a log that records which key was pressed fails validation (`test_a_keystroke_can_never_carry_the_key`). The same goes for labels: a log with ground truth inside is rejected, so the answer can't leak into scoring.
+
+## Step 0.3 — Mandate schema and signed form (2026-12-09)
+- **Built:**
+  - `contracts/mandate.schema.json`: every field from design p.11, limits in whole rupees.
+  - `common/canonical.py`: the exact bytes that get signed.
+  - `contracts/MANDATE.md`: the human guide.
+  - The example mandate and hand-written canonical test vectors.
+  - `mandate_problems()` and `python kya.py validate --mandate`.
+  - 56 new tests.
+- **Why:** a signature covers bytes, not meaning. Without one agreed byte form, the same mandate could sign differently on two laptops, and a genuine mandate would be "forged".
+- **Key ideas:**
+  - The signed bytes = the label `KYA-MANDATE-v1` + canonical JSON (RFC 8785: keys sorted, no spaces, UTF-8), without the signature field.
+  - No decimals in signed data.
+  - A broken mandate is **evidence, not a broken log**. The log accepts it, so the authority lane can see it and block it.
+- **Judge question → answer:**
+  - *"Can a hijacked agent raise its own spending limit?"*
+  - No. The limit is inside the signed bytes. Changing ₹5,000 to ₹50,000 changes the bytes, so the customer's signature no longer verifies, and that's an automatic block. `test_changing_any_signed_field_changes_the_bytes` shows it for the limit, the payee and the expiry.

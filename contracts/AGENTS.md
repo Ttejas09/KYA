@@ -17,7 +17,9 @@ contracts/
   state_store.md                what the state store holds, who writes each item, when, and the point-in-time read rule
   reason_codes.yaml             catalogue: stable id → plain-language template
   EVENTS.md                     the event contract explained for people (start here)
-  examples/                     all_event_types.json (format sample); golden sessions + labels + expected action (step 0.9)
+  MANDATE.md                    the mandate and exactly what gets signed, explained for people
+  examples/                     all_event_types.json, mandate.example.json, canonical_vectors.json;
+                                golden sessions + labels + expected action (step 0.9)
   CHANGELOG.md
 ```
 

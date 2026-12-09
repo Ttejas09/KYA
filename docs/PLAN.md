@@ -110,7 +110,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Write it as JSON Schema in `contracts/`, with a validator.
 - **Done when:** a teammate could build the telemetry recorder and the gateway logging from it alone.
 
-### [ ] 0.3 Mandate schema and signed form (L) (p.11)
+### [x] 0.3 Mandate schema and signed form (L) (p.11)
 - All fields:
   - **identity:** mandate id, version, principal id, principal key id, agent id, agent key thumbprint;
   - **purpose:** purpose code and purpose text;
@@ -194,12 +194,13 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 ### [ ] 1.1 Shared crypto and normalisation in `common/` (L) (p.11, p.14, p.16)
 - What it includes:
-  - canonical JSON;
+  - canonical JSON: **already built in 0.3** (`common/canonical.py`);
   - Ed25519 key generation, signing and verification;
   - JWK SHA-256 thumbprints (base64url);
   - RFC 9421 sign and verify helpers;
   - identifier normalisation: UPI ids lower-cased, account plus IFSC joined, biller plus consumer number.
 - Tests: round trips and tampering.
+- Replace the placeholder signature and principal key id in `contracts/examples/` with real ones made from fixed test keys, and add a test that verifies them.
 
 ### [ ] 1.2 Mock bank: the brief's five flows (TEAM; L reviews) (p.24)
 - Flows: login, balance view, add payee, fund transfer, merchant payment.

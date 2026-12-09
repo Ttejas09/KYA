@@ -1,15 +1,17 @@
-"""Check session logs against the event contract in contracts/.
+"""Check session logs and mandates against the contracts in contracts/.
 
-The JSON Schemas in contracts/ define what ONE event may look like. Some rules need the
-whole session (one session id, unique event ids, time order, one customer), which JSON
-Schema can't express, so they're checked here in Python.
+The JSON Schemas in contracts/ define what ONE event, or one mandate, may look like. Some
+rules need more than one field or more than one event (one session id, unique event ids,
+time order, dates in the right order...). JSON Schema can't express those, so they're
+checked here in Python.
 
-Two tiers (design p.10-11):
+Two event tiers (design p.10-11):
 - "base": only the brief's fields. Strict: anything extra is rejected.
 - "extended": the base plus our documented additions. This is what the bank writes.
 
 Command line (also `python kya.py validate`):
     python -m common.contracts path/to/session.json [more files] [--base]
+    python -m common.contracts --mandate path/to/mandate.json
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from referencing import Registry, Resource
 
 CONTRACTS_DIR = Path(__file__).resolve().parents[1] / "contracts"
 SCHEMA_FILES = {"base": "event.base.schema.json", "extended": "event.extended.schema.json"}
+MANDATE_SCHEMA_FILE = "mandate.schema.json"
 
 Tier = Literal["base", "extended"]
 Event = dict[str, Any]
@@ -37,14 +40,26 @@ def load_schema(filename: str) -> dict[str, Any]:
 
 @cache
 def _validators() -> dict[str, Draft202012Validator]:
-    """Build both validators once. The registry lets the extended schema reuse base definitions."""
-    schemas = {tier: load_schema(filename) for tier, filename in SCHEMA_FILES.items()}
+    """Build every validator once. The registry lets schemas reuse each other's definitions."""
+    schemas = {name: load_schema(filename) for name, filename in SCHEMA_FILES.items()}
+    schemas["mandate"] = load_schema(MANDATE_SCHEMA_FILE)
     registry = Registry().with_resources(
         (schema["$id"], Resource.from_contents(schema)) for schema in schemas.values()
     )
     return {
-        tier: Draft202012Validator(schema, registry=registry) for tier, schema in schemas.items()
+        name: Draft202012Validator(schema, registry=registry) for name, schema in schemas.items()
     }
+
+
+def _schema_problems(validator_name: str, instance: Any) -> list[str]:
+    """Schema errors as readable messages, each starting with where the problem is."""
+    validator = _validators()[validator_name]
+    errors = sorted(validator.iter_errors(instance), key=lambda error: list(error.path))
+    problems = []
+    for error in errors:
+        where = "/".join(str(part) for part in error.path) or "(top level)"
+        problems.append(f"{where}: {error.message}")
+    return problems
 
 
 def event_types(tier: Tier) -> frozenset[str]:
@@ -54,11 +69,27 @@ def event_types(tier: Tier) -> frozenset[str]:
 
 def event_problems(event: Any, tier: Tier = "extended") -> list[str]:
     """Everything wrong with one event, as readable messages. Empty list means valid."""
-    errors = sorted(_validators()[tier].iter_errors(event), key=lambda error: list(error.path))
-    problems = []
-    for error in errors:
-        where = "/".join(str(part) for part in error.path) or "(event)"
-        problems.append(f"{where}: {error.message}")
+    return _schema_problems(tier, event)
+
+
+def mandate_problems(mandate: Any) -> list[str]:
+    """Everything wrong with a mandate's FORMAT. Empty list means well formed.
+
+    Format only: whether the signature is genuine, and whether a payment fits inside the
+    mandate, are checked by the authenticity and authority lanes (PLAN 2.9, 2.11). A
+    malformed mandate is not an error in the log; it's evidence, and the lanes block it.
+    """
+    problems = _schema_problems("mandate", mandate)
+    if problems:
+        return problems  # the checks below assume every field is present and well typed
+
+    if not mandate["issued_at"] <= mandate["valid_from"] < mandate["expires_at"]:
+        problems.append("dates must satisfy issued_at <= valid_from < expires_at")
+    if mandate["max_amount_per_txn"] > mandate["max_total_per_period"]:
+        problems.append("max_amount_per_txn can't be larger than max_total_per_period")
+    step_up_above = mandate.get("step_up_above")
+    if step_up_above is not None and step_up_above >= mandate["max_amount_per_txn"]:
+        problems.append("step_up_above must be below max_amount_per_txn, or it never applies")
     return problems
 
 
@@ -124,17 +155,24 @@ def read_log(path: Path) -> list[Event]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="python kya.py validate", description="Check session logs against the event contract."
+        prog="python kya.py validate",
+        description="Check session logs or mandates against contracts/.",
     )
     parser.add_argument("files", nargs="+", type=Path, help="session logs (.json or .jsonl)")
-    parser.add_argument("--base", action="store_true", help="check against the brief's base schema")
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument("--base", action="store_true", help="check logs against the base schema")
+    which.add_argument("--mandate", action="store_true", help="the files are mandates, not logs")
     args = parser.parse_args(argv)
     tier: Tier = "base" if args.base else "extended"
+    label = "mandate schema" if args.mandate else f"{tier} schema"
 
     invalid = 0
     for path in args.files:
         try:
-            problems = session_problems(read_log(path), tier)
+            if args.mandate:
+                problems = mandate_problems(json.loads(path.read_text(encoding="utf-8")))
+            else:
+                problems = session_problems(read_log(path), tier)
         except (OSError, json.JSONDecodeError) as error:
             problems = [f"could not read the file: {error}"]
         if problems:
@@ -145,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
             if len(problems) > 20:
                 print(f"   ... and {len(problems) - 20} more")
         else:
-            print(f"valid    {path}  ({tier} schema)")
+            print(f"valid    {path}  ({label})")
     return 1 if invalid else 0
 
 

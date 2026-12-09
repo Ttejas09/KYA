@@ -105,7 +105,7 @@ def cmd_setup(_args: argparse.Namespace) -> int:
 def cmd_test(args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
-    return run([venv_python(), "-m", "pytest", "-q", *args.pytest_args])
+    return run([venv_python(), "-m", "pytest", "-q", *args.passthrough])
 
 
 def cmd_lint(_args: argparse.Namespace) -> int:
@@ -119,7 +119,7 @@ def cmd_lint(_args: argparse.Namespace) -> int:
 def cmd_validate(args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
-    return run([venv_python(), "-m", "common.contracts", *args.validate_args])
+    return run([venv_python(), "-m", "common.contracts", *args.passthrough])
 
 
 def not_built(name: str, step: str) -> Callable[[argparse.Namespace], int]:
@@ -139,22 +139,25 @@ def main() -> int:
     commands.add_parser("setup", help="create .venv and install everything").set_defaults(
         func=cmd_setup
     )
-    test = commands.add_parser("test", help="run all tests")
-    test.add_argument("pytest_args", nargs=argparse.REMAINDER, help="extra options for pytest")
-    test.set_defaults(func=cmd_test)
+    commands.add_parser(
+        "test", help="run all tests (extra pytest options pass through)"
+    ).set_defaults(func=cmd_test, passes_through=True)
     commands.add_parser("lint", help="check code style").set_defaults(func=cmd_lint)
-    validate = commands.add_parser("validate", help="check session logs against the event contract")
-    validate.add_argument(
-        "validate_args", nargs=argparse.REMAINDER, help="log files (.json or .jsonl), then --base"
-    )
-    validate.set_defaults(func=cmd_validate)
+    commands.add_parser(
+        "validate", help="check logs or mandates: <files> [--base | --mandate]"
+    ).set_defaults(func=cmd_validate, passes_through=True)
 
     for name, step in NOT_BUILT_YET.items():
         commands.add_parser(name, help=f"(built in PLAN step {step})").set_defaults(
             func=not_built(name, step)
         )
 
-    args = parser.parse_args()
+    # Anything kya.py doesn't know (files, -k, --base...) goes to the tool underneath,
+    # but only for commands that wrap another tool. Elsewhere, an unknown option is a typo.
+    args, passthrough = parser.parse_known_args()
+    if passthrough and not getattr(args, "passes_through", False):
+        parser.error(f"unrecognized arguments: {' '.join(passthrough)}")
+    args.passthrough = passthrough
     return args.func(args)
 
 
