@@ -49,7 +49,6 @@ def _build_driver(cfg: BotSettings, width: int, height: int) -> webdriver.Chrome
     if cfg.stealth:
         opts.add_argument("--disable-blink-features=AutomationControlled")
         opts.add_argument(f"--lang={cfg.language}")
-        opts.add_argument(f"--user-agent={cfg.resolved_user_agent('Selenium')}")
         opts.add_experimental_option("excludeSwitches", ["enable-automation"])
         opts.add_experimental_option("useAutomationExtension", False)
     elif cfg.user_agent:
@@ -57,10 +56,15 @@ def _build_driver(cfg: BotSettings, width: int, height: int) -> webdriver.Chrome
 
     driver = webdriver.Chrome(options=opts)
     if cfg.stealth:
+        # The real browser version is only known once Chrome is running, so the user agent is
+        # set now rather than as a launch flag. It names the version Chrome really is.
+        version = str(driver.capabilities.get("browserVersion") or "131.0.0.0")
         driver.execute_cdp_cmd(
-            "Page.addScriptToEvaluateOnNewDocument",
-            {"source": "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"},
+            "Emulation.setUserAgentOverride",
+            {"userAgent": cfg.resolved_user_agent("Selenium", browser_version=version)},
         )
+        # navigator.webdriver is left alone: the AutomationControlled flag makes it false, as in
+        # a person's Chrome. Redefining it as undefined would itself give the bot away.
         driver.execute_cdp_cmd("Emulation.setTimezoneOverride", {"timezoneId": cfg.timezone})
         driver.execute_cdp_cmd(
             "Network.setExtraHTTPHeaders",

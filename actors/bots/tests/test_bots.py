@@ -22,6 +22,7 @@ from actors.bots import (
     run_playwright,
     run_selenium,
 )
+from actors.bots.tasks import default_stealth_user_agent
 from common.contracts import read_log, session_problems, to_base
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -86,6 +87,28 @@ def bank_url(tmp_path_factory: pytest.TempPathFactory, bank_logs: Path) -> Itera
             proc.wait(timeout=5)
 
 
+def _assert_browser_identity(session_ids: list[str], log_dir: Path, stealth: bool) -> None:
+    """Naive bots show their automation; stealth bots look like a person's Chrome.
+
+    The bots decision (docs/decisions/agents-bots-and-models.md) defines stealth as hiding the
+    automation flag and using a real browser identity. A person's Chrome reports
+    navigator.webdriver as false and a reduced user agent ("Chrome/159.0.0.0").
+    """
+    flags, agents = set(), set()
+    for sid in session_ids:
+        for event in read_log(log_dir / f"{sid}.jsonl"):
+            client = event.get("client") or {}
+            if "automation_flag" in client:
+                flags.add(client["automation_flag"])
+            if client.get("user_agent"):
+                agents.add(client["user_agent"])
+    assert flags == ({False} if stealth else {True})
+    if stealth:
+        assert all(re.search(r" Chrome/[0-9]+\.0\.0\.0 ", agent) for agent in agents), agents
+    else:
+        assert all("HeadlessChrome/" in agent for agent in agents), agents
+
+
 def _assert_valid_logs(session_ids: list[str], log_dir: Path) -> None:
     assert len(session_ids) >= 1
     for sid in session_ids:
@@ -140,6 +163,13 @@ def test_bot_mimicry_level_and_failure_handling() -> None:
     assert "error" in failed.details
 
 
+def test_stealth_user_agent_has_the_reduced_chrome_format() -> None:
+    # Real Chrome shows only its major version; the full build number would give a bot away.
+    agent = default_stealth_user_agent("159.0.8154.6")
+    assert agent.endswith(" Chrome/159.0.0.0 Safari/537.36")
+    assert "8154" not in agent
+
+
 def test_bot_determinism(bank_url: str) -> None:
     s = BotSettings(stealth=True, seed=777, min_wait_s=0.0, max_wait_s=0.01)
     r1 = run_http(bank_url, TaskSpec(kind="signup_farm", signup_prefix="det", signup_count=2), s)
@@ -179,6 +209,7 @@ def test_playwright_bot_all_tasks(
     )
     assert res.completed is True
     _assert_valid_logs(res.session_ids, bank_logs)
+    _assert_browser_identity(res.session_ids, bank_logs, stealth)
 
 
 @pytest.mark.browser
@@ -211,3 +242,4 @@ def test_selenium_bot_all_tasks(
     )
     assert res.completed is True
     _assert_valid_logs(res.session_ids, bank_logs)
+    _assert_browser_identity(res.session_ids, bank_logs, stealth)

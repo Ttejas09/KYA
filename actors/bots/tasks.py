@@ -46,10 +46,17 @@ _BALANCE_NUMBER_RE = re.compile(r"([0-9]+(?:\.[0-9]+)?)")
 
 
 def default_stealth_user_agent(browser_version: str = "131.0.0.0") -> str:
+    """The user agent a real desktop Chrome of this version sends.
+
+    Chrome's reduced user agent shows only the major version ("Chrome/159.0.0.0"); the full
+    build number ("159.0.8154.6") never appears there. Copying the full number would make a
+    "stealth" bot easy to spot, so only the major version is used.
+    """
+    major = browser_version.split(".")[0]
     return (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
         "AppleWebKit/537.36 (KHTML, like Gecko) "
-        f"Chrome/{browser_version} Safari/537.36"
+        f"Chrome/{major}.0.0.0 Safari/537.36"
     )
 
 

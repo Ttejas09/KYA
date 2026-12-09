@@ -83,9 +83,10 @@ def run(
                     timezone_id=cfg.timezone,
                     extra_http_headers={"Accept-Language": cfg.language},
                 )
-                context.add_init_script(
-                    "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"
-                )
+                # No script redefines navigator.webdriver: the AutomationControlled flag above
+                # already makes it false, as in a person's Chrome. Redefining it as undefined
+                # would itself give the bot away (telemetry would log null, never seen from
+                # people).
             else:
                 context = browser.new_context(viewport={"width": width, "height": height})
 
