@@ -292,5 +292,17 @@
       "step_up_above": 3000,
       "signature": "PLACEHOLDER_not_a_real_signature_until_PLAN_step_1_1_000000000000000000000000000000000"
     }
+  },
+  {
+    "session_id": "S-000001",
+    "event_id": "e018",
+    "timestamp_ms": 1765500012300,
+    "event_type": "payment_outcome",
+    "page": "/bills/done",
+    "payment_outcome": {
+      "transaction_event_id": "e017",
+      "decided_action": "allow",
+      "status": "executed"
+    }
   }
 ]

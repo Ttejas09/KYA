@@ -172,6 +172,39 @@ def test_events_are_in_time_order(session):
     assert session_problems(session)
 
 
+# --- Payment outcomes (written after the decision; never read by the scorer) -------------------
+
+
+def test_outcome_must_point_to_an_earlier_transaction(session):
+    outcome = next(event for event in session if event["event_type"] == "payment_outcome")
+    outcome["payment_outcome"]["transaction_event_id"] = "e999"
+    assert session_problems(session)
+
+
+def test_outcome_cannot_come_before_its_transaction(session):
+    outcome = session.pop()  # the outcome is the last event in the example
+    outcome["timestamp_ms"] = session[0]["timestamp_ms"]
+    session.insert(1, outcome)
+    session[1]["timestamp_ms"] = session[0]["timestamp_ms"]
+    assert any("must follow its transaction" in problem for problem in session_problems(session))
+
+
+@pytest.mark.parametrize(
+    "decided_action, status",
+    [("allow", "declined"), ("block", "executed"), ("step_up", "pending")],
+)
+def test_outcome_must_fit_the_decision(session, decided_action, status):
+    outcome = first(session, "payment_outcome")
+    outcome["payment_outcome"].update(decided_action=decided_action, status=status)
+    assert event_problems(outcome)
+
+
+def test_a_hold_may_still_be_pending_when_the_session_ends(session):
+    outcome = first(session, "payment_outcome")
+    outcome["payment_outcome"].update(decided_action="hold", status="pending")
+    assert event_problems(outcome) == []
+
+
 def test_one_customer_per_session(session):
     session[1]["principal_id"] = "C9999"
     assert session_problems(session)

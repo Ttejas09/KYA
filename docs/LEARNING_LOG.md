@@ -101,3 +101,19 @@ Template:
   - *"Why did you hold a payment with a trust score of 78?"*
   - Because the action weighs risk times money. At ₹48,000, even a 2% fraud chance makes a hold cheaper than allowing (see the p.20 table; `test_same_risk_different_amounts_different_actions` shows the same risk gives allow at ₹200 and hold at ₹48,000). The decision line says this in words, and `expected_cost_inr` shows the four costs.
 - **Found along the way:** the design's own sample output (p.12) pairs p 0.93 with score 28, but the formula gives 31. Our contract would reject it, and a test documents this. Our example uses consistent numbers.
+
+## Step 0.7 — State store specification (2026-12-09)
+- **Built:**
+  - `contracts/STATE_STORE.md`: 12 items, each with its writer and when it's written; the point-in-time rule; the replay order; the interface.
+  - `docs/decisions/state-store.md`: in-memory, not Redis.
+  - A new `payment_outcome` event, with 6 tests.
+  - A new `service/` area that owns the store.
+  - Import rules updated: `service/` uses the engine and jobs; training and evaluation use jobs for replays.
+- **Why:** the store is where future information could leak into the past. We needed to fix exactly who writes what, and when, before anyone builds it.
+- **Key ideas:**
+  - Every write has the moment it became true. The scorer gets a view "as of T", and the store **refuses** if it already holds anything from T or later, so leakage is impossible by construction.
+  - Anything that can come through the log (name checks, injection flags, signatures) does, so it's point-in-time automatically.
+  - In-memory, because a Redis call is a network call, and our scoring path makes none (design p.21).
+- **Judge question → answer:**
+  - *"How do you know your model never saw the future during evaluation?"*
+  - The replay processes one time-ordered queue: seed data, then each decision, then each session's after-the-fact updates. The store won't give a view as of time T once it holds anything from T or later; it raises instead. Labels never enter the store; updates come only from observed events. The one exception is the campaign-immunity study, which is kept out of the headline numbers.

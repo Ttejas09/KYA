@@ -31,7 +31,7 @@ NOT_BUILT_YET = {
     "run": "2.1",
     "merge": "2.1",
     "bank": "1.2",
-    "engine": "2.6",
+    "service": "2.6",
     "train": "2.8",
     "eval": "4.6",
     "latency": "2.14",

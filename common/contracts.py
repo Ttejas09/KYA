@@ -412,6 +412,23 @@ def session_problems(events: Any, tier: Tier = "extended") -> list[str]:
     if len(principals) > 1:
         problems.append(f"one session acts for one customer, found {sorted(principals)}")
 
+    problems += _outcome_problems(events)
+    return problems
+
+
+def _outcome_problems(events: list[Event]) -> list[str]:
+    """Each payment_outcome must point to a transaction earlier in the same session."""
+    problems = []
+    transactions_so_far: set[str] = set()
+    for event in events:
+        if event["event_type"] == "transaction":
+            transactions_so_far.add(event["event_id"])
+        elif event["event_type"] == "payment_outcome":
+            target = event["payment_outcome"]["transaction_event_id"]
+            if target not in transactions_so_far:
+                problems.append(
+                    f"payment_outcome '{event['event_id']}' must follow its transaction '{target}'"
+                )
     return problems
 
 

@@ -24,5 +24,5 @@ One command rebuilds every reported table and figure into `evaluation/results/`.
 
 - The test split is read once, after the freeze (PLAN 4.5).
 - Baselines are frozen before any test result exists.
-- Replays update memory from observed events in time order, never from labels.
+- Replays update memory from observed events in time order, never from labels. Use the replay queue in `contracts/STATE_STORE.md`: seed writes, "decide" at each decision time, "observe" (the `jobs/` updaters) at each session's end.
 - Never write a number into a report by hand; reports read from `results/`.

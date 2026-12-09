@@ -1,14 +1,14 @@
 # Project context: read this first in every new session
 
-> **Last updated:** 2026-12-09, after step 0.6.
+> **Last updated:** 2026-12-09, after step 0.7.
 > **Keep it current:** `/done` updates this file at the end of every step.
 > This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
 
 ## 1. Where things stand
 
-- **Done:** steps 0.1–0.6. 187 tests pass (`python kya.py test`), and lint is clean.
-- **Next:** 0.7 (state-store spec), then 0.8 (reason codes), 0.9 (golden sessions), 0.10 (`assumptions.md`).
-- **Now unlocked for a teammate:** the analyst console (5.1), in `console/`. It needs only `contracts/DECISION.md` and `examples/decision.example.json`, and can be built against that example file before the engine exists.
+- **Done:** steps 0.1–0.7. 193 tests pass (`python kya.py test`), and lint is clean.
+- **Next:** 0.8 (reason-code catalogue), then 0.9 (golden sessions), 0.10 (`assumptions.md`).
+- **Unlocked but on hold by the lead's choice:** the analyst console (5.1). It can be built against `examples/decision.example.json`.
 - **Now unlocked for a teammate:** scripted bots (2.3), in `actors/bots/`. They need the bank's pages with fixed element ids. Bot scripts must **not** write labels; the orchestrator (2.1) does that.
 - **Finals:** 15–18 Dec 2026 at IIT Bombay, with a live demo plus judge Q&A. What we must submit and demo is in `docs/brief.pdf` p.11–12.
 
@@ -17,7 +17,8 @@
 | Who | Task | Status |
 |---|---|---|
 | **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.10, then the scoring core. Builds most of the system and must defend every line. | 0.1–0.3 done |
-| **Teammate 1** | Mock bank (1.2–1.4), then logging (1.5–1.6) | **Building now.** Told to: use FastAPI + Jinja2 + plain JS; give every element a fixed id; follow `contracts/EVENTS.md`; check logs with `python kya.py validate`; pull main before opening a PR (`pyproject.toml` and `kya.py` changed). |
+| **Teammate 1** | Mock bank (1.2–1.4), then logging (1.5–1.6) | **Building now.** Told to: use FastAPI + Jinja2 + plain JS; give every element a fixed id; follow `contracts/EVENTS.md`; check logs with `python kya.py validate`; pull main before opening a PR (`pyproject.toml` and `kya.py` changed). **New since 0.7:** must log `payment_outcome` after acting on a decision, and send finished sessions to `POST /observe` (`EVENTS.md`). |
+| **A teammate (not Teammate 1)** | Scripted bots (2.3), in `actors/bots/` | **Assigned** by the lead after step 0.5 |
 | **Teammate 2** | Attack library (2.5). Must not be the lead, and must not read `engine/` | Message drafted; **not confirmed** as assigned |
 | **Teammate 3** | Licence checks (0.11), plus consent form and task cards (0.12) | Message drafted; **not confirmed** as assigned |
 | **Everyone** | Laptop setup, Steps 1–4 of `docs/guides/RUN_AGENTS_LOCALLY.md` | Requested |
@@ -61,7 +62,16 @@
 
 ## 5. Contract decisions to remember
 
-The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md` and `CHANGELOG.md`. The contract is at **v1.3.0**.
+The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md`, `STATE_STORE.md` and `CHANGELOG.md`. The contract is at **v1.4.0**.
+
+**State store (step 0.7)**
+- **In-memory, with a journal** (`data/state/journal.jsonl`), owned by one process, `service/`. Not Redis: that would be a network call in the scoring path.
+- **The point-in-time rule:** every write has an `effective_ms`; `view(as_of=T)` is **refused** if the store holds any write at or after T. T = the timestamp of the event being decided.
+- **Replay** (training and evaluation) uses one time-ordered queue: seed writes, "decide" at each decision time, "observe" at each session's end. Training and evaluation may import `jobs/` for this.
+- **Through the log, not the store:** injection flags, name lookups, bill fetch, signatures, probes, challenges.
+- **12 store items** (see `STATE_STORE.md`). Mandate counters count payments that were executed or pending. "Incidents" for reputation are deterministic rule hits, never labels. The hot list appears only in the campaign-immunity study.
+- **New `payment_outcome` event,** written by the bank after a decision. It's never read by the scorer.
+- **New area `service/`:** `POST /score` and `POST /observe`. `engine/` is now a pure library: `score(log, state_view)`. The store's code goes in `common/state_store.py` (PLAN 2.6). The `kya.py` command `engine` was renamed `service`.
 
 **Decisions (step 0.6)**
 - **Output:** the brief's five fields at the top level; `agent_class` uses the label enum (`llm_agent`, not the design's `LLM_agent`). Everything else is in `details`.
@@ -150,7 +160,8 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `c0fbaa3` | Step 0.3: mandate format and canonical signed bytes |
 | `f919509` | `docs/CONTEXT.md` added (session context) |
 | `bb81729` | Steps 0.4 + 0.5: agent card, key thumbprints, session labels |
-| (next commit) | Step 0.6: evidence and decision formats, shared decision maths |
+| `0956769` | Step 0.6: evidence and decision formats, shared decision maths |
+| (next commit) | Step 0.7: state-store spec, `payment_outcome` event, `service/` area |
 
 ## 9. Where everything lives
 

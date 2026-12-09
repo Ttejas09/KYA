@@ -3,7 +3,7 @@
   "$id": "https://kya.example/contracts/evidence.schema.json",
   "title": "KYA evidence item",
   "description": "One entry in the evidence ledger (design p.19): one thing a lane noticed, how hard it pushes, and which events prove it. Human guide: contracts/DECISION.md.",
-  "x-contract-version": "1.3.0",
+  "x-contract-version": "1.4.0",
   "type": "object",
   "additionalProperties": false,
   "required": ["code", "lane", "points", "available", "text", "event_ids", "min_action"],

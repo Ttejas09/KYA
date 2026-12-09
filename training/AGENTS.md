@@ -17,4 +17,5 @@
 - Hide the name-lookup result in a share of training sessions (p.18).
 - Run leave-one-framework-out cross-validation inside train + validation (p.26).
 - Model features come from `engine/` feature code, so training and scoring compute features the same way.
+- Features that read the state store use the same time-ordered replay as evaluation (`contracts/STATE_STORE.md`). A training session must only see memory from before its own decision time.
 - Fixed seeds. Every model card records data hashes, versions, hyperparameters and validation metrics.

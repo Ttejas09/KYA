@@ -65,7 +65,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 | Choice | Decide in |
 |---|---|
 | Web framework for the bank, and how the telemetry script is injected | 1.2 |
-| In-memory state store or Redis | 0.7 |
+| In-memory state store or Redis | 0.7: **decided: in-memory with a journal**, owned by `service/` (`decisions/state-store.md`) |
 | Cedar or plain Python for the mandate rules | 2.9 |
 | An RFC 9421 library, or our own implementation | 1.9 |
 | Exact feature lists, hyperparameters, counter windows, per-lane budgets, reason wording | in each step |
@@ -140,7 +140,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - **Evidence item:** code, lane, points, template, availability and cited event ids.
 - **Output:** the five top-level fields plus the full `details` object.
 
-### [ ] 0.7 State-store specification (L) (p.5, p.16, p.18–19)
+### [x] 0.7 State-store specification (L) (p.5, p.16, p.18–19)
 - **What it holds:** principal profiles, the agent registry and reputation, mandate counters, payee history, cross-session sketches, injection flags, name-lookup results and the hot list.
 - **For each item:** who writes it, when, and the point-in-time read rule.
 - Decide between in-memory and Redis, and record the decision.
@@ -310,7 +310,12 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - **Styles:** direct override, authority impersonation, urgency, hidden or encoded text, delayed "sleeper".
 - **Goals:** payee swap, amount inflation, adding a payee, and a consumer-number swap inside the mandate.
 
-### [ ] 2.6 Engine runtime (L) (p.21–22)
+### [ ] 2.6 Engine runtime, state store and service (L) (p.21–22, p.5)
+- `common/state_store.py`: the store, read-only views and the write journal, exactly as `contracts/STATE_STORE.md` specifies, with its five listed tests.
+- `service/`:
+  - `POST /score`, which takes a view as of the decision time, calls the engine and measures latency;
+  - `POST /observe`, which runs the after-session updaters;
+  - loading the seed files and replaying the journal at start-up.
 - Parse and validate the log.
 - Bound the input: cap pointer samples; score long logs on their last window, with a reason code saying so.
 - Give each lane a time budget. A lane that overruns or errors is degraded, which forces at least a step-up.

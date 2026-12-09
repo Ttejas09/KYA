@@ -24,7 +24,10 @@ jobs/
 
 ## Rules
 
+- **The after-session updaters** (`memory_update`, `reputation_update`, mandate counters, profile and payee history) are pure functions: finished session log → list of store writes, each with `effective_ms` = the session's end. The live `service/` runs them on `POST /observe`; training and evaluation run them in their time-ordered replays (`contracts/STATE_STORE.md`).
+- **Updaters may read `payment_outcome` events** (they run after the decision). The engine never does.
 - Jobs write to the state store, timestamped. The engine reads only what existed before the session's timestamp.
+- Name lookups, bill fetches and injection flags reach the scorer **through the log** (as events), not through the store.
 - In evaluation replay, jobs update from observed events in time order, never from test labels (p.5). The hot list is the one exception, and it's confined to the campaign-immunity scenario.
 - Model weights (Prompt Guard 2) are allowed only in `injection_scan/`. An LLM is allowed only in `slow_lane/`.
 - Every job is idempotent and seeded, so re-running a replay gives the same state.

@@ -2,6 +2,12 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.4.0 (2026-12-09, PLAN step 0.7)
+
+- **`STATE_STORE.md`:** the scorer's memory, with 12 items. For each: who writes it and when; the point-in-time rule (a view as of T is refused once a write at or after T exists); the replay order for training and evaluation; the interface for PLAN 2.6.
+- **New extended event `payment_outcome`:** what the bank did after a decision (executed, declined or pending). It's consistent with the decided action, must follow its transaction in the same session, and is **never read by the scorer**.
+- **For the bank team:** log `payment_outcome` after acting on a decision, and send finished sessions to `POST /observe` (`EVENTS.md`, steps 2 and 3). Earlier logs are still valid.
+
 ## 1.3.0 (2026-12-09, PLAN step 0.6)
 
 - **`evidence.schema.json`:** one ledger item (code, lane, points, available, text, event ids, min_action). Unavailable means exactly 0 points.

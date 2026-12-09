@@ -3,7 +3,7 @@
   "$id": "https://kya.example/contracts/decision.schema.json",
   "title": "KYA decision (the scorer's output)",
   "description": "What POST /score returns for one session (design p.12). The brief's five required fields sit at the top level with the brief's names; everything else is in details. Many rules connect fields, e.g. the score follows from p_fraud and the action is the strictest of four candidates. Those are checked in common/contracts.py. Human guide: contracts/DECISION.md.",
-  "x-contract-version": "1.3.0",
+  "x-contract-version": "1.4.0",
   "type": "object",
   "additionalProperties": false,
   "required": ["agent_class", "agent_trust_score", "action", "reason_codes", "scoring_latency_ms", "details"],
