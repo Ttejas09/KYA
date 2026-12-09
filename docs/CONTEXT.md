@@ -247,6 +247,11 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
   - The bots decision defines stealth as "hide the automation flag and use a real browser identity", so the old `null` was a bug, not a 4.1 choice.
 - **The 372 test logs** that were in `data/raw/` were moved to the session scratchpad (`…\scratchpad\data-raw-test-leftovers`). `data/raw/` is empty and stays empty during tests.
 - **1.9 and 2.9:** notes from the 1.1 reviews are written into those PLAN steps.
+- **Bank front-end upgrade** (brief: `bank/FRONTEND_UPGRADE.md`; suggested owner Teammate 1, the lead reviews):
+  - the assets are ready in `bank/app/static/`: 6 Unsplash photos, 56 Phosphor icons and IBM Plex Sans, with licences in `decisions/licences.md` and credits in `img/CREDITS.md`;
+  - no real bank's assets are used, and the brand stays fictional with a visible "Sandbox" badge;
+  - **it must be finished and frozen before the first recorded session**, because layout shapes behaviour data;
+  - five decisions for the lead are in its section 8: brand name, Indian number format (changes two test strings), `autocomplete` attributes, a dashboard security notice, and the freeze date.
 - **2.6:** freeze the `/score` and `/observe` request body (the bank sends `{"events": [...]}`).
 - **Before data collection:**
   - set `KYA_HASH_SALT` in `.env`;

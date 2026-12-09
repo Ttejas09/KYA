@@ -22,6 +22,8 @@ bank/
 
 ## Rules
 
+- **Before changing how any page looks, read [FRONTEND_UPGRADE.md](FRONTEND_UPGRADE.md).** It lists everything bots, telemetry, the privacy filter, tests and task cards depend on.
+
 - **Output contract:** every session log validates against `contracts/` schemas, and the tests check this.
 - The server logs page_view, form_submit, api_call and transaction events itself, so plain-HTTP bots that run no JS still produce logs.
 - Every piece of third-party text the bank shows is logged as `content_view`, and its write goes to `jobs/injection_scan/`.

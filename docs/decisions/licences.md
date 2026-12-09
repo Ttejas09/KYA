@@ -77,6 +77,16 @@
 
 All of these are permissive, so we can use them freely with credit. A short credits section goes in the README (PLAN 5.3).
 
+## Mock bank front-end assets (for `bank/FRONTEND_UPGRADE.md`, added 2026-12-09)
+
+| What | Licence (verified) | What we must do |
+|---|---|---|
+| 6 photos from Unsplash (`bank/app/static/img/`; each listed with its photographer in `img/CREDITS.md`) | **Unsplash License**, read on unsplash.com/license: free to download, copy, modify and distribute, including commercially; attribution not required | Never sell the images unmodified, and never compile them into a competing image service. Use no Unsplash+ photos (a separate, paid licence). We credit the photographers anyway. |
+| Phosphor Icons, regular weight (56 SVGs in `bank/app/static/icons/`) | **MIT** (LICENSE in `phosphor-icons/core`, copied as `icons/LICENSE.txt`) | Keep `LICENSE.txt` next to the icons. |
+| IBM Plex Sans, weights 400/500/600/700 (official woff2 from npm `@ibm/plex-sans` 2.0.0, in `bank/app/static/fonts/`) | **SIL Open Font License 1.1**, Reserved Font Name "Plex" | Keep `OFL-LICENSE.txt` next to the fonts, and never sell the fonts on their own. They are used unmodified. If they are ever subset or edited, the modified font must not use the name "Plex". |
+
+No real bank's logo, banner, photo, name or text is used anywhere: copying them would make the mock bank a look-alike of a real one.
+
 ## Citations checked against their sources
 
 | Citation | What we checked | Verdict |
