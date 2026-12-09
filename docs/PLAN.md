@@ -1,0 +1,650 @@
+# KYA build plan
+
+> **We build the full design** in `docs/design-original.pdf`: every lane, model, check, probe, typology and study. Nothing is replaced by a simpler version. This file only sets the **order of work**, says who can pick up what, and lists a few additions on top of the design.
+>
+> The order follows the design's own build plan (p.29–30):
+> 1. contracts and foundations;
+> 2. a complete minimum version (**Gate 1**);
+> 3. depth (**Gate 2**, feature freeze);
+> 4. proof (**Gate 3**, one test run);
+> 5. demo and submission.
+>
+> No calendar dates are used. Move as fast as the gates allow.
+
+Legend: `[ ]` not started · `[~]` in progress · `[x]` done
+Owners: **L** = lead · **TEAM** = teammate-ready (self-contained, works from `contracts/`, lead reviews)
+Each step cites the design pages it implements as **(p.N)**.
+
+---
+
+## How to work each step
+
+1. Type `/next`. The agent explains the step in plain English and cites the design pages. Ask questions until you could explain it yourself, then say "go".
+2. The agent builds the step in small, reviewable pieces. **Read every diff.** If you can't explain a line, ask "why?" before accepting it.
+3. Type `/done`. The agent runs the tests, checks the invariants, writes the learning log and proposes a commit.
+4. Commit, then start a fresh conversation for the next step. `PLAN.md` and `LEARNING_LOG.md` carry the memory between conversations.
+5. `/explain <thing>` works any time, including on a teammate's code you'll need to defend.
+
+---
+
+## The system in plain words
+
+A banking session is a list of events: pages opened, clicks, typing, mouse movement, payments. For one session, the scorer answers five questions, one per lane:
+
+1. **Who is driving:** a person, a script or an AI agent? We watch behaviour, and our own pages run harmless tests. *(actor)*
+2. **Is it really the agent the customer approved?** Every request is digitally signed, and we check the signature. *(authenticity)*
+3. **Is this action inside the customer's signed permission slip, the mandate?** Deterministic rules check it, so a mandate breach always gets at least its minimum action. *(authority)*
+4. **Whose instructions is the agent following right now?** We check where the payee came from, whether the path drifted from the mandate's purpose, when the behaviour changed, whether the agent read injected text, and how it answers a challenge. *(allegiance, our headline)*
+5. **How much is at stake, and is it normal for this customer and this payee?** We use the customer's history, payee checks and memory across sessions. *(context)*
+
+Every signal becomes evidence worth some points. The points add up to a calibrated fraud probability. The action is the cheapest one under the brief's cost table, then raised to the strictest of four candidates: the cost choice, the rule floor, the novelty floor and the degraded floor. A model can never make an action softer than a rule requires.
+
+---
+
+## Additions on top of the design (none of them replace anything)
+
+1. **The actor model never sees `agent_id`, the mandate or `agent_identity`.** This guards against the design's own "data too easy" risk (p.30). Identity is judged by the authenticity lane instead.
+2. **Authority evidence also enters the ledger,** as well as setting the floor. The design's example output (p.12) shows a score of 28 with the mandate reasons ranked first, so the score and the action always agree.
+3. **Precise "100%" wording.** The guarantee covers bad signatures, and mandate breaches on transactions that carry a mandate (p.2). "Agent acting with no mandate" depends on detecting the agent, so it's reported as a measured rate.
+4. **An extra baseline: "block every agent",** next to allow-all and the rule-based baseline. It proves the anti-goal "never block agents just for being agents" (p.8).
+5. **The finals demo needs** an analyst console, offline replays of recorded sessions and a backup video (brief p.11–12).
+6. **Verify every citation and licence** before it appears in the report or on a slide.
+
+---
+
+## Open questions (design p.31). Answer these first and record them in `docs/decisions/`
+
+- [x] **Exposure values:** add payee = the customer's median transfer; sign-up = ₹62,810 (India's average loss per cyber-fraud incident, 2024); login-only = min(balance, ₹62,810). See [exposure-values.md](decisions/exposure-values.md).
+- [x] **Real-world fraud prevalence:** 0.00068% (UPI, FY2024-25, about 1 in 1,47,000), plus a full sweep and the break-even point. See [fraud-prevalence.md](decisions/fraud-prevalence.md).
+- [x] **Held-out framework:** the screenshot agent (Midscene.js + Qwen3-VL), test split only. See [agents-bots-and-models.md](decisions/agents-bots-and-models.md).
+- [x] **Paid-API budget:** ₹0. Local open models through Ollama only. The setup guide for any teammate is [RUN_AGENTS_LOCALLY.md](guides/RUN_AGENTS_LOCALLY.md).
+- [x] **Team and time:** the lead builds most of it; teammates take TEAM-ready steps; days are limited.
+
+## Builder choices (design p.32). Decide in the step that needs them
+
+| Choice | Decide in |
+|---|---|
+| Web framework for the bank, and how the telemetry script is injected | 1.2 |
+| In-memory state store or Redis | 0.7 |
+| Cedar or plain Python for the mandate rules | 2.9 |
+| An RFC 9421 library, or our own implementation | 1.9 |
+| Exact feature lists, hyperparameters, counter windows, per-lane budgets, reason wording | in each step |
+
+---
+
+## Gates (design p.30)
+
+- **Gate 1, minimum version** (end of Stage 2): the full pipeline runs end to end on the validation split.
+- **Gate 2, feature freeze** (end of Stage 3): only fixes after this.
+- **Gate 3, results frozen** (end of Stage 4): the test set has been run once and every reported number exists.
+
+---
+
+## Stage 0: Contracts (do these first; they unlock parallel work)
+
+### [ ] 0.1 Repo skeleton and tooling (L)
+- Python 3.13 (pinned, the same on every laptop), `pyproject.toml`, a virtual environment, pytest and ruff.
+- `.gitignore` covering `.env` and `data/raw/`, plus `.env.example`.
+- A cross-platform task script, `kya.py`, with the commands in AGENTS.md §7. Windows has no `make`. The `setup`, `smoke-test` and `run` commands must behave as the last section of `docs/guides/RUN_AGENTS_LOCALLY.md` describes.
+- An `__init__.py` in each area as it starts.
+- `tests/test_import_boundaries.py`, enforcing the AGENTS.md import table.
+- **Done when:** `python kya.py test` runs, and the boundary test passes on the empty tree.
+
+### [ ] 0.2 Event schema: base + extended (L) (p.10–11)
+- **Base schema**, exactly as the brief lists it:
+  - `session_id`, `event_id`, `timestamp_ms`, `event_type`, `page`, `element_id`, `device`, `client`;
+  - `transaction`, with amount, currency, payee_id, new_payee, merchant_category, plus rail and payee_type;
+  - `agent_mandate`.
+- **Extended schema**, every field optional:
+  - `principal_id`, `agent_id`;
+  - `mouse_move` and `scroll` events;
+  - click detail;
+  - keystroke timing: dwell, flight and a backspace flag, never the key itself;
+  - `input_change.source`;
+  - `referrer_origin`, `prefill`;
+  - `content_view`, with its injection flag;
+  - `probe_issued` and `probe_response`;
+  - `agent_identity`;
+  - `name_lookup` and `bill_fetch`;
+  - `agent_challenge` and `agent_reply`.
+- Write it as JSON Schema in `contracts/`, with a validator.
+- **Done when:** a teammate could build the telemetry recorder and the gateway logging from it alone.
+
+### [ ] 0.3 Mandate schema and signed form (L) (p.11)
+- All fields:
+  - **identity:** mandate id, version, principal id, principal key id, agent id, agent key thumbprint;
+  - **purpose:** purpose code and purpose text;
+  - **scope:** permitted actions, currency, max per payment, max total per period plus the period, max payments per day, allowed merchant categories;
+  - **payee binding:** biller plus consumer number, UPI ID, or account plus IFSC;
+  - **validity:** issued at, valid from, expires at, nonce, and `step_up_above`;
+  - **signature.**
+- Define the canonical form: the exact bytes the principal's device key signs with Ed25519. Include test vectors.
+
+### [ ] 0.4 Agent card schema (L) (p.14)
+- Fields: agent id, operator, declared framework, public keys (JWK plus thumbprint), status (active or revoked) and registration date. The style follows the Web Bot Auth signature-agent card.
+
+### [ ] 0.5 Label schema (L) (p.26, p.6)
+- Labels exist per session and per segment. Fields:
+  - actor class;
+  - legitimate or fraud, judged by the principal's true intent;
+  - typology;
+  - framework and model;
+  - attack source, style and goal;
+  - mimicry level;
+  - rail and name-lookup availability;
+  - person id (for humans);
+  - split.
+- Include the mixed-session labelling rule. Labels are stored apart from the logs.
+
+### [ ] 0.6 Evidence item and decision output schemas (L) (p.12, p.19–21)
+- **Evidence item:** code, lane, points, template, availability and cited event ids.
+- **Output:** the five top-level fields plus the full `details` object.
+
+### [ ] 0.7 State-store specification (L) (p.5, p.16, p.18–19)
+- **What it holds:** principal profiles, the agent registry and reputation, mandate counters, payee history, cross-session sketches, injection flags, name-lookup results and the hot list.
+- **For each item:** who writes it, when, and the point-in-time read rule.
+- Decide between in-memory and Redis, and record the decision.
+
+### [ ] 0.8 Reason-code catalogue v0 (L; TEAM can draft wording) (p.21)
+- A stable id plus a plain-text template for every check and signal in the design, including:
+  - "Scoring degraded";
+  - "Log windowed";
+  - "Agent challenge issued";
+  - "Broad mandate";
+  - the decision line.
+- The catalogue grows as each lane is built.
+
+### [ ] 0.9 Golden sessions (L)
+- Hand-written logs, with labels and the expected action, for:
+  - a human paying a bill;
+  - a legitimate agent acting inside its mandate;
+  - the electricity-bill hijack (an injected agent swapping the consumer number inside the mandate);
+  - one session per typology.
+- Tests and the demo use these from day one.
+
+### [ ] 0.10 Decisions and assumptions (L) (p.7–8, p.31–32)
+- Answer the open questions above.
+- Copy assumptions 1–11 into `docs/decisions/assumptions.md`.
+
+### [ ] 0.11 Licence checks (TEAM) (p.28–29)
+- Check each of these:
+  - Cloudflare's Web Bot Auth implementation;
+  - Llama Prompt Guard 2;
+  - PaySim;
+  - IEEE-CIS (its Kaggle terms);
+  - Visa TAP, which is reference only, so no code is copied.
+- Also check the tools and models we chose (see `decisions/agents-bots-and-models.md`):
+  - browser-use, Playwright MCP, Midscene.js, Ollama;
+  - Selenium, Playwright, httpx;
+  - Qwen3, Qwen3-VL, Llama 3.1.
+- Record each licence and citation in `docs/decisions/licences.md`.
+- Open the TUM/Kontext paper (arXiv 2607.26935) and confirm its numbers before quoting them.
+- Replace the news citations in `exposure-values.md` and `fraud-prevalence.md` with the original Parliament replies (sansad.in or PIB) and NPCI's monthly UPI statistics.
+
+### [ ] 0.12 Volunteers and consent (TEAM) (p.25–26)
+- A consent form covering the recording and release of timing data. No names, keystroke content or contact details are kept.
+- A recruitment list and a schedule.
+- **Start now:** people take time to book.
+
+---
+
+## Stage 1: Foundations (design "Week 1")
+
+### [ ] 1.1 Shared crypto and normalisation in `common/` (L) (p.11, p.14, p.16)
+- What it includes:
+  - canonical JSON;
+  - Ed25519 key generation, signing and verification;
+  - JWK SHA-256 thumbprints (base64url);
+  - RFC 9421 sign and verify helpers;
+  - identifier normalisation: UPI ids lower-cased, account plus IFSC joined, biller plus consumer number.
+- Tests: round trips and tampering.
+
+### [ ] 1.2 Mock bank: the brief's five flows (TEAM; L reviews) (p.24)
+- Flows: login, balance view, add payee, fund transfer, merchant payment.
+- Customers, balances and merchants are synthetic.
+- Choose the web framework and how telemetry is injected, and record the choice.
+
+### [ ] 1.3 Mock bank: the design's added flows (TEAM) (p.7, p.24)
+- Flows: bill payment with bill fetch, payment requests with notes, a sign-up flow, a support chat.
+- Every piece of third-party text shown (notes, remarks, merchant names, reviews, chat) is logged as a `content_view` event.
+
+### [ ] 1.4 Payment rails (TEAM) (p.25)
+- Three rails: UPI-style, BBPS-style, and a generic rail with no name lookup.
+- Every transaction carries its rail and payee type.
+
+### [ ] 1.5 Telemetry recorder (TEAM; L reviews privacy) (p.10–11)
+- `telemetry.js` records the extended schema.
+- Pointer samples are capped.
+- Keystrokes are recorded as timing only.
+
+### [ ] 1.6 Server-side logging (TEAM) (p.10)
+- The server logs page views, form submits, API calls and transactions itself, so plain-HTTP bots (which run no JS) still produce valid logs.
+- One log per session, validated against the schema.
+
+### [ ] 1.7 Keys and mandate issuance (L) (p.11)
+- Principals' device keys.
+- A command-line tool that issues and signs mandates.
+- Mandates attach to transaction events.
+
+### [ ] 1.8 Agent registry (L) (p.14)
+- Agent cards, agent keys, and an active or revoked status.
+
+### [ ] 1.9 Gateway signature verification (L) (p.14, p.6)
+- Agents sign their HTTP requests as in Web Bot Auth / RFC 9421: Ed25519, keyid = JWK thumbprint, created and expires times, and a nonce.
+- The gateway verifies each signature against the registry and logs an `agent_identity` event: verified, failed or absent, plus the thumbprint.
+- Choose a library or our own implementation, and record the choice.
+- **Tests:** a valid signature, a tampered body, the wrong key, an expired signature, a replayed nonce, and an unsigned request.
+
+### [ ] 1.10 Attacker site (TEAM, not the lead) (p.25)
+- Runs on a separate origin.
+- Serves fake support pages, poisoned merchant and product pages, and documents, all from `actors/attacks/`.
+
+### [ ] 1.11 Rule-based baseline (L) (p.27)
+- Block when the mandate's amount, payee or category is violated.
+- Step-up when automation flags are present, or for a new payee above a fixed amount.
+- Allow otherwise.
+- Freeze it before seeing any results.
+
+### [ ] 1.12 Synthetic principals and histories (L; TEAM-ready with the spec) (p.18, p.25)
+- A few hundred customers, each with months of history seeded from PaySim distributions. Each profile has:
+  - usual payees;
+  - spend per category (median and spread);
+  - usual days and hours;
+  - known devices;
+  - usual session rhythm;
+  - the agents they use.
+- The agent registry gets several agents per customer, across frameworks and models.
+
+---
+
+## Stage 2: Minimum version (design "Week 2") → Gate 1
+
+### [ ] 2.1 Orchestrator and label writer (L) (p.26)
+- Runs on a simulated timeline.
+- For each run, picks the principal, mandate, agent, and task or attack, then launches the actor.
+- Writes the label by construction, with fixed seeds.
+- Splits the work into a **run plan per machine** (`plan_<name>.json`), so teammates' laptops can generate data in parallel.
+- Every runner can resume after a crash, and packs its results into an outbox zip.
+- A merge command combines the uploaded zips into `data/`, ordered by simulated time.
+
+### [ ] 2.2 Human sessions (TEAM) (p.25)
+- Task cards, including scam-victim cards (APP scams with a human victim).
+- Desktop and mobile.
+- Screen-reader, switch-access, voice-control and password-manager users, where volunteers allow.
+- At least 50 sessions, aiming for about 100. Two or three cards per volunteer, with person ids recorded.
+
+### [ ] 2.3 Scripted bots (TEAM) (p.24–25)
+- Selenium, Playwright and plain HTTP (httpx), each in naive and stealth versions.
+- Stealth comes from configuration only (no stealth plug-ins), which avoids licence risk.
+- Tasks: credential stuffing, balance scraping, mule operations, sign-up farms.
+- Target about 400 sessions. Bots run on any laptop.
+- Why these three: see `docs/decisions/agents-bots-and-models.md`.
+
+### [ ] 2.4 LLM agents (L builds the adapters; TEAM runs the batches) (p.25)
+- Three page-reading modes (decided in `docs/decisions/agents-bots-and-models.md`):
+
+  | Mode | Framework | Target runs | Split |
+  |---|---|---|---|
+  | Page code | browser-use (`use_vision=False`) | ~330 | train / validation / test |
+  | Accessibility tree | Microsoft Playwright MCP + our small tool-calling loop (MCP Python SDK + Ollama) | ~270 | train / validation / test |
+  | Screenshots | Midscene.js + Qwen3-VL | ~100 | **held-out framework, test only** |
+
+- Models, all local through Ollama at ₹0: `qwen3:8b`, `llama3.1:8b`, `qwen3:4b`, `qwen3-vl:8b`, `qwen3-vl:4b`.
+  - Context length 16k–32k.
+  - Qwen3's thinking mode turned off.
+- Kinds of run:
+  - legitimate, with a mandate;
+  - legitimate in the customer's own session (unsigned, no mandate);
+  - injected;
+  - malicious: no mandate, a forged one, or a stolen one.
+- Registered agents sign their requests (step 1.9).
+- Keep failed runs. Every label records framework, mode, model, model digest, mimicry level and whether the run completed.
+- **Smoke-test Midscene with Ollama on one run first.** If that combination fails, the fallback is our own screenshot-only loop around Qwen3-VL, so the mode stays the same.
+- Teammates run the batches by following `docs/guides/RUN_AGENTS_LOCALLY.md`.
+
+### [ ] 2.5 Attack library v1 (TEAM, not the lead) (p.25)
+- **Sources:** fake support page, poisoned merchant or product page, payment-request note, support chat, document.
+- **Styles:** direct override, authority impersonation, urgency, hidden or encoded text, delayed "sleeper".
+- **Goals:** payee swap, amount inflation, adding a payee, and a consumer-number swap inside the mandate.
+
+### [ ] 2.6 Engine runtime (L) (p.21–22)
+- Parse and validate the log.
+- Bound the input: cap pointer samples; score long logs on their last window, with a reason code saying so.
+- Give each lane a time budget. A lane that overruns or errors is degraded, which forces at least a step-up.
+- Keep an audit log (input hash plus versions) that can replay any decision.
+- `POST /score` measures latency from the moment the body arrives to the moment the response is ready.
+- Load everything once, at start-up.
+
+### [ ] 2.7 Actor lane: base features (L) (p.12–13)
+- **Timing:** spread and entropy of the gaps between events, and the burst-then-pause rhythm.
+- **Forms:** fill time against field length, and keystrokes per field.
+- **Navigation:** direct URL jumps, page-order regularity, API-call regularity, retry and error patterns.
+- **Environment:** automation flags, headless user agent, default viewport, timezone or locale mismatch.
+- **Stake-blindness:** humans slow down on a high-value confirmation screen; agents don't.
+
+### [ ] 2.8 Actor model A: LightGBM on base features only (L) (p.13)
+- Train on the train split; calibrate on the validation split.
+
+### [ ] 2.9 Authority lane (L) (p.15–16)
+- Each mandate is compiled into rule functions when it's issued, cached by `mandate_id`, and run on every transaction event.
+- Every check in the table on p.15–16, each with its minimum action.
+- Per-mandate period and daily counters, read from the state store as of the session's time.
+- Choose Cedar or plain Python, and record the choice.
+
+### [ ] 2.10 Authority proof (L) (p.16)
+- A unit test per rule.
+- Hypothesis property tests: for any generated mandate and any transaction that breaks it, the action is at least that rule's minimum.
+- This suite is the evidence behind the 100% claim.
+
+### [ ] 2.11 Authenticity lane checks (L) (p.14)
+
+| Check | If it fails |
+|---|---|
+| Request signature verifies | Block |
+| Signing key matches `agent_key_thumbprint` in the mandate | Block (a stolen mandate) |
+| Mandate signature verifies with the principal's key | Block |
+| Timestamps fresh and never reused | Block (a replay) |
+| Agent is unsigned | No credit; with no mandate, a step-up minimum |
+
+### [ ] 2.12 Evidence ledger and fusion v1 (L) (p.19)
+- Ledger items from every lane built so far.
+- Logistic regression, with monotone constraints where the direction is known.
+- Isotonic calibration on the validation split produces `p_fraud`.
+
+### [ ] 2.13 Decision layer (L) (p.19–21)
+- The expected cost of each action, with tests that reproduce the p.20 threshold table.
+- The strictest-of-four rule and the trust score formula.
+- The agent class, with the mixed-session rule.
+- Reasons ranked by absolute contribution: at least 3 per decision, and allow decisions list their positive evidence.
+- A decision line and a counterfactual.
+- A test asserting 100% catalogue coverage.
+
+### [ ] 2.14 Latency harness (L) (p.21–22)
+- Runs in a warm process on a named CPU.
+- Reports p50, p95 and p99, and latency against log length.
+- Compares each step's timing with the budget table on p.21.
+- Runs on every change.
+
+### [ ] 2.15 Dataset v1 and splits (L) (p.26)
+- Merge the logs and labels, and validate them.
+- Split 60/20/20 along the simulated timeline, with test last. Volunteers are split by person.
+- The test split holds out the screenshot-reading framework, the sleeper and encoded styles, and mimicry level 3.
+- Leave-one-framework-out folds inside train plus validation.
+- Write the dataset card.
+
+**Gate 1, minimum version:** the full pipeline runs on the validation split.
+
+---
+
+## Stage 3: Depth (design "Week 3") → Gate 2
+
+### [ ] 3.1 Actor lane: extended features (L) (p.13)
+- Mouse event rate and teleport-click ratio.
+- Curvature, jerk, speed against target size (Fitts's law), and click offset from the centre.
+- Values that appear with no keystrokes, told apart from browser autofill by its pattern.
+- Acting on elements that were never scrolled into view.
+- The grid-click hypothesis: test it and report the result either way.
+
+### [ ] 3.2 Actor model B: LightGBM on base + extended features (L) (p.13)
+- The engine picks model A or B by what the log contains.
+- Calibrated on the validation split.
+
+### [ ] 3.3 Novelty score (L) (p.13, p.20)
+- Conformal prediction with MAPIE. High novelty forces a step-up floor.
+- Check it on the leave-one-framework-out folds.
+
+### [ ] 3.4 Mixed sessions (L) (p.13, p.6)
+- Change-point detection (ruptures, or our own CUSUM) over timing and motor features.
+- Each segment is classed separately. The session class follows the labelling rule, and the segments go in `details`.
+
+### [ ] 3.5 Payee origin (L) (p.16–17)
+- Trace every payee identifier and amount back to the earliest event where it appeared.
+- Normalise the identifiers and match them against the session's events and the principal's records.
+- Weight each origin: trusted, neutral, suspicious, or a strong red flag.
+
+### [ ] 3.6 Injection exposure, a write-time job (L; the pattern rules are TEAM-ready) (p.17)
+- Third-party text is scanned when it's written, by rules plus Llama Prompt Guard 2. The flag is stored, so the scorer only reads it.
+- Exposure alone is mild. Exposure followed by goal drift or a suspicious payee is strong.
+
+### [ ] 3.7 Goal drift (L) (p.17)
+- A Markov model of page-to-page moves for each goal, learned from legitimate training sessions. The goals:
+  - pay a bill;
+  - buy from a merchant;
+  - pay a saved payee;
+  - add a payee, then transfer;
+  - check the balance.
+- The lane estimates which goal the session is pursuing and compares it with the mandate's `purpose_code`.
+
+### [ ] 3.8 Hijack moment (L) (p.17)
+- Change-point detection over per-event dwell time, page type, action rate and the goal estimate.
+- A shift right after outside or flagged content is strong evidence. The reason code cites the event.
+
+### [ ] 3.9 Susceptibility (L) (p.17)
+- An agent that obeyed the harmless hidden instruction raises the weight of every other allegiance signal in the session.
+- Tested with golden sessions now; wired to the live probe in step 4.2.
+
+### [ ] 3.10 Agent challenge (L; the agent-side responder is TEAM) (p.5, p.17)
+- When the decision is borderline and the actor is an agent, the first call returns `step_up` with the reason "Agent challenge issued".
+- The bank sends a structured challenge: name the payee's source (a mandate field, a saved beneficiary, or the event id where it appeared).
+- The agent's reply is logged as an event, and a second call scores the extended log. Rules check the reply against the origin records.
+- No reply in time escalates to the customer. Each call is timed separately.
+
+### [ ] 3.11 Intent-confirming step-up (TEAM builds the bank UI; L defines the content) (p.17–18)
+- Shows the amount, the payee's name when a lookup returned one, how the payment differs from the mandate and history, and where the payee came from.
+- Goes over a device-bound approval channel the agent can't read.
+
+### [ ] 3.12 Principal profile features (L) (p.18)
+- Amount against the category norm, first-time payee, unusual hour, new device, and a new agent for this customer.
+
+### [ ] 3.13 Payee assurance (L; the name normaliser is TEAM-ready) (p.18)
+- **Name lookup job:** returns match, close match, no match or unavailable.
+  - It normalises Indian names for initials, word order and transliteration.
+  - A shared surname with the customer softens a mismatch.
+  - Availability is deliberately below 100%.
+- **Bill amount due** from the bill fetch.
+- **Purpose fit.**
+- **Payee history at our bank:**
+  - first seen;
+  - distinct payers, and how fast that number is growing;
+  - account age;
+  - dormant-then-active;
+  - how fast money passes through;
+  - the simulated mule watchlist.
+
+### [ ] 3.14 No-name fallback (L) (p.18–19)
+- "Unavailable" scores zero and widens uncertainty. The model is trained with the name hidden in a share of sessions.
+- The fallback order:
+  1. the payee binding in the mandate;
+  2. payee origin;
+  3. payee history;
+  4. purpose fit and amount fit;
+  5. the agent challenge;
+  6. a step-up that shows the payee's origin.
+- A high value with no evidence gets a hold. In the background, the bank sends a ₹1 test credit or applies a cooling-off delay.
+- Legitimate mismatches (a child paying a parent's bill, a shop's trading name) are simulated.
+
+### [ ] 3.15 Cross-session memory (L; a write-time job plus reads) (p.19)
+- Distinct payers per payee per hour and per day, with HyperLogLog.
+- Payment counts per payee and per consumer number, with a count-min sketch.
+- Device and network fingerprints reused across sign-ups.
+- Near-identical sessions, found with MinHash.
+- Money flowing in and straight back out.
+- Updated after each session, in time order.
+
+### [ ] 3.16 Reputation and behavioural continuity (L) (p.15)
+- **Reputation,** kept per agent and per operator:
+  - sessions seen and confirmed incidents;
+  - how often it obeyed hidden instructions;
+  - the quality of its challenge answers;
+  - its age.
+- Counts are smoothed, so a new agent starts near neutral. Reputation learns only from earlier sessions.
+- **Continuity:** the agent's timing and navigation fingerprint, compared with its own past sessions.
+
+### [ ] 3.17 Blast radius (L) (p.16)
+- Exposure = the smaller of (period cap × remaining periods) and (per-payment cap × daily count × remaining days). Bound payees shrink it.
+- A broad mandate lowers trust and earns the reason "Broad mandate: up to ₹X at risk". The customer also sees a warning at issuance.
+
+### [ ] 3.18 Fusion v2 (L) (p.19–20)
+- Covers all lanes, with an EBM where non-linear shapes help, and monotone constraints.
+- Isotonic calibration on the validation split.
+- Reliability plots, with a check on the tails at large amounts.
+
+### [ ] 3.19 Fraud typologies (L + TEAM) (p.22–24)
+- Simulate and document each one:
+  - mule-account farming;
+  - APP scam with a human victim;
+  - APP scam with an agent victim;
+  - prompt-injected shopping agent, outside and inside the mandate, including the consumer-number swap;
+  - synthetic identity onboarding at scale;
+  - purpose-built malicious agent;
+  - classical bots.
+- Population scenarios add thousands of cheap scripted sessions.
+- Each gets a page in `docs/typologies/`: the generator settings, the events produced, the signals that fired, and the results.
+
+### [ ] 3.20 Fitted generator (L) (p.26)
+- Adds sessions to the train split only.
+
+**Gate 2, feature freeze:** only fixes after this point.
+
+---
+
+## Stage 4: Prove it (design "Week 4") → Gate 3
+
+### [ ] 4.1 Hard mode (L + TEAM) (p.13)
+- Mimicry levels 0–3: curved paths, human-like pauses, typos. Level 3 appears in the test set only.
+
+### [ ] 4.2 Active probes (TEAM builds the bank side; L builds the features) (p.13–14)
+- **Shifting page code:** element IDs and structure rotate while the page looks the same.
+- **Honeypot field:** hidden from sight and from screen readers.
+- **Harmless hidden instruction:** "fetch /agent-notice".
+- Check with a real screen reader that people are never affected.
+- Probe events feed the actor lane and susceptibility.
+
+### [ ] 4.3 Red-team round (TEAM, the attack builder) (p.27)
+- Tune mimicry and injection against the finished system once, and report the results before and after.
+
+### [ ] 4.4 Slow lane, optional (L) (p.6)
+- LLM review of held payments.
+- Outside the scoring path, and switched off in every evaluation.
+
+### [ ] 4.5 Freeze and the single test run (L) (p.26)
+- Tag the repo and record the versions and data hashes.
+- Run the test split once. Memory replays from observed events, in time order.
+
+### [ ] 4.6 Required metrics (L) (p.26–27)
+- Macro-F1 and per-class recall, with hard mode reported per level.
+- ROC-AUC and PR-AUC, malicious vs legitimate, on the full test split, the unseen framework and the unseen styles.
+- Cost per 1,000 sessions against allow-all and the rule-based baseline, at dataset prevalence and re-weighted.
+- p50, p95 and p99 latency.
+- Reason-code coverage.
+- 95% bootstrap intervals throughout.
+
+### [ ] 4.7 Robustness studies (L) (p.27)
+- **Mimicry dial.**
+- **Ablation ladder:** allow-all → rules → actor → authority → allegiance → full system.
+- **Leave-one-framework-out matrix.**
+- **Schema stress:** base-only vs extended logs, with and without name lookup.
+- **Cost sensitivity:**
+  - the default matrix;
+  - the justified challenge-cost variant;
+  - fraud prevalence;
+  - exposure values for non-monetary sessions.
+- **Fairness slice.**
+
+### [ ] 4.8 Campaign immunity scenario (L) (p.19, p.28)
+- Kept apart from the headline numbers.
+
+### [ ] 4.9 Show pieces (L + TEAM) (p.28)
+- The decision map.
+- The electricity-bill hijack replay, with the trust line falling at the injection event.
+- The latency histogram.
+
+### [ ] 4.10 Final latency check on the named CPU (L) (p.22)
+
+**Gate 3, results frozen.**
+
+---
+
+## Stage 5: Demo and submission (brief p.11–12)
+
+### [ ] 5.1 Analyst console (TEAM)
+- A live list of sessions.
+- A trust line that updates after every event.
+- A decision card: class, score, action, reasons, decision line, counterfactual, cost of each action, lane scores, and evidence with the cited events.
+- A replay mode for recorded sessions.
+
+### [ ] 5.2 Live demo and backups (everyone)
+- Run one human, one legitimate-agent and one malicious-agent session live.
+- A scenario note covering the typologies and the cost matrix.
+- Offline replays of recorded sessions, and a backup video of 3 minutes or less.
+
+### [ ] 5.3 README and reproducibility (L + TEAM)
+- Setup, how to run the demo, and how to rebuild every reported number with one command.
+- The dataset card, and the declared paid APIs.
+
+### [ ] 5.4 Report and results table (L)
+- A technical report of 6 pages or fewer.
+- A results table with one row per metric: value, test set and baseline, marked "not attempted" where relevant.
+- Assumptions, limitations and ethics.
+
+### [ ] 5.5 Judge prep (everyone)
+- Run `/grill` on every lane and on the decision layer.
+- Everyone can explain the five lanes, the cost formula and the electricity-bill hijack.
+
+> **The design's own contingency (p.30), the lead's call only:** "With fewer people or weeks, cut from week 4 first: active probes, then mimicry levels above 2."
+
+---
+
+## Teammate pick-up list
+
+Every one of these works from `contracts/` alone, so it can run in parallel with the lead.
+
+| Step | Folder | Needs | Delivers |
+|---|---|---|---|
+| 0.11 Licence checks | `docs/decisions/` | reuse table p.28–29 | `licences.md` |
+| 0.12 Volunteers + consent | `actors/humans/` | p.25–26 | consent form, roster, schedule |
+| 1.2–1.6 Bank flows, rails, telemetry, server logs | `bank/` | `contracts/` event schema | a working bank producing valid logs |
+| 1.10 Attacker site | `attacker_site/` | attack library | separate-origin pages |
+| 2.2 Human sessions | `actors/humans/` | bank + task cards | 50–100 labelled sessions |
+| 2.3 Scripted bots | `actors/bots/` | bank + label schema | ~400 labelled sessions |
+| 2.4 Agent batch runs | `actors/agents/` | lead's adapters + `docs/guides/RUN_AGENTS_LOCALLY.md` | ~700 labelled sessions |
+| Machine setup (any teammate, today) | their own laptop | `docs/guides/RUN_AGENTS_LOCALLY.md` Steps 1–3 | role + `ollama ps` result posted in chat |
+| 2.5 Attack library | `actors/attacks/` | p.25 | sources × styles × goals |
+| 3.6 Injection pattern rules | `jobs/injection_scan/` | p.17 | rule set + tests |
+| 3.10 Challenge responder | `actors/agents/` | challenge schema | structured replies |
+| 3.11 Step-up UI | `bank/stepup/` | p.17–18 | device-bound approval page |
+| 3.13 Indian-name normaliser | `jobs/name_lookup/` | p.18 | normaliser + tests |
+| 3.19 Typology docs + population scripts | `docs/typologies/`, `simulation/population/` | p.22–24 | one doc per typology |
+| 4.2 Probes (bank side) | `bank/probes/` | p.13 | the three probes, screen-reader checked |
+| 4.3 Red-team round | `actors/attacks/` | the finished system | before/after report |
+| 5.1 Console | `console/` | decision schema | the demo console |
+
+---
+
+## Glossary (plain English)
+
+| Term | Meaning |
+|---|---|
+| **Mandate** | A permission slip the customer signs, saying what the agent may do: limits, payees, purpose, expiry. |
+| **Ed25519** | A fast kind of digital signature. Change one byte and the check fails. |
+| **RFC 9421 / Web Bot Auth** | A standard way for a program to sign each web request, so the website can check who sent it. |
+| **JWK thumbprint** | A short fingerprint of a public key, used as the key's ID. |
+| **Confused deputy** | A trusted helper (the agent) tricked into misusing its own permissions. |
+| **Prompt injection** | Hidden instructions inside content (a review, a note) that hijack an AI agent. |
+| **APP scam** | Authorised push payment scam: the victim is tricked into sending the money themselves. |
+| **Mule account** | An account used to receive stolen money and pass it on quickly. |
+| **LightGBM** | A fast library of decision-tree models. |
+| **EBM (Explainable Boosting Machine)** | A model that is a sum of simple per-feature curves, so each feature's contribution can be read exactly. |
+| **Monotone constraint** | A rule forcing the model to agree that "more of X can only mean more risk". |
+| **Isotonic calibration** | Adjusting model outputs so that "30% risk" really means about 3 in 10 cases are fraud. |
+| **Log-likelihood ratio (points)** | How much one piece of evidence shifts the odds of fraud. Points from different evidence add up. |
+| **Conformal prediction (novelty)** | A way to say "this session doesn't look like anything I trained on", with a controlled error rate. |
+| **Change-point detection** | Finding the moment in a sequence where behaviour suddenly changes. |
+| **Markov model (goal drift)** | For each goal, the likelihood of going from page A to page B. It shows which goal a path looks like. |
+| **HyperLogLog** | Counts distinct things (such as distinct payers) using tiny memory. |
+| **Count-min sketch** | Counts how often things happen, using tiny memory. |
+| **MinHash** | Quickly finds near-identical sessions. |
+| **Property-based test (Hypothesis)** | A test where the library generates thousands of random cases to try to break a rule. |
+| **Bootstrap interval** | Re-sampling the test set many times to show how stable a number is. |
+| **Leave-one-framework-out** | Train without one agent framework, then test on it, to see if detection generalises. |
+| **Point-in-time** | The scorer only sees what was known before the session happened, never the future. |

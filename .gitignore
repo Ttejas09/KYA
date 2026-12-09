@@ -1,0 +1,28 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Node (agent runners)
+node_modules/
+
+# Secrets: never commit. .env.example lists the names.
+.env
+
+# Generated data too big or too personal for git (shared separately, see PLAN 2.15)
+data/raw/
+outbox/
+
+# Personal editor and agent settings
+.claude/settings.local.json
+.vscode/
+.idea/
+
+# Operating-system junk
+.DS_Store
+Thumbs.db

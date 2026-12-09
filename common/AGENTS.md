@@ -1,0 +1,20 @@
+# common/: shared helpers
+
+**Owner:** lead. Every area imports this folder; it imports no other area.
+**Design refs:** p.11 (canonical form, Ed25519), p.14 (RFC 9421, JWK thumbprint), p.16 (identifier normalisation).
+
+## Contents
+
+- **Schema models:** Python types matching `contracts/`, with a validator.
+- **Canonical JSON:** the exact bytes that get signed.
+- **Ed25519:** key generation, signing and verification.
+- **JWK SHA-256 thumbprint (base64url):** used as the key id.
+- **RFC 9421 HTTP Message Signatures:** agents use it to sign and the bank gateway uses it to verify (choice decided in PLAN 1.9).
+- **Identifier normalisation:** UPI IDs lower-cased, account plus IFSC joined, biller plus consumer number. Payee origin depends on this matching exactly.
+- **Time helpers:** used for point-in-time reads.
+
+## Rules
+
+- Pure functions only: no network, no global state, no file I/O except key files.
+- Crypto and normalisation need tests for round trips, tampering, wrong keys and edge cases (empty values, odd casing, spaces).
+- Signing and verifying must use the same canonical form, and a test must prove it.
