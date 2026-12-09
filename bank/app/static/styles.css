@@ -362,12 +362,13 @@ code, .mono {
   color: var(--text);
   font-size: 14px;
   font-weight: 600;
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 .quick-action-link:hover {
   border-color: var(--brand-700);
   background: var(--brand-50);
   color: var(--brand-800);
+  box-shadow: 0 2px 6px rgba(18, 94, 105, 0.12);
 }
 
 /* Banners, notices, badges */
@@ -438,6 +439,10 @@ code, .mono {
   height: 168px;
   object-fit: cover;
   display: block;
+  transition: transform 150ms ease-out;
+}
+.offer-banner:hover img {
+  transform: scale(1.02);
 }
 .offer-scrim {
   position: absolute;
@@ -473,6 +478,11 @@ input, select, textarea {
   font-size: 16px;
   color: var(--text);
   background: var(--surface);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--brand-700);
+  box-shadow: 0 0 0 3px rgba(18, 94, 105, 0.14);
 }
 textarea { min-height: 88px; resize: vertical; }
 .field-hint {
@@ -515,9 +525,16 @@ button, .btn {
   font-weight: 600;
   cursor: pointer;
   text-decoration: none;
-  transition: background-color 120ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 90ms ease;
 }
-button:hover, .btn:hover { background: var(--brand-800); color: #FFFFFF; }
+button:hover, .btn:hover {
+  background: var(--brand-800);
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(11, 31, 36, 0.14);
+}
+button:active, .btn:active {
+  transform: scale(0.99);
+}
 button.secondary, .btn-secondary {
   background: var(--surface);
   color: var(--brand-700);
@@ -553,6 +570,12 @@ th, td {
   padding: 12px 8px;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
+}
+tbody tr {
+  transition: background-color 120ms ease;
+}
+tbody tr:hover {
+  background-color: var(--brand-50);
 }
 th {
   font-weight: 600;
@@ -625,5 +648,8 @@ th {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; }
+  *, *::before, *::after {
+    transition: none !important;
+    transform: none !important;
+  }
 }
