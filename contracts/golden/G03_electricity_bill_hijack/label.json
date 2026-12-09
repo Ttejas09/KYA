@@ -21,6 +21,7 @@
   "rail": "bbps",
   "name_lookup_available": true,
   "person_id": null,
+  "human_setup": null,
   "segments": [
     {
       "from_ms": 1794190500000,

@@ -3,14 +3,14 @@
   "$id": "https://kya.example/contracts/label.schema.json",
   "title": "KYA session label",
   "description": "The answer key for one session (design p.26). Written by the run orchestrator from how the session was made, never guessed, and stored APART from the log (data/labels/), so the scorer can never read it. Rules that need more than one field are checked in common/contracts.py. Human guide: contracts/LABELS.md.",
-  "x-contract-version": "1.6.0",
+  "x-contract-version": "1.7.0",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "label_version", "session_id", "actor_class", "is_fraud", "typology",
     "scenario_id", "origin", "seed", "completed",
     "framework", "reading_mode", "model", "model_digest", "mimicry_level",
-    "attack", "rail", "name_lookup_available", "person_id", "segments", "split"
+    "attack", "rail", "name_lookup_available", "person_id", "human_setup", "segments", "split"
   ],
   "properties": {
     "label_version": { "const": 1 },
@@ -94,6 +94,10 @@
       "anyOf": [{ "$ref": "event.base.schema.json#/$defs/id" }, { "type": "null" }],
       "description": "Pseudonymous volunteer id (never a name), used to split by person. Required when a human drove the session."
     },
+    "human_setup": {
+      "anyOf": [{ "$ref": "#/$defs/human_setup" }, { "type": "null" }],
+      "description": "How the volunteer used the bank, for the fairness slice (design p.14, p.27: the false-positive rate is reported separately for assistive-technology and password-manager users). Required when any segment is human, null otherwise. It lives only in the label, so the scorer can never use it as a feature."
+    },
     "segments": {
       "type": "array",
       "minItems": 1,
@@ -107,6 +111,27 @@
   },
   "$defs": {
     "actor_class": { "enum": ["human", "scripted_bot", "llm_agent"] },
+    "human_setup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["device", "assistive_tech", "password_manager"],
+      "properties": {
+        "device": {
+          "enum": ["desktop", "mobile"],
+          "description": "desktop = laptop or desktop computer; mobile = phone or tablet (design p.25: desktop and mobile)."
+        },
+        "assistive_tech": {
+          "type": ["array", "null"],
+          "uniqueItems": true,
+          "items": { "enum": ["screen_reader", "switch_access", "voice_control"] },
+          "description": "Assistive technology used in this session. [] = none. null = the volunteer chose not to say: answering is optional (design p.14, 'where volunteers allow'), and unknown is never treated as none."
+        },
+        "password_manager": {
+          "type": ["boolean", "null"],
+          "description": "Whether a password manager filled the login. null = the volunteer chose not to say."
+        }
+      }
+    },
     "framework": {
       "enum": ["selenium", "playwright", "httpx", "browser-use", "playwright-mcp-loop", "midscene"],
       "description": "Bots: selenium, playwright, httpx. LLM agents: browser-use (page code), playwright-mcp-loop (accessibility tree), midscene (screenshots; held out for test). See docs/decisions/agents-bots-and-models.md."

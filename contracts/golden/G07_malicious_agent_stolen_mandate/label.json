@@ -17,6 +17,7 @@
   "rail": "upi",
   "name_lookup_available": false,
   "person_id": null,
+  "human_setup": null,
   "segments": [
     {
       "from_ms": 1795207500000,

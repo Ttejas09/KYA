@@ -127,11 +127,11 @@
     "agent_challenge": null,
     "input_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
     "versions": {
-      "contract": "1.5.0",
+      "contract": "1.7.0",
       "engine": "example",
       "models": "example",
       "rules": "example",
-      "catalogue": "1.0.0"
+      "catalogue": "1.1.0"
     }
   }
 }

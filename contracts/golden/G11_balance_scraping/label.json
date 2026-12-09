@@ -17,6 +17,7 @@
   "rail": null,
   "name_lookup_available": null,
   "person_id": null,
+  "human_setup": null,
   "segments": [
     {
       "from_ms": 1795907400000,

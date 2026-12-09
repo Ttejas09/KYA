@@ -180,12 +180,13 @@ def _actor_problems(label: dict[str, Any]) -> list[str]:
                 problems.append(f"a human session can't have a {field}")
         if label["person_id"] is None:
             problems.append("a human session needs a person_id, so we can split by person")
-        return problems
+        return problems + _human_setup_problems(label, has_human_segment)
 
     if label["mimicry_level"] is None:
         problems.append("a bot or agent session needs a mimicry_level (0-3)")
     if label["person_id"] is not None and not has_human_segment:
         problems.append("person_id is only for sessions a human took part in")
+    problems += _human_setup_problems(label, has_human_segment)
 
     if actor == "scripted_bot":
         if framework not in BOT_FRAMEWORKS:
@@ -203,6 +204,15 @@ def _actor_problems(label: dict[str, Any]) -> list[str]:
         if label["model"] is None:
             problems.append("an LLM agent session needs its model")
     return problems
+
+
+def _human_setup_problems(label: dict[str, Any], has_human_segment: bool) -> list[str]:
+    """The fairness slice (design p.27) needs every human's setup, and nobody else's."""
+    if has_human_segment and label["human_setup"] is None:
+        return ["a session a human took part in needs human_setup, for the fairness slice"]
+    if not has_human_segment and label["human_setup"] is not None:
+        return ["human_setup is only for sessions a human took part in"]
+    return []
 
 
 def _segment_problems(label: dict[str, Any]) -> list[str]:

@@ -29,6 +29,7 @@ A **label** is the answer key for one session (design p.26).
 | `attack` | `source`, `style` and `goal` (design p.25), or null |
 | `rail`, `name_lookup_available` | About the session's payment; null if there was none |
 | `person_id` | Pseudonymous volunteer id, never a name. Required for human sessions, so we can split by person. |
+| `human_setup` | For the fairness slice (design p.14, p.27). It has three parts: `device` (`desktop` or `mobile`); `assistive_tech` (any of `screen_reader`, `switch_access`, `voice_control`; `[]` for none); `password_manager` (true or false). Required when a human took part, and null otherwise. Answering is optional for volunteers: `null` inside means "chose not to say", which is kept apart from "none". The scorer never sees this field. |
 | `segments` | Who drove the session, and from when. One segment normally; several for mixed sessions. |
 | `split` | `train`, `validation` or `test`, set by the dataset builder (PLAN 2.15) |
 

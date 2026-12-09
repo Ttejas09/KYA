@@ -17,6 +17,11 @@
   "rail": "bbps",
   "name_lookup_available": true,
   "person_id": "P-G001",
+  "human_setup": {
+    "device": "desktop",
+    "assistive_tech": [],
+    "password_manager": true
+  },
   "segments": [
     {
       "from_ms": 1793626500000,

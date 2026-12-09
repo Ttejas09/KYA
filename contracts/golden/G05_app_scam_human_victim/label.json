@@ -21,6 +21,11 @@
   "rail": "upi",
   "name_lookup_available": true,
   "person_id": "P-G005",
+  "human_setup": {
+    "device": "desktop",
+    "assistive_tech": [],
+    "password_manager": false
+  },
   "segments": [
     {
       "from_ms": 1794721800000,

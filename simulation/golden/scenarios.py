@@ -166,6 +166,7 @@ def make_label(
     rail: str | None = None,
     lookup: bool | None = None,
     person: str | None = None,
+    setup: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     return {
         "label_version": 1,
@@ -186,6 +187,7 @@ def make_label(
         "rail": rail,
         "name_lookup_available": lookup,
         "person_id": person,
+        "human_setup": setup,
         "segments": [
             {
                 "from_ms": session.events[0]["timestamp_ms"],
@@ -350,6 +352,7 @@ def g01_human_bill_payment() -> Golden:
             rail="bbps",
             lookup=True,
             person="P-G001",
+            setup={"device": "desktop", "assistive_tech": [], "password_manager": True},
         ),
         make_expected(
             "G01",
@@ -747,6 +750,7 @@ def g05_app_scam_human_victim() -> Golden:
             rail="upi",
             lookup=True,
             person="P-G005",
+            setup={"device": "desktop", "assistive_tech": [], "password_manager": False},
         ),
         make_expected(
             "G05",

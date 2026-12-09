@@ -2,6 +2,16 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.7.0 (2026-12-09, PLAN step 0.12)
+
+- **`label.schema.json`:** new required field `human_setup`, for the fairness slice. The design reports the false-positive rate separately for screen-reader, switch-access, voice-control and password-manager users (p.14, p.27), so each session must record which group it belongs to.
+  - It has three parts: `device`, `assistive_tech` and `password_manager`.
+  - It's required when any segment is human, and null otherwise (checked in `label_problems()`).
+  - Answering is optional for volunteers: `null` inside means "chose not to say", kept apart from "none".
+  - It lives only in the label, so the scorer can never use it as a feature.
+- **Examples and goldens updated:** S-000002 (phone, no assistive technology); S-000004 (chose not to say); G01 (password manager, as its story says); G05.
+- **`examples/decision.example.json`** now names the current versions (contract 1.7.0, catalogue 1.1.0).
+
 ## 1.6.0 (2026-12-09, PLAN step 0.9)
 
 - **`golden/`:** 11 golden sessions, each with a log, a label and an expected answer. They cover both legitimate cases and every fraud typology, and they're built from the scripts in `simulation/golden/` (`python kya.py golden`). The index is `golden/README.md`.
