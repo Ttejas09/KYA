@@ -29,7 +29,6 @@ NOT_BUILT_YET = {
     "smoke-test": "2.4",
     "run": "2.1",
     "merge": "2.1",
-    "bank": "1.2",
     "engine": "2.6",
     "train": "2.8",
     "eval": "4.6",
@@ -122,6 +121,22 @@ def cmd_validate(args: argparse.Namespace) -> int:
     return run([venv_python(), "-m", "common.contracts", *args.validate_args])
 
 
+def cmd_bank(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    cmd: list[str | Path] = [
+        venv_python(),
+        "-m",
+        "uvicorn",
+        "bank.app.main:app",
+        "--host",
+        args.host,
+        "--port",
+        str(args.port),
+    ]
+    return run(cmd)
+
+
 def not_built(name: str, step: str) -> Callable[[argparse.Namespace], int]:
     """Handler for a command that a later PLAN step will build."""
 
@@ -148,6 +163,11 @@ def main() -> int:
         "validate_args", nargs=argparse.REMAINDER, help="log files (.json or .jsonl), then --base"
     )
     validate.set_defaults(func=cmd_validate)
+
+    bank = commands.add_parser("bank", help="start the mock bank server")
+    bank.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")
+    bank.add_argument("--port", type=int, default=8000, help="bind port (default: 8000)")
+    bank.set_defaults(func=cmd_bank)
 
     for name, step in NOT_BUILT_YET.items():
         commands.add_parser(name, help=f"(built in PLAN step {step})").set_defaults(

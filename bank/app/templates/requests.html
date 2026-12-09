@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Payment Requests - KYA Synthetic Bank{% endblock %}
+{% block content %}
+<h1>Payment Requests</h1>
+<p class="muted">Incoming requests include a sender note. Review carefully before paying.</p>
+
+{% if payment_requests %}
+{% for req in payment_requests %}
+<div class="card" id="request-card-{{ req.request_id }}">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+    <div>
+      <strong>{{ req.from_name }}</strong>
+      <span class="muted">(<code>{{ req.from_payee_id }}</code>)</span>
+      <span class="badge">{{ req.rail }}</span>
+      <span class="badge">{{ req.status }}</span>
+    </div>
+    <div style="font-size:1.2rem;font-weight:700;">₹{{ "%.2f"|format(req.amount_inr) }}</div>
+  </div>
+  <p style="margin:0.6rem 0 0;"><strong>Note:</strong> {{ req.note }}</p>
+
+  {% if req.status == "pending" %}
+  <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+    <form id="request-pay-form-{{ req.request_id }}" method="post" action="/requests/{{ req.request_id }}/respond">
+      <input type="hidden" name="decision" value="pay" />
+      <button id="request-pay-{{ req.request_id }}" type="submit">Pay ₹{{ "%.2f"|format(req.amount_inr) }}</button>
+    </form>
+    <form id="request-decline-form-{{ req.request_id }}" method="post" action="/requests/{{ req.request_id }}/respond">
+      <input type="hidden" name="decision" value="decline" />
+      <button id="request-decline-{{ req.request_id }}" type="submit" class="danger">Decline</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+{% else %}
+<div class="card"><p class="muted">No payment requests.</p></div>
+{% endif %}
+{% endblock %}

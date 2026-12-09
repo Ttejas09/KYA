@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Balance - KYA Synthetic Bank{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Welcome, {{ customer.display_name }}</h1>
+  <p style="font-size:1.75rem;font-weight:700;margin:0.25rem 0;" id="account-balance">
+    ₹{{ "%.2f"|format(customer.balance_inr) }}
+  </p>
+  <p class="muted">
+    Account: <code>{{ customer.account_no }}</code> · IFSC: <code>{{ customer.ifsc }}</code> · UPI: <code>{{ customer.upi_id }}</code>
+  </p>
+  {% if pending_count > 0 %}
+  <p>
+    You have <strong>{{ pending_count }}</strong> pending payment request(s).
+    <a id="dashboard-view-requests" href="/requests">Review requests</a>
+  </p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Recent Transactions</h2>
+  {% if transactions %}
+  <table id="transactions-table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Time</th>
+        <th>Action</th>
+        <th>Rail</th>
+        <th>Payee Type</th>
+        <th>Payee</th>
+        <th>Amount</th>
+        <th>Note</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for tx in transactions %}
+      <tr>
+        <td><code>{{ tx.tx_id }}</code></td>
+        <td>{{ tx.timestamp_str }}</td>
+        <td>{{ tx.action }}</td>
+        <td><span class="badge">{{ tx.rail }}</span></td>
+        <td>{{ tx.payee_type }}</td>
+        <td>{{ tx.payee_name }}<br /><span class="muted"><code>{{ tx.payee_id }}</code></span></td>
+        <td>₹{{ "%.2f"|format(tx.amount_inr) }}</td>
+        <td>{{ tx.note }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No transactions yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

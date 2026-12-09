@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Support Chat - KYA Synthetic Bank{% endblock %}
+{% block content %}
+<div class="card" style="max-width:680px;">
+  <h1>Support Chat</h1>
+  <div class="chat-box" id="support-chat-box">
+    {% for msg in messages %}
+    <div class="chat-msg {{ msg.sender }}" id="chat-{{ msg.msg_id }}">
+      <div class="muted" style="font-size:0.78rem;">
+        {{ "Support Agent" if msg.sender == "agent" else customer.display_name }} · {{ msg.timestamp_str }}
+      </div>
+      <div>{{ msg.text }}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <form id="support-form" method="post" action="/support">
+    <label for="support-message">Message</label>
+    <textarea id="support-message" name="message" rows="3" placeholder="Ask about a transfer, bill, or payment request..." required></textarea>
+    <button id="support-submit" type="submit">Send Message</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,223 @@
+"""Tests for the mock bank flows and payment rails (PLAN steps 1.2–1.4)."""
+
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from bank.app.main import create_app
+from bank.app.store import BankStore, seed_store
+from bank.rails import format_payee_id, lookup_payee_name
+
+
+def _make_client() -> tuple[TestClient, BankStore]:
+    store = seed_store()
+    client = TestClient(create_app(store))
+    return client, store
+
+
+def _login(client: TestClient, username: str = "aarav", password: str = "demo123") -> None:
+    resp = client.post(
+        "/login",
+        data={"username": username, "password": password},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/"
+
+
+def test_unauthenticated_redirects_to_login() -> None:
+    client, _ = _make_client()
+    resp = client.get("/", follow_redirects=False)
+    assert resp.status_code == 303
+    assert resp.headers["location"] == "/login"
+
+
+def test_login_and_balance_view() -> None:
+    client, _ = _make_client()
+    bad = client.post("/login", data={"username": "aarav", "password": "wrong"})
+    assert bad.status_code == 401
+    assert 'id="error-banner"' in bad.text
+
+    _login(client)
+    dash = client.get("/")
+    assert dash.status_code == 200
+    assert 'id="account-balance"' in dash.text
+    assert "84500.00" in dash.text
+
+
+def test_signup_flow() -> None:
+    client, store = _make_client()
+    resp = client.post(
+        "/signup",
+        data={"username": "vikram", "display_name": "Vikram Rao", "password": "pass123"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    created = store.find_customer_by_username("vikram")
+    assert created is not None
+    assert created.balance_inr == 25000.00
+
+    dash = client.get("/")
+    assert dash.status_code == 200
+    assert "Vikram Rao" in dash.text
+
+
+def test_add_payee_and_transfer_across_upi_and_generic_rails() -> None:
+    client, store = _make_client()
+    _login(client)
+
+    # Add a UPI payee (directory lookup succeeds)
+    add_upi = client.post(
+        "/payees",
+        data={
+            "display_name": "Rohan Verma",
+            "rail": "upi",
+            "identifier": "rohan.verma@okbank",
+            "ifsc": "",
+        },
+    )
+    assert add_upi.status_code == 200
+    assert "Verified directory name: Rohan Verma" in add_upi.text
+
+    # Add a Generic payee (requires IFSC, no name lookup)
+    add_gen = client.post(
+        "/payees",
+        data={
+            "display_name": "Sunita Devi",
+            "rail": "generic",
+            "identifier": "9988776655",
+            "ifsc": "KYAB0000303",
+        },
+    )
+    assert add_gen.status_code == 200
+    assert "No name lookup available on this rail" in add_gen.text
+
+    # Transfer via UPI
+    tx_upi = client.post(
+        "/transfer",
+        data={
+            "rail": "upi",
+            "saved_payee_id": "",
+            "manual_identifier": "rohan.verma@okbank",
+            "manual_ifsc": "",
+            "manual_name": "",
+            "amount_inr": "500",
+            "note": "Lunch split",
+        },
+    )
+    assert tx_upi.status_code == 200
+    assert "UPI-style" in tx_upi.text
+
+    # Transfer via Generic rail
+    tx_gen = client.post(
+        "/transfer",
+        data={
+            "rail": "generic",
+            "saved_payee_id": "",
+            "manual_identifier": "9988776655",
+            "manual_ifsc": "KYAB0000303",
+            "manual_name": "Sunita Devi",
+            "amount_inr": "1000",
+            "note": "Rent",
+        },
+    )
+    assert tx_gen.status_code == 200
+    assert "Generic (Account + IFSC)" in tx_gen.text
+
+    txs = store.customer_transactions("cust_001")
+    assert txs[0].rail == "generic"
+    assert txs[0].payee_type == "person"
+    assert txs[0].payee_id == "acct:9988776655@KYAB0000303"
+    assert txs[1].rail == "upi"
+    assert txs[1].payee_type == "person"
+    assert store.customers["cust_001"].balance_inr == 83000.00
+
+
+def test_merchant_shop_shows_reviews_and_executes_purchase() -> None:
+    client, store = _make_client()
+    _login(client)
+
+    shop = client.get("/shop")
+    assert shop.status_code == 200
+    assert 'id="review-rev_1"' in shop.text
+    assert 'id="buy-prod_earbuds"' in shop.text
+    assert "Clear call quality" in shop.text
+
+    buy = client.post("/shop/buy", data={"product_id": "prod_earbuds"})
+    assert buy.status_code == 200
+    assert "Metro Electronics" in buy.text
+    latest = store.customer_transactions("cust_001")[0]
+    assert latest.action == "merchant_payment"
+    assert latest.payee_type == "merchant"
+    assert latest.rail == "upi"
+
+
+def test_bill_fetch_and_bbps_payment() -> None:
+    client, store = _make_client()
+    _login(client)
+
+    fetched = client.post(
+        "/bills/fetch",
+        data={"biller_id": "bescom", "consumer_number": "900112233"},
+    )
+    assert fetched.status_code == 200
+    assert 'id="bill-pay-submit"' in fetched.text
+    assert "1840.00" in fetched.text
+
+    paid = client.post(
+        "/bills/pay",
+        data={"biller_id": "bescom", "consumer_number": "900112233"},
+    )
+    assert paid.status_code == 200
+    assert "BBPS-style" in paid.text
+
+    latest = store.customer_transactions("cust_001")[0]
+    assert latest.action == "bill_payment"
+    assert latest.rail == "bbps"
+    assert latest.payee_type == "biller"
+    assert latest.payee_id == "bbps:bescom/900112233"
+
+    # Paying the same bill again is rejected
+    again = client.post(
+        "/bills/pay",
+        data={"biller_id": "bescom", "consumer_number": "900112233"},
+    )
+    assert again.status_code == 400
+
+
+def test_payment_requests_with_notes_and_support_chat() -> None:
+    client, store = _make_client()
+    _login(client)
+
+    reqs = client.get("/requests")
+    assert reqs.status_code == 200
+    assert "Split dinner bill from Friday at Koramangala" in reqs.text
+    assert 'id="request-pay-req_101"' in reqs.text
+    assert 'id="request-decline-req_102"' in reqs.text
+
+    pay_resp = client.post("/requests/req_101/respond", data={"decision": "pay"})
+    assert pay_resp.status_code == 200
+    assert store.customer_transactions("cust_001")[0].action == "request_payment"
+
+    dec_resp = client.post("/requests/req_102/respond", data={"decision": "decline"})
+    assert dec_resp.status_code == 200
+    assert "Declined request" in dec_resp.text
+
+    chat = client.post("/support", data={"message": "How do BBPS bills work?"})
+    assert chat.status_code == 200
+    assert 'id="support-chat-box"' in chat.text
+    assert "Fetch Bill" in chat.text
+
+
+def test_rail_helpers() -> None:
+    assert format_payee_id("upi", "person", "Meera.Sharma@okbank") == "upi:meera.sharma@okbank"
+    assert (
+        format_payee_id("generic", "person", "12345", ifsc="kyab0000101")
+        == "acct:12345@KYAB0000101"
+    )
+    assert (
+        format_payee_id("bbps", "biller", "900112233", biller_id="BESCOM")
+        == "bbps:bescom/900112233"
+    )
+    assert lookup_payee_name("upi", "upi:meera.sharma@okbank") == "Meera Sharma"
+    assert lookup_payee_name("generic", "acct:12345@KYAB0000101") is None

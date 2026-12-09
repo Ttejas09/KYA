@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Sign up - KYA Synthetic Bank{% endblock %}
+{% block content %}
+<div class="card" style="max-width:440px;margin:2rem auto;">
+  <h1>Open a Synthetic Account</h1>
+  <p class="muted">All customers, balances, and identifiers are synthetic.</p>
+  <form id="signup-form" method="post" action="/signup">
+    <label for="signup-username">Username</label>
+    <input id="signup-username" name="username" type="text" placeholder="e.g. vikram" required />
+
+    <label for="signup-display-name">Full Name (synthetic)</label>
+    <input id="signup-display-name" name="display_name" type="text" placeholder="e.g. Vikram Rao" required />
+
+    <label for="signup-password">Password</label>
+    <input id="signup-password" name="password" type="password" required />
+
+    <button id="signup-submit" type="submit">Create Account</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Login - KYA Synthetic Bank{% endblock %}
+{% block content %}
+<div class="card" style="max-width:440px;margin:2rem auto;">
+  <h1>Sign in</h1>
+  <p class="muted">Synthetic demo accounts: <code>aarav / demo123</code> or <code>priya / demo123</code>.</p>
+  <form id="login-form" method="post" action="/login">
+    <label for="login-username">Username</label>
+    <input id="login-username" name="username" type="text" value="{{ username_value or '' }}" required />
+
+    <label for="login-password">Password</label>
+    <input id="login-password" name="password" type="password" required />
+
+    <button id="login-submit" type="submit">Sign in</button>
+  </form>
+  <p class="muted" style="margin-top:1rem;">
+    New customer? <a id="login-to-signup" href="/signup">Create a synthetic account</a>
+  </p>
+</div>
+{% endblock %}
