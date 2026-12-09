@@ -268,3 +268,17 @@ Template:
 - **Judge question → answer:**
   - *"Why write your own RFC 9421 instead of using a library?"*
   - We need about 200 lines of it: Ed25519 only, the parts Web Bot Auth uses. Our code reproduces the RFC's own Ed25519 example byte for byte, so it interoperates. It refuses every header shape it doesn't need, which keeps the attack surface small. And every line can be explained, which a library's code can't be in a five-minute Q&A.
+
+## Bug-fix round after step 1.1 (2026-12-09)
+- **Fixed**, each in its own commit with tests:
+  1. **The bank's payee ids.** It refused a correct account number typed with spaces, but saved a UPI id with no `@`, a 10-character IFSC, and an IFSC with the letter O. It now builds ids with `common/identifiers.py` and shows one clear form error.
+  2. **The identifier space rule (contract 1.9.1).** Removing every space could turn `ramesh k@bank` into a *different, valid* `rameshk@bank`. Now spaces are removed only inside account and consumer numbers, and refused elsewhere. The bank's own test caught this.
+  3. **Tests wrote 372 sessions into the real `data/raw/`.** The log folder now comes from `KYA_LOG_DIR`, which the root `conftest.py` sets for every test run.
+  4. **Stealth bots gave themselves away.** They logged `automation_flag: null` (people's browsers report `false`), Playwright sent the full build number (`Chrome/159.0.8154.6`), and Selenium claimed Chrome 131 while running 159. They now present what a person's Chrome 159 presents, and the browser tests check it.
+  5. **Trailing newlines.** `jsonschema` uses Python's `re`, where `$` also matches before a final newline, so every `^...$` contract pattern accepted a value plus `\n`. `ContractValidator` fixes this in one place.
+  6. **Golden user agents (contract 1.9.2):** `Chrome/131.0.0.0`, the form real Chrome sends.
+  7. `verify_request`'s minimum covered components can only grow (`also_required`).
+- **Key idea in one line:** a stealth bot that is easier to catch than a real attacker's would make our detection numbers look better than they are, so the dataset's bots must be as good as their definition says.
+- **Judge question → answer:**
+  - *"Couldn't your actor model just be learning quirks of your own bots?"*
+  - That's the risk we checked for. Our first stealth bots logged an automation flag no person's browser produces and an unrealistic user agent, which a model could learn as a shortcut. We fixed them to present exactly what a person's Chrome presents, and the browser tests now enforce it. That's also why mimicry levels 1–3 and a held-out framework are reported separately.

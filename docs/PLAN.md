@@ -320,7 +320,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Tasks: credential stuffing, balance scraping, mule operations, sign-up farms.
 - Target about 400 sessions. Bots run on any laptop.
 - **Done (code):** reviewed and merged (`31f0b68`). Four tasks match goldens G08–G11; `mimicry_level` 0 only (1–3 in 4.1). Browser tests are opt-in (`KYA_BROWSER_TESTS=1`).
-  - **Still to do:** the ~400 sessions are produced by the orchestrator's runs (2.1). The Playwright bots haven't run on the lead's machine yet (they need `playwright install chromium`).
+  - **Still to do:** the ~400 sessions are produced by the orchestrator's runs (2.1). All 16 browser tests pass on the lead's machine (2026-12-09). Stealth bots were fixed to present a real browser identity (`automation_flag` false, Chrome's reduced user agent with the real version), and tests now check it.
 - Why these three: see `docs/decisions/agents-bots-and-models.md`.
 
 ### [ ] 2.4 LLM agents (L builds the adapters; TEAM runs the batches) (p.25)

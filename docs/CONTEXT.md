@@ -14,7 +14,8 @@
     - contracts 1.8.0 (real signatures) and 1.9.0 (payee-id spelling);
     - each piece had an independent subagent review.
   - **The browser bots work on the lead's machine.** The `actors` extra and Playwright's Chromium are installed, and with `KYA_BROWSER_TESTS=1`, all 16 browser tests pass (Playwright 8 in ~10 s, Selenium 8 in ~41 s; Chrome 158 is installed).
-  - **Tests:** 670 pass and 16 browser tests are skipped (`python kya.py test`); lint is clean.
+  - **A bug-fix round after 1.1** (8 commits, §8). It fixed the bank's payee ids, tests writing into `data/raw/`, the stealth bots' identity, the contract validator's trailing-newline loophole, the golden user agents, and the identifier space rule.
+  - **Tests:** 694 pass and 16 browser tests are skipped (`python kya.py test`); with `KYA_BROWSER_TESTS=1`, all 27 bot tests pass. Lint is clean.
   - **After pulling,** rerun `python kya.py setup`: 1.1 added `cryptography` (51.0.1 installed).
 - **Actions for a human, from 0.11:**
   1. Request access to **Llama Prompt Guard 2** on Hugging Face (gated, manual approval; needed by 3.6).
@@ -87,7 +88,7 @@
 
 ## 5. Contract decisions to remember
 
-The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md`, `STATE_STORE.md` and `CHANGELOG.md`. The contract is at **v1.9.0**; the catalogue is at 1.1.0.
+The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md`, `STATE_STORE.md` and `CHANGELOG.md`. The contract is at **v1.9.2**; the catalogue is at 1.1.0.
 
 **Crypto and payee ids (step 1.1)**
 - **Synthetic keys:** `synthetic_key("principal C0042")` / `synthetic_key("agent A0008")`; A0007 keeps the RFC 8037 key. Test fixtures only, never secrets.
@@ -239,18 +240,17 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 - **2.6:** turn each golden's `store_facts` into state-store seed files, so the goldens can run end to end through the engine.
 - **2.1:** the orchestrator writes labels. For injected runs, it must decide `is_fraud` by checking whether the *submitted* payment matched the customer's task. Like the human scam cards (0.12), it **never reads `payment_outcome`**: labels must not depend on what the scorer decided.
 - **2.15:** check each label against its log (who submitted the payment in mixed sessions), and enforce the held-out-for-test rules.
-- **Teammate 1 (bank and bots), each inside their own folders:**
-  - make the bank build payee ids with `common/identifiers.py` instead of `format_payee_id`. It doesn't upper-case consumer numbers, remove spaces inside values, or check shapes;
-  - **tests write into the real `data/raw/`** (132 test logs on 2026-12-09). Make the test fixture start the bank with a temporary log folder (`create_app(log_dir=…)` exists);
-  - the Selenium stealth bot claims Chrome 131 while running Chrome 159. Pass the real browser version, as the Playwright bot does.
-- **4.1 (mimicry), the lead decides:**
-  - stealth bots override `navigator.webdriver` to `undefined`, so telemetry logs `automation_flag: null`; a person's Chrome logs `false`;
-  - the actor model could learn "null means bot". Keep it (a common real-world trick) or drop the override?
+- **Fixed on 2026-12-09** (they were Teammate 1 tasks; the lead asked for them fixed now):
+  - the bank builds payee ids with `common/identifiers.py`;
+  - tests log to a temporary folder (`KYA_LOG_DIR`, set for every test run by the root `conftest.py`);
+  - stealth bots present a real browser identity: `automation_flag` false, and Chrome's reduced user agent (`Chrome/159.0.0.0`) with the real version.
+  - The bots decision defines stealth as "hide the automation flag and use a real browser identity", so the old `null` was a bug, not a 4.1 choice.
+- **The 372 test logs** that were in `data/raw/` were moved to the session scratchpad (`…\scratchpad\data-raw-test-leftovers`). `data/raw/` is empty and stays empty during tests.
 - **1.9 and 2.9:** notes from the 1.1 reviews are written into those PLAN steps.
 - **2.6:** freeze the `/score` and `/observe` request body (the bank sends `{"events": [...]}`).
 - **Before data collection:**
   - set `KYA_HASH_SALT` in `.env`;
-  - delete the test logs in `data/raw/` (or fix the fixture first; see above).
+  - check `data/raw/` is empty before the first real session (tests no longer write there).
 - **`docs/handoffs/bank-and-bots-fixes.md`** exists only locally. **The lead chose not to commit it.** Leave it untracked.
 - **2.4:** the Midscene + Ollama combination hasn't been tested. Smoke-test one run first; the fallback is our own screenshot-only loop around Qwen3-VL.
 - **2.6:** `jsonschema` may be too slow for the scoring hot path. Decide then: validate when logs are written, or use a faster validator.
@@ -276,6 +276,8 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 - **`python -I` ignores `PYTHONIOENCODING`.** A script that prints ₹ must call `sys.stdout.reconfigure` itself.
 - **Never name a library function `test_…`.** pytest collects any such function imported into a test module (hence `synthetic_key`, not `test_key`).
 - **Keep each commit green on its own:** stash the later commit's files and run the suite before committing.
+- **Python's `$` also matches just before a final newline,** and `jsonschema` runs patterns with Python's `re`. Use `fullmatch` in Python. Schema patterns go through `ContractValidator`, which gives `$` its JSON Schema meaning.
+- **When a teammate's test fails after your change, read its intent before touching it.** `bad id@okfake` must be refused: it showed that joining the pieces of a UPI id can turn it into a different payee.
 
 ## 8. Commit history (main)
 
@@ -302,7 +304,16 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `6139f91` | Contract 1.8.0: real signatures on the example and golden mandates |
 | `3bb868e` | Step 1.1 (b): payee identifiers (`common/identifiers.py`) |
 | `8ba3a43` | Contract 1.9.0: payee-id spelling, IFSC upper case |
-| (next commit) | Step 1.1 (c): RFC 9421 request signatures; PLAN and CONTEXT for the next chat |
+| `d55c800` | Step 1.1 (c): RFC 9421 request signatures; PLAN and CONTEXT for the next chat |
+| `154d72a` | Fix: the minimum covered components can only grow |
+| `479d312` | Fix: never join the pieces of a UPI id, IFSC or biller id |
+| `a715e9c` | Contract 1.9.1: spaces inside payee ids are removed only from numbers |
+| `93e728a` | Fix: the bank builds payee ids with `common/identifiers.py` |
+| `3f14e9f` | Fix: tests no longer write session logs into `data/raw/` |
+| `9082a1b` | Fix: stealth bots present a real browser identity |
+| `45109ae` | Fix: schema patterns no longer accept a trailing newline |
+| `57db5ab` | Contract 1.9.2: golden user agents in the form real Chrome sends |
+| (next commit) | Docs after the bug-fix round |
 
 ## 9. Where everything lives
 

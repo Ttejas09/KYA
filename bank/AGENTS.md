@@ -25,6 +25,8 @@ bank/
 - **Output contract:** every session log validates against `contracts/` schemas, and the tests check this.
 - The server logs page_view, form_submit, api_call and transaction events itself, so plain-HTTP bots that run no JS still produce logs.
 - Every piece of third-party text the bank shows is logged as `content_view`, and its write goes to `jobs/injection_scan/`.
+- **Tests never write into `data/raw/`** (the real dataset). The log folder comes from `KYA_LOG_DIR` when set, and the root `conftest.py` sets it to a temporary folder for every test run.
+- **Payee ids** are built only with `common/identifiers.py` (through `format_payee_id`); input that can't be a payee gets a form error, never a saved payee.
 - **Privacy:** never record which key was pressed. All customers, names, merchants and money are synthetic, and typed values are fake.
 - **Fairness:** probes change nothing a person can see or hear. Check this with a real screen reader.
 - The bank calls the engine only over `POST /score`, never by importing it.

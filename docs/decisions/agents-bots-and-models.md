@@ -28,6 +28,10 @@ The README will state "No paid or closed APIs were used", which satisfies the br
 **Naive vs stealth:**
 - *Naive* bots use default settings, so the automation flag is visible and the browser runs headless.
 - *Stealth* bots hide the automation flag and use a real browser identity, a normal window size, matching time zone and language, and random waits. Mimicry levels 1–3 add curved mouse paths, human-like pauses and typos.
+  - **Precisely** (fixed 2026-12-09):
+    - `navigator.webdriver` must read `false`, as in a person's Chrome. Redefining it as `undefined` logs `null`, which no person's browser produces.
+    - The user agent must be Chrome's reduced form with the browser's real major version (`Chrome/159.0.0.0`), never the full build number.
+    - The browser tests check both.
 - We do stealth **through configuration only**, with no stealth plug-ins. Some of those carry restrictive licences; undetected-chromedriver, for example, is GPL-3.0.
 
 ## AI agents: three ways of reading a page (design p.25)
