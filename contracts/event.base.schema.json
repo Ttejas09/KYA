@@ -3,7 +3,7 @@
   "$id": "https://kya.example/contracts/event.base.schema.json",
   "title": "KYA event: base schema",
   "description": "One event in a session log, using only the fields the brief lists, plus the few the design adds to its base table (event_id, and action/rail/payee_type on transactions). A base-only log is a time-ordered JSON list of these. Human guide: contracts/EVENTS.md.",
-  "x-contract-version": "1.8.0",
+  "x-contract-version": "1.9.0",
   "type": "object",
   "required": ["session_id", "event_id", "timestamp_ms", "event_type"],
   "additionalProperties": false,
@@ -107,7 +107,7 @@
       "type": "string",
       "pattern": "^(upi|acct|bbps|merchant):\\S+$",
       "maxLength": 160,
-      "description": "Normalised payee identifier: upi:<vpa>, acct:<account>@<ifsc>, bbps:<biller>/<consumer number> or merchant:<merchant id>. Normalisation rules live in common/ (PLAN 1.1)."
+      "description": "Normalised payee identifier: upi:<vpa>, acct:<account>@<ifsc>, bbps:<biller>/<consumer number> or merchant:<merchant id>. Build it with common/identifiers.py; the rules are in EVENTS.md (IFSC upper case)."
     },
     "transaction": {
       "type": "object",

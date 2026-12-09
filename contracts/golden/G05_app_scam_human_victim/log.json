@@ -1146,7 +1146,7 @@
     "event_type": "name_lookup",
     "page": "/payees/add",
     "name_lookup": {
-      "payee_id": "acct:50100012345678@fake0000123",
+      "payee_id": "acct:50100012345678@FAKE0000123",
       "result": "no_match"
     }
   },
@@ -1698,7 +1698,7 @@
       "action": "transfer",
       "amount": 25000.0,
       "currency": "INR",
-      "payee_id": "acct:50100012345678@fake0000123",
+      "payee_id": "acct:50100012345678@FAKE0000123",
       "new_payee": true,
       "merchant_category": null,
       "rail": "upi",

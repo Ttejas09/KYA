@@ -42,14 +42,16 @@ The machine-checkable versions are [event.base.schema.json](event.base.schema.js
 
 ## Payee identifiers
 
-A payee identifier is always written as `scheme:value`, normalised. The exact casing rules are fixed in PLAN 1.1 (`common/`).
+A payee identifier is always written as `scheme:value`, in its one normalised spelling, so the same payee always matches itself (payee origin, design p.16). Build ids only with `common/identifiers.py`; `normalise_payee_id()` rewrites an existing id.
 
-| Scheme | Example | Meaning |
-|---|---|---|
-| `upi` | `upi:ramesh@okfake` | UPI ID |
-| `acct` | `acct:1234567890@fake0001234` | account number @ IFSC |
-| `bbps` | `bbps:citypower/123456789` | biller / consumer number |
-| `merchant` | `merchant:m-0042` | our merchant id |
+| Scheme | Example | Meaning | Rule |
+|---|---|---|---|
+| `upi` | `upi:ramesh@okfake` | UPI ID | lower case (p.16) |
+| `acct` | `acct:1234567890@FAKE0001234` | account number @ IFSC | digits only (spaces and hyphens removed), then `@`, then the IFSC in upper case: 4 letters, `0`, 6 letters or digits (RBI) |
+| `bbps` | `bbps:citypower/123456789` | biller / consumer number | biller id lower case; consumer number upper case |
+| `merchant` | `merchant:m-0042` | our merchant id | lower case |
+
+**In one line:** names typed online are lower case; codes printed on paper (IFSC, consumer numbers) are upper case. Spaces are always removed. Anything that can't be a payee is refused. Why IFSC is upper case: `docs/decisions/payee-identifiers.md`.
 
 ## Privacy rules (the schema rejects logs that break them)
 

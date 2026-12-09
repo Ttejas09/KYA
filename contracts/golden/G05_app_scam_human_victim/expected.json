@@ -31,7 +31,7 @@
         "dh_c0104_laptop"
       ]
     },
-    "acct:50100012345678@fake0000123": {
+    "acct:50100012345678@FAKE0000123": {
       "distinct_payers_24h": 7,
       "account_age_days": 9
     }

@@ -2,6 +2,17 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.9.0 (2026-12-09, PLAN step 1.1)
+
+- **Payee-id spelling is fixed** (`EVENTS.md`, built by `common/identifiers.py`):
+  - `upi` lower case;
+  - `acct` = account digits, `@`, then the IFSC in **upper case**, checked against the RBI shape (4 letters, `0`, 6 letters or digits);
+  - `bbps` = biller id in lower case, `/`, consumer number in upper case;
+  - `merchant` lower case.
+  The lead chose upper-case IFSC (`docs/decisions/payee-identifiers.md`). It matches how IFSC codes are printed and what the bank already writes.
+- **Golden G05:** the scam account is now `acct:50100012345678@FAKE0000123`. It was lower case, unlike the IFSC the victim pasted.
+- **New tests:** every payee id in the examples and goldens is already in its normalised spelling.
+
 ## 1.8.0 (2026-12-09, PLAN step 1.1)
 
 - **Real Ed25519 signatures replace the placeholders** (`common/ed25519.py`, using the `cryptography` library).

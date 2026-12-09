@@ -14,6 +14,7 @@ import pytest
 from common.contracts import label_problems, mandate_problems, session_problems
 from common.decision_math import STRICTNESS
 from common.ed25519 import mandate_signature_valid, public_jwk, synthetic_key
+from common.identifiers import normalise_payee_id
 from common.reason_codes import load_catalogue
 from simulation.golden.__main__ import GOLDEN_DIR, render_files, render_index
 from simulation.golden.scenarios import build_all
@@ -150,6 +151,27 @@ def test_every_mandate_is_genuinely_signed_by_its_customer(golden):
             == (customer_key["kid"])
         )
         assert mandate_signature_valid(mandate, customer_key)
+
+
+def payee_ids_in(value, key=None):
+    """Every payee id in a JSON document: payee_id fields, bound payees, quoted identifiers."""
+    if isinstance(value, dict):
+        for field, item in value.items():
+            yield from payee_ids_in(item, field)
+    elif isinstance(value, list):
+        for item in value:
+            yield from payee_ids_in(item, key)
+    elif key in ("payee_id", "allowed_payees", "identifiers") and isinstance(value, str):
+        yield value
+
+
+def test_every_payee_id_is_already_in_its_one_spelling(golden):
+    """Payee origin (p.16) matches ids exactly, so the goldens must use the normalised form."""
+    for payee_id in payee_ids_in(golden.events):
+        assert normalise_payee_id(payee_id) == payee_id
+    for fact in golden.expected["store_facts"]:  # store facts are keyed by payee id or person
+        if ":" in fact:
+            assert normalise_payee_id(fact) == fact
 
 
 # --- Behaviour looks like the actor it claims to be, and privacy holds ----------------------
