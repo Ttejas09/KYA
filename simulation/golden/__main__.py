@@ -64,8 +64,8 @@ def render_index(goldens: list[Golden]) -> str:
         )
     lines += [
         "",
-        "Mandate signatures in these logs are placeholders until PLAN 1.1 adds real Ed25519 keys;",
-        "the expectations assume genuine signatures.",
+        "Every signature in these logs is genuine: customers sign mandates with synthetic device",
+        "keys, and agents sign with synthetic keys (`common/ed25519.py`).",
         "",
     ]
     return "\n".join(lines)

@@ -310,7 +310,7 @@
       "mandate_id": "M-0101",
       "version": 1,
       "principal_id": "C0101",
-      "principal_key_id": "principal_C0101_key_placeholder000000000000",
+      "principal_key_id": "6NI1SZoLUvsPi35CvRjMBRUXBfVTA3fF8-l7-x45QHA",
       "agent_id": "A0007",
       "agent_key_thumbprint": "kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k",
       "purpose_code": "utility_bill",
@@ -334,7 +334,7 @@
       "expires_at": 1800851400000,
       "nonce": "nonce-M-0101-golden",
       "step_up_above": 3000,
-      "signature": "PLACEHOLDER_valid_signature_until_PLAN_step_1_1_00000000000000000000000000000000000000"
+      "signature": "iBYx2QkRvddcORpJ3C9Hgekm3kEeNvbJtxTTi178PR_2vbG0IjDhlvRogqKl1465CeeZ0FH_6mJeqxirQuoaBQ"
     }
   },
   {

@@ -2,6 +2,15 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.8.0 (2026-12-09, PLAN step 1.1)
+
+- **Real Ed25519 signatures replace the placeholders** (`common/ed25519.py`, using the `cryptography` library).
+  - `examples/mandate.example.json`, and its copy in `examples/all_event_types.json`, are now signed by customer C0042's synthetic device key. `principal_key_id` is that key's thumbprint. `common/tests/test_examples_agree.py` verifies the signature.
+  - **Synthetic keys:** seed = SHA-256 of `KYA test key: <label>`, e.g. `principal C0042` or `agent A0008`. Agent A0007 keeps the RFC 8037 test key.
+  - The mandate regression hash in `examples/canonical_vectors.json` changed, because `principal_key_id` is part of the signed bytes.
+- **Goldens:** the mandates in G02, G03, G04 and G07 are signed by their customers' synthetic keys. Agents A0008, A0009, A0010 and A0666 have real synthetic keys instead of stand-in thumbprints. Each mandate's customer now lists its `device_key` in `store_facts`, so the state store can check the signature (PLAN 2.6). `tests/test_golden_sessions.py` verifies every golden mandate.
+- `MANDATE.md` describes the signing functions and the synthetic keys.
+
 ## 1.7.0 (2026-12-09, PLAN step 0.12)
 
 - **`label.schema.json`:** new required field `human_setup`, for the fairness slice. The design reports the false-positive rate separately for screen-reader, switch-access, voice-control and password-manager users (p.14, p.27), so each session must record which group it belongs to.

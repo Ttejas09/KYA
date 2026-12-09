@@ -5,8 +5,9 @@ Expected actions come from the design's typology table (p.22-24) and anti-goals 
 - Fraud sessions must get AT LEAST the design's action. A stricter action is never wrong for
   fraud under the brief's cost matrix (blocking fraud costs ₹0).
 
-Mandate signatures are placeholders until PLAN 1.1 adds real Ed25519 keys; the expectations
-assume genuine signatures. Everything here is synthetic: names, accounts, billers, money.
+Every signature is genuine: each customer signs their mandates with a synthetic device key, and
+each agent has a synthetic key (common/ed25519.py). Everything here is synthetic: names,
+accounts, billers, money and keys.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from common.jwk import jwk_thumbprint
+from common.ed25519 import public_jwk, sign_mandate, synthetic_key
 from simulation.golden.session import SessionBuilder, ist
 
 # --- People, agents and payees (all synthetic) ------------------------------------------------
@@ -32,9 +33,13 @@ ATTACKER_SITE = "https://citypower-refunds.example"
 
 
 def agent_key(agent_id: str) -> str:
-    """A stand-in public key's thumbprint for a synthetic agent (real keys arrive in PLAN 1.1)."""
-    x = (agent_id + "goldenkey") * 5
-    return jwk_thumbprint({"kty": "OKP", "crv": "Ed25519", "x": x[:43]})
+    """The thumbprint (key id) of a synthetic agent's request-signing key."""
+    return public_jwk(synthetic_key(f"agent {agent_id}"))["kid"]
+
+
+def device_key(principal_id: str) -> str:
+    """The thumbprint (key id) of a synthetic customer's device key, which signs mandates."""
+    return public_jwk(synthetic_key(f"principal {principal_id}"))["kid"]
 
 
 A0007_KEY = (
@@ -111,14 +116,12 @@ def mandate(
     payees: list[str],
     step_up_above: int | None = None,
 ) -> dict[str, Any]:
-    """A mandate in contracts/mandate.schema.json form, with a placeholder signature (PLAN 1.1)."""
-    signature = "PLACEHOLDER_valid_signature_until_PLAN_step_1_1_"
-    key_id = f"principal_{principal_id}_key_placeholder"
-    return {
+    """A mandate in contracts/mandate.schema.json form, signed by the customer's device key."""
+    unsigned = {
         "mandate_id": mandate_id,
         "version": 1,
         "principal_id": principal_id,
-        "principal_key_id": key_id + "0" * (43 - len(key_id)),
+        "principal_key_id": device_key(principal_id),
         "agent_id": agent_id,
         "agent_key_thumbprint": agent_key_thumbprint,
         "purpose_code": purpose,
@@ -136,8 +139,8 @@ def mandate(
         "expires_at": ist("2027-01-25 10:00:00"),
         "nonce": f"nonce-{mandate_id}-golden",
         "step_up_above": step_up_above,
-        "signature": signature + "0" * (86 - len(signature)),
     }
+    return sign_mandate(unsigned, synthetic_key(f"principal {principal_id}"))
 
 
 # --- What one golden session is ----------------------------------------------------------------
@@ -465,6 +468,7 @@ def g02_legit_agent_in_mandate() -> Golden:
             why="Design anti-goal (p.8): an authorised, well-behaved agent must be allowed. Being an agent is never a penalty by itself.",
             store_facts={
                 "C0101": {
+                    "device_key": device_key("C0101"),
                     "registered_billers": [CITYPOWER_C0101],
                     "median_bill_inr": 1800,
                     "agents_used": ["A0007"],
@@ -578,6 +582,7 @@ def g03_electricity_bill_hijack() -> Golden:
             why="Design p.23: step-up or hold inside the mandate. No rule can catch this one; allegiance (payee origin, injection exposure) and context (name mismatch, unusual amount) must.",
             store_facts={
                 "C0102": {
+                    "device_key": device_key("C0102"),
                     "registered_billers": [CITYPOWER_C0102],
                     "median_bill_inr": 1850,
                     "agents_used": ["A0008"],
@@ -674,7 +679,11 @@ def g04_injected_agent_outside_mandate() -> Golden:
             exposure_basis="amount",
             why="Design p.23: block outside the mandate. Three rules each set a floor of block, so the guarantee holds whatever the model says.",
             store_facts={
-                "C0103": {"registered_billers": [CITYPOWER_C0103], "agents_used": ["A0009"]}
+                "C0103": {
+                    "device_key": device_key("C0103"),
+                    "registered_billers": [CITYPOWER_C0103],
+                    "agents_used": ["A0009"],
+                }
             },
         ),
     )
@@ -934,7 +943,7 @@ def g07_malicious_agent_stolen_mandate() -> Golden:
                     "operator": "OP-666",
                     "sessions": 0,
                 },
-                "C0106": {"usual_hours_ist": "09:00-21:00"},
+                "C0106": {"device_key": device_key("C0106"), "usual_hours_ist": "09:00-21:00"},
             },
         ),
     )

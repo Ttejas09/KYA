@@ -33,6 +33,7 @@
   "why": "Design p.23: step-up or hold inside the mandate. No rule can catch this one; allegiance (payee origin, injection exposure) and context (name mismatch, unusual amount) must.",
   "store_facts": {
     "C0102": {
+      "device_key": "lKMFAStGPbLM-fyYf9zoRX3Lc3E5z6Ze3mXqntDojaw",
       "registered_billers": [
         "bbps:citypower/456789123"
       ],
@@ -42,7 +43,7 @@
       ]
     },
     "A0008": {
-      "key": "P8tnybV8VyRSQd5o8OF9vp6qOcVa4VFrmG5iERkFdnQ",
+      "key": "mrIgpEMfSjZZ0gtpLptOt663Lp5ZEm0_bWBFV6GvmYc",
       "status": "active",
       "sessions": 14,
       "incidents": 0

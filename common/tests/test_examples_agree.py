@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 
 from common.contracts import CONTRACTS_DIR
+from common.ed25519 import mandate_signature_valid, public_jwk, synthetic_key
 from common.jwk import jwk_thumbprint
 
 EXAMPLES = CONTRACTS_DIR / "examples"
@@ -40,3 +41,12 @@ def test_label_describes_the_example_session():
     assert label["session_id"] == session[0]["session_id"]
     assert label["rail"] == payment["rail"]
     assert label["segments"][0]["from_ms"] == session[0]["timestamp_ms"]
+
+
+def test_the_customer_really_signed_the_example_mandate():
+    # C0042's device key is the synthetic key "principal C0042" (common/ed25519.py). The copy
+    # attached to the example payment is checked against this file in test_mandate_contract.py.
+    mandate = load("mandate.example.json")
+    customer_key = public_jwk(synthetic_key(f"principal {mandate['principal_id']}"))
+    assert mandate["principal_key_id"] == customer_key["kid"]
+    assert mandate_signature_valid(mandate, customer_key)

@@ -55,4 +55,6 @@ KYA-MANDATE-v1\n  +  canonical JSON of the mandate, without its "signature" fiel
 
 **What this buys us:** if an agent changes even one character (₹5,000 to ₹50,000, a different payee, an expiry 1 ms later), the bytes change, the signature check fails, and the payment is blocked. `common/tests/test_canonical.py` proves the bytes change in each of those cases.
 
-*The example's signature and principal key id are placeholders until PLAN 1.1 adds real Ed25519 keys. Step 1.1 replaces them with real values from fixed test keys and adds a test that verifies them.*
+**Signing and checking** are `sign_mandate` and `mandate_signature_valid` in `common/ed25519.py`. The device writes its own key id into `principal_key_id` before signing, so the key id is covered by the signature too. A check fails if the key it's given isn't the one `principal_key_id` names, and malformed input counts as a failed check, never as an error.
+
+**Synthetic keys.** Synthetic customers and agents have fixed keys, so every laptop builds the same signed mandates. A key's 32-byte seed is the SHA-256 of a public label, e.g. `KYA test key: principal C0042`. These are test fixtures, never secrets; a real customer's key would be made at random on their own device. The example mandate is genuinely signed by C0042's synthetic key, and `common/tests/test_examples_agree.py` verifies it.

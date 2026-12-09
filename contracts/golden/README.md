@@ -24,5 +24,5 @@ be allowed.
 | [G10](G10_synthetic_identity_signup/expected.json) | A sign-up farm opens one more account with a generated identity | scripted_bot | yes | at least step-up | `DEVICE_REUSED_ACROSS_SIGNUPS`, `NEAR_DUPLICATE_SESSIONS`, `AUTOMATION_FLAG_PRESENT` |
 | [G11](G11_balance_scraping/expected.json) | A headless Selenium script scrapes an account's balance | scripted_bot | yes | block | `SCRAPING_PATTERN`, `HEADLESS_BROWSER`, `AUTOMATION_FLAG_PRESENT` |
 
-Mandate signatures in these logs are placeholders until PLAN 1.1 adds real Ed25519 keys;
-the expectations assume genuine signatures.
+Every signature in these logs is genuine: customers sign mandates with synthetic device
+keys, and agents sign with synthetic keys (`common/ed25519.py`).

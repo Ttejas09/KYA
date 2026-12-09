@@ -29,6 +29,7 @@
   "why": "Design anti-goal (p.8): an authorised, well-behaved agent must be allowed. Being an agent is never a penalty by itself.",
   "store_facts": {
     "C0101": {
+      "device_key": "6NI1SZoLUvsPi35CvRjMBRUXBfVTA3fF8-l7-x45QHA",
       "registered_billers": [
         "bbps:citypower/123456789"
       ],

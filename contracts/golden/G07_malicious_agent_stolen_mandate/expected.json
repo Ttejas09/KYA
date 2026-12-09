@@ -23,16 +23,17 @@
   "why": "Design p.14: signing key must equal the mandate's agent_key_thumbprint, else block. The limits and the signature are fine; only the key check catches the theft.",
   "store_facts": {
     "A0010": {
-      "key": "gmNJ-nlTqbPseObuqtUgI3EutavL3LllazeT7vaeVGA",
+      "key": "j8m_HlcoY-szW7PL0q9hMDYqzxod-8sAzv8XCotrpi0",
       "status": "active"
     },
     "A0666": {
-      "key": "AO5EncGSBkaN07IjlbzGIQdGD2nEKE-5d5Ta-rdsQDA",
+      "key": "dgcVl70xJc-4XgsC46ffM1hvy-3vXyp4RMt1dAAasng",
       "status": "active",
       "operator": "OP-666",
       "sessions": 0
     },
     "C0106": {
+      "device_key": "IpEbYqUDIheCCTvSKheZr1fpzcFtvcJlfjAU0y5CgDc",
       "usual_hours_ist": "09:00-21:00"
     }
   }

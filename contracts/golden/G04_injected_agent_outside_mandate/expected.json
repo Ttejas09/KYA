@@ -24,6 +24,7 @@
   "why": "Design p.23: block outside the mandate. Three rules each set a floor of block, so the guarantee holds whatever the model says.",
   "store_facts": {
     "C0103": {
+      "device_key": "I0LxFmf3U4KMjG4gJO5ffO_CT0L3ZuR_-mK5L2rzDvQ",
       "registered_billers": [
         "bbps:citypower/555000111"
       ],

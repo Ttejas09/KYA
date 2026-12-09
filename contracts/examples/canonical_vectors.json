@@ -46,7 +46,7 @@
   ],
   "mandate_example": {
     "file": "mandate.example.json",
-    "signing_bytes_sha256": "db077c0bb3f0586aed516ef2e20fe707be3b864ef195411c5135a98efa552260",
+    "signing_bytes_sha256": "501b931e1422e74f894cf164823e7f34b1ae2b6e2d041438f6014f0fb99985c3",
     "note": "Regression lock: the bytes the customer signs for the example mandate. If this changes, every existing mandate signature breaks."
   }
 }

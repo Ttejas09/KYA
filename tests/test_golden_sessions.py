@@ -13,6 +13,7 @@ import pytest
 
 from common.contracts import label_problems, mandate_problems, session_problems
 from common.decision_math import STRICTNESS
+from common.ed25519 import mandate_signature_valid, public_jwk, synthetic_key
 from common.reason_codes import load_catalogue
 from simulation.golden.__main__ import GOLDEN_DIR, render_files, render_index
 from simulation.golden.scenarios import build_all
@@ -134,6 +135,21 @@ def test_the_stolen_mandate_is_visible_in_the_data():
     assert (
         signer["agent_identity"]["key_thumbprint"] != event["agent_mandate"]["agent_key_thumbprint"]
     )
+
+
+def test_every_mandate_is_genuinely_signed_by_its_customer(golden):
+    """No golden fakes its proof. Each mandate verifies with the device key named in its
+    customer's store facts, so the "mandate signature verifies" check (p.14-15) passes on all."""
+    for event in golden.events:
+        mandate = event.get("agent_mandate")
+        if mandate is None:
+            continue
+        customer_key = public_jwk(synthetic_key(f"principal {mandate['principal_id']}"))
+        assert (
+            golden.expected["store_facts"][mandate["principal_id"]]["device_key"]
+            == (customer_key["kid"])
+        )
+        assert mandate_signature_valid(mandate, customer_key)
 
 
 # --- Behaviour looks like the actor it claims to be, and privacy holds ----------------------

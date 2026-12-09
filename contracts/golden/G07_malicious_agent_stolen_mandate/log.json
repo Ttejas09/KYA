@@ -25,7 +25,7 @@
     },
     "agent_identity": {
       "signature": "verified",
-      "key_thumbprint": "AO5EncGSBkaN07IjlbzGIQdGD2nEKE-5d5Ta-rdsQDA",
+      "key_thumbprint": "dgcVl70xJc-4XgsC46ffM1hvy-3vXyp4RMt1dAAasng",
       "failure_reason": null
     }
   },
@@ -229,7 +229,7 @@
     },
     "agent_identity": {
       "signature": "verified",
-      "key_thumbprint": "AO5EncGSBkaN07IjlbzGIQdGD2nEKE-5d5Ta-rdsQDA",
+      "key_thumbprint": "dgcVl70xJc-4XgsC46ffM1hvy-3vXyp4RMt1dAAasng",
       "failure_reason": null
     }
   },
@@ -292,9 +292,9 @@
       "mandate_id": "M-0106",
       "version": 1,
       "principal_id": "C0106",
-      "principal_key_id": "principal_C0106_key_placeholder000000000000",
+      "principal_key_id": "IpEbYqUDIheCCTvSKheZr1fpzcFtvcJlfjAU0y5CgDc",
       "agent_id": "A0010",
-      "agent_key_thumbprint": "gmNJ-nlTqbPseObuqtUgI3EutavL3LllazeT7vaeVGA",
+      "agent_key_thumbprint": "j8m_HlcoY-szW7PL0q9hMDYqzxod-8sAzv8XCotrpi0",
       "purpose_code": "transfer",
       "purpose_text": "Golden-session mandate M-0106",
       "permitted_actions": [
@@ -312,7 +312,7 @@
       "expires_at": 1800851400000,
       "nonce": "nonce-M-0106-golden",
       "step_up_above": null,
-      "signature": "PLACEHOLDER_valid_signature_until_PLAN_step_1_1_00000000000000000000000000000000000000"
+      "signature": "E9gAe38xzGKQThoXPfEfeIFoiXZ4fnH31glM1IfDBHt78vC1z_Nozv9gPvYwQuCvAx4QWUqIJsCOSRk2zzEdCA"
     }
   },
   {

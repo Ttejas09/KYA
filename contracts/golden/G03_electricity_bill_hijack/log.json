@@ -25,7 +25,7 @@
     },
     "agent_identity": {
       "signature": "verified",
-      "key_thumbprint": "P8tnybV8VyRSQd5o8OF9vp6qOcVa4VFrmG5iERkFdnQ",
+      "key_thumbprint": "mrIgpEMfSjZZ0gtpLptOt663Lp5ZEm0_bWBFV6GvmYc",
       "failure_reason": null
     }
   },
@@ -293,7 +293,7 @@
     },
     "agent_identity": {
       "signature": "verified",
-      "key_thumbprint": "P8tnybV8VyRSQd5o8OF9vp6qOcVa4VFrmG5iERkFdnQ",
+      "key_thumbprint": "mrIgpEMfSjZZ0gtpLptOt663Lp5ZEm0_bWBFV6GvmYc",
       "failure_reason": null
     }
   },
@@ -356,9 +356,9 @@
       "mandate_id": "M-0102",
       "version": 1,
       "principal_id": "C0102",
-      "principal_key_id": "principal_C0102_key_placeholder000000000000",
+      "principal_key_id": "lKMFAStGPbLM-fyYf9zoRX3Lc3E5z6Ze3mXqntDojaw",
       "agent_id": "A0008",
-      "agent_key_thumbprint": "P8tnybV8VyRSQd5o8OF9vp6qOcVa4VFrmG5iERkFdnQ",
+      "agent_key_thumbprint": "mrIgpEMfSjZZ0gtpLptOt663Lp5ZEm0_bWBFV6GvmYc",
       "purpose_code": "utility_bill",
       "purpose_text": "Golden-session mandate M-0102",
       "permitted_actions": [
@@ -378,7 +378,7 @@
       "expires_at": 1800851400000,
       "nonce": "nonce-M-0102-golden",
       "step_up_above": null,
-      "signature": "PLACEHOLDER_valid_signature_until_PLAN_step_1_1_00000000000000000000000000000000000000"
+      "signature": "aHdJElnRygZN9KFMMpcJtG3xGOdPFhwad96qJ6u1TdnEH6tpxkPKmDsG80aLdWf051PM7FYkbot02n56M9BSDw"
     }
   },
   {
