@@ -1,0 +1,9 @@
+# Store every text file with LF line endings, whatever laptop it was edited on.
+# Without this, Windows and Mac teammates would see "changes" that are only line endings.
+* text=auto eol=lf
+
+# Binary files: never touch them.
+*.pdf binary
+*.png binary
+*.jpg binary
+*.zip binary

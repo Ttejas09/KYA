@@ -82,7 +82,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 ## Stage 0: Contracts (do these first; they unlock parallel work)
 
-### [ ] 0.1 Repo skeleton and tooling (L)
+### [x] 0.1 Repo skeleton and tooling (L)
 - Python 3.13 (pinned, the same on every laptop), `pyproject.toml`, a virtual environment, pytest and ruff.
 - `.gitignore` covering `.env` and `data/raw/`, plus `.env.example`.
 - A cross-platform task script, `kya.py`, with the commands in AGENTS.md §7. Windows has no `make`. The `setup`, `smoke-test` and `run` commands must behave as the last section of `docs/guides/RUN_AGENTS_LOCALLY.md` describes.

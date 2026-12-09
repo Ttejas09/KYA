@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kya"
+version = "0.1.0"
+description = "Know Your Agent: real-time agent detection and trust scoring for banking sessions"
+readme = "README.md"
+# One Python version on every laptop, so every result reproduces exactly.
+requires-python = ">=3.13,<3.14"
+# Each PLAN step adds the libraries it needs, from the allowed list in AGENTS.md §8.
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+]
+
+[tool.setuptools.packages.find]
+# Only the area folders are Python packages; docs/, data/, models/ and tests/ are not.
+include = [
+    "common*",
+    "engine*",
+    "jobs*",
+    "bank*",
+    "attacker_site*",
+    "actors*",
+    "simulation*",
+    "training*",
+    "evaluation*",
+    "console*",
+]
+
+[tool.pytest.ini_options]
+# Cross-area tests live in tests/; each area keeps its own unit tests in <area>/tests/.
+testpaths = [
+    "tests",
+    "common",
+    "engine",
+    "jobs",
+    "bank",
+    "attacker_site",
+    "actors",
+    "simulation",
+    "training",
+    "evaluation",
+    "console",
+]
+pythonpath = ["."]
+# importlib mode lets two areas each have a file called, say, test_rules.py.
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+# E/F: real errors; I: sorted imports; B: common bug patterns; UP: modern Python syntax.
+select = ["E", "F", "I", "B", "UP"]

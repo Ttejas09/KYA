@@ -133,14 +133,14 @@ Fill these in as soon as they exist; agents rely on them.
 All commands go through one cross-platform script, `kya.py`. Teammates use Windows, and Windows has no `make`.
 
 ```
-setup:       (todo) python kya.py setup          # see docs/guides/RUN_AGENTS_LOCALLY.md
+setup:       python kya.py setup                 # makes .venv with Python 3.13; see docs/guides/RUN_AGENTS_LOCALLY.md
 smoke test:  (todo) python kya.py smoke-test
 run a batch: (todo) python kya.py run --plan <file>
 merge data:  (todo) python kya.py merge
 bank:        (todo) python kya.py bank
 engine:      (todo) python kya.py engine
-tests:       (todo) python kya.py test
-lint:        ruff check . && ruff format .
+tests:       python kya.py test                  # extra pytest options go after: python kya.py test -k mandate
+lint:        python kya.py lint                  # ruff check + format check
 train:       (todo) python kya.py train
 evaluate:    (todo) python kya.py eval            # rebuilds every reported table and figure
 latency:     (todo) python kya.py latency

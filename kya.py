@@ -1,0 +1,150 @@
+"""KYA task runner: one command for every job, on Windows and Mac.
+
+Usage:
+    python kya.py setup     create .venv with Python 3.13 and install the project
+    python kya.py test      run all tests
+    python kya.py lint      check code style
+
+Why a Python script and not a Makefile: Windows has no `make`, and teammates who
+don't code should only ever need to type `python kya.py <command>`.
+Commands that later PLAN steps will build are listed too; they say which step builds them.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+VENV = ROOT / ".venv"
+PYTHON_VERSION = "3.13"  # must match requires-python in pyproject.toml
+
+# Command name -> the PLAN step that builds it. Shown in `--help` so everyone sees the full picture.
+NOT_BUILT_YET = {
+    "smoke-test": "2.4",
+    "run": "2.1",
+    "merge": "2.1",
+    "bank": "1.2",
+    "engine": "2.6",
+    "train": "2.8",
+    "eval": "4.6",
+    "latency": "2.14",
+    "demo": "5.2",
+}
+
+
+def venv_python() -> Path:
+    """Path to the project's own Python inside .venv."""
+    # Windows keeps the interpreter in Scripts\, Mac and Linux in bin/.
+    if os.name == "nt":
+        return VENV / "Scripts" / "python.exe"
+    return VENV / "bin" / "python"
+
+
+def run(cmd: list[str | Path]) -> int:
+    """Run a command from the repo root. It's printed first, so nothing happens out of sight."""
+    print("  >", " ".join(str(part) for part in cmd))
+    return subprocess.call([str(part) for part in cmd], cwd=ROOT)
+
+
+def find_python() -> list[str] | None:
+    """Return a command that starts Python 3.13, or None if it isn't installed."""
+    candidates = [[sys.executable]]
+    if os.name == "nt":
+        # The Windows launcher `py` can start any installed version.
+        candidates += [["py", f"-V:{PYTHON_VERSION}"], ["py", f"-{PYTHON_VERSION}"]]
+    candidates += [[f"python{PYTHON_VERSION}"], ["python3"], ["python"]]
+
+    ask_version = "import sys; print('%d.%d' % sys.version_info[:2])"
+    for cmd in candidates:
+        try:
+            result = subprocess.run(
+                [*cmd, "-c", ask_version], capture_output=True, text=True, timeout=30
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if result.returncode == 0 and result.stdout.strip() == PYTHON_VERSION:
+            return cmd
+    return None
+
+
+def not_set_up() -> bool:
+    """True (with a hint) when `setup` hasn't been run yet."""
+    if venv_python().exists():
+        return False
+    print("The project isn't set up yet. Run: python kya.py setup")
+    return True
+
+
+def cmd_setup(_args: argparse.Namespace) -> int:
+    if not venv_python().exists():
+        python = find_python()
+        if python is None:
+            print(f"Python {PYTHON_VERSION} was not found.")
+            print("Install it from https://www.python.org/downloads/")
+            print("(on Windows, tick 'Add python.exe to PATH'), then run: python kya.py setup")
+            return 1
+        print(f"Creating .venv with Python {PYTHON_VERSION} ...")
+        if run([*python, "-m", "venv", VENV]) != 0:
+            return 1
+
+    print("Installing the project and its tools ...")
+    if run([venv_python(), "-m", "pip", "install", "--quiet", "--upgrade", "pip"]) != 0:
+        return 1
+    if run([venv_python(), "-m", "pip", "install", "--quiet", "-e", ".[dev]"]) != 0:
+        return 1
+    print("\nSetup OK")
+    return 0
+
+
+def cmd_test(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "pytest", "-q", *args.pytest_args])
+
+
+def cmd_lint(_args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    if run([venv_python(), "-m", "ruff", "check", "."]) != 0:
+        return 1
+    return run([venv_python(), "-m", "ruff", "format", "--check", "."])
+
+
+def not_built(name: str, step: str) -> Callable[[argparse.Namespace], int]:
+    """Handler for a command that a later PLAN step will build."""
+
+    def handler(_args: argparse.Namespace) -> int:
+        print(f"'{name}' isn't built yet. It arrives in PLAN step {step} (see docs/PLAN.md).")
+        return 1
+
+    return handler
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="python kya.py", description="KYA task runner.")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    commands.add_parser("setup", help="create .venv and install everything").set_defaults(
+        func=cmd_setup
+    )
+    test = commands.add_parser("test", help="run all tests")
+    test.add_argument("pytest_args", nargs=argparse.REMAINDER, help="extra options for pytest")
+    test.set_defaults(func=cmd_test)
+    commands.add_parser("lint", help="check code style").set_defaults(func=cmd_lint)
+
+    for name, step in NOT_BUILT_YET.items():
+        commands.add_parser(name, help=f"(built in PLAN step {step})").set_defaults(
+            func=not_built(name, step)
+        )
+
+    args = parser.parse_args()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
