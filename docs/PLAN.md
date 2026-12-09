@@ -67,7 +67,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 | Web framework for the bank, and how the telemetry script is injected | 1.2 |
 | In-memory state store or Redis | 0.7: **decided: in-memory with a journal**, owned by `service/` (`decisions/state-store.md`) |
 | Cedar or plain Python for the mandate rules | 2.9 |
-| An RFC 9421 library, or our own implementation | 1.9 |
+| An RFC 9421 library, or our own implementation | 1.1: **decided: our own code**, Ed25519 only (`decisions/signatures-and-keys.md`) |
 | Exact feature lists, hyperparameters, counter windows, per-lane budgets, reason wording | in each step |
 
 ---

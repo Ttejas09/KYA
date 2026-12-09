@@ -224,3 +224,20 @@ Template:
 - **Judge question → answer:**
   - *"Why implement stealth through configuration instead of stealth plug-ins?"*
   - Third-party stealth plug-ins carry restrictive licences (e.g., `undetected-chromedriver` is GPL-3.0) and obscure which browser signals actually matter; configuration-only stealth (hiding `navigator.webdriver`, matching UA/viewport/timezone/locale, and jittered waits) keeps licences clean and signals measurable.
+
+## Step 1.1 (a) — Ed25519 keys and real mandate signatures (2026-12-09)
+- **Built:**
+  - `common/ed25519.py`: keys from a 32-byte seed; `sign` and `verify`; the public key as a JWK whose `kid` is its thumbprint; `sign_mandate` and `mandate_signature_valid` over the existing `mandate_signing_bytes`; and `synthetic_key(label)`, a fixed key whose seed is SHA-256 of `KYA test key: <label>`.
+  - `common/jwk.py`: `b64url_decode`, a strict decoder that accepts only the one canonical spelling of each byte string.
+  - Contract 1.8.0: the example mandate and the golden mandates (G02, G03, G04, G07) now carry genuine signatures; agents have real synthetic keys; each mandate's customer lists its `device_key` in `store_facts`.
+- **Decided by the lead** (`docs/decisions/signatures-and-keys.md`): the `cryptography` library; our own RFC 9421 code; synthetic keys derived from a public label. IFSC upper case in payee ids (piece b).
+- **Why:** the authority lane's "mandate signature invalid → block" (design p.15) and the stolen-mandate check (p.14) need signatures that are real, not strings that look like them.
+- **Key idea in one line:** Ed25519 is deterministic, so the RFC's published signatures must come out byte for byte, and our goldens are identical on every laptop.
+- **Tested against independent vectors:** RFC 8037 A.1–A.4 (agent A0007's key) and RFC 8032 §7.1 TESTs 2 and 3, copied from the RFC texts. Plus tampering with each mandate field, wrong keys, and malformed signatures and keys, which must fail without raising.
+- **An independent review (a subagent that didn't see my reasoning) found two real bugs, both fixed and tested:**
+  - **Weak keys.** Eight curve points have "small order". With such a point as the public key, a trivial signature verifies over *any* message. `public_key_from_jwk` now refuses them: their five y values were computed from the curve equation, and the test recomputes them.
+  - **Deep nesting.** A mandate nested thousands of levels deep raised `RecursionError` instead of returning "not valid". A crash would only degrade to step-up, where the rule says block.
+  - Also: lengths are checked before decoding, private JWKs are refused, text instead of bytes fails loudly, and `sign_mandate` won't silently rename a mandate's key.
+- **Judge question → answer:**
+  - *"Your test keys come from a public string. Can't anyone forge your customers' mandates?"*
+  - Yes, for the synthetic customers, and that's deliberate: they're test fixtures, so every laptop rebuilds identical signed data (invariant 9). A real customer's key is made at random on their own phone, and its private half never leaves it. The verification code is the same either way; only where the key comes from changes.

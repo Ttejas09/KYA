@@ -19,10 +19,27 @@ from typing import Any
 
 from common.canonical import canonical_bytes
 
+_B64URL_ALPHABET = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+
 
 def b64url(data: bytes) -> str:
-    """Base64url without padding, as JOSE and RFC 9421 use it."""
+    """Base64url without padding, as JOSE uses it."""
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def b64url_decode(text: str) -> bytes:
+    """The strict reverse of b64url. Raises ValueError for anything else.
+
+    Strict means: no padding, no stray characters, and only the one canonical spelling of each
+    byte string. A lenient decoder would accept several spellings of the same signature, so a
+    replayed signature could be re-spelled to look new.
+    """
+    if not isinstance(text, str) or not set(text) <= _B64URL_ALPHABET or len(text) % 4 == 1:
+        raise ValueError("not unpadded base64url text")
+    data = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+    if b64url(data) != text:
+        raise ValueError("not the canonical base64url spelling of its bytes")
+    return data
 
 
 def jwk_thumbprint(jwk: dict[str, Any]) -> str:

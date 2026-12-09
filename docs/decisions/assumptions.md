@@ -159,4 +159,4 @@ The brief rewards stated assumptions: "Where something is unspecified, make a re
 | Counter windows and per-lane time budgets | PLAN 2.6 and 3.15 |
 | Reason-code wording | Catalogue 1.1.0 ([reason_codes.toml](../../contracts/reason_codes.toml)); wording PRs welcome |
 | Cedar or plain Python for mandate rules | PLAN 2.9 |
-| RFC 9421 library or our own | PLAN 1.9 |
+| RFC 9421 library or our own | **Decided in PLAN 1.1: our own** (`signatures-and-keys.md`) |

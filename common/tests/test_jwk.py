@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from common.jwk import jwk_thumbprint
+from common.jwk import b64url, b64url_decode, jwk_thumbprint
 
 # The worked example published in RFC 8037, Appendix A.2 and A.3: an independent check.
 RFC8037_PUBLIC_KEY = {
@@ -36,3 +36,28 @@ def test_a_different_key_gets_a_different_thumbprint():
 def test_only_ed25519_keys_are_accepted(key):
     with pytest.raises(ValueError):
         jwk_thumbprint(key)
+
+
+# --- Strict base64url decoding (used for keys and signatures) ------------------------------
+
+
+@pytest.mark.parametrize("data", [b"", b"\x00", b"\xff\xfe", bytes(range(32)), bytes(range(64))])
+def test_decoding_reverses_encoding(data):
+    assert b64url_decode(b64url(data)) == data
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "AA==",  # padding
+        "AB",  # same byte as "AA" but with unused bits set: a second spelling
+        "A",  # no byte string encodes to one character
+        "a+b/",  # standard base64, not base64url
+        "AA A",  # space
+        None,
+        b"AA",
+    ],
+)
+def test_decoding_refuses_anything_but_the_one_canonical_spelling(text):
+    with pytest.raises(ValueError):
+        b64url_decode(text)

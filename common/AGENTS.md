@@ -9,7 +9,7 @@
 - **Decision maths** (`decision_math.py`, built in PLAN 0.6): the brief's cost matrix, the cheapest action, strictest-of and the trust score. The engine, the evaluation and the validator must all use this one copy.
 - **Reason codes** (`reason_codes.py`, built in PLAN 0.8): loads and checks `contracts/reason_codes.toml`, fills in templates (`render_code`), formats rupees with Indian grouping (`format_inr`), and checks evidence against its catalogue entry.
 - **Canonical JSON** (`canonical.py`): the exact bytes that get signed (RFC 8785, built in PLAN 0.3).
-- **Ed25519:** key generation, signing and verification.
+- **Ed25519** (`ed25519.py`, built in PLAN 1.1): keys, signing and verification, signing and checking mandates, and synthetic test keys derived from a public label. Checked against RFC 8037 and RFC 8032 vectors.
 - **JWK SHA-256 thumbprint** (`jwk.py`, built in PLAN 0.4): the key id. Checked against the RFC 8037 worked example.
 - **RFC 9421 HTTP Message Signatures:** agents use it to sign and the bank gateway uses it to verify (choice decided in PLAN 1.9).
 - **Identifier normalisation:** UPI IDs lower-cased, account plus IFSC joined, biller plus consumer number. Payee origin depends on this matching exactly.
