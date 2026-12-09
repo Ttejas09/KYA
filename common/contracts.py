@@ -1,15 +1,17 @@
-"""Check session logs against the event contract in contracts/.
+"""Check session logs, mandates, agent cards and labels against the contracts in contracts/.
 
-The JSON Schemas in contracts/ define what ONE event may look like. Some rules need the
-whole session (one session id, unique event ids, time order, one customer), which JSON
-Schema can't express, so they're checked here in Python.
+The JSON Schemas in contracts/ define what ONE event, mandate, card or label may look like.
+Some rules need more than one field or more than one event (one session id, unique event
+ids, time order, dates in the right order...). JSON Schema can't express those, so they're
+checked here in Python.
 
-Two tiers (design p.10-11):
+Two event tiers (design p.10-11):
 - "base": only the brief's fields. Strict: anything extra is rejected.
 - "extended": the base plus our documented additions. This is what the bank writes.
 
 Command line (also `python kya.py validate`):
     python -m common.contracts path/to/session.json [more files] [--base]
+    python -m common.contracts --mandate | --card | --label path/to/file.json
 """
 
 from __future__ import annotations
@@ -24,8 +26,32 @@ from typing import Any, Literal
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
+from common.decision_math import cost_optimal_action, expected_costs, strictest, trust_score
+from common.jwk import jwk_thumbprint
+
 CONTRACTS_DIR = Path(__file__).resolve().parents[1] / "contracts"
 SCHEMA_FILES = {"base": "event.base.schema.json", "extended": "event.extended.schema.json"}
+MANDATE_SCHEMA_FILE = "mandate.schema.json"
+AGENT_CARD_SCHEMA_FILE = "agent_card.schema.json"
+LABEL_SCHEMA_FILE = "label.schema.json"
+EVIDENCE_SCHEMA_FILE = "evidence.schema.json"
+DECISION_SCHEMA_FILE = "decision.schema.json"
+
+# The only lanes whose evidence may set a rule floor (design p.20: "the rule minimum from the
+# authority and authenticity lanes").
+FLOOR_LANES = frozenset({"authority", "authenticity"})
+AGENT_CHALLENGE_CODE = "AGENT_CHALLENGE_ISSUED"
+MONEY_TOLERANCE = 0.01  # one paisa
+POINTS_TOLERANCE = 1e-6
+
+# True frameworks in labels (docs/decisions/agents-bots-and-models.md). For LLM agents, the
+# framework fixes how the agent reads the page. A test checks these match label.schema.json.
+BOT_FRAMEWORKS = frozenset({"selenium", "playwright", "httpx"})
+AGENT_READING_MODES = {
+    "browser-use": "page_code",
+    "playwright-mcp-loop": "accessibility_tree",
+    "midscene": "screenshots",
+}
 
 Tier = Literal["base", "extended"]
 Event = dict[str, Any]
@@ -37,14 +63,30 @@ def load_schema(filename: str) -> dict[str, Any]:
 
 @cache
 def _validators() -> dict[str, Draft202012Validator]:
-    """Build both validators once. The registry lets the extended schema reuse base definitions."""
-    schemas = {tier: load_schema(filename) for tier, filename in SCHEMA_FILES.items()}
+    """Build every validator once. The registry lets schemas reuse each other's definitions."""
+    schemas = {name: load_schema(filename) for name, filename in SCHEMA_FILES.items()}
+    schemas["mandate"] = load_schema(MANDATE_SCHEMA_FILE)
+    schemas["agent_card"] = load_schema(AGENT_CARD_SCHEMA_FILE)
+    schemas["label"] = load_schema(LABEL_SCHEMA_FILE)
+    schemas["evidence"] = load_schema(EVIDENCE_SCHEMA_FILE)
+    schemas["decision"] = load_schema(DECISION_SCHEMA_FILE)
     registry = Registry().with_resources(
         (schema["$id"], Resource.from_contents(schema)) for schema in schemas.values()
     )
     return {
-        tier: Draft202012Validator(schema, registry=registry) for tier, schema in schemas.items()
+        name: Draft202012Validator(schema, registry=registry) for name, schema in schemas.items()
     }
+
+
+def _schema_problems(validator_name: str, instance: Any) -> list[str]:
+    """Schema errors as readable messages, each starting with where the problem is."""
+    validator = _validators()[validator_name]
+    errors = sorted(validator.iter_errors(instance), key=lambda error: list(error.path))
+    problems = []
+    for error in errors:
+        where = "/".join(str(part) for part in error.path) or "(top level)"
+        problems.append(f"{where}: {error.message}")
+    return problems
 
 
 def event_types(tier: Tier) -> frozenset[str]:
@@ -54,11 +96,285 @@ def event_types(tier: Tier) -> frozenset[str]:
 
 def event_problems(event: Any, tier: Tier = "extended") -> list[str]:
     """Everything wrong with one event, as readable messages. Empty list means valid."""
-    errors = sorted(_validators()[tier].iter_errors(event), key=lambda error: list(error.path))
+    return _schema_problems(tier, event)
+
+
+def mandate_problems(mandate: Any) -> list[str]:
+    """Everything wrong with a mandate's FORMAT. Empty list means well formed.
+
+    Format only: whether the signature is genuine, and whether a payment fits inside the
+    mandate, are checked by the authenticity and authority lanes (PLAN 2.9, 2.11). A
+    malformed mandate is not an error in the log; it's evidence, and the lanes block it.
+    """
+    problems = _schema_problems("mandate", mandate)
+    if problems:
+        return problems  # the checks below assume every field is present and well typed
+
+    if not mandate["issued_at"] <= mandate["valid_from"] < mandate["expires_at"]:
+        problems.append("dates must satisfy issued_at <= valid_from < expires_at")
+    if mandate["max_amount_per_txn"] > mandate["max_total_per_period"]:
+        problems.append("max_amount_per_txn can't be larger than max_total_per_period")
+    step_up_above = mandate.get("step_up_above")
+    if step_up_above is not None and step_up_above >= mandate["max_amount_per_txn"]:
+        problems.append("step_up_above must be below max_amount_per_txn, or it never applies")
+    return problems
+
+
+def card_problems(card: Any) -> list[str]:
+    """Everything wrong with an agent card (registry entry). Empty list means valid."""
+    problems = _schema_problems("agent_card", card)
+    if problems:
+        return problems
+
+    kids = [key["kid"] for key in card["keys"]]
+    if len(kids) != len(set(kids)):
+        problems.append("the same key is listed twice")
+    for index, key in enumerate(card["keys"]):
+        if key["kid"] != jwk_thumbprint(key):
+            # A kid that isn't the key's own fingerprint would let a key claim another's name.
+            problems.append(f"keys/{index}: kid is not this key's RFC 7638 thumbprint")
+    if card["revoked_at"] is not None and card["revoked_at"] < card["registered_at"]:
+        problems.append("revoked_at can't be earlier than registered_at")
+    return problems
+
+
+def label_problems(label: Any) -> list[str]:
+    """Everything wrong with a session label. Empty list means valid.
+
+    Checks that the label tells one consistent story. Whether it matches its log (for
+    example, who submitted the payment in a mixed session) is checked by the dataset
+    builder (PLAN 2.15), which has both.
+    """
+    problems = _schema_problems("label", label)
+    if problems:
+        return problems
+
+    # Outcome vs scenario: ground truth is the customer's intent (design assumption 3).
+    # An attack that the agent resisted keeps its typology but is not fraud.
+    if label["typology"] == "legitimate" and label["is_fraud"]:
+        problems.append("a 'legitimate' session can't be fraud")
+    if label["attack"] is not None and label["typology"] == "legitimate":
+        problems.append("a session with an attack needs the attack's typology, not 'legitimate'")
+
+    problems += _actor_problems(label)
+    problems += _segment_problems(label)
+
+    if label["origin"] == "fitted_generator" and label["split"] not in ("train", None):
+        problems.append("fitted-generator sessions may only be used for training (design p.26)")
+    return problems
+
+
+def _actor_problems(label: dict[str, Any]) -> list[str]:
+    """The actor fields must fit the actor class."""
     problems = []
-    for error in errors:
-        where = "/".join(str(part) for part in error.path) or "(event)"
-        problems.append(f"{where}: {error.message}")
+    actor = label["actor_class"]
+    framework = label["framework"]
+    has_human_segment = any(s["actor_class"] == "human" for s in label["segments"])
+
+    if actor == "human":
+        for field in ("framework", "reading_mode", "model", "model_digest", "mimicry_level"):
+            if label[field] is not None:
+                problems.append(f"a human session can't have a {field}")
+        if label["person_id"] is None:
+            problems.append("a human session needs a person_id, so we can split by person")
+        return problems
+
+    if label["mimicry_level"] is None:
+        problems.append("a bot or agent session needs a mimicry_level (0-3)")
+    if label["person_id"] is not None and not has_human_segment:
+        problems.append("person_id is only for sessions a human took part in")
+
+    if actor == "scripted_bot":
+        if framework not in BOT_FRAMEWORKS:
+            problems.append(f"a scripted bot's framework must be one of {sorted(BOT_FRAMEWORKS)}")
+        for field in ("reading_mode", "model", "model_digest"):
+            if label[field] is not None:
+                problems.append(f"a scripted bot has no {field}")
+    else:  # llm_agent
+        if framework not in AGENT_READING_MODES:
+            problems.append(
+                f"an LLM agent's framework must be one of {sorted(AGENT_READING_MODES)}"
+            )
+        elif label["reading_mode"] != AGENT_READING_MODES[framework]:
+            problems.append(f"{framework} reads the page as {AGENT_READING_MODES[framework]}")
+        if label["model"] is None:
+            problems.append("an LLM agent session needs its model")
+    return problems
+
+
+def _segment_problems(label: dict[str, Any]) -> list[str]:
+    """Segments must be in time order and agree with the session class (design p.6 rule)."""
+    problems = []
+    starts = [segment["from_ms"] for segment in label["segments"]]
+    if starts != sorted(starts) or len(starts) != len(set(starts)):
+        problems.append("segments must be in strictly increasing time order")
+
+    classes = {segment["actor_class"] for segment in label["segments"]}
+    non_human = classes - {"human"}
+    if not non_human and label["actor_class"] != "human":
+        problems.append("only human segments, so the session class must be human")
+    if non_human and label["actor_class"] not in non_human:
+        problems.append(
+            "any non-human segment makes the session that non-human class (design p.6); "
+            f"expected one of {sorted(non_human)}"
+        )
+    return problems
+
+
+def evidence_problems(item: Any) -> list[str]:
+    """Everything wrong with one evidence item. Empty list means valid."""
+    problems = _schema_problems("evidence", item)
+    if not problems and item["min_action"] is not None and item["lane"] not in FLOOR_LANES:
+        problems.append(
+            f"only {sorted(FLOOR_LANES)} evidence may set a rule floor, not '{item['lane']}'"
+        )
+    return problems
+
+
+def decision_problems(decision: Any) -> list[str]:
+    """Everything wrong with a decision. Empty list means valid.
+
+    Beyond the schema, this checks that the decision obeys the design's own rules, so any
+    output can be audited mechanically:
+    - the trust score follows from p_fraud;
+    - the expected costs follow from the brief's matrix;
+    - the final action is the strictest of the four candidates;
+    - the ledger adds up;
+    - every reason shown is one of the ledger's own sentences.
+    """
+    problems = _schema_problems("decision", decision)
+    if problems:
+        return problems
+    for index, item in enumerate(decision["details"]["evidence"]):
+        problems += [f"details/evidence/{index}: {problem}" for problem in evidence_problems(item)]
+    if problems:
+        return problems
+
+    return (
+        _score_and_cost_problems(decision)
+        + _action_problems(decision)
+        + _ledger_problems(decision)
+        + _reason_problems(decision)
+        + _class_problems(decision)
+    )
+
+
+def _score_and_cost_problems(decision: dict[str, Any]) -> list[str]:
+    details = decision["details"]
+    p_fraud, exposure = details["p_fraud"], details["exposure_inr"]
+    problems = []
+    if decision["agent_trust_score"] != trust_score(p_fraud):
+        problems.append(
+            f"agent_trust_score must follow from p_fraud {p_fraud}: "
+            f"expected {trust_score(p_fraud)}, got {decision['agent_trust_score']}"
+        )
+    for action, cost in expected_costs(p_fraud, exposure).items():
+        if abs(details["expected_cost_inr"][action] - cost) > MONEY_TOLERANCE:
+            problems.append(f"expected_cost_inr/{action} must be {cost:.2f} (brief's cost matrix)")
+    return problems
+
+
+def _action_problems(decision: dict[str, Any]) -> list[str]:
+    details = decision["details"]
+    candidates = details["action_candidates"]
+    problems = []
+    cheapest = cost_optimal_action(details["p_fraud"], details["exposure_inr"])
+    if candidates["cost_optimal"] != cheapest:
+        problems.append(f"cost_optimal must be the cheapest action, '{cheapest}'")
+    final = strictest(*candidates.values())
+    if decision["action"] != final:
+        problems.append(f"action must be the strictest of the four candidates, '{final}'")
+    if details["hard_floor"] != candidates["rule_floor"]:
+        problems.append("hard_floor must equal action_candidates/rule_floor")
+    if bool(details["degraded"]) != (candidates["degraded_floor"] == "step_up"):
+        problems.append("degraded_floor must be step_up exactly when something degraded")
+    for lane in details["degraded"]:
+        if details["lane_scores"].get(lane) is not None:
+            problems.append(f"lane '{lane}' degraded, so its lane score must be null")
+    challenge = details["agent_challenge"]
+    if challenge is not None and (
+        decision["action"] != "step_up" or AGENT_CHALLENGE_CODE not in details["reason_code_ids"]
+    ):
+        problems.append(f"an agent challenge comes with step_up and reason {AGENT_CHALLENGE_CODE}")
+    return problems
+
+
+def _ledger_problems(decision: dict[str, Any]) -> list[str]:
+    details = decision["details"]
+    evidence = details["evidence"]
+    problems = []
+    codes = [item["code"] for item in evidence]
+    if len(codes) != len(set(codes)):
+        problems.append("each evidence code may appear only once in the ledger")
+    sizes = [abs(item["points"]) for item in evidence]
+    if sizes != sorted(sizes, reverse=True):
+        problems.append("evidence must be ranked by absolute points, largest first")
+
+    total = sum(item["points"] for item in evidence)
+    if abs(details["points"]["evidence_total"] - total) > POINTS_TOLERANCE:
+        problems.append(f"points/evidence_total must be {total}, the sum of the ledger")
+    for lane, score in details["lane_scores"].items():
+        if score is None:
+            continue
+        lane_total = sum(item["points"] for item in evidence if item["lane"] == lane)
+        if abs(score - lane_total) > POINTS_TOLERANCE:
+            problems.append(f"lane_scores/{lane} must be {lane_total}, the sum of its evidence")
+
+    floors = [item["min_action"] for item in evidence if item["min_action"] is not None]
+    rule_floor = strictest(*floors) if floors else None
+    if details["action_candidates"]["rule_floor"] != rule_floor:
+        problems.append(
+            f"rule_floor must be {rule_floor!r}, the strictest min_action in the ledger"
+        )
+    return problems
+
+
+def _reason_problems(decision: dict[str, Any]) -> list[str]:
+    texts = decision["reason_codes"]
+    codes = decision["details"]["reason_code_ids"]
+    if len(texts) != len(codes):
+        return ["reason_codes and details/reason_code_ids must line up one to one"]
+    problems = []
+    if len(codes) != len(set(codes)):
+        problems.append("a reason may be listed only once")
+    by_code = {item["code"]: item for item in decision["details"]["evidence"]}
+    for position, (text, code) in enumerate(zip(texts, codes, strict=True)):
+        item = by_code.get(code)
+        if item is None:
+            problems.append(f"reason {position} ({code}) isn't in the evidence ledger")
+        elif item["text"] != text:
+            problems.append(f"reason {position} must be the ledger's own sentence for {code}")
+        elif decision["action"] == "allow" and item["points"] < 0:
+            problems.append(f"an allow decision lists its supporting evidence, not risks ({code})")
+    return problems
+
+
+def _class_problems(decision: dict[str, Any]) -> list[str]:
+    details = decision["details"]
+    probabilities = details["class_probabilities"]
+    problems = []
+    if abs(sum(probabilities.values()) - 1) > POINTS_TOLERANCE:
+        problems.append("class_probabilities must add up to 1")
+
+    segments = details["segments"]
+    starts = [segment["from_ms"] for segment in segments]
+    if starts != sorted(set(starts)):
+        problems.append("segments must be in strictly increasing time order")
+    classes = {segment["actor_class"] for segment in segments}
+    non_human = classes - {"human"}
+    if len(segments) == 1:
+        most_likely = max(probabilities, key=probabilities.__getitem__)
+        if (
+            decision["agent_class"] != segments[0]["actor_class"]
+            or decision["agent_class"] != most_likely
+        ):
+            problems.append(
+                "a single-segment session's class is its segment's and the most likely class"
+            )
+    elif non_human and decision["agent_class"] not in non_human:
+        problems.append("any non-human segment makes the session that non-human class (design p.6)")
+    elif not non_human and decision["agent_class"] != "human":
+        problems.append("only human segments, so the session class must be human")
     return problems
 
 
@@ -122,19 +438,48 @@ def read_log(path: Path) -> list[Event]:
     return json.loads(text)
 
 
+CHECKERS = {
+    "mandate": mandate_problems,
+    "card": card_problems,
+    "label": label_problems,
+    "decision": decision_problems,
+}
+
+
+def file_problems(path: Path, kind: str = "log", tier: Tier = "extended") -> list[str]:
+    """Problems in one file. Mandate, card and label files may hold one item or a list."""
+    if kind == "log":
+        return session_problems(read_log(path), tier)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    check = CHECKERS[kind]
+    if isinstance(data, list):
+        return [
+            f"item {index}: {problem}" for index, item in enumerate(data) for problem in check(item)
+        ]
+    return check(data)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="python kya.py validate", description="Check session logs against the event contract."
+        prog="python kya.py validate",
+        description="Check logs, mandates, agent cards, labels or decisions against contracts/.",
     )
-    parser.add_argument("files", nargs="+", type=Path, help="session logs (.json or .jsonl)")
-    parser.add_argument("--base", action="store_true", help="check against the brief's base schema")
+    parser.add_argument("files", nargs="+", type=Path, help="files to check")
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument("--base", action="store_true", help="logs, against the base schema")
+    which.add_argument("--mandate", action="store_true", help="the files are mandates")
+    which.add_argument("--card", action="store_true", help="the files are agent cards")
+    which.add_argument("--label", action="store_true", help="the files are session labels")
+    which.add_argument("--decision", action="store_true", help="the files are scorer decisions")
     args = parser.parse_args(argv)
     tier: Tier = "base" if args.base else "extended"
+    kind = next((k for k in CHECKERS if getattr(args, k)), "log")
+    what = f"{tier} schema" if kind == "log" else f"{kind} schema"
 
     invalid = 0
     for path in args.files:
         try:
-            problems = session_problems(read_log(path), tier)
+            problems = file_problems(path, kind, tier)
         except (OSError, json.JSONDecodeError) as error:
             problems = [f"could not read the file: {error}"]
         if problems:
@@ -145,7 +490,7 @@ def main(argv: list[str] | None = None) -> int:
             if len(problems) > 20:
                 print(f"   ... and {len(problems) - 20} more")
         else:
-            print(f"valid    {path}  ({tier} schema)")
+            print(f"valid    {path}  ({what})")
     return 1 if invalid else 0
 
 

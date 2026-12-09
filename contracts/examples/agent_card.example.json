@@ -1,0 +1,18 @@
+{
+  "card_version": 1,
+  "agent_id": "A0007",
+  "operator_id": "OP-001",
+  "operator_name": "Synthetic Assist Pvt Ltd",
+  "declared_framework": "browser-use",
+  "keys": [
+    {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+      "kid": "kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k"
+    }
+  ],
+  "status": "active",
+  "registered_at": 1764000000000,
+  "revoked_at": null
+}

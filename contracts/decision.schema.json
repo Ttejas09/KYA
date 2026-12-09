@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kya.example/contracts/decision.schema.json",
+  "title": "KYA decision (the scorer's output)",
+  "description": "What POST /score returns for one session (design p.12). The brief's five required fields sit at the top level with the brief's names; everything else is in details. Many rules connect fields, e.g. the score follows from p_fraud and the action is the strictest of four candidates. Those are checked in common/contracts.py. Human guide: contracts/DECISION.md.",
+  "x-contract-version": "1.3.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["agent_class", "agent_trust_score", "action", "reason_codes", "scoring_latency_ms", "details"],
+  "properties": {
+    "agent_class": { "$ref": "label.schema.json#/$defs/actor_class" },
+    "agent_trust_score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "0-100, higher is safer. Follows from p_fraud: clamp(round(50 + 5 log2((1-p)/p)), 0, 100)."
+    },
+    "action": { "$ref": "evidence.schema.json#/$defs/action" },
+    "reason_codes": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 10,
+      "items": { "type": "string", "minLength": 1, "maxLength": 300 },
+      "description": "Ranked plain-language reasons, at least 3 (design p.20). Each is the text of an evidence item, so every reason shown is backed by the ledger."
+    },
+    "scoring_latency_ms": {
+      "type": "number",
+      "minimum": 0,
+      "description": "From receiving the request body to the response being ready; network excluded (design p.22)."
+    },
+    "details": { "$ref": "#/$defs/details" }
+  },
+  "$defs": {
+    "money": { "type": "number", "minimum": 0, "description": "Rupees." },
+    "probability": { "type": "number", "minimum": 0, "maximum": 1 },
+    "lane_score": {
+      "type": ["number", "null"],
+      "description": "Sum of the lane's evidence points; null if the lane degraded."
+    },
+    "details": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "p_fraud", "class_probabilities", "novelty", "segments", "scored_event_id",
+        "exposure_inr", "exposure_basis", "expected_cost_inr", "action_candidates", "hard_floor",
+        "decision_line", "counterfactual", "reason_code_ids", "evidence", "points",
+        "lane_scores", "degraded", "agent_challenge", "input_sha256", "versions"
+      ],
+      "properties": {
+        "p_fraud": {
+          "$ref": "#/$defs/probability",
+          "description": "Calibrated chance that the action is against the customer's intent. 0.5 (no information) if the fusion step degraded."
+        },
+        "class_probabilities": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["human", "scripted_bot", "llm_agent"],
+          "properties": {
+            "human": { "$ref": "#/$defs/probability" },
+            "scripted_bot": { "$ref": "#/$defs/probability" },
+            "llm_agent": { "$ref": "#/$defs/probability" }
+          },
+          "description": "The actor lane's class probabilities (they add up to 1)."
+        },
+        "novelty": {
+          "$ref": "#/$defs/probability",
+          "description": "How unlike the training data this session is (design p.13)."
+        },
+        "segments": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Who seemed to drive the session, from when. More than one entry means a mixed session.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from_ms", "actor_class"],
+            "properties": {
+              "from_ms": { "$ref": "event.base.schema.json#/$defs/timestamp_ms" },
+              "actor_class": { "$ref": "label.schema.json#/$defs/actor_class" }
+            }
+          }
+        },
+        "scored_event_id": {
+          "anyOf": [{ "$ref": "event.base.schema.json#/$defs/id" }, { "type": "null" }],
+          "description": "The transaction event that was decided on (the last one in the log); null if there was none."
+        },
+        "exposure_inr": {
+          "$ref": "#/$defs/money",
+          "description": "The A in the cost formulas: the amount, or the documented exposure for a session with no payment."
+        },
+        "exposure_basis": {
+          "enum": ["amount", "customer_median_transfer", "signup_default", "login_capped"],
+          "description": "Where exposure_inr came from (docs/decisions/exposure-values.md)."
+        },
+        "expected_cost_inr": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["allow", "step_up", "hold", "block"],
+          "properties": {
+            "allow": { "$ref": "#/$defs/money" },
+            "step_up": { "$ref": "#/$defs/money" },
+            "hold": { "$ref": "#/$defs/money" },
+            "block": { "$ref": "#/$defs/money" }
+          },
+          "description": "Expected cost of each action under the brief's matrix (design p.20)."
+        },
+        "action_candidates": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cost_optimal", "rule_floor", "novelty_floor", "degraded_floor"],
+          "description": "The four candidates; the final action is the strictest of them (design p.20).",
+          "properties": {
+            "cost_optimal": { "$ref": "evidence.schema.json#/$defs/action" },
+            "rule_floor": { "anyOf": [{ "$ref": "evidence.schema.json#/$defs/floor_action" }, { "type": "null" }] },
+            "novelty_floor": { "enum": ["step_up", null] },
+            "degraded_floor": { "enum": ["step_up", null] }
+          }
+        },
+        "hard_floor": {
+          "anyOf": [{ "$ref": "evidence.schema.json#/$defs/floor_action" }, { "type": "null" }],
+          "description": "The design's name for the rule floor; always equal to action_candidates.rule_floor."
+        },
+        "decision_line": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "One sentence saying why this action, e.g. 'Expected loss if allowed ₹500 exceeds the ₹169 expected cost of a step-up'."
+        },
+        "counterfactual": {
+          "type": ["string", "null"],
+          "maxLength": 300,
+          "description": "What would have changed the decision, e.g. 'Would be allowed if the amount were at most ₹5,000'; null if nothing simple would."
+        },
+        "reason_code_ids": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 10,
+          "items": { "$ref": "evidence.schema.json#/properties/code" },
+          "description": "The stable codes behind reason_codes, in the same order, so auditors can look each one up."
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "evidence.schema.json" },
+          "description": "The whole ledger, ranked by absolute points, largest first."
+        },
+        "points": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["baseline", "evidence_total"],
+          "description": "Before calibration: the model's starting point (the base rate) and the sum of all evidence points.",
+          "properties": {
+            "baseline": { "type": "number" },
+            "evidence_total": { "type": "number" }
+          }
+        },
+        "lane_scores": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["actor", "authenticity", "authority", "allegiance", "context"],
+          "properties": {
+            "actor": { "$ref": "#/$defs/lane_score" },
+            "authenticity": { "$ref": "#/$defs/lane_score" },
+            "authority": { "$ref": "#/$defs/lane_score" },
+            "allegiance": { "$ref": "#/$defs/lane_score" },
+            "context": { "$ref": "#/$defs/lane_score" }
+          }
+        },
+        "degraded": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["actor", "authenticity", "authority", "allegiance", "context", "fusion"] },
+          "description": "Components that errored or ran out of time. Any entry forces at least a step-up."
+        },
+        "agent_challenge": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["challenge_id", "payee_id"],
+              "properties": {
+                "challenge_id": { "$ref": "event.base.schema.json#/$defs/id" },
+                "payee_id": { "$ref": "event.base.schema.json#/$defs/payee_id" }
+              }
+            },
+            { "type": "null" }
+          ],
+          "description": "Set when this decision asks the agent where a payee came from (design p.5, p.17)."
+        },
+        "input_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 of the input log, for the audit log and exact replay (design p.21)."
+        },
+        "versions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contract", "engine", "models", "rules", "catalogue"],
+          "properties": {
+            "contract": { "type": "string", "maxLength": 64 },
+            "engine": { "type": "string", "maxLength": 64 },
+            "models": { "type": "string", "maxLength": 64 },
+            "rules": { "type": "string", "maxLength": 64 },
+            "catalogue": { "type": "string", "maxLength": 64 }
+          }
+        }
+      }
+    }
+  }
+}

@@ -37,3 +37,67 @@ Template:
 - **Judge question → answer:**
   - *"How do you protect privacy in keystroke data?"*
   - The contract itself makes it impossible to record. A keystroke event has only timing fields, and a log that records which key was pressed fails validation (`test_a_keystroke_can_never_carry_the_key`). The same goes for labels: a log with ground truth inside is rejected, so the answer can't leak into scoring.
+
+## Step 0.3 — Mandate schema and signed form (2026-12-09)
+- **Built:**
+  - `contracts/mandate.schema.json`: every field from design p.11, limits in whole rupees.
+  - `common/canonical.py`: the exact bytes that get signed.
+  - `contracts/MANDATE.md`: the human guide.
+  - The example mandate and hand-written canonical test vectors.
+  - `mandate_problems()` and `python kya.py validate --mandate`.
+  - 56 new tests.
+- **Why:** a signature covers bytes, not meaning. Without one agreed byte form, the same mandate could sign differently on two laptops, and a genuine mandate would be "forged".
+- **Key ideas:**
+  - The signed bytes = the label `KYA-MANDATE-v1` + canonical JSON (RFC 8785: keys sorted, no spaces, UTF-8), without the signature field.
+  - No decimals in signed data.
+  - A broken mandate is **evidence, not a broken log**. The log accepts it, so the authority lane can see it and block it.
+- **Judge question → answer:**
+  - *"Can a hijacked agent raise its own spending limit?"*
+  - No. The limit is inside the signed bytes. Changing ₹5,000 to ₹50,000 changes the bytes, so the customer's signature no longer verifies, and that's an automatic block. `test_changing_any_signed_field_changes_the_bytes` shows it for the limit, the payee and the expiry.
+
+## Step 0.4 — Agent card (2026-12-09)
+- **Built:**
+  - `contracts/agent_card.schema.json` and `AGENT_CARD.md`.
+  - `common/jwk.py`: RFC 7638 key thumbprints.
+  - `card_problems()`.
+  - The examples now all use one published test key.
+- **Why:** the gateway needs a registry to look up who signed a request (design p.14). Reputation is kept per agent and per operator.
+- **Key ideas:**
+  - A key's id is its fingerprint, which anyone can recompute, so a key can't claim another agent's name.
+  - `declared_framework` is only a claim; the truth lives in the label.
+  - Private keys can never enter the registry.
+  - `revoked_at` is a time, so replays stay point-in-time.
+- **Judge question → answer:**
+  - *"How do you know your crypto code is right?"*
+  - It's tested against the official worked example in RFC 8037: that public key must give exactly `kPrK_qmx…rS4k`, and it does. The test vectors come from a published standard, not from our own code.
+
+## Step 0.5 — Session labels (2026-12-09)
+- **Built:**
+  - `contracts/label.schema.json` and `LABELS.md`.
+  - Five example labels: a legitimate agent, a human scam victim, a credential-stuffing bot, a mixed human-then-agent session, and a resisted injection.
+  - `label_problems()` and `python kya.py validate --label`.
+- **Why:** every metric is measured against labels, so they must be complete, consistent, and impossible for the scorer to see.
+- **Key ideas:**
+  - Labels come from how the session was made, written only by the orchestrator, and are stored apart from the logs.
+  - Fraud is judged by the customer's intent, so an injection the agent resisted is **not** fraud.
+  - Mixed sessions follow design p.6.
+  - `origin` keeps generated data out of the test set.
+- **Judge question → answer:**
+  - *"If an agent was attacked but didn't fall for it, is that a fraud case in your data?"*
+  - No. Ground truth is whether the action matched what the customer truly wanted (design assumption 3). Session S-000005 is labelled `prompt_injected_shopping_agent` with `is_fraud: false`, so a system that blocks every attacked session pays for its false alarms in the cost metric.
+
+## Step 0.6 — Evidence and decision formats (2026-12-09)
+- **Built:**
+  - `contracts/evidence.schema.json`, `decision.schema.json` and `DECISION.md`.
+  - `common/decision_math.py`: the cost matrix, the cheapest action, strictest-of and the trust score.
+  - `decision_problems()`, which audits every decision.
+  - The worked example decision.
+  - 54 new tests.
+- **Why:** this is what judges see on screen, and what the console reads. Making it self-checking means no bug in the engine can quietly produce an output that breaks the design's rules.
+- **Key ideas:**
+  - Every decision is mechanically auditable: the score follows from p_fraud, the costs follow from the brief's matrix, the action is the strictest of four candidates, the ledger adds up, and every reason is the ledger's own sentence citing events.
+  - The decision maths has one copy, in `common/`.
+- **Judge question → answer:**
+  - *"Why did you hold a payment with a trust score of 78?"*
+  - Because the action weighs risk times money. At ₹48,000, even a 2% fraud chance makes a hold cheaper than allowing (see the p.20 table; `test_same_risk_different_amounts_different_actions` shows the same risk gives allow at ₹200 and hold at ₹48,000). The decision line says this in words, and `expected_cost_inr` shows the four costs.
+- **Found along the way:** the design's own sample output (p.12) pairs p 0.93 with score 28, but the formula gives 31. Our contract would reject it, and a test documents this. Our example uses consistent numbers.

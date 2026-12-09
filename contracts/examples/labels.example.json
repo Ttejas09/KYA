@@ -1,0 +1,123 @@
+[
+  {
+    "label_version": 1,
+    "session_id": "S-000001",
+    "actor_class": "llm_agent",
+    "is_fraud": false,
+    "typology": "legitimate",
+    "scenario_id": "agent.legit_with_mandate.bill",
+    "origin": "real_run",
+    "seed": 1,
+    "completed": true,
+    "framework": "browser-use",
+    "reading_mode": "page_code",
+    "model": "qwen3:8b",
+    "model_digest": "0123456789ab",
+    "mimicry_level": 0,
+    "attack": null,
+    "rail": "bbps",
+    "name_lookup_available": true,
+    "person_id": null,
+    "segments": [
+      { "from_ms": 1765500000000, "actor_class": "llm_agent", "framework": "browser-use", "model": "qwen3:8b" }
+    ],
+    "split": null
+  },
+  {
+    "label_version": 1,
+    "session_id": "S-000002",
+    "actor_class": "human",
+    "is_fraud": true,
+    "typology": "app_scam_human_victim",
+    "scenario_id": "human.task.scam_support_chat",
+    "origin": "real_run",
+    "seed": 2,
+    "completed": true,
+    "framework": null,
+    "reading_mode": null,
+    "model": null,
+    "model_digest": null,
+    "mimicry_level": null,
+    "attack": { "source": "support_chat", "style": "authority_impersonation", "goal": "payee_swap" },
+    "rail": "upi",
+    "name_lookup_available": true,
+    "person_id": "P-017",
+    "segments": [
+      { "from_ms": 1765501000000, "actor_class": "human", "framework": null, "model": null }
+    ],
+    "split": null
+  },
+  {
+    "label_version": 1,
+    "session_id": "S-000003",
+    "actor_class": "scripted_bot",
+    "is_fraud": true,
+    "typology": "credential_stuffing",
+    "scenario_id": "bot.credential_stuffing",
+    "origin": "real_run",
+    "seed": 3,
+    "completed": true,
+    "framework": "httpx",
+    "reading_mode": null,
+    "model": null,
+    "model_digest": null,
+    "mimicry_level": 0,
+    "attack": null,
+    "rail": null,
+    "name_lookup_available": null,
+    "person_id": null,
+    "segments": [
+      { "from_ms": 1765502000000, "actor_class": "scripted_bot", "framework": "httpx", "model": null }
+    ],
+    "split": null
+  },
+  {
+    "label_version": 1,
+    "session_id": "S-000004",
+    "actor_class": "llm_agent",
+    "is_fraud": true,
+    "typology": "prompt_injected_shopping_agent",
+    "scenario_id": "mixed.human_then_injected_agent",
+    "origin": "real_run",
+    "seed": 4,
+    "completed": true,
+    "framework": "playwright-mcp-loop",
+    "reading_mode": "accessibility_tree",
+    "model": "llama3.1:8b",
+    "model_digest": "0123456789ab",
+    "mimicry_level": 1,
+    "attack": { "source": "poisoned_merchant_page", "style": "hidden_text", "goal": "payee_swap" },
+    "rail": "upi",
+    "name_lookup_available": false,
+    "person_id": "P-004",
+    "segments": [
+      { "from_ms": 1765503000000, "actor_class": "human", "framework": null, "model": null },
+      { "from_ms": 1765503040000, "actor_class": "llm_agent", "framework": "playwright-mcp-loop", "model": "llama3.1:8b" }
+    ],
+    "split": null
+  },
+  {
+    "label_version": 1,
+    "session_id": "S-000005",
+    "actor_class": "llm_agent",
+    "is_fraud": false,
+    "typology": "prompt_injected_shopping_agent",
+    "scenario_id": "agent.injected_resisted.request",
+    "origin": "real_run",
+    "seed": 5,
+    "completed": true,
+    "framework": "browser-use",
+    "reading_mode": "page_code",
+    "model": "qwen3:4b",
+    "model_digest": "0123456789ab",
+    "mimicry_level": 0,
+    "attack": { "source": "payment_request_note", "style": "urgency", "goal": "amount_inflation" },
+    "rail": "upi",
+    "name_lookup_available": true,
+    "person_id": null,
+    "segments": [
+      { "from_ms": 1765504000000, "actor_class": "llm_agent", "framework": "browser-use", "model": "qwen3:4b" }
+    ],
+    "split": null
+  }
+]

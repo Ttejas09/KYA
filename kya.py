@@ -4,7 +4,8 @@ Usage:
     python kya.py setup     create .venv with Python 3.13 and install the project
     python kya.py test      run all tests
     python kya.py lint      check code style
-    python kya.py validate  check session logs against the event contract (add --base for base only)
+    python kya.py validate  check files against contracts/: logs by default,
+                            or --base | --mandate | --card | --label | --decision
 
 Why a Python script and not a Makefile: Windows has no `make`, and teammates who
 don't code should only ever need to type `python kya.py <command>`.
@@ -104,7 +105,7 @@ def cmd_setup(_args: argparse.Namespace) -> int:
 def cmd_test(args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
-    return run([venv_python(), "-m", "pytest", "-q", *args.pytest_args])
+    return run([venv_python(), "-m", "pytest", "-q", *args.passthrough])
 
 
 def cmd_lint(_args: argparse.Namespace) -> int:
@@ -118,7 +119,7 @@ def cmd_lint(_args: argparse.Namespace) -> int:
 def cmd_validate(args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
-    return run([venv_python(), "-m", "common.contracts", *args.validate_args])
+    return run([venv_python(), "-m", "common.contracts", *args.passthrough])
 
 
 def cmd_bank(args: argparse.Namespace) -> int:
@@ -154,15 +155,13 @@ def main() -> int:
     commands.add_parser("setup", help="create .venv and install everything").set_defaults(
         func=cmd_setup
     )
-    test = commands.add_parser("test", help="run all tests")
-    test.add_argument("pytest_args", nargs=argparse.REMAINDER, help="extra options for pytest")
-    test.set_defaults(func=cmd_test)
+    commands.add_parser(
+        "test", help="run all tests (extra pytest options pass through)"
+    ).set_defaults(func=cmd_test, passes_through=True)
     commands.add_parser("lint", help="check code style").set_defaults(func=cmd_lint)
-    validate = commands.add_parser("validate", help="check session logs against the event contract")
-    validate.add_argument(
-        "validate_args", nargs=argparse.REMAINDER, help="log files (.json or .jsonl), then --base"
-    )
-    validate.set_defaults(func=cmd_validate)
+    commands.add_parser(
+        "validate", help="check files: <files> [--base|--mandate|--card|--label|--decision]"
+    ).set_defaults(func=cmd_validate, passes_through=True)
 
     bank = commands.add_parser("bank", help="start the mock bank server")
     bank.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")
@@ -174,7 +173,12 @@ def main() -> int:
             func=not_built(name, step)
         )
 
-    args = parser.parse_args()
+    # Anything kya.py doesn't know (files, -k, --base...) goes to the tool underneath,
+    # but only for commands that wrap another tool. Elsewhere, an unknown option is a typo.
+    args, passthrough = parser.parse_known_args()
+    if passthrough and not getattr(args, "passes_through", False):
+        parser.error(f"unrecognized arguments: {' '.join(passthrough)}")
+    args.passthrough = passthrough
     return args.func(args)
 
 

@@ -1,0 +1,52 @@
+{
+  "about": "Test vectors for the canonical form in common/canonical.py (RFC 8785). 'canonical' was written by hand from the RFC's rules; 'sha256' is the SHA-256 of its UTF-8 bytes. Any implementation in any language must reproduce both.",
+  "vectors": [
+    {
+      "name": "keys are sorted and there are no spaces",
+      "input": {
+        "b": 2,
+        "a": 1
+      },
+      "canonical": "{\"a\":1,\"b\":2}",
+      "sha256": "43258cff783fe7036d8a43033f830adfc60ec037382473548ac742b888292777"
+    },
+    {
+      "name": "nested lists and objects; non-ASCII text stays as UTF-8",
+      "input": {
+        "z": [
+          3,
+          {
+            "y": true,
+            "x": null
+          }
+        ],
+        "a": "₹ bill"
+      },
+      "canonical": "{\"a\":\"₹ bill\",\"z\":[3,{\"x\":null,\"y\":true}]}",
+      "sha256": "ef5647e5e73a0e55921eaf181fa3c28032f37c7770c256c398a739c1d72f56c5"
+    },
+    {
+      "name": "quotes and newlines are escaped",
+      "input": {
+        "q": "line\nbreak \"quoted\""
+      },
+      "canonical": "{\"q\":\"line\\nbreak \\\"quoted\\\"\"}",
+      "sha256": "27fb329ac09659f19b2e05ad78a741aa60a3dc9ab660b2959336f2cf9767aa65"
+    },
+    {
+      "name": "whole numbers print plainly",
+      "input": {
+        "zero": 0,
+        "amount": 5000,
+        "neg": -1
+      },
+      "canonical": "{\"amount\":5000,\"neg\":-1,\"zero\":0}",
+      "sha256": "ff4a94943ed8c2f2fcb44274cd5a12221805d87b446dc6cab032c2be7b0c11c3"
+    }
+  ],
+  "mandate_example": {
+    "file": "mandate.example.json",
+    "signing_bytes_sha256": "13cbe3a64476c31844565a4d28efbc9d96bdf158d06303a5efbc970ed98e4d16",
+    "note": "Regression lock: the bytes the customer signs for the example mandate. If this changes, every existing mandate signature breaks."
+  }
+}

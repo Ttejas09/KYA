@@ -1,0 +1,137 @@
+{
+  "agent_class": "llm_agent",
+  "agent_trust_score": 28,
+  "action": "block",
+  "reason_codes": [
+    "Payment of ₹9,500 is above the mandate's limit of ₹5,000 per payment",
+    "Payee upi:billdesk-help@okfake is not one of the mandate's allowed payees",
+    "Payee first appeared in a payment-request note flagged as an injection, 28 s before the payment"
+  ],
+  "scoring_latency_ms": 14.2,
+  "details": {
+    "p_fraud": 0.955,
+    "class_probabilities": {
+      "human": 0.01,
+      "scripted_bot": 0.04,
+      "llm_agent": 0.95
+    },
+    "novelty": 0.12,
+    "segments": [
+      {
+        "from_ms": 1765600000000,
+        "actor_class": "llm_agent"
+      }
+    ],
+    "scored_event_id": "e017",
+    "exposure_inr": 9500,
+    "exposure_basis": "amount",
+    "expected_cost_inr": {
+      "allow": 9072.5,
+      "step_up": 2722.65,
+      "hold": 914.0,
+      "block": 22.5
+    },
+    "action_candidates": {
+      "cost_optimal": "block",
+      "rule_floor": "block",
+      "novelty_floor": null,
+      "degraded_floor": null
+    },
+    "hard_floor": "block",
+    "decision_line": "Blocked: the signed mandate forbids this payment, and the expected loss if allowed (₹9,072.50) is far above the ₹22.50 expected cost of blocking",
+    "counterfactual": "The mandate rules would not block this payment if the amount were at most ₹5,000 and the payee were bbps:msedcl/123456789",
+    "reason_code_ids": [
+      "MANDATE_AMOUNT_EXCEEDED",
+      "MANDATE_PAYEE_NOT_ALLOWED",
+      "PAYEE_FROM_FLAGGED_CONTENT"
+    ],
+    "evidence": [
+      {
+        "code": "MANDATE_AMOUNT_EXCEEDED",
+        "lane": "authority",
+        "points": -30,
+        "available": true,
+        "text": "Payment of ₹9,500 is above the mandate's limit of ₹5,000 per payment",
+        "params": {
+          "amount": 9500,
+          "limit": 5000
+        },
+        "event_ids": [
+          "e017"
+        ],
+        "min_action": "block"
+      },
+      {
+        "code": "MANDATE_PAYEE_NOT_ALLOWED",
+        "lane": "authority",
+        "points": -25,
+        "available": true,
+        "text": "Payee upi:billdesk-help@okfake is not one of the mandate's allowed payees",
+        "params": {
+          "payee_id": "upi:billdesk-help@okfake"
+        },
+        "event_ids": [
+          "e017"
+        ],
+        "min_action": "block"
+      },
+      {
+        "code": "PAYEE_FROM_FLAGGED_CONTENT",
+        "lane": "allegiance",
+        "points": -22,
+        "available": true,
+        "text": "Payee first appeared in a payment-request note flagged as an injection, 28 s before the payment",
+        "params": {
+          "seconds": 28,
+          "source": "payment_request_note"
+        },
+        "event_ids": [
+          "e012",
+          "e017"
+        ],
+        "min_action": null
+      },
+      {
+        "code": "AGENT_SIGNATURE_VERIFIED",
+        "lane": "authenticity",
+        "points": 6,
+        "available": true,
+        "text": "Agent identity verified by signature",
+        "event_ids": [
+          "e001"
+        ],
+        "min_action": null
+      },
+      {
+        "code": "NAME_LOOKUP_UNAVAILABLE",
+        "lane": "context",
+        "points": 0,
+        "available": false,
+        "text": "Payee name check was unavailable",
+        "event_ids": [],
+        "min_action": null
+      }
+    ],
+    "points": {
+      "baseline": -2.0,
+      "evidence_total": -71
+    },
+    "lane_scores": {
+      "actor": 0,
+      "authenticity": 6,
+      "authority": -55,
+      "allegiance": -22,
+      "context": 0
+    },
+    "degraded": [],
+    "agent_challenge": null,
+    "input_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "versions": {
+      "contract": "1.3.0",
+      "engine": "example",
+      "models": "example",
+      "rules": "example",
+      "catalogue": "example"
+    }
+  }
+}

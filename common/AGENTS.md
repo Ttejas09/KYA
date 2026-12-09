@@ -6,15 +6,16 @@
 ## Contents
 
 - **Contract validator** (`contracts.py`): checks events and whole sessions against `contracts/`, strips logs to the base schema (`to_base`), and runs from the command line as `python kya.py validate`.
-- **Canonical JSON:** the exact bytes that get signed.
+- **Decision maths** (`decision_math.py`, built in PLAN 0.6): the brief's cost matrix, the cheapest action, strictest-of and the trust score. The engine, the evaluation and the validator must all use this one copy.
+- **Canonical JSON** (`canonical.py`): the exact bytes that get signed (RFC 8785, built in PLAN 0.3).
 - **Ed25519:** key generation, signing and verification.
-- **JWK SHA-256 thumbprint (base64url):** used as the key id.
+- **JWK SHA-256 thumbprint** (`jwk.py`, built in PLAN 0.4): the key id. Checked against the RFC 8037 worked example.
 - **RFC 9421 HTTP Message Signatures:** agents use it to sign and the bank gateway uses it to verify (choice decided in PLAN 1.9).
 - **Identifier normalisation:** UPI IDs lower-cased, account plus IFSC joined, biller plus consumer number. Payee origin depends on this matching exactly.
 - **Time helpers:** used for point-in-time reads.
 
 ## Rules
 
-- Pure functions only: no network, no global state, no file I/O except key files.
+- Pure functions only: no network and no changing global state. The only file reads allowed are the schema files in `contracts/` and key files. (Caching a schema after the first read is fine.)
 - Crypto and normalisation need tests for round trips, tampering, wrong keys and edge cases (empty values, odd casing, spaces).
 - Signing and verifying must use the same canonical form, and a test must prove it.
