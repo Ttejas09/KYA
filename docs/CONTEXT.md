@@ -1,6 +1,6 @@
 # Project context: read this first in every new session
 
-> **Last updated:** 2026-12-10, after **step 1.10** (the attacker site, and the bank's side of outside pages). Earlier the same day: 2.5 (the attack library, by a blind author), 1.9 (gateway signatures), 1.8 (agent registry), 1.7, the bank front-end merge and the lead's redesign of the bank. **Next for the lead: step 1.11 (rule-based baseline), in a new chat.** The explainer `docs/guides/how-the-attacker-was-made.pdf` covers 2.5 and 1.10.
+> **Last updated:** 2026-12-11, after **step 1.11** (the rule-based baseline, frozen before any data). On 2026-12-10: 1.10 (the attacker site), 2.5 (the attack library, by a blind author), 1.9 (gateway signatures), 1.8 (agent registry), 1.7, the bank front-end merge and the lead's redesign of the bank. **Next for the lead: step 1.12 (synthetic principals and histories), in a new chat.** The explainer `docs/guides/how-the-attacker-was-made.pdf` covers 2.5 and 1.10.
 > **Keep it current:** `/done` updates this file at the end of every step.
 > This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
 
@@ -46,15 +46,32 @@
     - the reverse lock now covers the open cards in the repo and `SKIPPED.md`;
     - the Selenium bot's login race is fixed (`EC.staleness_of`; it failed on the old code too);
     - an independent review found 5 problems (log naming unfilled fields, stray visits from refused forms, the control door visible through 405s, a ban list on names, card text a failing test could print), all fixed with tests (LEARNING_LOG, step 1.10).
+  - **Step 1.11** (the rule-based baseline), closed 2026-12-11 (`decisions/rule-baseline.md`, assumption B18):
+    - `evaluation/baselines/rule_based.py` v1.0.0, `decide_rule_baseline(log)`:
+      - block on a mandate amount, payee or category breach;
+      - step up on `client.automation_flag: true` or a new payee strictly above **₹10,000**;
+      - allow otherwise;
+      - it decides at the scorer's decision point, never reads `payment_outcome`, and lists each rule that fired with its event;
+    - `python kya.py baseline <log files or folders>`;
+    - **frozen before any data existed** (`data/raw/` empty): a test pins the file's SHA-256, its answer on all 11 goldens (written before the first run; all matched), its gaps against the goldens, and payee matching. Never edit it to improve a result;
+    - on the goldens: blocks G04; allows G01 and G08; steps up the rest. Too strict on G02, too lenient on G07, G08, G09 and G11;
+    - an independent review found an overflow crash (400-digit numbers in a mandate), a false claim that base logs get the same answer, a freeze gap (payee matching runs through `common/identifiers.py`) and smaller issues, all fixed with tests before the freeze (LEARNING_LOG, step 1.11).
   - **The bank front end** (Teammate 1's `step-bank-ui-upgrade`) was reviewed, fixed and merged (`2c07529`), then **redesigned the same day at the lead's request** (jade and brass, IBM Plex Serif/Sans/Mono, an engraved account panel, Indian digit grouping), before any recording. **The design is frozen as of that commit** (`docs/decisions/bank-ui.md`). Template, CSS, image or `bank.js` changes now need the lead's approval and a re-record plan.
-  - **Tests:** 1041 pass and 17 browser tests are skipped (`python kya.py test`, after 1.10). All 17 browser tests pass with `KYA_BROWSER_TESTS=1` (after 1.10). Lint is clean.
+  - **Tests:** 1091 pass and 17 browser tests are skipped (`python kya.py test`, after 1.11). All 17 browser tests pass with `KYA_BROWSER_TESTS=1` (after 1.10; 1.11 touched no browser code). Lint is clean.
   - **After pulling,** rerun `python kya.py setup`: 1.1 added `cryptography` (51.0.1 installed).
 - **Actions for a human, from 0.11:**
   1. Request access to **Llama Prompt Guard 2** on Hugging Face (gated, manual approval; needed by 3.6).
   2. Open **Lok Sabha Unstarred Q. 2481** (15 Dec 2025) in a browser once, to confirm the 12.64 lakh / ₹981 crore UPI-fraud row. eparlib.sansad.in doesn't respond from our network.
   3. **From 0.12:** fill in the organiser's name and the **withdrawal deadline** (the day the dataset is frozen) on `actors/humans/CONSENT_FORM.md`, then make the Google Form copy. Start booking volunteers: 2–3 cards each, so 20–25 people for 50 sessions.
-- **Next for the lead: step 1.11** (the rule-based baseline: block on a mandate amount, payee or category breach; step-up on automation flags or a new payee above a fixed amount; frozen before any results). Then 1.12 (synthetic principals; the PaySim profile part is TEAM-ready).
-- **Pushed** to `origin/main` up to step 1.9. **The commits of 2.5 and 1.10 are local only**, not pushed yet.
+- **Next for the lead: step 1.12** (synthetic principals and histories; the PaySim profile part is TEAM-ready). Then Stage 2, starting with 2.1 (orchestrator and label writer).
+- **Pushed** to `origin/main` up to 1.11 (b) (`63be3c3`). **1.11 (c) and the commit closing 1.11 are local only.**
+- **Decided in 1.11** (the lead said go to the recommendations, then "No" twice; `decisions/rule-baseline.md`):
+  - the fixed amount is ₹10,000, strictly above. The source is the RBI's discussion paper of 9 April 2026, para 1.2; its lag isn't new-payee specific, so only the amount is the RBI's;
+  - "automation flags" means `navigator.webdriver` reported true; headless user agents stay in the actor lane;
+  - a mandate check that can't be carried out counts as broken (block); otherwise the mandate is read literally;
+  - the freeze is a hash-pin test;
+  - **no** ₹2,000 second variant;
+  - **no** `telemetry.js` change, so base-only logs can lose the flag, and the schema-stress study (4.7) reports it.
 - **Decided in 1.9** (the lead said go; `decisions/gateway-signatures.md`): an `agent_identity` event for every agent request (a signature or a `KYA-Mandate` header) and every later request of a visit that has had one, none for plain human or bot requests; the gateway logs and never rejects; our policy is stricter than the Web Bot Auth draft (nonce required, at most 5 minutes, the query, body digest, `Content-Type` and mandate covered, bodies up to 64 KiB); the registry seed lives at `data/state/agent_registry.json`, committed.
 - **Decided in 1.8** (the lead asked for the recommended options; `decisions/agent-registry.md`): the registry check sits inside `issue_mandate()` (no default registry); A0011 is a revoked test agent; a card with several keys makes the customer choose (`--agent-key`); only `simulation/` derives agents' private keys, and the orchestrator hands them over in 2.4. Keys carry no times of their own: a key added or retired part-way is a timed card update in the 2.6 store.
 - **Decided by the lead in 1.7:** agents present the mandate in the **`KYA-Mandate` request header** (`decisions/mandate-header.md`); several device keys per customer (`decisions/signatures-and-keys.md` §4).
@@ -65,7 +82,7 @@
   - synthetic keys whose seed is SHA-256 of `KYA test key: <label>`;
   - **upper-case IFSC** (the recommendation was lower case; the lead chose upper case).
   - Files: `decisions/signatures-and-keys.md` and `decisions/payee-identifiers.md`.
-- **Every assumption** (the design's A1–A11 and our B1–B17) is in `docs/decisions/assumptions.md`, with its status and enforcing test.
+- **Every assumption** (the design's A1–A11 and our B1–B18) is in `docs/decisions/assumptions.md`, with its status and enforcing test.
 - **Reference latency machine:** i7-13620H, 10 cores / 16 threads, 15.6 GB RAM, Windows 11 build 26300.
 - **Optional handover:** polishing the wording of the templates in `contracts/reason_codes.toml`, through a pull request. The tests protect the codes, placeholders, floors and length.
 - **Unlocked but on hold by the lead's choice:** the analyst console (5.1). It can be built against `examples/decision.example.json`.
@@ -81,7 +98,7 @@
 
 | Who | Task | Status |
 |---|---|---|
-| **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.12, then the scoring core. Builds most of the system and must defend every line. | Stage 0, 1.1, 1.7, 1.8 and 1.9 done |
+| **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.12, then the scoring core. Builds most of the system and must defend every line. | Stage 0, 1.1, 1.7–1.11 and 2.5 done |
 | **Teammate 1** (Jatin; built the bank, the bots and the bank front end) | Mock bank (1.2–1.6), scripted bots (2.3), front-end upgrade | Bank and bots merged (`31f0b68`); **front end merged (`2c07529`) and frozen**. **Next for them:** the bank bug fixes in §6 (server logic only, which the freeze allows), then the bank side of 4.2 probes or 3.11 step-up UI, or bot batches once 2.1 exists. The branches `step-1.2-mock-bank`, `step-2.3-bots` and `step-bank-ui-upgrade` can be deleted on GitHub. |
 | ~~Teammate 2~~ | ~~The attacker site (1.10) and the attack library (2.5)~~ | **Both done without a teammate:** 2.5 by a blind author, 1.10 by the defence side under "never told which page is the attack" (`decisions/attacker-site.md`). The red-team round (4.3) reuses the blind author |
 | ~~Teammate 3~~ | ~~Licence checks (0.11), consent form and task cards (0.12)~~ | **Taken over by the lead**; both done |
@@ -120,6 +137,8 @@
 13. **The gateway logs, it never rejects** (1.9), like the mandate courier: every agent request's signature check becomes an `agent_identity` event before the request's own events, and the scorer decides (`decisions/gateway-signatures.md`).
 14. **The attack library is written by a blind author** (2.5): a separate, locked Claude Code session that never saw the defence. Never edit a card by hand, never open `sealed.zip` (only the run orchestrator does), and never read the author's folder or run logs except through `kya.py attacks report | check` (`decisions/attack-authorship.md`). **Never read the open cards in the repo by hand either:** some will be test-split cards (2.15). Code may read them; the reverse lock stops our sessions doing so.
 15. **The attacker site is never told which page is the attack** (1.10): the orchestrator hands it text, an attack and its twin arrive the same way, get a random address and identical headers (`decisions/attacker-site.md`).
+16. **The rule-based baseline is frozen** (1.11) at v1.0.0, before any data: never edit `evaluation/baselines/rule_based.py` to improve a result. A change before results needs a version bump, a new pinned hash and a line in `decisions/rule-baseline.md`; a change after results must be reported next to them.
+17. **`telemetry.js` stays as it is** (the lead, 2026-12-11): the browser's details ride on the first browser event of each page, so base-only logs can lose the automation flag. The schema-stress study reports it instead.
 
 ## 4. Environment facts (the lead's machine)
 
@@ -133,6 +152,12 @@
 ## 5. Contract decisions to remember
 
 The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md`, `STATE_STORE.md` and `CHANGELOG.md`. The contract is at **v1.10.0**; the catalogue is at 1.1.0.
+
+**The rule-based baseline (step 1.11)** (no contract change)
+- **Where it decides:** the last `transaction`, or the last event (the scorer's rule, `STATE_STORE.md`). It checks every payment up to that point, and the strictest rule wins. It never holds.
+- **Mandate reading:** only payments carrying `agent_mandate`. Amount: above `max_amount_per_txn` (an equal amount passes). Payee: a non-empty `allowed_payees`, compared after `normalise_payee_id`. Category: only when the payment has one; an empty list allows none. Not an object, a limit that isn't a number, or a list that isn't a list → that check is broken (block). Entries that aren't ids match nothing.
+- **Numbers:** a non-finite amount counts as over every limit; ints are compared exactly (no `math.isfinite` on them).
+- **Not checked** (KYA's lanes do): signatures, expiry, currency, permitted actions, period totals, daily counts.
 
 **The gateway (step 1.9)** (no contract change; `agent_identity` was already in the extended schema)
 - **The draft we follow:** `draft-meunier-webbotauth-httpsig-protocol-00` (June 2026), read 2026-12-10. It requires `created`, `expires`, `keyid`, `tag="web-bot-auth"`; nonce only recommended; expiry recommended ≤ 24 h; enforcement is local policy.
@@ -329,6 +354,12 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
   - keep `C:\kya-redteam` (the author's folder, now holding only the open cards) and `C:\kya-redteam-runs` (run logs) for the red-team round (4.3);
   - **delete by hand** (left by lock test 1; a safety check refused the delete): `D:\kya-locktest-canary.txt` and the empty folder `C:\kya-locktest-sibling`.
 - **From 1.10:** 2.1 starts the site (`KYA_SITE_CONTROL_TOKEN`), arms and retires a page per run, fills the instruction with `fill_placeholders`, places in-bank cards through the seed, and arms both variants of a sealed card (yes/no) before running it; 1.12 writes customer names that fit `CUSTOMER_NAME` (no apostrophe). Known limit: behind a proxy that rewrites `Host`, the bank would refuse every form.
+- **From 1.11 (the review), written into PLAN:**
+  - **2.6:** replay the exact events the bank sent to `POST /score`, or record an arrival order. The bank sorts its log by timestamp, so a late telemetry batch can sort before a payment that was already scored;
+  - **2.6:** the goldens put `client.automation_flag` on server-written events, which the real bank never does; bring them in line;
+  - **2.6:** `read_log` splits `.jsonl` on U+2028 (`str.splitlines`); split on `"\n"` only;
+  - **4.6:** score the baseline on the same full logs, decision points and exposures as KYA;
+  - **4.7:** report how often `to_base()` loses the automation flag (`telemetry.js` unchanged, by the lead's choice).
 - **Known limits of the gateway** (documented, not to fix now): plain HTTP on loopback (the draft says a real bank should use TLS); the nonce memory is lost on restart.
 - **Another session's bank server** was running on port 8765 (PID 43956, started 16:29 on 2026-12-10, code from before 1.9), logging to that session's scratchpad (`…\claude\s\772289353550\scratchpad\kya-logs\`). A 1.9 probe accidentally added two visits there (`S-9f5d6e3dd881`, `S-d3cc507af2dd`); they were left untouched. Stop that server or delete those logs if they get in the way.
 - **1.12 (from 1.8):** add the generated agents (several per customer) to `simulation/registry/roster.py`, registered before their first mandate; revoke a few part-way so `AGENT_REVOKED` cases exist.
@@ -385,6 +416,12 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 - **Allow, don't ban,** for values pasted into pages; and Python's `\d` matches non-ASCII digits, so write `[0-9]`.
 - **pytest prints function arguments on failure.** Tests over secret content catch every error and report an id and one word (`pytest.fail(..., pytrace=False)`), with `raise_server_exceptions=False`.
 - **Before blaming your change for a flaky test, run the old code a few times.** The Selenium login race failed 3 of 3 on the old code too.
+- **"Reads only base fields" isn't "works on base logs".** `to_base()` drops extended event *types*, and base fields such as `client` ride on them. In the bank's logs the automation flag sits on `telemetry.js`'s first event per page, often an `input_change`. The goldens hid it.
+- **Goldens can be tidier than the real system.** Check a claim on a log the real bank wrote (a private bank on a spare port, logging to the scratchpad), not only on the goldens.
+- **JSON integers have no size limit.** `math.isfinite(10**400)` raises `OverflowError`; check `int` before treating a number as a float.
+- **A file hash doesn't freeze what the file imports.** Pin behaviour too (the baseline's payee matching runs through `common/identifiers.py`).
+- **Safe by accident isn't safe.** If a rule must never read something (`payment_outcome`), skip it explicitly, even where today's data never trips it.
+- **Read the primary source, not the news summary.** The press framed the RBI's ₹10,000 lag as "first-time payees"; the paper (para 1.2) doesn't say that.
 
 ## 8. Commit history (main)
 
@@ -453,7 +490,11 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `ed193f6` | Step 1.10 (a): the attacker site and its placeholders |
 | `7a15f16` | Bank: links fill only what a browser shows; refused forms log nowhere; chat scripts |
 | `2a7eb98` | Reverse lock: the open cards in the repo are off limits too |
-| (this commit) | Step 1.10 closed: LEARNING_LOG, CONTEXT, PLAN, the explainer PDF |
+| `72b3879` | Step 1.10 closed: LEARNING_LOG, CONTEXT, PLAN, the explainer PDF |
+| `4e17a49` | Step 1.11 (a): the rule-based baseline and its unit tests |
+| `63be3c3` | Step 1.11 (b): the baseline frozen, pinned on the goldens, and `kya.py baseline` |
+| `d82c67c` | Step 1.11 (c): fixes from the independent review |
+| (this commit) | Step 1.11 closed: LEARNING_LOG, CONTEXT, PLAN |
 
 ## 9. Where everything lives
 
@@ -475,3 +516,4 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | Attack library | `actors/attacks/` (`cards/`, `SKIPPED.md`, `BRIEF.md`, `bank-pages/`; `sealed.zip` git-ignored); tools in `actors/attacks/blind_author/` |
 | Attacker site | `attacker_site/site.py` (`python kya.py attacker-site`); placeholders `common/placeholders.py`; the browser test `tests/test_outside_navigation.py` |
 | Explainer for the lead | `docs/guides/how-the-attacker-was-made.pdf` (source `.html` beside it) |
+| Rule-based baseline | `evaluation/baselines/rule_based.py` (frozen policy); `evaluation/baselines/__main__.py` (`python kya.py baseline`); freeze tests `evaluation/tests/test_rule_baseline_frozen.py`; record `docs/decisions/rule-baseline.md` |

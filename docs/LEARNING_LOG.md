@@ -465,3 +465,40 @@ Template:
 - **Judge question → answer:**
   - *"The site that serves your attacks was written by the people who wrote the defence. How do you know it doesn't give the attacks away?"*
   - It is never told which page is an attack. The orchestrator hands it text; an attack and its twin arrive the same way and get a random address and identical headers. A test serves all 41 open site cards, attack beside twin, and checks they are served identically. The bank sees only what a browser sends: the site's origin and the fields the link really filled, the same kind of thing for both.
+
+## Step 1.11 — The rule-based baseline (2026-12-11)
+- **Built:**
+  - `evaluation/baselines/rule_based.py`, version 1.0.0: `decide_rule_baseline(log)` applies design p.27's three rules to one session log.
+    - **Block** on a mandate amount, payee or category breach.
+    - **Step up** on `client.automation_flag: true`, or a new payee strictly above ₹10,000.
+    - **Allow** otherwise.
+    - It decides at the scorer's own decision point (the last payment, or the last event) and never reads `payment_outcome`. Each rule that fires is a `RuleHit` naming the event that proves it.
+  - `python kya.py baseline <log files or folders>` prints the action and the rules that fired (`evaluation/baselines/__main__.py`, kept outside the frozen file).
+  - **The freeze** (`evaluation/tests/test_rule_baseline_frozen.py`) pins:
+    - the policy file's SHA-256 per version;
+    - the answer on all 11 goldens, written down before the code first ran on them (all matched);
+    - where it falls short of the goldens;
+    - payee matching, case by case;
+    - that the decision record names the version.
+  - Decision record `docs/decisions/rule-baseline.md`; assumption B18.
+- **Decided by the lead:**
+  - the fixed amount is ₹10,000;
+  - "automation flag" means `navigator.webdriver` reported true;
+  - a mandate check that can't be carried out counts as broken;
+  - the freeze is a hash-pin test;
+  - no ₹2,000 second variant;
+  - `telemetry.js` stays as it is.
+- **Why:** brief p.6 asks for cost per 1,000 against "a simple rule-based policy", and p.7 for "at least one simple baseline". Design p.27 defines this one "before seeing test results". It is also the "rules" rung of the ablation ladder.
+- **The ₹10,000 source:** RBI, *Discussion Paper: Exploring safeguards in digital payments to curb frauds*, 9 April 2026, para 1.2. NCRP data: payments above ₹10,000 are about 45% of reported frauds by count and 98.5% by value. Its lag covers every non-whitelisted payee, not only new ones, and leaves out merchant payments. So only the amount is the RBI's; the new-payee condition is the design's.
+- **On the goldens:** it blocks G04, allows G01 and G08, and steps up the rest. Too strict on G02 (a good agent, stepped up for being automated); too lenient on G07, G08, G09 and G11. That gap is what KYA's lanes are for.
+- **Key idea in one line:** a baseline is only a fair yardstick if it was fixed before any data, sees exactly what the system sees, and can show for every action which rule and which event caused it.
+- **Things worth remembering:**
+  - **"Reads only base fields" isn't "works on base logs".** In the bank's logs the browser's flag rides on `telemetry.js`'s first event of each page, often an `input_change` or `mouse_move`. `to_base()` drops those, so the flag goes with them. The goldens hid this by putting the flag on server-written events, which the real bank never does.
+  - **JSON integers have no size limit.** `math.isfinite(10**400)` raises `OverflowError`, and 400 digits fit easily in a mandate header. Python ints are exact; check them before treating them as floats.
+  - **A file hash doesn't freeze what the file imports.** Payee matching runs through `common/identifiers.py`; pin behaviour too.
+  - **Safe by accident isn't safe.** `payment_outcome` was only ignored because the bank never attaches `client` to it; now it's skipped on purpose.
+  - **Check a press summary against the primary source.** The news framed the RBI proposal as "first-time payees"; the paper itself doesn't.
+- **What the independent review found** (all fixed with tests before the freeze): the overflow crash; the false claim about base logs; the freeze not covering payee matching; `payment_outcome` safe only by accident; folders and deep nesting in the command; two doc slips. Carried forward, not this step's to fix: replays can see late-sorted events; `read_log` splits `.jsonl` on U+2028.
+- **Judge question → answer:**
+  - *"How do we know you didn't tune the baseline so KYA looks good?"*
+  - It was committed, with its SHA-256 pinned by a test, before a single session was recorded: `data/raw/` was empty. Its answers on the 11 goldens were written down from the rules before we ran it, and a change to even one byte fails the test until the version is bumped and the reason recorded. The ₹10,000 line comes from the RBI's April 2026 discussion paper, not from our data. And it is deliberately literal: it does exactly the three things design p.27 lists, nothing more and nothing less.

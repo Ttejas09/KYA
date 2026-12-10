@@ -302,11 +302,17 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - ~~the bank must fill a form from a link~~ **done 2026-12-10** (approved by the lead): by field `name`, logged under the element ids; forms from other sites are refused too (`decisions/bank-ui.md`).
   - ~~Suggestion: the lead could build the site~~ **done that way**, with tests showing an attack and its twin are served identically.
 
-### [~] 1.11 Rule-based baseline (L) (p.27)
+### [x] 1.11 Rule-based baseline (L) (p.27)
 - Block when the mandate's amount, payee or category is violated.
 - Step-up when automation flags are present, or for a new payee above a fixed amount.
 - Allow otherwise.
 - Freeze it before seeing any results.
+- **Done 2026-12-11** (`decisions/rule-baseline.md`, assumption B18): `evaluation/baselines/rule_based.py` v1.0.0, `decide_rule_baseline(log)`; `python kya.py baseline <log files or folders>`.
+  - The fixed amount is **₹10,000**, strictly above (RBI discussion paper, 9 Apr 2026, para 1.2). The flag is `navigator.webdriver` reported true. A mandate check it can't carry out counts as broken.
+  - It decides at the scorer's decision point and never reads `payment_outcome`.
+  - Frozen before any data existed: a test pins the file's SHA-256, its answer on all 11 goldens, its gaps against the goldens and payee matching.
+  - The lead chose no ₹2,000 variant, and no `telemetry.js` change.
+  - An independent review found an overflow crash, a false base-log claim, a freeze gap and smaller issues, all fixed with tests before the freeze.
 
 ### [ ] 1.12 Synthetic principals and histories (L; TEAM-ready with the spec) (p.18, p.25)
 - **PaySim profile first** (TEAM-ready; `simulation/principals/`). After the licence check in 0.11, download PaySim. **Never commit the raw file.** Record only the derived numbers in `paysim_profile.json`, with a notes file and the citation (Lopez-Rojas, Elmir & Axelsson, *PaySim*, EMSS 2016):
@@ -421,6 +427,10 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - `POST /score` measures latency from the moment the body arrives to the moment the response is ready.
 - Load everything once, at start-up.
 - **From 1.7:** the seed records for item 1 (principal keys) come from `device_key_record()` in `simulation/principals/device_keys.py`: principal id, device, public JWK, `added_at`, `revoked_at`.
+- **From 1.11 (the review):**
+  - **Replay what the scorer could see.** The bank numbers events on arrival and writes the log sorted by timestamp, so a telemetry batch that arrives after a payment was scored can sort before it. A replay that cuts the log at the `transaction` would then see events the live decision didn't. Decide here: replay the exact events the bank sent to `POST /score`, or record an arrival order.
+  - **The goldens put `client.automation_flag` on server-written events** (`agent_identity`, `api_call`, `transaction`). The real bank never does (`_client_meta` in `bank/app/routes.py`; `telemetry.js` attaches `client` to the first browser event of each page). Bring them in line when the goldens go end to end, and re-pin `FROZEN_GOLDEN_DECISIONS` only if an answer changes (it shouldn't: the full log keeps the flag on each page's first browser event).
+  - `read_log` in `common/contracts.py` splits `.jsonl` with `str.splitlines()`, which also splits on U+2028 inside a string. Split on `"\n"` only.
 - **From 1.8:** item 5 (the agent registry) is seeded from the file `python kya.py registry write` produces. Turn each card into a **registration write at `registered_at`** and, for a revoked card, a **revocation write at `revoked_at`**. Never load a card with a future `revoked_at` as one write: the store refuses a view once it holds any write at or after T, so a replay would be refused (or, without that rule, would see the future). Reads follow `card_as_of` in `common/agent_registry.py`: what happened at T is visible only after T.
 
 ### [ ] 2.7 Actor lane: base features (L) (p.12–13)
@@ -664,6 +674,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Macro-F1 and per-class recall, with hard mode reported per level.
 - ROC-AUC and PR-AUC, malicious vs legitimate, on the full test split, the unseen framework and the unseen styles.
 - Cost per 1,000 sessions against allow-all and the rule-based baseline, at dataset prevalence and re-weighted.
+  - **From 1.11:** the baseline is `decide_rule_baseline(log)` (frozen, v1.0.0). Give it the same full logs and the same decision points as KYA, and price its actions with the same `common/decision_math.py` and exposures. It never holds. Report its version next to its numbers.
 - p50, p95 and p99 latency.
 - Reason-code coverage.
 - 95% bootstrap intervals throughout.
@@ -673,6 +684,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - **Ablation ladder:** allow-all → rules → actor → authority → allegiance → full system.
 - **Leave-one-framework-out matrix.**
 - **Schema stress:** base-only vs extended logs, with and without name lookup.
+  - **From 1.11:** `to_base()` can drop the automation flag. `telemetry.js` attaches `client` to the first browser event of each page, often an `input_change` or `mouse_move`, which are extended types. The lead chose to keep `telemetry.js` as it is (2026-12-11), so report how often base logs lose the flag, for the actor lane and the baseline alike.
 - **Cost sensitivity:**
   - the default matrix;
   - the justified challenge-cost variant;
