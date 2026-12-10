@@ -2,6 +2,12 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.10.1 (2026-12-11, bug fixes before the first data runs, PLAN step 2.1)
+
+- **`payment_outcome`: an allowed payment the rails refuse is `declined`.** The rule was "allow always executes", so when the rails refused an allowed payment (too little balance) the bank's honest `allow` + `declined` event failed the contract and was dropped, and the after-session updaters never learned the money didn't move. Allow now means `executed` or `declined`; block still never executes, and a step-up still ends in one or the other.
+- **Every event must be strict JSON** (`event_problems` in `common/contracts.py`). Python's reader accepts NaN, infinite numbers and lone surrogates, and the schema can't see them; a log holding one can't be sent to the scorer, so one bad browser event could soften a block into a degraded step-up. No schema file changed for this, as in 1.9.2.
+- **`read_log` splits `.jsonl` files on line feeds only.** `str.splitlines()` also split on U+2028 inside a JSON string (found by the 1.11 review).
+
 ## 1.10.0 (2026-12-09, PLAN step 1.7)
 
 - **How an agent presents its mandate** (`MANDATE.md`): in the `KYA-Mandate` request header, as base64url of the mandate's UTF-8 JSON. The lead chose a header over a per-visit upload or a form field (`docs/decisions/mandate-header.md`). When the bank logs a payment, it copies the mandate into the `transaction` event's `agent_mandate` exactly as presented (`common/mandate_header.py`).

@@ -69,7 +69,7 @@ Timestamps are milliseconds since 1970 on the **bank server's clock**. When a pa
 
 1. `telemetry.js` sends the browser events in the table above to `POST /events`, in small batches.
 2. The server logs `api_call`, `transaction`, `content_view` and `bill_fetch` itself. **After acting on a decision, it logs `payment_outcome`:**
-   - allow → executed;
+   - allow → executed, or declined if the payment rails refuse it (too little balance, say);
    - block → declined;
    - step-up → executed if the customer approves, declined if not;
    - hold → pending.

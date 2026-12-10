@@ -191,12 +191,30 @@ def test_outcome_cannot_come_before_its_transaction(session):
 
 @pytest.mark.parametrize(
     "decided_action, status",
-    [("allow", "declined"), ("block", "executed"), ("step_up", "pending")],
+    [("allow", "pending"), ("block", "executed"), ("block", "pending"), ("step_up", "pending")],
 )
 def test_outcome_must_fit_the_decision(session, decided_action, status):
     outcome = first(session, "payment_outcome")
     outcome["payment_outcome"].update(decided_action=decided_action, status=status)
     assert event_problems(outcome)
+
+
+def test_an_allowed_payment_the_rails_refuse_is_declined(session):
+    # Contract 1.10.1: allow executes unless the rails refuse it (too little balance, say).
+    outcome = first(session, "payment_outcome")
+    outcome["payment_outcome"].update(decided_action="allow", status="declined")
+    assert event_problems(outcome) == []
+
+
+@pytest.mark.parametrize(
+    "bad_value", [float("nan"), float("inf"), float("-inf"), "half a pair \ud800"]
+)
+def test_an_event_must_be_strict_json(session, bad_value):
+    # Python's json module reads these, and the schema can't see them, but they can't be
+    # written back as strict JSON: a log holding one couldn't be sent to the scorer.
+    click = first(session, "click")
+    click["element_id" if isinstance(bad_value, str) else "timestamp_ms"] = bad_value
+    assert any("not strict JSON" in problem for problem in event_problems(click))
 
 
 def test_a_hold_may_still_be_pending_when_the_session_ends(session):
@@ -219,3 +237,13 @@ def test_reads_json_and_jsonl(tmp_path: Path, session):
     as_jsonl = tmp_path / "s.jsonl"
     as_jsonl.write_text("\n".join(json.dumps(event) for event in session), encoding="utf-8")
     assert read_log(as_json) == read_log(as_jsonl) == session
+
+
+def test_jsonl_splits_on_line_feeds_only(tmp_path: Path, session):
+    # U+2028 (line separator) may sit raw inside a JSON string; str.splitlines() would cut
+    # the event in two there (found by the 1.11 review).
+    note = first(session, "content_view")
+    note["content_view"]["text"] = "first line\u2028second line"
+    path = tmp_path / "s.jsonl"
+    path.write_text(json.dumps(note, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert read_log(path) == [note]

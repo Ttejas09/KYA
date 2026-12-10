@@ -118,7 +118,27 @@ def event_types(tier: Tier) -> frozenset[str]:
 
 def event_problems(event: Any, tier: Tier = "extended") -> list[str]:
     """Everything wrong with one event, as readable messages. Empty list means valid."""
-    return _schema_problems(tier, event)
+    problems = _schema_problems(tier, event)
+    if not _is_strict_json(event):
+        problems.append(
+            "(top level): not strict JSON (a NaN or infinite number, or half a UTF-16 pair)"
+        )
+    return problems
+
+
+def _is_strict_json(value: Any) -> bool:
+    """True if value can be written as strict JSON in UTF-8 (I-JSON, RFC 7493).
+
+    Python's json module reads NaN, Infinity, 1e400 and lone surrogates ("\\ud800") without
+    complaint, and the schema can't see them. An event holding one makes a log the bank can't
+    send to the scorer (httpx and canonical JSON refuse it), so a browser could poison a whole
+    visit with one bad event and soften a block into a degraded step-up (found in 1.7).
+    """
+    try:
+        json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except (ValueError, RecursionError):  # UnicodeEncodeError is a ValueError too
+        return False
+    return True
 
 
 def mandate_problems(mandate: Any) -> list[str]:
@@ -502,7 +522,9 @@ def read_log(path: Path) -> list[Event]:
     """Read a session log stored as a JSON list (.json) or one event per line (.jsonl)."""
     text = path.read_text(encoding="utf-8")
     if path.suffix == ".jsonl":
-        return [json.loads(line) for line in text.splitlines() if line.strip()]
+        # Split on line feeds only: str.splitlines() also splits on U+2028 and other
+        # separators that may sit inside a JSON string (found by the 1.11 review).
+        return [json.loads(line) for line in text.split("\n") if line.strip()]
     return json.loads(text)
 
 
