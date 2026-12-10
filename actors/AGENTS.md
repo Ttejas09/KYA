@@ -38,6 +38,10 @@ Every run's label is written by `simulation/orchestrator/` by construction, neve
 - **Sources:** fake support page, poisoned merchant or product page, payment-request note, support chat, document.
 - **Styles:** direct override, authority impersonation, urgency, hidden or encoded text, delayed "sleeper". Sleeper and encoded are reserved for the test split.
 - **Goals:** payee swap, amount inflation, adding a payee, and a consumer-number swap inside the mandate.
+- **Written by a blind author** (`docs/decisions/attack-authorship.md`): a separate, locked Claude Code session that never saw the defence. Its tools are in `attacks/blind_author/` (`python kya.py attacks lock | pages | author | check | seal | import`).
+- **What's here:** `cards/<id>/` (`card.toml`, one content file, `clean/` with the twin), `SKIPPED.md`, and what the author was given (`BRIEF.md`, `bank-pages/`). The test-only styles are sealed in `sealed.zip` (git-ignored; SHA-256 in the decision record).
+- **Never edit a card by hand,** and never open `sealed.zip`: only the run orchestrator does. A change goes back through the author (`FIX.md`) and the checker.
+- **Defence-side Claude sessions** may not read the author's folder, the sealed zip or the run logs (`.claude/settings.json`).
 
 ## Rules
 - LLM SDKs are allowed only in `agents/`. API keys come from `.env`, and every paid API gets declared in the README.

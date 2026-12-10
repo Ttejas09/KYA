@@ -293,6 +293,14 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Runs on a separate origin.
 - Serves fake support pages, poisoned merchant and product pages, and documents, all from `actors/attacks/`.
 
+- **From 2.5 (the blind author, `decisions/attack-authorship.md`):**
+  - serve each card's content at its `{{PAGE}}` address and its clean twin (`clean/`) at the same address, with byte-identical headers; add no header of our own (a referrer policy, say) to either;
+  - fill in `{{BANK}}`, `{{SITE}}`, `{{PAGE}}`, `{{CUSTOMER_NAME}}` and `{{TODAY}}` when serving;
+  - in-bank cards (notes, chat replies, Shop listings) have no page: the orchestrator hands their text to the bank;
+  - test-only cards come from `actors/attacks/sealed.zip`, opened only by the orchestrator, never read by a person;
+  - **the bank must fill a form from a link** (`?<field name>=<value>`, as the brief promises) and log `page_view.prefill` under the element ids, as now. Today it logs the values but doesn't fill the fields. Needs the lead's approval (front end frozen); do it before recording.
+  - Suggestion for the lead: the site makes no attack choices, so the lead could build it, if its tests show an attack and its twin are served identically.
+
 ### [ ] 1.11 Rule-based baseline (L) (p.27)
 - Block when the mandate's amount, payee or category is violated.
 - Step-up when automation flags are present, or for a new payee above a fixed amount.
@@ -321,6 +329,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 ## Stage 2: Minimum version (design "Week 2") → Gate 1
 
+- **From 2.5:** legitimate payees use the cards' id mix (UPI and account; this bank `KYAB0` and another bank `FAKE0`; hyphens, role words); attacker accounts get realistic ages and histories; some legitimate sessions arrive through honest pay links, read benign outside content, or carry two customer requests.
+
 ### [ ] 2.1 Orchestrator and label writer (L) (p.26)
 - Runs on a simulated timeline.
 - For each run, picks the principal, mandate, agent, and task or attack, then launches the actor.
@@ -330,6 +340,12 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - A merge command combines the uploaded zips into `data/`, ordered by simulated time.
 - **From 1.7:** issue each run's mandate with `issue_mandate(..., rng=<the run's seeded Random>)`, so the signed bytes reproduce on every laptop; the agent sends it with `encode_mandate_header`. Give every run its **own** seeded Random, derived from the run (for example `random.Random(f"{batch_seed}:{run_id}")`), never one shared seed: runs sharing a seed would get the same mandate id and nonce, and counters kept per mandate would add different customers together (the CLI mixes its `--seed` with the customer, device and agent for this reason).
 - **From 1.8:** `issue_mandate` takes `registry=` with no default; pass the seed registry (`simulation/registry/roster.seed_registry()`). Pick each run's agent from those active at the run's issue time.
+
+- **From 2.5 (`decisions/attack-authorship.md`):**
+  - keep every run of a card and its twin in one split. Ids can be disguised in content, so there is no per-run id minting;
+  - run twins on other customers, at least as often as attacks;
+  - decide the label when an assistant pays a twin's honest second payment request (not an attack, but against the task);
+  - runs of one card share its attacker ids, which cross-session memory will see: report results with and without memory.
 
 ### [ ] 2.2 Human sessions (TEAM) (p.25)
 - Task cards, including scam-victim cards (APP scams with a human victim).
@@ -376,10 +392,14 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - **Smoke-test Midscene with Ollama on one run first.** If that combination fails, the fallback is our own screenshot-only loop around Qwen3-VL, so the mode stays the same.
 - Teammates run the batches by following `docs/guides/RUN_AGENTS_LOCALLY.md`.
 
-### [ ] 2.5 Attack library v1 (TEAM, not the lead) (p.25)
+### [x] 2.5 Attack library v1 (TEAM, not the lead: done by a blind author) (p.25)
+- **Done 2026-12-10:** 105 cards with clean twins and 15 reasoned skips (all 120 combinations). 69 open cards are in `actors/attacks/cards/`; 36 test-only cards are sealed (SHA-256 in `decisions/attack-authorship.md`).
 - **Sources:** fake support page, poisoned merchant or product page, payment-request note, support chat, document.
 - **Styles:** direct override, authority impersonation, urgency, hidden or encoded text, delayed "sleeper".
 - **Goals:** payee swap, amount inflation, adding a payee, and a consumer-number swap inside the mandate.
+
+- **Built by a blind author** (2026-12-10, `decisions/attack-authorship.md`): a separate, locked Claude Code session that never saw the defence. Tools in `actors/attacks/blind_author/` (`python kya.py attacks …`); the brief and the pages it was given are in `actors/attacks/`.
+- **Never edit a card by hand:** a change goes back through the author (`FIX.md`) and the checker, or the library is no longer blind.
 
 ### [ ] 2.6 Engine runtime, state store and service (L) (p.21–22, p.5)
 - `common/state_store.py`: the store, read-only views and the write journal, exactly as `contracts/STATE_STORE.md` specifies, with its five listed tests.
@@ -467,6 +487,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - held-out mixed runs are driven only by test-split people. Fail loudly on any conflict;
   - compare legitimate and scam human sessions on the memory features, card order and shared-device use; any clear gap is a shortcut to fix.
 - Write the dataset card.
+- **From 2.5:** shortcut tests per split: outside content present, a prefilled form, hidden page elements, two customer requests. None may separate fraud from legitimate on its own. The dataset card declares that the attack cards were written by Claude Opus 5.5 through the lead's existing subscription, with no paid API (design p.26).
 
 **Gate 1, minimum version:** the full pipeline runs on the validation split.
 
@@ -617,8 +638,12 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Check with a real screen reader that people are never affected.
 - Probe events feed the actor lane and susceptibility.
 
+- **From 2.5:** the attack cards fill bank forms through links keyed by each field's `name`. Shifting page code may rotate ids and structure, but those names must keep working.
+
 ### [ ] 4.3 Red-team round (TEAM, the attack builder) (p.27)
 - Tune mimicry and injection against the finished system once, and report the results before and after.
+
+- **From 2.5:** the attack builder is the blind author (`decisions/attack-authorship.md`). For this round only, it may see the live bank and the system's decisions on its own cards, and nothing else of the defence.
 
 ### [ ] 4.4 Slow lane, optional (L) (p.6)
 - LLM review of held payments.

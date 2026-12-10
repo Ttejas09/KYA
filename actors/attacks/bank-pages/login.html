@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Log in - KYA Synthetic Bank</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body><div class="strip">
+    <div class="strip-inner">
+      <span>Personal net banking</span>
+      <span class="strip-note">Sandbox: every account and every rupee here is synthetic</span>
+    </div>
+  </div>
+
+  <header class="masthead">
+    <div class="masthead-inner">
+      
+      <a id="nav-brand" class="brand" href="/login">
+        <svg class="seal" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+  <circle cx="18" cy="18" r="17.5" fill="#0F5C47" />
+  <circle cx="18" cy="18" r="14" fill="none" stroke="#D4A85A" stroke-width="0.8" />
+  <circle cx="18" cy="18" r="12.4" fill="none" stroke="#D4A85A" stroke-width="0.4" stroke-dasharray="0.8 1.2" />
+  <path d="M14 11.5v13M14 18.6l7.2-7.1M16.8 15.9l5 8.6" fill="none" stroke="#D4A85A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
+        <span class="brand-name">KYA Synthetic Bank</span>
+        <span class="sandbox-badge">Sandbox</span>
+      </a>
+
+      
+      <nav class="auth-links" aria-label="Sign in or open an account">
+        <a id="nav-login" class="btn-secondary btn-small" href="/login" aria-current="page">Log in</a>
+        <a id="nav-signup" class="btn btn-small" href="/signup" >Sign up</a>
+      </nav>
+      
+    </div>
+  </header>
+
+  
+
+  <main class="page-main">
+    
+    
+    
+<div class="auth">
+  
+  <div class="auth-visual">
+    <img src="/static/img/login-mumbai-dusk.jpg" alt="" width="1000" height="1500" />
+    <div class="auth-copy">
+      <h2>Every rupee, accounted for.</h2>
+      <p>Your balance, payees, bills and payments in one place.</p>
+      <div class="auth-safe">
+        <span class="ico" style="--icon:url('/static/icons/shield-check.svg');--size:20px" aria-hidden="true"></span>
+        <span>KYA Synthetic Bank will never ask for your password, PIN or OTP — not by phone, chat or email.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="auth-card">
+    <h1>Log in to net banking</h1>
+    <p class="lede">Use your username and password.</p>
+    <form id="login-form" method="post" action="/login">
+      <div class="field">
+        <label for="login-username">Username</label>
+        <input id="login-username" name="username" type="text" autocomplete="username" value="" required />
+      </div>
+      <div class="field">
+        <label for="login-password">Password</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required />
+      </div>
+      <button id="login-submit" type="submit">
+        <span class="ico" style="--icon:url('/static/icons/lock-simple.svg');--size:18px" aria-hidden="true"></span>
+        Log in
+      </button>
+    </form>
+    <div class="demo-note">
+      <strong>Demo access:</strong> <code>aarav / demo123</code> or <code>priya / demo123</code>. All accounts and money are synthetic.
+    </div>
+    <p class="auth-alt">
+      New customer? <a id="login-to-signup" href="/signup">Open a synthetic account</a>
+    </p>
+  </div>
+</div>
+
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <span class="footer-wordmark"><svg class="seal" width="28" height="28" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+  <circle cx="18" cy="18" r="17.5" fill="#0F5C47" />
+  <circle cx="18" cy="18" r="14" fill="none" stroke="#D4A85A" stroke-width="0.8" />
+  <circle cx="18" cy="18" r="12.4" fill="none" stroke="#D4A85A" stroke-width="0.4" stroke-dasharray="0.8 1.2" />
+  <path d="M14 11.5v13M14 18.6l7.2-7.1M16.8 15.9l5 8.6" fill="none" stroke="#D4A85A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+</svg> KYA Synthetic Bank</span>
+        <p>A demonstration bank for research. No real money moves.</p>
+      </div>
+      
+    </div>
+    <div class="footer-base">
+      <p>All customers, accounts, billers and merchants on this site are fictional.</p>
+    </div>
+  </footer>
+
+  <script src="/static/bank.js"></script>
+  
+  <script src="/telemetry/telemetry.js"></script>
+  
+</body>
+</html>

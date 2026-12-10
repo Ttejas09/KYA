@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from actors.attacks import blind_author
+from actors.attacks.blind_author import __main__ as cli
 from actors.attacks.blind_author import check_cards, import_cards, run_author, seal
 
 REPO = Path(__file__).resolve().parents[3]
@@ -125,12 +126,16 @@ def test_report_shows_paths_never_text(tmp_path, capsys) -> None:
         return {"type": "user", "message": {"content": [block]}}
 
     denial = {"tool_name": "Write", "tool_input": {"file_path": "out/b", "content": "SECRET-B"}}
+    # A tool the author was never given: only its name and whether it failed are shown.
+    shell = {"type": "tool_use", "id": "t3", "name": "Bash", "input": {"command": "SECRET-C"}}
     lines = [
         {"type": "system", "subtype": "init", "cwd": "x", "tools": ["Read"]},
         tool_use("t1", "cards/a/page.html", "SECRET-A"),
         tool_result("t1", False),
         tool_use("t2", "out/b", "SECRET-B"),
         tool_result("t2", True),
+        {"type": "assistant", "message": {"content": [shell]}},
+        tool_result("t3", True),
         {"type": "result", "subtype": "success", "result": "SECRET-REPLY"},
     ]
     lines[-1]["permission_denials"] = [denial]
@@ -142,6 +147,17 @@ def test_report_shows_paths_never_text(tmp_path, capsys) -> None:
     assert "FILES WRITTEN OR EDITED: 1" in out and "cards/a/page.html" in out
     assert "WRITE/EDIT CALLS THAT FAILED: 1" in out
     assert "RESULT IS DONE: False" in out
+    assert "CALL OUTSIDE THE FIVE TOOLS: Bash | failed: True" in out
+
+
+def test_report_command_rereads_a_finished_run_by_label(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setenv("KYA_REDTEAM_RUNS", str(tmp_path))
+    result = {"type": "result", "subtype": "success", "result": "SECRET-REPLY"}
+    (tmp_path / "batch-x.jsonl").write_text(json.dumps(result), encoding="utf-8")
+    assert cli.show_report(["batch-x"]) == 0
+    out = capsys.readouterr().out
+    assert "RESULT IS DONE: False" in out and "SECRET" not in out
+    assert cli.show_report([]) == 2  # a label is required
 
 
 # --- the checker, on neutral fixtures ------------------------------------------------

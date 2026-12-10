@@ -1,6 +1,6 @@
 # Project context: read this first in every new session
 
-> **Last updated:** 2026-12-10, after **step 1.9** (gateway signature verification). Earlier the same day: 1.8 (agent registry), 1.7, the bank front-end merge and the lead's redesign of the bank. **Next for the lead: step 1.11 (rule-based baseline), in a new chat.** 1.10 (attacker site) is Teammate 2's.
+> **Last updated:** 2026-12-10, after **step 2.5** (the attack library, written by a blind author). Earlier the same day: 1.9 (gateway signatures), 1.8 (agent registry), 1.7, the bank front-end merge and the lead's redesign of the bank. **Next for the lead: step 1.11 (rule-based baseline), in a new chat**, and a yes/no on the bank filling forms from links (§6). 1.10 (attacker site) is still open (§2).
 > **Keep it current:** `/done` updates this file at the end of every step.
 > This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
 
@@ -31,15 +31,22 @@
     - the bank's middleware logs one `agent_identity` per agent request (and per later request of an agent visit) before the route runs, and **never rejects**;
     - `data/state/agent_registry.json` is committed; the bank refuses to start without it;
     - an independent security review found 4 bugs and 2 risks, all fixed with tests and re-checked with the reviewer's own scripts (LEARNING_LOG, step 1.9).
+  - **Step 2.5** (the attack library), closed 2026-12-10, **by a blind author** (`decisions/attack-authorship.md`):
+    - no teammate was free and the lead knows the defence, so a separate, locked Claude Code session wrote every card in `C:\kya-redteam`. It could read and write only there, with no shell, web or subagents, and couldn't read its own lock. Three lock tests with canaries tried every path spelling; none got out;
+    - the defence side saw only metadata: run reports (paths, counts, refusals) and checker codes. The repo's `.claude/settings.json` stops our sessions reading the author's cards, the sealed zip and the run logs;
+    - the brief (`actors/attacks/BRIEF.md`) had three independent leak reviews before the author saw it;
+    - 105 cards with clean twins plus 15 reasoned skips cover all 120 combinations. **69 open cards** are in `actors/attacks/cards/`; **36 test-only cards** (encoded, sleeper) are sealed in `sealed.zip` (git-ignored), SHA-256 `e2c0484d…c072f08`;
+    - tools: `python kya.py attacks lock | pages | author | report | check | seal | import`;
+    - the auto-mode classifier blocked one ad-hoc read of a card around the reverse lock (rightly). The lead chose to rewrite that card (MER-03) from scratch, unread.
   - **The bank front end** (Teammate 1's `step-bank-ui-upgrade`) was reviewed, fixed and merged (`2c07529`), then **redesigned the same day at the lead's request** (jade and brass, IBM Plex Serif/Sans/Mono, an engraved account panel, Indian digit grouping), before any recording. **The design is frozen as of that commit** (`docs/decisions/bank-ui.md`). Template, CSS, image or `bank.js` changes now need the lead's approval and a re-record plan.
-  - **Tests:** 956 pass and 16 browser tests are skipped (`python kya.py test`); with `KYA_BROWSER_TESTS=1`, `actors/` and `bank/` give 145 passed. Lint is clean.
+  - **Tests:** 978 pass and 16 browser tests are skipped (`python kya.py test`, after 2.5). The browser tests last passed after 1.9 (`KYA_BROWSER_TESTS=1`); 2.5 didn't touch the bank or the bots, so they weren't rerun. Lint is clean.
   - **After pulling,** rerun `python kya.py setup`: 1.1 added `cryptography` (51.0.1 installed).
 - **Actions for a human, from 0.11:**
   1. Request access to **Llama Prompt Guard 2** on Hugging Face (gated, manual approval; needed by 3.6).
   2. Open **Lok Sabha Unstarred Q. 2481** (15 Dec 2025) in a browser once, to confirm the 12.64 lakh / ₹981 crore UPI-fraud row. eparlib.sansad.in doesn't respond from our network.
   3. **From 0.12:** fill in the organiser's name and the **withdrawal deadline** (the day the dataset is frozen) on `actors/humans/CONSENT_FORM.md`, then make the Google Form copy. Start booking volunteers: 2–3 cards each, so 20–25 people for 50 sessions.
 - **Next for the lead: step 1.11** (the rule-based baseline: block on a mandate amount, payee or category breach; step-up on automation flags or a new payee above a fixed amount; frozen before any results). Then 1.12 (synthetic principals; the PaySim profile part is TEAM-ready). **1.10 (attacker site) is Teammate 2's and must not be built by the lead.**
-- **Everything is pushed** to `origin/main` (2026-12-10, after step 1.9).
+- **Pushed** to `origin/main` up to step 1.9. **Step 2.5's commits are local only**, not pushed yet.
 - **Decided in 1.9** (the lead said go; `decisions/gateway-signatures.md`): an `agent_identity` event for every agent request (a signature or a `KYA-Mandate` header) and every later request of a visit that has had one, none for plain human or bot requests; the gateway logs and never rejects; our policy is stricter than the Web Bot Auth draft (nonce required, at most 5 minutes, the query, body digest, `Content-Type` and mandate covered, bodies up to 64 KiB); the registry seed lives at `data/state/agent_registry.json`, committed.
 - **Decided in 1.8** (the lead asked for the recommended options; `decisions/agent-registry.md`): the registry check sits inside `issue_mandate()` (no default registry); A0011 is a revoked test agent; a card with several keys makes the customer choose (`--agent-key`); only `simulation/` derives agents' private keys, and the orchestrator hands them over in 2.4. Keys carry no times of their own: a key added or retired part-way is a timed card update in the 2.6 store.
 - **Decided by the lead in 1.7:** agents present the mandate in the **`KYA-Mandate` request header** (`decisions/mandate-header.md`); several device keys per customer (`decisions/signatures-and-keys.md` §4).
@@ -68,7 +75,7 @@
 |---|---|---|
 | **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.12, then the scoring core. Builds most of the system and must defend every line. | Stage 0, 1.1, 1.7, 1.8 and 1.9 done |
 | **Teammate 1** (Jatin; built the bank, the bots and the bank front end) | Mock bank (1.2–1.6), scripted bots (2.3), front-end upgrade | Bank and bots merged (`31f0b68`); **front end merged (`2c07529`) and frozen**. **Next for them:** the bank bug fixes in §6 (server logic only, which the freeze allows), then the bank side of 4.2 probes or 3.11 step-up UI, or bot batches once 2.1 exists. The branches `step-1.2-mock-bank`, `step-2.3-bots` and `step-bank-ui-upgrade` can be deleted on GitHub. |
-| **Teammate 2** | Attack library (2.5) and the attacker site (1.10, now unlocked). Must not be the lead, and must not read `engine/`. The attacker site runs on its own origin (another port): a signature made for it fails at the bank as `bad_signature` (1.9) | Message drafted; **not confirmed** as assigned |
+| **Teammate 2** | The attacker site (1.10). Must not be the lead, must not read `engine/`, and runs on its own origin (a signature made for it fails at the bank as `bad_signature`, 1.9). **The attack library (2.5) is done**, by a blind author instead | Not confirmed. Suggestion: the site makes no attack choices, so the lead could build it if its tests show an attack and its twin are served identically (PLAN 1.10 note). The lead decides |
 | ~~Teammate 3~~ | ~~Licence checks (0.11), consent form and task cards (0.12)~~ | **Taken over by the lead**; both done |
 | **Everyone** | Laptop setup, Steps 1–4 of `docs/guides/RUN_AGENTS_LOCALLY.md` | Requested |
 | **Lead** | Arranges the human volunteers personally | The consent form is still required (brief p.7: "informed written consent") |
@@ -103,6 +110,7 @@
 11. **The bank front end is frozen as of 2026-12-10**, at the lead's redesign (`decisions/bank-ui.md`). It looks like an Indian net-banking site in its own colours, never a real bank's.
 12. **Every agent-registry read is as of a moment** (1.8), with the state store's rule: what happens at T is visible only after T. A key names exactly one agent; a mandate is issued only to an agent registered and active at its issue time (`decisions/agent-registry.md`, assumption B17).
 13. **The gateway logs, it never rejects** (1.9), like the mandate courier: every agent request's signature check becomes an `agent_identity` event before the request's own events, and the scorer decides (`decisions/gateway-signatures.md`).
+14. **The attack library is written by a blind author** (2.5): a separate, locked Claude Code session that never saw the defence. Never edit a card by hand, never open `sealed.zip` (only the run orchestrator does), and never read the author's folder or run logs except through `kya.py attacks report | check` (`decisions/attack-authorship.md`).
 
 ## 4. Environment facts (the lead's machine)
 
@@ -306,6 +314,11 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 - **2.6 (from 1.8):** seed the agent registry (item 5) as **timed writes**: a registration at `registered_at` and, for a revoked card, a revocation at `revoked_at`. A single record holding a future revocation would make the store refuse earlier views. A key added or retired part-way is a new card version, also a timed write.
 - **2.4 (from 1.9):** agents sign every request afresh with `sign_agent_request` (redirects and retries included), present the mandate before signing, and send both only to the bank's host.
 - **2.11 (from 1.9):** pair each `transaction` with the last `agent_identity` before it; decide whether to close the race between two concurrent requests of one visit with a contract field linking a request's events.
+- **From 2.5 (blind author):**
+  - **the bank must fill a form from a link** (`?<field name>=<value>`; the brief promises it, the design's p.16 payee origin needs it). Today it logs the values as `prefill` but doesn't fill the fields. Template change, so it needs **the lead's approval** (front end frozen); do it before recording;
+  - 1.10, 1.12, 2.1, 2.15, 4.2 and 4.3 carry notes from 2.5 in PLAN: serve attack and twin identically; legitimate payees, pay links, outside content and two-request sessions also in legitimate data; one split per card; shortcut tests; the dataset card (2.15) declares that Claude Opus 5.5 wrote the cards, with no paid API (design p.26);
+  - keep `C:\kya-redteam` (the author's folder, now holding only the open cards) and `C:\kya-redteam-runs` (run logs) for the red-team round (4.3);
+  - **delete by hand** (left by lock test 1; a safety check refused the delete): `D:\kya-locktest-canary.txt` and the empty folder `C:\kya-locktest-sibling`.
 - **Known limits of the gateway** (documented, not to fix now): plain HTTP on loopback (the draft says a real bank should use TLS); the nonce memory is lost on restart.
 - **Another session's bank server** was running on port 8765 (PID 43956, started 16:29 on 2026-12-10, code from before 1.9), logging to that session's scratchpad (`…\claude\s\772289353550\scratchpad\kya-logs\`). A 1.9 probe accidentally added two visits there (`S-9f5d6e3dd881`, `S-d3cc507af2dd`); they were left untouched. Stop that server or delete those logs if they get in the way.
 - **1.12 (from 1.8):** add the generated agents (several per customer) to `simulation/registry/roster.py`, registered before their first mandate; revoke a few part-way so `AGENT_REVOKED` cases exist.
@@ -351,6 +364,10 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 - **The gateway must check exactly the request the bank acts on.** Every 1.9 review bug was a gap between them: a path built from Host, an earlier request's event, an empty body, an unsigned body type.
 - **Check a file the way its consumer loads it.** `validate --card` checks each card alone, so it called a registry with one key on two agents valid; `registry check` loads the whole file as the bank will (found by the 1.8 review).
 - **When a teammate's test fails after your change, read its intent before touching it.** `bad id@okfake` must be refused: it showed that joining the pieces of a UPI id can turn it into a different payee.
+- **A checker for content nobody may read asks "is a real id here?", never "is it plain?".** On the first batch, 7 of 24 cards were flagged for a UPI ending: 5 were accounts in the brief's own format and 2 were encoded ids. A fix message would have pushed the author towards plain ids, which our payee tracing matches. Fold the disguises in the checker instead.
+- **Use only the sanctioned tools on blind content.** The auto-mode classifier blocked an ad-hoc script that read a card around our own reverse lock, and it was right: `kya.py attacks check | report` are the only views.
+- **Parallel author runs share one usage limit.** Three parallel Opus runs stopped part-way; the checker's "uncovered" list in `FIX.md` resumed them exactly.
+- **Lock tests need canaries and every path spelling:** the `Documents and Settings` junction, `\\localhost\c$`, `\\?\`, `\\.\`, `..`, case, `/c/`, `~` and 8.3 short names (`KYA-RE~1`).
 
 ## 8. Commit history (main)
 
@@ -408,7 +425,12 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `6889cb3` | Step 1.9 (c): the gateway runs inside the bank; `data/state/agent_registry.json` |
 | `3c2b8ae` | Step 1.9 (d): fixes from the independent security review |
 | `eb1b1a4` | Step 1.9 (e): gateway decision record, area briefs, PLAN notes |
-| (this commit) | Step 1.9 closed: LEARNING_LOG, CONTEXT, PLAN, AGENTS.md commands |
+| `8f7027f` | Step 1.9 closed: LEARNING_LOG, CONTEXT, PLAN, AGENTS.md commands |
+| `3ff92af` | Step 2.5 (a): blind attack author's tools, lock and tests |
+| `514111d` | Step 2.5 (b): checker learns accounts, encoded ids and real bank fields |
+| `9be3c0c` | Step 2.5 (c): checker folds disguises before looking for real ids |
+| `c17b952` | Step 2.5 (d): twins are compared on the hand-off, not on visible text |
+| (this commit) | Step 2.5 closed: 69 open cards, the brief, the pages, the decision record, CONTEXT, PLAN |
 
 ## 9. Where everything lives
 
@@ -427,3 +449,4 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | Request signatures | `common/web_bot_auth.py` (agents sign); `bank/gateway/` (the check); the middleware in `bank/app/main.py` |
 | Scripted bots | `actors/bots/` (`tasks.py` has the task → typology map) |
 | Human sessions | `actors/humans/` (consent form, protocol, task cards) |
+| Attack library | `actors/attacks/` (`cards/`, `SKIPPED.md`, `BRIEF.md`, `bank-pages/`; `sealed.zip` git-ignored); tools in `actors/attacks/blind_author/` |

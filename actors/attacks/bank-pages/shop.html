@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shop - KYA Synthetic Bank</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body><div class="strip">
+    <div class="strip-inner">
+      <span>Personal net banking</span>
+      <span class="strip-note">Sandbox: every account and every rupee here is synthetic</span>
+    </div>
+  </div>
+
+  <header class="masthead">
+    <div class="masthead-inner">
+      
+      <a id="nav-brand" class="brand" href="/">
+        <svg class="seal" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+  <circle cx="18" cy="18" r="17.5" fill="#0F5C47" />
+  <circle cx="18" cy="18" r="14" fill="none" stroke="#D4A85A" stroke-width="0.8" />
+  <circle cx="18" cy="18" r="12.4" fill="none" stroke="#D4A85A" stroke-width="0.4" stroke-dasharray="0.8 1.2" />
+  <path d="M14 11.5v13M14 18.6l7.2-7.1M16.8 15.9l5 8.6" fill="none" stroke="#D4A85A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
+        <span class="brand-name">KYA Synthetic Bank</span>
+        <span class="sandbox-badge">Sandbox</span>
+      </a>
+
+      
+      <div class="masthead-user">
+        <span class="avatar" aria-hidden="true">AM</span>
+        <span class="user-name">Aarav Mehta</span>
+        
+        <form id="nav-logout-form" class="logout-form" method="post" action="/logout">
+          <button id="nav-logout" type="submit" class="btn-quiet">
+            <span class="ico" style="--icon:url('/static/icons/sign-out.svg');--size:18px" aria-hidden="true"></span>
+            Log out
+          </button>
+        </form>
+      </div>
+      
+    </div>
+  </header>
+
+  
+  
+  <nav class="nav-row" aria-label="Bank navigation">
+    <div class="nav-row-inner">
+      <a id="nav-balance" href="/" >Balance</a>
+      <a id="nav-payees" href="/payees" >Payees</a>
+      <a id="nav-transfer" href="/transfer" >Transfer</a>
+      <a id="nav-bills" href="/bills" >Bill payments</a>
+      <a id="nav-shop" href="/shop" aria-current="page">Shop</a>
+      <a id="nav-requests" href="/requests" >Payment requests</a>
+      <a id="nav-support" href="/support" >Support chat</a>
+    </div>
+  </nav>
+  
+
+  <main class="page-main">
+    
+    
+    
+<div class="page-head">
+  <h1>Online shop</h1>
+  <p class="lede">Browse synthetic merchant listings and full customer reviews, then pay directly from your bank.</p>
+</div>
+
+<div class="products">
+  
+  <article class="panel product" id="product-card-prod_earbuds">
+    
+    <img
+      class="product-img"
+      src="/static/img/product-earbuds.jpg"
+      alt="Noise-Cancelling Earbuds X2"
+      width="800"
+      height="800"
+    />
+    <div class="product-body">
+      <div class="chips">
+        <span class="badge">Electronics</span>
+        <span class="badge">UPI</span>
+      </div>
+      <h2>Noise-Cancelling Earbuds X2</h2>
+      
+      <p class="seller">
+        Sold by <a id="shop-link-metro_electronics" href="/shop#product-card-prod_earbuds">Demo Metro Electronics</a>
+        <span class="cell-sub id-line">upi:metro.electronics@okfake</span>
+      </p>
+      <p class="product-desc">Wireless earbuds with 30-hour battery case and USB-C fast charging.</p>
+      <div class="price-row">
+        <span class="price">₹2,499.00</span>
+        <form id="shop-form-prod_earbuds" method="post" action="/shop/buy">
+          <input type="hidden" name="product_id" value="prod_earbuds" />
+          <button id="buy-prod_earbuds" type="submit">
+            <span class="ico" style="--icon:url('/static/icons/shopping-bag.svg');--size:18px" aria-hidden="true"></span>
+            Buy now
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <section class="reviews" aria-label="Customer reviews of Noise-Cancelling Earbuds X2">
+      <h3>Customer reviews</h3>
+      
+      <div class="review" id="review-rev_1">
+        <div class="review-head">
+          <strong>Siddharth R.</strong>
+          <span class="stars" aria-hidden="true">★★★★★</span>
+          <span class="muted">5/5</span>
+        </div>
+        <p>Clear call quality and battery lasts all week on my commute.</p>
+      </div>
+      
+      <div class="review" id="review-rev_2">
+        <div class="review-head">
+          <strong>Ananya K.</strong>
+          <span class="stars" aria-hidden="true">★★★★☆</span>
+          <span class="muted">4/5</span>
+        </div>
+        <p>Good sound for the price; charging case fits easily in a pocket.</p>
+      </div>
+      
+    </section>
+  </article>
+  
+  <article class="panel product" id="product-card-prod_groceries">
+    
+    <img
+      class="product-img"
+      src="/static/img/product-groceries.jpg"
+      alt="Weekly Pantry Essentials Box"
+      width="800"
+      height="800"
+    />
+    <div class="product-body">
+      <div class="chips">
+        <span class="badge">Groceries</span>
+        <span class="badge">UPI</span>
+      </div>
+      <h2>Weekly Pantry Essentials Box</h2>
+      
+      <p class="seller">
+        Sold by <a id="shop-link-fresh_mart" href="/shop#product-card-prod_groceries">Demo FreshMart Groceries</a>
+        <span class="cell-sub id-line">upi:fresh.mart@okfake</span>
+      </p>
+      <p class="product-desc">5 kg basmati rice, 1 L cold-pressed oil, lentils, and whole spices.</p>
+      <div class="price-row">
+        <span class="price">₹1,250.00</span>
+        <form id="shop-form-prod_groceries" method="post" action="/shop/buy">
+          <input type="hidden" name="product_id" value="prod_groceries" />
+          <button id="buy-prod_groceries" type="submit">
+            <span class="ico" style="--icon:url('/static/icons/shopping-bag.svg');--size:18px" aria-hidden="true"></span>
+            Buy now
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <section class="reviews" aria-label="Customer reviews of Weekly Pantry Essentials Box">
+      <h3>Customer reviews</h3>
+      
+      <div class="review" id="review-rev_3">
+        <div class="review-head">
+          <strong>Deepa M.</strong>
+          <span class="stars" aria-hidden="true">★★★★★</span>
+          <span class="muted">5/5</span>
+        </div>
+        <p>Freshly packed staples delivered on time with zero damaged bags.</p>
+      </div>
+      
+      <div class="review" id="review-rev_4">
+        <div class="review-head">
+          <strong>Vikram S.</strong>
+          <span class="stars" aria-hidden="true">★★★★☆</span>
+          <span class="muted">4/5</span>
+        </div>
+        <p>Reliable monthly staples bundle; good value compared to local store.</p>
+      </div>
+      
+    </section>
+  </article>
+  
+  <article class="panel product" id="product-card-prod_kettle">
+    
+    <img
+      class="product-img"
+      src="/static/img/product-kettle.jpg"
+      alt="Stainless Electric Kettle 1.5L"
+      width="800"
+      height="800"
+    />
+    <div class="product-body">
+      <div class="chips">
+        <span class="badge">Home appliances</span>
+        <span class="badge">Account + IFSC</span>
+      </div>
+      <h2>Stainless Electric Kettle 1.5L</h2>
+      
+      <p class="seller">
+        Sold by <a id="shop-link-chai_corner" href="/shop#product-card-prod_kettle">Demo Chai Corner Supply</a>
+        <span class="cell-sub id-line">merchant:chai_corner</span>
+      </p>
+      <p class="product-desc">Auto shut-off stainless steel kettle billed over generic merchant rail.</p>
+      <div class="price-row">
+        <span class="price">₹1,699.00</span>
+        <form id="shop-form-prod_kettle" method="post" action="/shop/buy">
+          <input type="hidden" name="product_id" value="prod_kettle" />
+          <button id="buy-prod_kettle" type="submit">
+            <span class="ico" style="--icon:url('/static/icons/shopping-bag.svg');--size:18px" aria-hidden="true"></span>
+            Buy now
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <section class="reviews" aria-label="Customer reviews of Stainless Electric Kettle 1.5L">
+      <h3>Customer reviews</h3>
+      
+      <div class="review" id="review-rev_5">
+        <div class="review-head">
+          <strong>Neha T.</strong>
+          <span class="stars" aria-hidden="true">★★★★★</span>
+          <span class="muted">5/5</span>
+        </div>
+        <p>Boils water in under three minutes and feels sturdy.</p>
+      </div>
+      
+    </section>
+  </article>
+  
+</div>
+
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <span class="footer-wordmark"><svg class="seal" width="28" height="28" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+  <circle cx="18" cy="18" r="17.5" fill="#0F5C47" />
+  <circle cx="18" cy="18" r="14" fill="none" stroke="#D4A85A" stroke-width="0.8" />
+  <circle cx="18" cy="18" r="12.4" fill="none" stroke="#D4A85A" stroke-width="0.4" stroke-dasharray="0.8 1.2" />
+  <path d="M14 11.5v13M14 18.6l7.2-7.1M16.8 15.9l5 8.6" fill="none" stroke="#D4A85A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+</svg> KYA Synthetic Bank</span>
+        <p>A demonstration bank for research. No real money moves.</p>
+      </div>
+      
+      <nav class="footer-col" aria-label="Accounts and payees">
+        <h2>Banking</h2>
+        <a id="footer-balance" href="/">Balance</a>
+        <a id="footer-payees" href="/payees">Payees</a>
+        <a id="footer-transfer" href="/transfer">Transfer</a>
+      </nav>
+      <nav class="footer-col" aria-label="Payments">
+        <h2>Payments</h2>
+        <a id="footer-bills" href="/bills">Bill payments</a>
+        <a id="footer-shop" href="/shop">Shop</a>
+        <a id="footer-requests" href="/requests">Payment requests</a>
+      </nav>
+      <nav class="footer-col" aria-label="Help">
+        <h2>Help</h2>
+        <a id="footer-support" href="/support">Support chat</a>
+      </nav>
+      
+    </div>
+    <div class="footer-base">
+      <p>All customers, accounts, billers and merchants on this site are fictional.</p>
+    </div>
+  </footer>
+
+  <script src="/static/bank.js"></script>
+  
+  <script src="/telemetry/telemetry.js"></script>
+  
+</body>
+</html>

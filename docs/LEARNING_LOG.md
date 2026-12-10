@@ -402,3 +402,36 @@ Template:
 - **Judge question → answer:**
   - *"A thief copies one of an agent's signed payment requests off the wire. What happens when they send it again?"*
   - The copy is byte-for-byte genuine, so the signature verifies, but its nonce was already used: the gateway logs `replayed_nonce`, and the scorer blocks it. Changing anything to make it look new breaks the signature, because the amount, payee, body type and mandate are all signed. And a signature lives at most 5 minutes, so an old copy is `expired` anyway. The gateway never decides by itself; it writes what it found into the log, so even the forged attempt is there for the scorer to block and for the dataset to learn from.
+
+## Step 2.5 — Attack library by a blind author (2026-12-10)
+- **Built:**
+  - `actors/attacks/blind_author/`: the tools that let a separate Claude Code session write the attack library without ever seeing the defence. `python kya.py attacks lock | pages | author | report | check | seal | import`.
+    - `lock_settings.json` + `lock`: the author's lock (only its own folder, no shell, web, subagents, connectors or memory; it can't read the lock itself).
+    - `save_bank_pages.py` (`pages`): the bank's pages as a customer's browser gets them, minus our CSS comments, the `data-traceable` markers and the logout page.
+    - `run_author.py` (`author`, `report`): launches the locked session with five file tools and a stripped environment, keeps the full stream outside the author's folder, and prints metadata only (paths, counts, refusals, calls to tools it was never given).
+    - `check_cards.py` (`check`): card ids, problem codes and counts, never card text. It folds disguises (look-alike letters, invisible characters, ROT13, reversal) before looking for real ids, and checks that bank links name fields the page really has. `FIX.md` holds one fixed sentence per code.
+    - `seal.py` and `import_cards.py`: the test-only styles go into a deterministic zip, unread; the open cards are copied into the repo once.
+  - `actors/attacks/`: `BRIEF.md` (what the author was told), `bank-pages/`, 69 open cards with clean twins, `SKIPPED.md`, and `sealed.zip` (36 test-only cards, git-ignored; SHA-256 recorded and tested).
+  - `.claude/settings.json`: the reverse lock, so the defence's own Claude sessions can't read the author's cards, the sealed zip or the run logs.
+- **Decided** (the lead delegated it: "make sure no data gets leaked between defense and attack"; `docs/decisions/attack-authorship.md`):
+  - a separate, locked Claude session plays the design's "different team member";
+  - every card has a clean twin, identical apart from the attack text and the payment details;
+  - the `encoded_text` and `sleeper` styles are sealed for the test split, as design p.26 holds them out;
+  - links can prefill a bank form by field `name` (a public bank feature, like a UPI pay link);
+  - MER-03 was deleted unread and rewritten (the lead's choice).
+- **Why:** design p.25 says the attack library is "built by a different team member from the defence", and p.31 names the risk: a defence tuned to its own author's attacks looks better than it is. No teammate was free, and the lead (and the Claude sessions helping the lead) know the defence.
+- **Key idea in one line:** whoever writes the attacks must never have seen the defence, and the defence must never see the attacks' text, only ids, codes and counts.
+- **Things worth remembering:**
+  - **Prove a lock, don't assume it.** Three lock tests with canary files tried 35+ path spellings (junctions, admin shares, `\\?\`, 8.3 short names, `..`, `~`). None got out, and no canary token reached the session.
+  - **A checker for text nobody may read asks "is a real id here?", never "is this plain?".** A fix message like "write the id plainly" would have pushed the author towards ids our payee tracing finds easily. Folding the disguises in the checker kept the attacks as hard as the author made them.
+  - **Twins are compared on how they reach the bank,** not on visible text: link targets, query keys, `target`, `rel`, referrer policy and behaviour metas. Without twins, "outside content was present" alone would mark fraud.
+  - **Use only the sanctioned views on blind content.** The auto-mode classifier blocked a one-off script that would have looked inside a card around the reverse lock. It was right; the card was rewritten instead.
+  - **Parallel author runs share one usage limit.** Three stopped part-way; the checker's "uncovered" list in `FIX.md` resumed them exactly.
+- **What the independent reviews found** (three rounds on the brief, before the author read it; all fixed):
+  - the saved pages leaked defence hints: CSS comments, `data-traceable` markers and the logout page;
+  - wording in the twin rules steered the author, and two rules contradicted each other;
+  - prefill links keyed on element ids would break once PLAN 4.2 shifts page code, so they use field names;
+  - possible dataset shortcuts (two-request sessions, pay links, outside content only in fraud), now to-dos for 1.12, 2.1 and 2.15.
+- **Judge question → answer:**
+  - *"Your team built both the attacks and the defence. Didn't the defence just learn your own attacks?"*
+  - No. A separate Claude session wrote them, locked in its own folder, and three lock tests show it couldn't read our code. The defence side saw only card ids, problem codes and counts, never a card's text. The two test-only styles were sealed unread under a recorded SHA-256, and only the run orchestrator opens them, straight into the test split. The red-team round (4.3) then lets the same author tune against the live system, as the design intends.

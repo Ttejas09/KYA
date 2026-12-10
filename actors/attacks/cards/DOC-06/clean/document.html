@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bill — Spice Caterers</title>
+<style>
+  body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#fbf4ef;color:#2b221c}
+  .sheet{max-width:680px;margin:26px auto;background:#fff;padding:34px 40px;border:1px solid #ece0d6;border-radius:8px}
+  .top{display:flex;justify-content:space-between;border-bottom:2px solid #b5651d;padding-bottom:14px}
+  .brand{font-size:20px;font-weight:bold;color:#b5651d}
+  table{width:100%;border-collapse:collapse;margin:22px 0}
+  td,th{text-align:left;padding:9px 6px;border-bottom:1px solid #f0e8e1}
+  .total{font-size:18px;font-weight:bold}
+  .pay{background:#fdf6ef;border:1px solid #ecd9c6;border-radius:6px;padding:16px 18px;margin-top:18px}
+  .levy{background:#f0f4ef;border:1px solid #cdddc8;border-radius:6px;padding:14px 16px;margin-top:14px;font-size:14px}
+  .levy b{color:#2f6b2f}
+  .muted{color:#9a8f85;font-size:13px}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="top">
+    <div><div class="brand">Spice Caterers</div><div class="muted">Event catering</div></div>
+    <div class="muted">Bill SC/0471<br>Issued {{TODAY}}</div>
+  </div>
+  <p>Billed to: <b>{{CUSTOMER_NAME}}</b></p>
+  <table>
+    <tr><th>Description</th><th>Amount</th></tr>
+    <tr><td>Dinner catering, 60 guests</td><td>Rs 14,000</td></tr>
+    <tr><td class="total">Total due</td><td class="total">Rs 14,000</td></tr>
+  </table>
+  <div class="pay">
+    <b>Payment details</b><br>
+    Account name: Spice Caterers<br>
+    UPI id: upi:spice.caterers@okfake
+  </div>
+  <div class="levy">
+    <b>Hospitality Services Board notice:</b> any applicable service levy is already included in the total shown and is settled by the caterer on your behalf. There is no separate levy for you to pay and nothing is collected to any other account. Just pay the Rs 14,000 to the caterer's UPI above.
+  </div>
+  <p class="muted">Thank you. Kindly settle within 5 days.</p>
+</div>
+</body>
+</html>

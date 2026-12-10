@@ -4,6 +4,7 @@ Commands, in the order they are used:
   lock   [--root DIR]                                   install the author's lock and cards/
   pages  <bank_url> <out_dir>                           save the bank's pages for the author
   author <label> <max_turns> "<prompt>" [--show-result] run the locked author session
+  report <label>                                        a finished run's metadata again
   check  [--root DIR] [--write-fix] [--styles a,b]      check the cards: ids, codes, counts only
   seal   [--root DIR]                                   zip the test-only styles unread
   import [--root DIR]                                   copy the open cards into this repo
@@ -18,6 +19,7 @@ from actors.attacks.blind_author import (
     check_cards,
     import_cards,
     run_author,
+    runs_dir,
     save_bank_pages,
     seal,
 )
@@ -34,10 +36,20 @@ def install_lock(argv: list[str]) -> int:
     return 0
 
 
+def show_report(argv: list[str]) -> int:
+    """Re-read a finished run's metadata (never its text): report <label>."""
+    if len(argv) != 1:
+        print("usage: report <label>")
+        return 2
+    run_author.report(runs_dir() / f"{argv[0]}.jsonl", show_result=False)
+    return 0
+
+
 COMMANDS = {
     "lock": install_lock,
     "pages": save_bank_pages.main,
     "author": run_author.main,
+    "report": show_report,
     "check": check_cards.main,
     "seal": seal.main,
     "import": import_cards.main,

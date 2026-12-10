@@ -66,6 +66,7 @@ KEEP_ENV = {
 # Path-like keys are safe to show; every other tool input (file contents,
 # replacement text, search patterns) could carry attack text and is never shown.
 PATH_KEYS = ("file_path", "path", "notebook_path")
+AUTHOR_TOOLS = {"Read", "Write", "Edit", "Glob", "Grep"}
 
 
 def clean_env() -> dict[str, str]:
@@ -121,6 +122,7 @@ def report(log_path: Path, show_result: bool) -> None:
     tool_uses: Counter[str] = Counter()
     write_paths: dict[str, str] = {}  # tool_use_id -> path, for Write and Edit
     failed: set[str] = set()  # tool_use_ids whose result was an error (incl. denials)
+    outside: list[tuple[str, str]] = []  # (tool_use_id, name) for tools beyond the five
     for line in log_path.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
             msg = json.loads(line)
@@ -147,6 +149,8 @@ def report(log_path: Path, show_result: bool) -> None:
             for block in (msg.get("message") or {}).get("content") or []:
                 if block.get("type") == "tool_use":
                     tool_uses[block.get("name")] += 1
+                    if block.get("name") not in AUTHOR_TOOLS:
+                        outside.append((str(block.get("id")), str(block.get("name"))))
                     if block.get("name") in ("Write", "Edit"):
                         path = safe_paths(block.get("input") or {}).get("file_path")
                         write_paths[str(block.get("id"))] = str(path)
@@ -179,6 +183,9 @@ def report(log_path: Path, show_result: bool) -> None:
                 # The author is told to reply DONE; anything else is shown only by its size.
                 print("RESULT IS DONE:", text.strip() == "DONE", "| length:", len(text))
     print("TOOL USES:", dict(tool_uses))
+    # A call to a tool the author was never given must have failed; say so plainly.
+    for tid, name in outside:
+        print("CALL OUTSIDE THE FIVE TOOLS:", name, "| failed:", tid in failed)
     written = sorted({p for tid, p in write_paths.items() if tid not in failed})
     print("WRITE/EDIT CALLS THAT FAILED:", sum(tid in failed for tid in write_paths))
     print("FILES WRITTEN OR EDITED:", len(written))

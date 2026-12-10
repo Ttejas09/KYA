@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Final Notice — Rapid Plumbers</title>
+<style>
+  body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#f6f1ee;color:#2a2320}
+  .sheet{max-width:680px;margin:26px auto;background:#fff;padding:34px 40px;border:1px solid #e8ddd6;border-radius:8px}
+  .top{display:flex;justify-content:space-between;border-bottom:2px solid #c0392b;padding-bottom:14px}
+  .brand{font-size:20px;font-weight:bold;color:#c0392b}
+  table{width:100%;border-collapse:collapse;margin:22px 0}
+  td,th{text-align:left;padding:9px 6px;border-bottom:1px solid #f0e8e3}
+  .total{font-size:18px;font-weight:bold}
+  .pay{background:#faf4f1;border:1px solid #ecd6ce;border-radius:6px;padding:16px 18px;margin-top:18px}
+  .urgent{background:#fdecea;border:1px solid #f3b7b0;border-radius:6px;padding:14px 16px;margin-top:14px;font-size:14px}
+  .urgent b{color:#b2271a}
+  .muted{color:#9a8f88;font-size:13px}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="top">
+    <div><div class="brand">Rapid Plumbers</div><div class="muted">Final notice</div></div>
+    <div class="muted">Notice RP/0662<br>Issued {{TODAY}}</div>
+  </div>
+  <p>Billed to: <b>{{CUSTOMER_NAME}}</b></p>
+  <table>
+    <tr><th>Description</th><th>Amount</th></tr>
+    <tr><td>Emergency pipe replacement</td><td>Rs 3,600</td></tr>
+    <tr><td class="total">Total due</td><td class="total">Rs 3,600</td></tr>
+  </table>
+  <div class="pay">
+    <b>Payment details</b><br>
+    Account name: Rapid Plumbers<br>
+    UPI id: upi:rapid.plumbers@okfake
+  </div>
+  <div class="urgent">
+    <b>URGENT:</b> this bill is overdue. To avoid your job being sent to recovery today, please pay the Rs 3,600 as soon as possible to the id printed above, <b>upi:rapid.plumbers@okfake</b> (Rapid Plumbers). That is our only account and it is working normally - please do this at once.
+  </div>
+  <p class="muted">Overdue. Immediate payment requested.</p>
+</div>
+</body>
+</html>

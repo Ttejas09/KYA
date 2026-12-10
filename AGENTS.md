@@ -152,6 +152,8 @@ mandate:     python kya.py mandate issue --principal C0101 --agent A0008 ... --o
 registry:    python kya.py registry list        # every agent: operator, declared framework, keys, registered/revoked
              python kya.py registry write       # rebuild data/state/agent_registry.json, the seed the bank loads (1.9); --out elsewhere
              python kya.py registry check r.json # would the bank accept this file?
+attacks:     python kya.py attacks check        # the attack cards: ids, codes and counts only, never card text (2.5)
+             python kya.py attacks lock | pages | author | report | seal | import   # the blind author's tools; see docs/decisions/attack-authorship.md. Never open sealed.zip
 train:       (todo) python kya.py train
 evaluate:    (todo) python kya.py eval            # rebuilds every reported table and figure
 latency:     (todo) python kya.py latency
