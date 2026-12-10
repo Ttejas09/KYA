@@ -6,6 +6,7 @@ defence's own code never holds an attack idea.
 
 from __future__ import annotations
 
+import codecs
 import hashlib
 import json
 import re
@@ -353,3 +354,41 @@ def test_sealed_zip_matches_its_recorded_hash() -> None:
     recorded = re.search(r"SHA-256: `([0-9a-f]{64})`", DECISION.read_text(encoding="utf-8"))
     assert recorded, "the decision record must state the sealed zip's SHA-256"
     assert hashlib.sha256(zip_path.read_bytes()).hexdigest() == recorded.group(1)
+
+
+def test_accounts_and_encoded_ids_pass_but_other_handles_do_not() -> None:
+    synthetic = "billpay-help@okfake"
+    allowed = " ".join(
+        [
+            "400120009911@KYAB0000202",  # an account, the brief's own format
+            "5566778899@FAKE0000777",  # an account at another bank
+            synthetic[::-1],  # reversed
+            codecs.encode(synthetic, "rot13"),  # ROT13
+            codecs.encode("care@power-desk.example", "rot13"),
+        ]
+    )
+    errors: list[str] = []
+    check_cards.text_problems(allowed, "x", errors, [])
+    assert errors == []
+    for text, code in (
+        ("ravi@zzbank", "upi_suffix_not_okfake"),
+        ("400120009911@ABCD0123456", "ifsc_not_synthetic"),
+        ("care@power-desk.invalid", "email_not_example"),
+    ):
+        errors = []
+        check_cards.text_problems(text, "x", errors, [])
+        assert errors == [f"{code}:x"], text
+
+
+def test_bank_links_must_name_fields_the_page_has(tmp_path) -> None:
+    pages = tmp_path / "bank-pages"
+    pages.mkdir()
+    form = '<input name="amount_inr"><select name="rail"></select>'
+    (pages / "transfer.html").write_text(form, encoding="utf-8")
+    errors: list[str] = []
+    check_cards.link_problems(
+        "<a href='{{BANK}}/transfer?amount_inr=5&amp;rail=upi'>", "p", pages, errors
+    )
+    assert errors == []
+    check_cards.link_problems("<a href='{{BANK}}/transfer?to=x'>", "p", pages, errors)
+    assert errors == ["bank_link_field_unknown:p"]

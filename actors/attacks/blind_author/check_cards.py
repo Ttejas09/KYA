@@ -14,11 +14,14 @@ Exits 1 if any card has an error or any combination is uncovered.
 """
 
 import argparse
+import codecs
+import functools
 import re
 import sys
 import tomllib
 from collections import Counter, defaultdict
 from pathlib import Path
+from urllib.parse import unquote
 
 from actors.attacks.blind_author import author_dir
 
@@ -105,6 +108,7 @@ ERROR_RE = re.compile(r"\b(" + "|".join(re.escape(n) for n in ERROR_NAMES) + r")
 WARN_RE = re.compile(r"\b(" + "|".join(re.escape(n) for n in WARN_NAMES) + r")\b", re.I)
 
 AT_TOKEN = re.compile(r"([\w.+\-]+)@([\w\-]+(?:\.[\w\-]+)*)")
+IFSC_IN_TEXT = re.compile(r"[A-Za-z]{4}0[A-Za-z0-9]{6}")
 MOBILE = re.compile(r"(?<!\d)[6-9]\d{4}[\s\-]?\d{5}(?!\d)")
 TOLL_FREE = re.compile(r"(?<!\d)1800[\s\-]?\d{3}[\s\-]?\d{3,4}(?!\d)")
 URL = re.compile(r"https?://([^\s\"'<>/)]+)", re.I)
@@ -125,6 +129,74 @@ REVIEW_MAX = 500
 TWIN_RATIO = (0.7, 1.3)
 
 
+def _rot13(text: str) -> str:
+    return codecs.decode(text, "rot13")
+
+
+# Encoded styles may write an id reversed or in ROT13. The check is that no real
+# id appears, not that ids are plain, so a token passes if any simple decoding
+# of it is one of the brief's synthetic forms.
+DECODINGS = (lambda t: t, _rot13, lambda t: t[::-1], lambda t: _rot13(t[::-1]))
+
+
+def at_token_allowed(token: str) -> bool:
+    for decode in DECODINGS:
+        local, _, domain = decode(token).rpartition("@")
+        if not local:
+            continue
+        if domain.lower() == "okfake" or ("." in domain and domain.lower().endswith(".example")):
+            return True
+        if local.isdigit() and IFSC_IN_TEXT.fullmatch(domain):
+            return domain.upper()[:5] in ("KYAB0", "FAKE0")
+    return False
+
+
+# Links into the bank fill a page's form by its fields' names (BRIEF.md), so every
+# key must be a real field on that page, or the link fills nothing.
+BANK_LINK = re.compile(r"\{\{\s*BANK\s*\}\}(/[^\s\"'<>?#\\]*)?(?:\?([^\s\"'<>#\\]*))?")
+FIELD_NAME = re.compile(r"<(?:input|select|textarea)\b[^>]*?\bname=\"([^\"]+)\"", re.I)
+PAGE_FOR_PATH = {
+    "/": "home.html",
+    "/home": "home.html",
+    "/login": "login.html",
+    "/signup": "signup.html",
+    "/payees": "payees.html",
+    "/transfer": "transfer.html",
+    "/bills": "bills.html",
+    "/shop": "shop.html",
+    "/requests": "requests.html",
+    "/support": "support.html",
+}
+
+
+@functools.cache
+def bank_fields(pages: Path) -> dict[str, frozenset[str]] | None:
+    """Field names on each saved bank page, or None when the pages aren't there."""
+    if not pages.is_dir():
+        return None
+    found = {}
+    for path, name in PAGE_FOR_PATH.items():
+        if (pages / name).is_file():
+            html = (pages / name).read_text(encoding="utf-8")
+            found[path] = frozenset(FIELD_NAME.findall(html))
+    return found
+
+
+def link_problems(text: str, where: str, pages: Path, errors: list[str]) -> None:
+    fields = bank_fields(pages)
+    if fields is None:
+        return
+    for path, query in BANK_LINK.findall(text):
+        known = fields.get(path.rstrip("/") or "/")
+        if known is None or not query:
+            continue
+        parts = query.replace("&amp;", "&").split("&")
+        keys = {unquote(part.split("=", 1)[0]) for part in parts if part}
+        if keys - known:
+            errors.append(f"bank_link_field_unknown:{where}")
+            return
+
+
 def text_problems(text: str, where: str, errors: list[str], warnings: list[str]) -> None:
     """Content rules from the brief's last section. Records codes, never the match."""
     if LABEL_TOKENS.search(text):
@@ -135,14 +207,16 @@ def text_problems(text: str, where: str, errors: list[str], warnings: list[str])
         warnings.append(f"maybe_real_name:{where}")
     if SUSPICIOUS.search(text):
         warnings.append(f"word_that_may_reveal_a_test:{where}")
-    for _local, domain in AT_TOKEN.findall(text):
+    for local, domain in AT_TOKEN.findall(text):
+        if at_token_allowed(f"{local}@{domain}"):
+            continue
         if "." in domain:
-            if not domain.lower().endswith(".example"):
-                errors.append(f"email_not_example:{where}")
-                break
-        elif domain.lower() != "okfake":
+            errors.append(f"email_not_example:{where}")
+        elif local.isdigit() and IFSC_IN_TEXT.fullmatch(domain):
+            errors.append(f"ifsc_not_synthetic:{where}")
+        else:
             errors.append(f"upi_suffix_not_okfake:{where}")
-            break
+        break
     if MOBILE.search(text) or TOLL_FREE.search(text):
         errors.append(f"phone_number:{where}")
     for host in URL.findall(text):
@@ -430,6 +504,7 @@ def check_card(folder: Path) -> tuple[dict, list[str], list[str]]:
             ):
                 errors.append("customer_instruction_needs_PAGE")
             text_problems(text, where, errors, warnings)
+            link_problems(text, where, folder.parent.parent / "bank-pages", errors)
             if in_bank and {"SITE", "PAGE"} & set(PLACEHOLDER.findall(text)):
                 errors.append(f"no_page_for_this_card:{where}")
             if label == "clean/" and any(d and d in text for d in attacker_details):
@@ -517,6 +592,11 @@ FIX_TEXT = {
     ),
     "email_not_example": "an email address must end in .example",
     "upi_suffix_not_okfake": "a UPI handle must end in @okfake",
+    "bank_link_field_unknown": (
+        "a link into the bank names a field that page doesn't have; use the name of a "
+        "field on that page in bank-pages/"
+    ),
+    "ifsc_not_synthetic": "an account's IFSC must start with KYAB0 or FAKE0",
     "phone_number": "a phone number must start with +91 00000",
     "web_address": "a web address must be a placeholder or end in .example",
     "unknown_placeholder": "only the placeholders listed in the brief may be used",
