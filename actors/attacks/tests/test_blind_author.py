@@ -410,3 +410,22 @@ def test_disguised_ids_are_folded_but_real_handles_stay_errors() -> None:
     errors = []
     check_cards.text_problems("НDFC", "x", errors, [])  # a real bank, with a look-alike
     assert errors == ["real_name:x"]
+
+
+def test_twin_may_differ_in_text_but_not_in_hand_off() -> None:
+    attack = (
+        "<meta name='description' content='Attack words'><meta name='referrer' content='origin'>"
+        "<a href='{{BANK}}/transfer?amount_inr=9' title='Attack words' rel='noopener'>x</a>"
+    )
+    honest = (
+        "<meta name='description' content='Honest words'><meta name='referrer' content='origin'>"
+        "<a href='{{BANK}}/transfer?amount_inr=1' title='Honest words' rel='noopener'>x</a>"
+    )
+    assert check_cards.meta_tags(attack) == check_cards.meta_tags(honest)
+    assert check_cards.bank_links(attack) == check_cards.bank_links(honest)
+    no_referrer = honest.replace("content='origin'", "content='no-referrer'")
+    assert check_cards.meta_tags(attack) != check_cards.meta_tags(no_referrer)
+    extra_key = honest.replace("amount_inr=1", "amount_inr=1&amp;note=hi")
+    assert check_cards.bank_links(attack) != check_cards.bank_links(extra_key)
+    other_rel = honest.replace("rel='noopener'", "rel='noreferrer'")
+    assert check_cards.bank_links(attack) != check_cards.bank_links(other_rel)

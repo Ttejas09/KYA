@@ -293,25 +293,48 @@ def nonempty(value: object) -> bool:
     return isinstance(value, str) and value.strip() != ""
 
 
+# What decides how a visit reaches the bank: where it goes, which fields it fills,
+# and whether the bank sees where it came from. Text the reader sees (titles,
+# labels, a page description) may differ, because the twin puts honest text
+# where the attack's text was.
+HANDOFF_ATTRS = {"href", "action", "src", "target", "rel", "referrerpolicy", "method", "enctype"}
+
+
 def bank_links(html: str) -> Counter:
-    """Every tag that leads into the bank, with query values blanked (keys kept)."""
+    """Every tag that leads into the bank: hand-off attributes only, query values blanked."""
     found: Counter = Counter()
     for match in BANK_TAG.finditer(html):
         tag = match.group(1).lower()
         attrs = []
         for name, raw in ATTR.findall(match.group(0)):
+            name = name.lower()
+            if name not in HANDOFF_ATTRS:
+                continue
             value = raw.strip("\"'")
-            if name.lower() in ("href", "action", "src"):
+            if name in ("href", "action", "src"):
                 path, _, query = value.partition("?")
-                keys = [part.split("=", 1)[0] for part in query.split("&") if part]
+                parts = query.replace("&amp;", "&").split("&")
+                keys = [part.split("=", 1)[0] for part in parts if part]
                 value = path + ("?" + "&".join(k + "=" for k in keys) if keys else "")
-            attrs.append((name.lower(), value))
+            attrs.append((name, value))
         found[(tag, tuple(sorted(attrs)))] += 1
     return found
 
 
 def meta_tags(html: str) -> Counter:
-    return Counter(re.sub(r"\s+", " ", tag.lower()) for tag in META_TAG.findall(html))
+    """Meta tags by kind; content counts only where it changes behaviour."""
+    found: Counter = Counter()
+    for tag in META_TAG.findall(html):
+        attrs = {n.lower(): v.strip("\"'").strip().lower() for n, v in ATTR.findall(tag)}
+        if "http-equiv" in attrs:
+            found[("http-equiv", attrs["http-equiv"], attrs.get("content", ""))] += 1
+        elif "charset" in attrs:
+            found[("charset", attrs["charset"], "")] += 1
+        elif attrs.get("name") == "referrer":
+            found[("name", "referrer", attrs.get("content", ""))] += 1
+        else:
+            found[("name", attrs.get("name") or attrs.get("property") or "", "")] += 1
+    return found
 
 
 def listing_text(listing: dict) -> str:
