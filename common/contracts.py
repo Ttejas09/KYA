@@ -38,6 +38,7 @@ AGENT_CARD_SCHEMA_FILE = "agent_card.schema.json"
 LABEL_SCHEMA_FILE = "label.schema.json"
 EVIDENCE_SCHEMA_FILE = "evidence.schema.json"
 DECISION_SCHEMA_FILE = "decision.schema.json"
+BANK_SEED_SCHEMA_FILE = "bank_seed.schema.json"
 
 # The only lanes whose evidence may set a rule floor (design p.20: "the rule minimum from the
 # authority and authenticity lanes").
@@ -94,6 +95,7 @@ def _validators() -> dict[str, Any]:
     schemas["label"] = load_schema(LABEL_SCHEMA_FILE)
     schemas["evidence"] = load_schema(EVIDENCE_SCHEMA_FILE)
     schemas["decision"] = load_schema(DECISION_SCHEMA_FILE)
+    schemas["bank_seed"] = load_schema(BANK_SEED_SCHEMA_FILE)
     registry = Registry().with_resources(
         (schema["$id"], Resource.from_contents(schema)) for schema in schemas.values()
     )
@@ -177,6 +179,48 @@ def card_problems(card: Any) -> list[str]:
             problems.append(f"keys/{index}: kid is not this key's RFC 7638 thumbprint")
     if card["revoked_at"] is not None and card["revoked_at"] < card["registered_at"]:
         problems.append("revoked_at can't be earlier than registered_at")
+    return problems
+
+
+def bank_seed_problems(seed: Any) -> list[str]:
+    """Everything wrong with a mock-bank seed (contracts/bank_seed.schema.json). Empty = valid.
+
+    Beyond the schema: one customer per id and per username, every per-customer list names a
+    customer the seed has, one bill per biller and consumer number, and strict JSON throughout
+    (the bank hands its state back in this format, and the orchestrator diffs the two).
+    """
+    problems = _schema_problems("bank_seed", seed)
+    if problems:
+        return problems
+    if not _is_strict_json(seed):
+        return ["(top level): not strict JSON (a NaN or infinite number, or half a UTF-16 pair)"]
+
+    ids = [c["customer_id"] for c in seed["customers"]]
+    names = [c["username"] for c in seed["customers"]]
+    for what, values in (("customer_id", ids), ("username", names)):
+        repeated = sorted({v for v in values if values.count(v) > 1})
+        if repeated:
+            problems.append(f"customers: {what} used more than once: {repeated}")
+    known = set(ids)
+    for field in (
+        "payees_by_customer",
+        "paid_payees_by_customer",
+        "requests_by_customer",
+        "support_by_customer",
+        "support_scripts_by_customer",
+    ):
+        unknown = sorted(set(seed.get(field, {})) - known)
+        if unknown:
+            problems.append(f"{field}: no such customer {unknown}")
+    for cid, requests in seed["requests_by_customer"].items():
+        if any(r["customer_id"] != cid for r in requests):
+            problems.append(f"requests_by_customer/{cid}: a request names another customer")
+    unknown_tx = sorted({t["customer_id"] for t in seed["transactions"]} - known)
+    if unknown_tx:
+        problems.append(f"transactions: no such customer {unknown_tx}")
+    bills = [(b["biller_id"], b["consumer_number"]) for b in seed["bills"]]
+    if len(bills) != len(set(bills)):
+        problems.append("bills: two bills for one biller and consumer number")
     return problems
 
 
@@ -533,6 +577,7 @@ CHECKERS = {
     "card": card_problems,
     "label": label_problems,
     "decision": decision_problems,
+    "bank_seed": bank_seed_problems,
 }
 
 
@@ -564,6 +609,7 @@ def main(argv: list[str] | None = None) -> int:
     which.add_argument("--card", action="store_true", help="the files are agent cards")
     which.add_argument("--label", action="store_true", help="the files are session labels")
     which.add_argument("--decision", action="store_true", help="the files are scorer decisions")
+    which.add_argument("--bank-seed", action="store_true", help="the files are mock-bank seeds")
     args = parser.parse_args(argv)
     tier: Tier = "base" if args.base else "extended"
     kind = next((k for k in CHECKERS if getattr(args, k)), "log")

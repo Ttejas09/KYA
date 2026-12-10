@@ -1,0 +1,77 @@
+{
+  "bank_seed_version": 1,
+  "clock_start_ms": 1793624400000,
+  "customers": [
+    {
+      "customer_id": "C1001",
+      "username": "kiran.kamath1001",
+      "password": "synthetic-pass-1001",
+      "display_name": "Kiran Kamath",
+      "balance_inr": 61250.0,
+      "account_no": "500000001001",
+      "ifsc": "KYAB0000101",
+      "upi_id": "kiran.kamath1001@okfake"
+    }
+  ],
+  "payees_by_customer": {
+    "C1001": [
+      {
+        "payee_id": "upi:aditi.kamath466@ybfake",
+        "display_name": "Aditi Kamath",
+        "rail": "upi",
+        "payee_type": "person",
+        "identifier": "aditi.kamath466@ybfake",
+        "ifsc": ""
+      }
+    ]
+  },
+  "paid_payees_by_customer": {
+    "C1001": [
+      "upi:aditi.kamath466@ybfake",
+      "upi:lantern.groceries@okfake",
+      "bbps:citypower/114982048"
+    ]
+  },
+  "directory": {
+    "upi:aditi.kamath466@ybfake": "Aditi Kamath",
+    "upi:lantern.groceries@okfake": "Demo Lantern Groceries",
+    "bbps:citypower/114982048": "Kiran Kamath"
+  },
+  "products": [],
+  "billers": [
+    { "biller_id": "citypower", "name": "CityPower Electricity", "category": "utilities" }
+  ],
+  "bills": [
+    {
+      "bill_id": "BILL-C1001-CITYPOWER-1",
+      "biller_id": "citypower",
+      "biller_name": "CityPower Electricity",
+      "consumer_number": "114982048",
+      "customer_name": "Kiran Kamath",
+      "category": "utilities",
+      "amount_due_inr": 1961.0,
+      "due_date": "2026-11-06",
+      "status": "unpaid"
+    }
+  ],
+  "requests_by_customer": { "C1001": [] },
+  "support_by_customer": { "C1001": [] },
+  "transactions": [
+    {
+      "tx_id": "TXN-C1001-0001",
+      "customer_id": "C1001",
+      "timestamp_ms": 1793455800000,
+      "timestamp_str": "2026-10-31 19:40",
+      "action": "merchant_payment",
+      "rail": "upi",
+      "payee_type": "merchant",
+      "payee_id": "upi:lantern.groceries@okfake",
+      "payee_name": "Demo Lantern Groceries",
+      "amount_inr": 412.0,
+      "merchant_category": "groceries",
+      "note": "",
+      "status": "completed",
+      "outcome_status": "executed"
+    }
+  ]
+}

@@ -14,6 +14,7 @@ contracts/
   label.schema.json             per-session labels (kept apart from the logs)
   evidence.schema.json          one evidence-ledger item
   decision.schema.json          the scorer's output: five top-level fields + details
+  bank_seed.schema.json         what the mock bank knows when it starts; the orchestrator writes one per run (PLAN 2.1)
   reason_codes.toml             the reason-code catalogue: code, lane, direction, rule floor, sentence (PLAN 0.8)
 
   EVENTS.md                     the event contract explained for people (start here)
@@ -21,10 +22,12 @@ contracts/
   AGENT_CARD.md, LABELS.md      the agent card and the session label
   DECISION.md                   the scorer's output and the rules every decision obeys
   STATE_STORE.md                the scorer's memory: what it holds, who writes it, the point-in-time rule
+  BANK_SEED.md                  the bank's seed: its clock, what it shows and what it remembers
 
   golden/                       11 golden sessions (log + label + expected answer); index in golden/README.md
   examples/                     all_event_types.json, mandate.example.json, canonical_vectors.json,
-                                agent_card.example.json, labels.example.json, decision.example.json
+                                agent_card.example.json, labels.example.json, decision.example.json,
+                                bank_seed.example.json
   CHANGELOG.md
 ```
 

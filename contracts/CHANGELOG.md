@@ -2,6 +2,16 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.11.0 (2026-12-11, PLAN step 2.1)
+
+- **New: the mock bank's seed** (`bank_seed.schema.json`, `BANK_SEED.md`, `examples/bank_seed.example.json`). The run orchestrator writes one per run from the synthetic world, and the bank reads it; `simulation/` and `bank/` may not import each other, so the file is their interface. The bank hands its state back in the same format at a run's end, so the orchestrator can carry a customer's payments, payees and bills to their next run.
+  - `clock_start_ms`: the bank's clock starts at this simulated moment and runs at normal speed (`null` = the real clock);
+  - `paid_payees_by_customer`: everyone a customer has paid before, beyond the few transactions the dashboard lists, so `new_payee` stays right;
+  - `directory`: the names the UPI and BBPS lookups answer with (the generic rail has none);
+  - `transactions[].timestamp_ms`: optional.
+  - Checked beyond the schema by `bank_seed_problems()`; `python kya.py validate --bank-seed <file>`.
+- `bank/app/seed.json` (the demo seed) now follows it: `bank_seed_version`, `clock_start_ms: null`, and its directory, which used to be built into `bank/rails/rails.py`.
+
 ## 1.10.1 (2026-12-11, bug fixes before the first data runs, PLAN step 2.1)
 
 - **`payment_outcome`: an allowed payment the rails refuse is `declined`.** The rule was "allow always executes", so when the rails refused an allowed payment (too little balance) the bank's honest `allow` + `declined` event failed the contract and was dropped, and the after-session updaters never learned the money didn't move. Allow now means `executed` or `declined`; block still never executes, and a step-up still ends in one or the other.

@@ -146,7 +146,7 @@ browser tests: KYA_BROWSER_TESTS=1 python kya.py test   # needs pip install -e .
 service:     (todo) python kya.py service           # the scorer + state store process
 tests:       python kya.py test                  # extra pytest options go after: python kya.py test -k mandate
 lint:        python kya.py lint                  # ruff check + format check
-validate:    python kya.py validate <files> [--base | --mandate | --card | --label | --decision]
+validate:    python kya.py validate <files> [--base | --mandate | --card | --label | --decision | --bank-seed]
 golden:      python kya.py golden               # rebuild contracts/golden/ from simulation/golden/scenarios.py
 mandate:     python kya.py mandate issue --principal C0101 --agent A0008 ... --out m.json   # signed by the customer's device key
              python kya.py mandate check m.json # well formed? signature genuine?
