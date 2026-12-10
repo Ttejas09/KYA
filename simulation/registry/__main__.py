@@ -85,7 +85,9 @@ def cmd_write(args: argparse.Namespace) -> int:
         return 1
     cards = roster_cards()
     try:
-        args.out.write_text(json.dumps(cards, indent=2) + "\n", encoding="utf-8")
+        # newline="\n": the same bytes on every laptop (Windows would otherwise write \r\n),
+        # like the goldens, so a seed file's hash means the same registry everywhere.
+        args.out.write_text(json.dumps(cards, indent=2) + "\n", encoding="utf-8", newline="\n")
     except OSError as error:
         print(f"Not written: could not write {args.out}: {error}")
         return 1

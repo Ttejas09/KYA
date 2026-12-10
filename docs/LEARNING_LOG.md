@@ -344,3 +344,30 @@ Template:
 - **Judge question → answer:**
   - *"You redesigned the bank. Couldn't that break the bots or bias the data?"*
   - It can't break the bots without a test failing: a contract test pins every id, form, field name and traceable field, and all 28 real-browser bot tests pass on the new pages. It can't bias the data because no session had been recorded yet. Every human, bot and agent session uses this one frozen design, and the wording on the pages the study measures (step-up, payment requests, chat) didn't change.
+
+## Step 1.8 — Agent registry (2026-12-10)
+- **Built:**
+  - `common/agent_registry.py`: `AgentRegistry` indexes agent cards by agent id (mandates, the authenticity lane) and by key thumbprint (the 1.9 gateway: a signed request names its key by thumbprint). `read_registry()` loads the seed file. It lives in `common/` because the bank may import nothing else.
+  - `simulation/registry/agent_keys.py`: each agent's signing keys. Key 1 keeps the 1.1 label (`agent A0008`), so no golden changed; A0007 keeps the RFC 8037 key; a later key is `agent A0008 key 2`.
+  - `simulation/registry/roster.py`: the named agents (A0007–A0010 and A0666 from the examples and goldens, plus A0011, revoked on 1 Nov 2026) and their cards. The roster's A0007 card is exactly the contract example.
+  - `python kya.py registry list | card <agent> | write --out <file> | check <file>`.
+  - `issue_mandate()` now needs the registry it asked (no default) and refuses an agent not registered or revoked by the issue time, or a key that isn't on the agent's card. `kya.py mandate issue` takes the key from the card; the 1.7 stand-in table is gone.
+- **Decided** (the lead asked for the recommended options; `docs/decisions/agent-registry.md`): the check sits inside `issue_mandate()`, so the goldens and the orchestrator can't skip it; a card with several keys makes the customer pick one; only `simulation/` derives private keys, and the orchestrator hands them to agents (2.4).
+- **Why:** design p.14. The authenticity lane's blocks (forged identity, stolen mandate, unknown or revoked key) all need to know which agent owns which key, and when.
+- **Key idea in one line:** every registry read is "as of" a moment, so a replay of last month's session can never see this month's revocation.
+- **Things worth remembering:**
+  - **The time rule is the state store's:** something that happens at T is visible only after T. Registered at T means unknown at T, known at T+1; revoked at T means still active at T. Before its revocation, a card reads active with `revoked_at` null: no trace of the future.
+  - **A key names exactly one agent.** If two cards shared a key, a signed request couldn't say which agent signed it.
+  - **Weak keys are refused at registration.** The schema can't see that a 43-character key is a small-order point, under which any signature verifies.
+  - **There is no "give me every card" read.** Listing and the seed file come from the roster, so no code path can hand a scorer the future.
+  - **Keys have no times of their own.** Every key on a card counts for the card's whole life. A key added or retired part-way is a new version of the card, a timed write in the 2.6 store (noted in PLAN 2.6).
+  - **The seed file goes into the store as timed writes:** a registration at `registered_at` and a revocation at `revoked_at`, never one record holding a future revocation (PLAN 2.6).
+  - **Generated files are written with `newline="\n"`,** or Windows writes `\r\n` and the same registry differs byte by byte between laptops (invariant 9).
+- **What the independent review found** (all fixed; each fix has a test that failed before it):
+  - A list as `agent_id` crashed with `TypeError` (an unhashable dict key), where before 1.8 it was a `ValueError` for bad terms. Ids that aren't text are now simply unknown, and a moment that isn't whole milliseconds is a `ValueError`.
+  - The seed-file reader was lenient: a card saying `"agent_id": "A0008", "agent_id": "A0099"` loaded as A0099. Now strict JSON only, as for the mandate header: no repeated names, NaN or lone surrogates, and too-deep nesting is a `ValueError`.
+  - `kya.py validate --card` checks one card at a time, so it says "valid" for a file where two agents share a key. `kya.py registry check` loads a file exactly as the bank will.
+  - The goldens' `store_facts` and the example events are now checked against the registry, so item 5 can't get two sources of truth when 2.6 turns `store_facts` into seeds.
+- **Judge question → answer:**
+  - *"An agent's key is stolen and you revoke it today. Do your replays of its old sessions change?"*
+  - No. Every registry read names the session's own time, and the revocation counts only after its moment. A session from before the revocation sees the agent as it was then: active, with no hint of what came later. Sessions after it get `revoked_key` at the gateway and `AGENT_REVOKED` (block) in the authenticity lane. That's the same point-in-time rule the whole state store follows, so training and evaluation see exactly what a live bank would have known.

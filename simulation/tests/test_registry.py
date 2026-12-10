@@ -122,6 +122,7 @@ def test_write_saves_a_seed_file_the_bank_can_load(tmp_path: Path) -> None:
     assert main(["write", "--out", str(out)]) == 0
     cards = json.loads(out.read_text(encoding="utf-8"))
     assert cards == roster_cards()
+    assert b"\r" not in out.read_bytes()  # the same bytes on Windows and Mac (invariant 9)
     registry = read_registry(out)
     assert registry.card_for_key(RFC8037_KID, india_time_ms("2026-01-01 00:00")) == cards[0]
 

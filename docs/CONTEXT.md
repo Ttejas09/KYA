@@ -1,6 +1,6 @@
 # Project context: read this first in every new session
 
-> **Last updated:** 2026-12-10, after **step 1.7** (keys and mandate issuance), the **bank front-end merge**, and the **lead's redesign of the bank** (jade and brass). **Next: step 1.8 (agent registry), in a new chat.**
+> **Last updated:** 2026-12-10, after **step 1.8** (the agent registry). Before it the same day: step 1.7, the bank front-end merge and the lead's redesign of the bank. **Next: step 1.9 (gateway signature verification), in a new chat.**
 > **Keep it current:** `/done` updates this file at the end of every step.
 > This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
 
@@ -20,15 +20,21 @@
     - `issue_mandate()` and `python kya.py mandate issue | check` (`simulation/mandates/`);
     - contract 1.10.0: agents present the mandate in the `KYA-Mandate` request header, and the bank attaches it to every payment's `transaction` event, untouched (`common/mandate_header.py`);
     - an independent review found 4 bugs, all fixed with tests (LEARNING_LOG, step 1.7).
+  - **Step 1.8** (the agent registry), closed 2026-12-10:
+    - `common/agent_registry.py`: `AgentRegistry` looks cards up by agent id and by key thumbprint, always **as of a moment**: unknown until registration has passed, revoked only after the revocation, and no trace of a future revocation. It refuses broken cards, weak keys, two cards for one agent and one key on two agents. `read_registry()` reads the seed file as strict JSON;
+    - `simulation/registry/`: agents' keys (`agent_keys.py`), the roster (`roster.py`: A0007–A0010, A0666, and A0011 revoked on 1 Nov 2026), and `python kya.py registry list | card | write | check`;
+    - `issue_mandate()` needs the registry and refuses unregistered or revoked agents, and keys not on the card. The 1.7 stand-in table is gone; the goldens are byte-identical;
+    - an independent review found 2 minor bugs (a `TypeError` on odd ids, a lenient file reader), both fixed with tests (LEARNING_LOG, step 1.8).
   - **The bank front end** (Teammate 1's `step-bank-ui-upgrade`) was reviewed, fixed and merged (`2c07529`), then **redesigned the same day at the lead's request** (jade and brass, IBM Plex Serif/Sans/Mono, an engraved account panel, Indian digit grouping), before any recording. **The design is frozen as of that commit** (`docs/decisions/bank-ui.md`). Template, CSS, image or `bank.js` changes now need the lead's approval and a re-record plan.
-  - **Tests:** 802 pass and 16 browser tests are skipped (`python kya.py test`); with `KYA_BROWSER_TESTS=1`, all 28 bot tests pass. Lint is clean.
+  - **Tests:** 879 pass and 16 browser tests are skipped (`python kya.py test`); with `KYA_BROWSER_TESTS=1`, `actors/` and `bank/` give 89 passed. Lint is clean.
   - **After pulling,** rerun `python kya.py setup`: 1.1 added `cryptography` (51.0.1 installed).
 - **Actions for a human, from 0.11:**
   1. Request access to **Llama Prompt Guard 2** on Hugging Face (gated, manual approval; needed by 3.6).
   2. Open **Lok Sabha Unstarred Q. 2481** (15 Dec 2025) in a browser once, to confirm the 12.64 lakh / ₹981 crore UPI-fraud row. eparlib.sansad.in doesn't respond from our network.
   3. **From 0.12:** fill in the organiser's name and the **withdrawal deadline** (the day the dataset is frozen) on `actors/humans/CONSENT_FORM.md`, then make the Google Form copy. Start booking volunteers: 2–3 cards each, so 20–25 people for 50 sessions.
-- **Next: step 1.8** (agent registry: agent cards, keys, active or revoked). PLAN 1.8 says what 1.7 left for it: the mandate command must look agent keys up in the registry. Then 1.9 (the gateway; PLAN 1.9 lists what 1.1 and 1.7 left for it).
-- **Everything is pushed** to `origin/main` (2026-12-10).
+- **Next: step 1.9** (gateway signature verification). PLAN 1.9 lists what 1.1, 1.7 and 1.8 left for it. From 1.8: load the registry with `read_registry()` from the file `kya.py registry write` makes, look keys up with `card_for_key(keyid, arrival time)`, and **decide where the seed file lives** (e.g. `data/state/agent_registry.json`).
+- **Everything is pushed** to `origin/main` (2026-12-10, after step 1.8).
+- **Decided in 1.8** (the lead asked for the recommended options; `decisions/agent-registry.md`): the registry check sits inside `issue_mandate()` (no default registry); A0011 is a revoked test agent; a card with several keys makes the customer choose (`--agent-key`); only `simulation/` derives agents' private keys, and the orchestrator hands them over in 2.4. Keys carry no times of their own: a key added or retired part-way is a timed card update in the 2.6 store.
 - **Decided by the lead in 1.7:** agents present the mandate in the **`KYA-Mandate` request header** (`decisions/mandate-header.md`); several device keys per customer (`decisions/signatures-and-keys.md` §4).
 - **Decided by the lead for the bank front end** (`decisions/bank-ui.md`): the name stays "KYA Synthetic Bank"; `autocomplete` and the dashboard security notice stay; one-step transfers. **Then the redesign:** Indian digit grouping (`₹84,500.00`), day-first dates, "Log out" (the task cards' word), no new scam advice on any page (it would prime volunteers). Design frozen 2026-12-10 at the redesign commit.
 - **Decided by the lead in 1.1:**
@@ -37,7 +43,7 @@
   - synthetic keys whose seed is SHA-256 of `KYA test key: <label>`;
   - **upper-case IFSC** (the recommendation was lower case; the lead chose upper case).
   - Files: `decisions/signatures-and-keys.md` and `decisions/payee-identifiers.md`.
-- **Every assumption** (the design's A1–A11 and our B1–B16) is in `docs/decisions/assumptions.md`, with its status and enforcing test.
+- **Every assumption** (the design's A1–A11 and our B1–B17) is in `docs/decisions/assumptions.md`, with its status and enforcing test.
 - **Reference latency machine:** i7-13620H, 10 cores / 16 threads, 15.6 GB RAM, Windows 11 build 26300.
 - **Optional handover:** polishing the wording of the templates in `contracts/reason_codes.toml`, through a pull request. The tests protect the codes, placeholders, floors and length.
 - **Unlocked but on hold by the lead's choice:** the analyst console (5.1). It can be built against `examples/decision.example.json`.
@@ -52,7 +58,7 @@
 
 | Who | Task | Status |
 |---|---|---|
-| **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.12, then the scoring core. Builds most of the system and must defend every line. | Stage 0, 1.1 and 1.7 done |
+| **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.12, then the scoring core. Builds most of the system and must defend every line. | Stage 0, 1.1, 1.7 and 1.8 done |
 | **Teammate 1** (Jatin; built the bank, the bots and the bank front end) | Mock bank (1.2–1.6), scripted bots (2.3), front-end upgrade | Bank and bots merged (`31f0b68`); **front end merged (`2c07529`) and frozen**. **Next for them:** the bank bug fixes in §6 (server logic only, which the freeze allows), then the bank side of 4.2 probes or 3.11 step-up UI, or bot batches once 2.1 exists. The branches `step-1.2-mock-bank`, `step-2.3-bots` and `step-bank-ui-upgrade` can be deleted on GitHub. |
 | **Teammate 2** | Attack library (2.5) and the attacker site (1.10, now unlocked). Must not be the lead, and must not read `engine/` | Message drafted; **not confirmed** as assigned |
 | ~~Teammate 3~~ | ~~Licence checks (0.11), consent form and task cards (0.12)~~ | **Taken over by the lead**; both done |
@@ -87,6 +93,7 @@
 9. **Additions on top of the design** are listed in `docs/PLAN.md`. Examples: the actor model never sees identity fields; authority evidence also enters the ledger; precise wording for the "100%" claim; a "block every agent" baseline.
 10. **Agents present their mandate in the `KYA-Mandate` request header** (1.7), sent only to the bank's own host. The bank logs it untouched, even when unreadable, so the authority lane can block it (`decisions/mandate-header.md`).
 11. **The bank front end is frozen as of 2026-12-10**, at the lead's redesign (`decisions/bank-ui.md`). It looks like an Indian net-banking site in its own colours, never a real bank's.
+12. **Every agent-registry read is as of a moment** (1.8), with the state store's rule: what happens at T is visible only after T. A key names exactly one agent; a mandate is issued only to an agent registered and active at its issue time (`decisions/agent-registry.md`, assumption B17).
 
 ## 4. Environment facts (the lead's machine)
 
@@ -100,6 +107,13 @@
 ## 5. Contract decisions to remember
 
 The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md`, `STATE_STORE.md` and `CHANGELOG.md`. The contract is at **v1.10.0**; the catalogue is at 1.1.0.
+
+**The agent registry (step 1.8)** (no contract change; the card format is still 0.4's)
+- **`AgentRegistry(cards)`**: `card(agent_id, at_ms)` and `card_for_key(kid, at_ms)` return the card as known **just before** `at_ms`, or `None`. An id that isn't text is unknown; a moment that isn't whole milliseconds is a `ValueError`. There is no read of every card, so nothing can hand a scorer the future.
+- **Agents' keys:** key 1 = `synthetic_key("agent A0008")` (the 1.1 label); A0007 key 1 = the RFC 8037 key; key n ≥ 2 = `agent A0008 key n`. Several keys on a card all count for its whole life.
+- **The roster** (`simulation/registry/roster.py`): A0007 OP-001 (registered 2025-11-24 21:30, the example card exactly), A0008 OP-002, A0009 OP-003, A0010 OP-002, A0011 OP-003 (revoked 2026-11-01 10:00), A0666 OP-666 (registered 2026-11-18 23:10). Operators are "Synthetic …" (tested). `declared_framework` uses the label's words.
+- **The seed file:** `kya.py registry write --out <file>` (LF line endings on every laptop), checked with `kya.py registry check <file>`. `validate --card` checks one card at a time, so it can't see a key shared between two cards.
+- **Tests tie it to the goldens:** every verified identity in the golden logs and the example events, and every agent in the goldens' `store_facts`, matches the registry at that moment.
 
 **Mandate issuance and the header (step 1.7)**
 - **Device keys:** device 1 = `synthetic_key("principal C0042")` (the 1.1 key, so nothing signed before changed); device n ≥ 2 = `principal C0042 device n`. Customer ids can't contain spaces, so labels never collide. `device_key_record()` is the bank's public record (state store item 1).
@@ -272,6 +286,9 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
   4. **An allowed payment the rails refuse** (e.g. too little balance) loses its `payment_outcome` event, because the contract says allow always executes. Needs a contract decision (lead).
   5. **The plain-HTTP bot misreads the balance in credential stuffing** (`actors/bots/http_bot.py`, `details["balance"] = parse_balance_inr(resp.text)`): it takes the first number in the *whole page*, not in `#account-balance`, so the detail is wrong (the label isn't affected). Fix: read it with `_BALANCE_RE` first, as the other two tasks do. Found during the redesign; owner Teammate 1.
 - **2.6:** freeze the `/score` and `/observe` request body (the bank sends `{"events": [...]}`).
+- **2.6 (from 1.8):** seed the agent registry (item 5) as **timed writes**: a registration at `registered_at` and, for a revoked card, a revocation at `revoked_at`. A single record holding a future revocation would make the store refuse earlier views. A key added or retired part-way is a new card version, also a timed write.
+- **1.9 (from 1.8):** decide where the registry seed file lives, and take the event's `agent_id` from the card the key found, never from the request.
+- **1.12 (from 1.8):** add the generated agents (several per customer) to `simulation/registry/roster.py`, registered before their first mandate; revoke a few part-way so `AGENT_REVOKED` cases exist.
 - **Before data collection:**
   - set `KYA_HASH_SALT` in `.env`;
   - check `data/raw/` is empty before the first real session (tests no longer write there).
@@ -307,6 +324,9 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 - **Never name a library function `test_…`.** pytest collects any such function imported into a test module (hence `synthetic_key`, not `test_key`).
 - **Keep each commit green on its own:** stash the later commit's files and run the suite before committing.
 - **Python's `$` also matches just before a final newline,** and `jsonschema` runs patterns with Python's `re`. Use `fullmatch` in Python. Schema patterns go through `ContractValidator`, which gives `$` its JSON Schema meaning.
+- **Write generated files with `newline="\n"`.** On Windows, `Path.write_text` writes `\r\n` otherwise, and the same seed file differs byte by byte between laptops (the goldens and task cards already did this; `registry write` missed it at first).
+- **Working files may show CRLF on this machine** (`core.autocrlf=true`, e.g. after `git stash pop`). `.gitattributes` (`eol=lf`) normalises them on commit, so they never reach the repo; don't "fix" them by hand.
+- **Check a file the way its consumer loads it.** `validate --card` checks each card alone, so it called a registry with one key on two agents valid; `registry check` loads the whole file as the bank will (found by the 1.8 review).
 - **When a teammate's test fails after your change, read its intent before touching it.** `bad id@okfake` must be refused: it showed that joining the pieces of a UPI id can turn it into a different payee.
 
 ## 8. Commit history (main)
@@ -353,7 +373,13 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `4a8bfbd` | Contract 1.10.0: agents present their mandate in the `KYA-Mandate` header |
 | `e6e26f9` | Step 1.7: device keys, mandate issuer and `kya.py mandate` |
 | `a9bea04` | Bank front end frozen with the lead's brief decisions; CONTEXT after 1.7 |
-| (this commit) | Bank redesign: jade and brass, Plex Serif/Mono, engraved account panel, Indian digit grouping; freeze moved to it |
+| `881cbea` | Bank redesign: jade and brass, Plex Serif/Mono, engraved account panel, Indian digit grouping; freeze moved to it |
+| `e5718bd` | Step 1.8 (a): the agent registry in `common/`, read as of a moment |
+| `7224425` | Step 1.8 (b): agents' keys, the roster and `kya.py registry` |
+| `62f40d5` | Step 1.8 (c): mandates only for registered, active agents |
+| `8f86563` | Step 1.8 docs (lead's commit "New"): decision record, B17, area briefs, PLAN notes |
+| `79649e0` | Step 1.8 (d): fixes from the independent review |
+| (this commit) | Step 1.8 closed: seed file in LF on every laptop; LEARNING_LOG, CONTEXT, PLAN, AGENTS.md commands |
 
 ## 9. Where everything lives
 
@@ -368,5 +394,6 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | Contracts | `contracts/` (start with `EVENTS.md` and `MANDATE.md`) |
 | Mock bank | `bank/` (`app/routes.py`, `app/logger.py`, `app/seed.json`, `stepup/stepup.py`, `telemetry/telemetry.js`); front-end brief `FRONTEND_UPGRADE.md`; look `app/static/styles.css` (tokens and reasons in its comments); display filters `app/display.py`; shared icon and seal macros `app/templates/macros.html` |
 | Mandates | `simulation/mandates/` (issuer and `kya.py mandate`), `simulation/principals/device_keys.py`, `common/mandate_header.py` |
+| Agent registry | `common/agent_registry.py` (lookups); `simulation/registry/` (`agent_keys.py`, `roster.py`, `kya.py registry`) |
 | Scripted bots | `actors/bots/` (`tasks.py` has the task → typology map) |
 | Human sessions | `actors/humans/` (consent form, protocol, task cards) |

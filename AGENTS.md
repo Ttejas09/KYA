@@ -149,6 +149,9 @@ validate:    python kya.py validate <files> [--base | --mandate | --card | --lab
 golden:      python kya.py golden               # rebuild contracts/golden/ from simulation/golden/scenarios.py
 mandate:     python kya.py mandate issue --principal C0101 --agent A0008 ... --out m.json   # signed by the customer's device key
              python kya.py mandate check m.json # well formed? signature genuine?
+registry:    python kya.py registry list        # every agent: operator, declared framework, keys, registered/revoked
+             python kya.py registry write --out r.json   # the seed file the gateway (1.9) and state store (2.6) load
+             python kya.py registry check r.json # would the bank accept this file?
 train:       (todo) python kya.py train
 evaluate:    (todo) python kya.py eval            # rebuilds every reported table and figure
 latency:     (todo) python kya.py latency

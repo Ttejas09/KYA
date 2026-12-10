@@ -253,9 +253,17 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - Contract 1.10.0: the `KYA-Mandate` request header, chosen by the lead (`decisions/mandate-header.md`). `common/mandate_header.py` writes and reads it (strict JSON only); the bank attaches it to every payment's `transaction` event, untouched, and logs an unreadable one as `{"unreadable_mandate": "<reason>"}`.
   - An independent review found 4 bugs, all fixed with tests (`LEARNING_LOG.md`, step 1.7).
 
-### [~] 1.8 Agent registry (L) (p.14)
+### [x] 1.8 Agent registry (L) (p.14)
 - Agent cards, agent keys, and an active or revoked status.
 - **From 1.7:** `python kya.py mandate issue` takes the agent's key from the synthetic-key rule plus a one-line table (`NON_SYNTHETIC_AGENT_KEYS`: A0007 = the RFC 8037 key) in `simulation/mandates/__main__.py`. Replace both with a registry lookup, and refuse to issue a mandate to an agent that isn't registered or is revoked.
+- **Built (closed 2026-12-10):**
+  - `common/agent_registry.py`: `AgentRegistry` indexes cards by agent id and by key thumbprint. Every read names a moment and returns the card as the bank knew it just before then (the state store's rule), so a future revocation never shows. It refuses broken cards, weak keys, two cards for one agent and one key on two agents. `read_registry()` reads the seed file as strict JSON.
+  - `simulation/registry/`:
+    - `agent_keys.py`: key 1 keeps the 1.1 label; A0007 keeps the RFC 8037 key; later keys are `agent A0008 key 2`.
+    - `roster.py`: A0007–A0010 and A0666 (the examples and goldens), plus A0011, revoked on 1 Nov 2026.
+    - `python kya.py registry list | card | write | check`.
+  - `issue_mandate()` needs the registry (no default) and refuses unregistered or revoked agents, and keys not on the card. The 1.7 stand-in table is gone; the goldens rebuilt byte-identical.
+  - Decision: `decisions/agent-registry.md`; assumption B17. An independent review found 2 minor bugs (a `TypeError` on odd ids, a lenient file reader), both fixed with tests (`LEARNING_LOG.md`, step 1.8).
 
 ### [ ] 1.9 Gateway signature verification (L) (p.14, p.6)
 - Agents sign their HTTP requests as in Web Bot Auth / RFC 9421: Ed25519, keyid = JWK thumbprint, created and expires times, and a nonce.
