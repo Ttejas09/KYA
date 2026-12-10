@@ -1,9 +1,12 @@
-"""Six months of each customer's sessions, 1 May to 31 Oct 2026, and the profile they add up to.
+"""Each customer's ordinary sessions, 1 May to 31 Dec 2026, and the profile they add up to.
 
-The design asks for "months of history seeded from PaySim distributions" (p.18, p.25). The
-history is what the bank would have seen before the runs start on 1 Nov 2026; replayed through
-the profile updater (PLAN 2.6), it gives state store item 2, and profile_of() below is the
-reference answer for that replay.
+The design asks for "months of history seeded from PaySim distributions" (p.18, p.25). The six
+months before the runs start on 1 Nov 2026 are the history the bank has seen; replayed through
+the profile updater (PLAN 2.6), they give state store item 2, and profile_of() below is the
+reference answer for that replay. The same life goes on through the runs window (1 Nov to 31
+Dec, PLAN 2.1) as background: the orchestrator's runs happen in between, so a run is never a
+customer's first activity in weeks. When a run pays a bill, it replaces that month's background
+payment of the bill (simulation/orchestrator/).
 
 How a customer's six months are made, from their own seeded random stream:
 1. Payments by choice. Each day gets a Poisson number of them (more on weekends for some), at
@@ -13,7 +16,8 @@ How a customer's six months are made, from their own seeded random stream:
      one-off person never paid before (10%), who joins world.people like any other;
    - IMPS or NEFT: a usual payee with a bank account (if they have none, it goes by UPI);
    - UPI to a shop: a category from their shop mix, usually one of their regular shops.
-2. Bills: every month, a few days before each biller's due day, about their usual amount.
+2. Bills: every month (May to December), a few days before each biller's due day, about their
+   usual amount.
 3. A payee saved during the history is first paid on the day it was added (new_payee true).
 4. Sessions with no payment (checking the balance), 0.4 for every payment.
 5. Who acted: once a customer has taken up an agent (and until it is revoked), that agent makes
@@ -38,6 +42,7 @@ from simulation.principals.world import (
     DAY_MS,
     HISTORY_END,
     HISTORY_START,
+    RUNS_END,
     SEED,
     World,
     new_person,
@@ -78,7 +83,7 @@ def moment(rng: random.Random, day_ms: int, hours: list[float]) -> int:
 
 
 def days() -> list[int]:
-    return list(range(HISTORY_START, HISTORY_END, DAY_MS))
+    return list(range(HISTORY_START, RUNS_END, DAY_MS))
 
 
 def is_weekend(day_ms: int) -> bool:
@@ -166,7 +171,8 @@ def chosen_payments(
 def bill_payments(rng: random.Random, customer: dict[str, Any]) -> list[dict[str, Any]]:
     made = []
     start = datetime.fromtimestamp(HISTORY_START / 1000, IST)
-    for month in range(start.month, start.month + 6):
+    last = datetime.fromtimestamp((RUNS_END - 1) / 1000, IST)
+    for month in range(start.month, last.month + 1):
         for bill in customer["billers"]:
             pay_day = max(1, bill["due_day"] - rng.randrange(0, 7))
             day_ms = india_time_ms(f"2026-{month:02d}-{pay_day:02d} 00:00")
@@ -248,7 +254,7 @@ def customer_sessions(
         agents = [
             a["agent_id"]
             for a in customer["agents"]
-            if a["adopted_at"] <= start < revoked.get(a["agent_id"], HISTORY_END + 1)
+            if a["adopted_at"] <= start < revoked.get(a["agent_id"], RUNS_END)
         ]
         by_agent = agents and rng.random() < habits["agent_share"]
         session.update(

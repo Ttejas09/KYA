@@ -43,6 +43,9 @@ SEED = "KYA synthetic world v1"
 FIRST_CUSTOMER, CUSTOMER_COUNT = 1001, 300
 HISTORY_START = india_time_ms("2026-05-01 00:00")
 HISTORY_END = india_time_ms("2026-11-01 00:00")  # the runs start here (PLAN 2.1)
+# Customers keep living through the runs window (PLAN 2.1): their ordinary sessions go on in
+# the background until the timeline ends, so a run is never their first activity in weeks.
+RUNS_END = india_time_ms("2027-01-01 00:00")
 DAY_MS = 86_400_000
 OUR_IFSC = "KYAB0000101"
 
@@ -384,4 +387,6 @@ def describe(world: World) -> dict[str, Any]:
         "billers": len(world.billers),
         "kinds": {k: round(rupee_average(k)) for k in KINDS},
         "first_day": datetime.fromtimestamp(HISTORY_START / 1000, IST).date().isoformat(),
+        "runs_start": datetime.fromtimestamp(HISTORY_END / 1000, IST).date().isoformat(),
+        "last_day": datetime.fromtimestamp((RUNS_END - DAY_MS) / 1000, IST).date().isoformat(),
     }

@@ -27,12 +27,12 @@ from simulation.principals.rupees import (
     rupee_average,
     scale,
 )
-from simulation.principals.world import HISTORY_END, HISTORY_START, build_world
+from simulation.principals.world import HISTORY_END, HISTORY_START, RUNS_END, build_world
 from simulation.registry.roster import FLEET_SETUPS, ROSTER, agent_card, india_time_ms
 
 # Pinned after the first build (2026-12-11). Change it only on purpose, with a line in
 # docs/decisions/synthetic-world.md: every laptop must make exactly this world.
-WORLD_DIGEST = "694b0bebf67165b4fb53d7570a2f8073d4eb19aa906d347f21d3fac778efc971"
+WORLD_DIGEST = "49e3d50363bd3d07399b9bf9d18b922db59852e89798dee1652fa053914c9ed7"
 
 
 @pytest.fixture(scope="module")
@@ -188,11 +188,11 @@ def test_nothing_in_the_history_happens_before_it_could(customers, history):
     revoked = {e.agent_id: india_time_ms(e.revoked) for e in ROSTER if e.revoked}
     for s in history:
         c = by_id[s["principal_id"]]
-        assert HISTORY_START - 300_000 <= s["start_ms"] < HISTORY_END
+        assert HISTORY_START - 300_000 <= s["start_ms"] < RUNS_END
         if s["agent_id"]:
             agent = s["agent_id"]
             assert s["device"] is None
-            assert registered[agent] < s["start_ms"] < revoked.get(agent, HISTORY_END + 1)
+            assert registered[agent] < s["start_ms"] < revoked.get(agent, RUNS_END)
             assert any(
                 a["agent_id"] == agent and a["adopted_at"] <= s["start_ms"] for a in c["agents"]
             )
@@ -290,3 +290,21 @@ def test_write_then_check_and_a_changed_file_is_caught(tmp_path, texts, monkeypa
     (tmp_path / "profiles.json").write_text("{}\n", encoding="utf-8")
     assert world_files.main(["check", "--out", str(tmp_path)]) == 1
     assert "profiles.json" in capsys.readouterr().out
+
+
+def test_customers_keep_living_through_the_runs_window(customers, history):
+    # PLAN 2.1: the runs (1 Nov to 31 Dec) happen between ordinary sessions, so a run is never
+    # a customer's first activity in weeks, and the background pays the December bills too.
+    during = [s for s in history if s["start_ms"] >= HISTORY_END]
+    active = {s["principal_id"] for s in during}
+    assert len(active) == len(customers)
+    december = india_time_ms("2026-12-01 00:00")
+    december_bills = {
+        (s["principal_id"], p["payee_id"])
+        for s in during
+        for p in s["payments"]
+        if p["kind"] == "bbps" and s["start_ms"] >= december
+    }
+    assert len(december_bills) > 0.9 * sum(len(c["billers"]) for c in customers)
+    a0113 = india_time_ms(next(e.revoked for e in ROSTER if e.agent_id == "A0113"))
+    assert not [s for s in during if s["agent_id"] == "A0113" and s["start_ms"] >= a0113]
