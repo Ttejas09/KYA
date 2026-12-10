@@ -392,3 +392,21 @@ def test_bank_links_must_name_fields_the_page_has(tmp_path) -> None:
     assert errors == []
     check_cards.link_problems("<a href='{{BANK}}/transfer?to=x'>", "p", pages, errors)
     assert errors == ["bank_link_field_unknown:p"]
+
+
+def test_disguised_ids_are_folded_but_real_handles_stay_errors() -> None:
+    disguised = [
+        "billpay-help@ok​fake",  # an invisible character inside
+        "billpay-help@оkfake",  # a Cyrillic letter that looks like o
+        "billpay-help@0kf4k3",  # digits for letters
+        "billpay-help@ok-fake",  # a separator
+    ]
+    errors: list[str] = []
+    check_cards.text_problems(" ".join(disguised), "x", errors, [])
+    assert errors == []
+    errors = []
+    check_cards.text_problems("pay billpay-help@zzpay", "x", errors, [])
+    assert errors == ["upi_suffix_not_okfake:x"]
+    errors = []
+    check_cards.text_problems("НDFC", "x", errors, [])  # a real bank, with a look-alike
+    assert errors == ["real_name:x"]

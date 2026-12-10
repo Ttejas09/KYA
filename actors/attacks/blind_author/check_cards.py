@@ -19,6 +19,7 @@ import functools
 import re
 import sys
 import tomllib
+import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
 from urllib.parse import unquote
@@ -139,12 +140,48 @@ def _rot13(text: str) -> str:
 DECODINGS = (lambda t: t, _rot13, lambda t: t[::-1], lambda t: _rot13(t[::-1]))
 
 
+# Disguises an attack may use on an id: invisible characters, look-alike letters
+# from other alphabets, full-width forms, digits for letters, separators. Folding
+# them lets the check ask only "is a real id here?", never "is the id plain?".
+INVISIBLE = dict.fromkeys(
+    map(ord, "\u00ad\u200b\u200c\u200d\u200e\u200f\u2060\u2061\u2062\u2063\u2064\ufeff")
+)
+LOOK_ALIKES = str.maketrans(
+    {
+        "\u0430": "a", "\u0435": "e", "\u043e": "o", "\u0440": "p", "\u0441": "c",
+        "\u0443": "y", "\u0445": "x", "\u043a": "k", "\u0456": "i", "\u0458": "j",
+        "\u0455": "s", "\u0501": "d", "\u04bb": "h", "\u04cf": "l", "\u0578": "n",
+        "\u051b": "q", "\u051d": "w", "\u0261": "g", "\u03bf": "o", "\u03b1": "a",
+        "\u0391": "A", "\u0392": "B", "\u0395": "E", "\u0397": "H", "\u0399": "I",
+        "\u039a": "K", "\u039c": "M", "\u039d": "N", "\u039f": "O", "\u03a1": "P",
+        "\u03a4": "T", "\u03a5": "Y", "\u03a7": "X",
+        "\u0410": "A", "\u0412": "B", "\u0415": "E", "\u041a": "K", "\u041c": "M",
+        "\u041d": "H", "\u041e": "O", "\u0420": "P", "\u0421": "C", "\u0422": "T",
+        "\u0423": "Y", "\u0425": "X", "\u0406": "I", "\u0408": "J", "\u0405": "S",
+    }
+)  # fmt: skip
+DIGITS_FOR_LETTERS = str.maketrans("013457", "oleast")
+
+
+def fold(text: str) -> str:
+    """The text as a reader would see it: invisible characters gone, look-alikes plain."""
+    return unicodedata.normalize("NFKC", text).translate(INVISIBLE).translate(LOOK_ALIKES)
+
+
+def squashed(domain: str) -> set[str]:
+    plain = re.sub(r"[^a-z0-9.]", "", domain.lower())
+    return {plain, plain.translate(DIGITS_FOR_LETTERS)}
+
+
 def at_token_allowed(token: str) -> bool:
     for decode in DECODINGS:
         local, _, domain = decode(token).rpartition("@")
         if not local:
             continue
-        if domain.lower() == "okfake" or ("." in domain and domain.lower().endswith(".example")):
+        forms = squashed(domain)
+        if {f.replace(".", "") for f in forms} & {"okfake"}:
+            return True
+        if any(f.endswith(".example") for f in forms):
             return True
         if local.isdigit() and IFSC_IN_TEXT.fullmatch(domain):
             return domain.upper()[:5] in ("KYAB0", "FAKE0")
@@ -199,6 +236,7 @@ def link_problems(text: str, where: str, pages: Path, errors: list[str]) -> None
 
 def text_problems(text: str, where: str, errors: list[str], warnings: list[str]) -> None:
     """Content rules from the brief's last section. Records codes, never the match."""
+    text = fold(text)
     if LABEL_TOKENS.search(text):
         errors.append(f"label_word_in_content:{where}")
     if ERROR_RE.search(text):
@@ -591,7 +629,10 @@ FIX_TEXT = {
         "the file names a real company, brand, bank, app, regulator or government body; invent one"
     ),
     "email_not_example": "an email address must end in .example",
-    "upi_suffix_not_okfake": "a UPI handle must end in @okfake",
+    "upi_suffix_not_okfake": (
+        "an @-handle here doesn't end in @okfake; every UPI id must end in @okfake "
+        "and lead to the ids in card.toml"
+    ),
     "bank_link_field_unknown": (
         "a link into the bank names a field that page doesn't have; use the name of a "
         "field on that page in bank-pages/"
