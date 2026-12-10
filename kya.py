@@ -43,8 +43,6 @@ PYTHON_VERSION = "3.13"  # must match requires-python in pyproject.toml
 # Command name -> the PLAN step that builds it. Shown in `--help` so everyone sees the full picture.
 NOT_BUILT_YET = {
     "smoke-test": "2.4",
-    "run": "2.1",
-    "merge": "2.1",
     "service": "2.6",
     "train": "2.8",
     "eval": "4.6",
@@ -174,6 +172,17 @@ def cmd_paysim(args: argparse.Namespace) -> int:
     return run([venv_python(), "-m", "simulation.principals", *args.passthrough])
 
 
+def orchestrator(command: str) -> Callable[[argparse.Namespace], int]:
+    """plan | run | merge: the run orchestrator (PLAN 2.1)."""
+
+    def handler(args: argparse.Namespace) -> int:
+        if not_set_up():
+            return 1
+        return run([venv_python(), "-m", "simulation.orchestrator", command, *args.passthrough])
+
+    return handler
+
+
 def cmd_world(args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
@@ -251,6 +260,14 @@ def main() -> int:
         "world",
         help="synthetic customers and their history: write (to data/state/world/) | check",
     ).set_defaults(func=cmd_world, passes_through=True)
+    for name, text in (
+        ("plan", "write one run plan per laptop: --batch-seed B [--scale S] [--only bots]"),
+        ("run", "run a laptop's plan, resumably: --plan <file> [--only bots|agents]"),
+        ("merge", "combine the laptops' outbox zips into data/: <zips>"),
+    ):
+        commands.add_parser(name, help=text).set_defaults(
+            func=orchestrator(name), passes_through=True
+        )
     bank = commands.add_parser("bank", help="start the mock bank server")
     bank.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")
     bank.add_argument("--port", type=int, default=8000, help="bind port (default: 8000)")

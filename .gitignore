@@ -25,8 +25,15 @@ data/state/world/
 # The test-only attack cards, sealed unread; committed by SHA-256 in
 # docs/decisions/attack-authorship.md, opened only by the run orchestrator
 actors/attacks/sealed.zip
-# Human run sheets: they map sessions to cards (the answer) and to pseudonyms
-data/labels/humans/
+# Labels (every session's answer; human run sheets also map sessions to pseudonyms), shared
+# with the logs they belong to, never committed
+data/labels/
+# The run orchestrator (PLAN 2.1): plans name each run's scenario, card and variant (the
+# answer); a laptop's runs, outbox and the merged run records are generated data
+data/plans/
+data/runs/
+data/runs.jsonl
+data/state/run_world.json
 outbox/
 
 # Personal editor and agent settings
