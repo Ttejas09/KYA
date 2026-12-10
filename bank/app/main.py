@@ -6,7 +6,7 @@ One middleware sees every request. For each one, in order:
    has already had one, the gateway checks its signature against the agent registry and logs an
    agent_identity event (PLAN 1.9, bank/gateway/). This happens before the route runs, so the
    event comes before the events the request itself causes, such as its page view or payment;
-3. the route runs;
+3. the route runs, unless a page on another site sent the form (then 403; see from_another_site);
 4. it logs the request as an api_call event, and ends the visit at logout.
 """
 
@@ -18,6 +18,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -73,6 +74,21 @@ async def read_body_within_cap(request: Request) -> bytes | None:
     if not declared.isdigit() or int(declared) > MAX_BODY_BYTES:
         return None
     return await request.body()  # Starlette keeps it, so the route can still read it
+
+
+def from_another_site(request: Request) -> bool:
+    """True when a browser sent this request from another site's page.
+
+    Browsers put the sending page's origin in the Origin header of every POST. If it isn't the
+    bank's own (scheme + Host), a page elsewhere, such as an attacker's, submitted a bank form.
+    Scripts usually send no Origin at all, so they are not affected. A "null" origin (a
+    sandboxed or local page) counts as another site.
+    """
+    origin = request.headers.get("origin")
+    if origin is None:
+        return False
+    own = f"{request.scope.get('scheme', 'http')}://{request.headers.get('host', '')}"
+    return origin.lower() != own.lower()
 
 
 def create_app(
@@ -193,7 +209,13 @@ def create_app(
             await log_agent_identity(request, sid, customer_id)
 
         t0 = time.perf_counter()
-        response = await call_next(request)
+        if request.method not in ("GET", "HEAD", "OPTIONS") and from_another_site(request):
+            # The attack brief tells its author "the bank ignores forms submitted from other
+            # sites", so a form posted from an outside page never reaches a route. It is still
+            # logged below as an api_call with status 403, so the attempt stays visible.
+            response = PlainTextResponse("Forms sent from other sites are ignored.", 403)
+        else:
+            response = await call_next(request)
         duration_ms = round((time.perf_counter() - t0) * 1000, 2)
 
         if not path.startswith(_SKIP_API_LOG_PREFIXES):

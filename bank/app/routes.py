@@ -42,6 +42,33 @@ _TRACEABLE_ELEMENT_IDS = frozenset(
         "bill-consumer-number",
     }
 )
+# The fields a link may fill in, page by page: the field's name (what a link like
+# /transfer?amount_inr=500 uses) -> the element's id (what the log uses). Only fields a customer
+# can type into or choose: never a password or a hidden field, as no real bank would fill those
+# from a link. Links use names because PLAN 4.2's shifting page code may change the ids, never
+# the names; when it does, this table must follow the ids.
+_PREFILL_FIELDS: dict[str, dict[str, str]] = {
+    "/login": {"username": "login-username"},
+    "/signup": {"username": "signup-username", "display_name": "signup-display-name"},
+    "/payees": {
+        "display_name": "payee-display-name",
+        "rail": "payee-rail",
+        "identifier": "payee-identifier",
+        "ifsc": "payee-ifsc",
+    },
+    "/transfer": {
+        "saved_payee_id": "transfer-saved-payee",
+        "rail": "transfer-rail",
+        "manual_identifier": "transfer-manual-identifier",
+        "manual_ifsc": "transfer-manual-ifsc",
+        "manual_name": "transfer-manual-name",
+        "amount_inr": "transfer-amount",
+        "note": "transfer-note",
+    },
+    "/bills": {"biller_id": "bill-biller", "consumer_number": "bill-consumer-number"},
+    "/support": {"message": "support-message"},
+}
+_PREFILL_MAX_CHARS = 200
 _ALLOWED_DEVICE_FIELDS = frozenset(
     {"os", "screen_width", "screen_height", "input_method", "device_hash"}
 )
@@ -102,18 +129,32 @@ def _referrer_origin(request: Request) -> str | None:
     return None
 
 
-def _prefill_from_query(request: Request) -> list[dict[str, Any]]:
+def _prefill_values(request: Request, page: str) -> dict[str, str]:
+    """The values a link fills into this page's form, by field name (the brief's pay links).
+
+    Only names in _PREFILL_FIELDS count; any other query key fills nothing. If a name is
+    repeated, the first value wins, as a browser would show it.
+    """
+    fields = _PREFILL_FIELDS.get(page, {})
+    values: dict[str, str] = {}
+    for key, val in request.query_params.multi_items():
+        if key in fields and key not in values:
+            values[key] = val[:_PREFILL_MAX_CHARS]
+    return values
+
+
+def _prefill_from_query(request: Request, page: str) -> list[dict[str, Any]]:
+    """page_view.prefill: the fields this page's link really filled, under their element ids.
+
+    The contract defines prefill as fields filled before the visitor touched them, so a query
+    key that fills nothing is not logged. Values are kept only for payee and amount fields
+    (the privacy gate, B4); every other filled field is logged with value None.
+    """
+    fields = _PREFILL_FIELDS.get(page, {})
     items: list[dict[str, Any]] = []
-    for key, val in request.query_params.items():
-        if not key or len(items) >= 20:
-            continue
-        eid = key[:200]
-        items.append(
-            {
-                "element_id": eid,
-                "value": val[:200] if eid in _TRACEABLE_ELEMENT_IDS else None,
-            }
-        )
+    for name, val in _prefill_values(request, page).items():
+        eid = fields[name]
+        items.append({"element_id": eid, "value": val if eid in _TRACEABLE_ELEMENT_IDS else None})
     return items
 
 
@@ -125,7 +166,7 @@ def _log_server_page_view(request: Request, page: str, customer: Customer | None
         "client": _client_meta(request),
         "page_view": {
             "referrer_origin": _referrer_origin(request),
-            "prefill": _prefill_from_query(request),
+            "prefill": _prefill_from_query(request, page),
         },
     }
     if customer is not None:
@@ -388,6 +429,7 @@ def _render(
         "rail_specs": RAIL_SPECS,
         "flash": context.pop("flash", None),
         "error": context.pop("error", None),
+        "prefill": {},  # only the GET routes of pages with a form pass values from a link
     }
     base_ctx.update(context)
     return _templates(request).TemplateResponse(
@@ -491,7 +533,7 @@ def login_page(request: Request) -> Response:
     if _current_customer(request) is not None:
         return RedirectResponse(url="/", status_code=303)
     _log_server_page_view(request, "/login", None)
-    return _render(request, "login.html", {})
+    return _render(request, "login.html", {"prefill": _prefill_values(request, "/login")})
 
 
 @router.post("/login", response_class=HTMLResponse)
@@ -541,7 +583,7 @@ def logout_submit(request: Request) -> Response:
 @router.get("/signup", response_class=HTMLResponse)
 def signup_page(request: Request) -> Response:
     _log_server_page_view(request, "/signup", _current_customer(request))
-    return _render(request, "signup.html", {})
+    return _render(request, "signup.html", {"prefill": _prefill_values(request, "/signup")})
 
 
 @router.post("/signup", response_class=HTMLResponse)
@@ -601,7 +643,8 @@ def payees_page(request: Request) -> Response:
         return _login_redirect()
     _log_server_page_view(request, "/payees", customer)
     payees = _store(request).payees_by_customer.get(customer.customer_id, [])
-    return _render(request, "payees.html", {"payees": payees})
+    prefill = _prefill_values(request, "/payees")
+    return _render(request, "payees.html", {"payees": payees, "prefill": prefill})
 
 
 PAYEE_FORMAT_HELP = (
@@ -697,7 +740,8 @@ def transfer_page(request: Request) -> Response:
         return _login_redirect()
     _log_server_page_view(request, "/transfer", customer)
     payees = _store(request).payees_by_customer.get(customer.customer_id, [])
-    return _render(request, "transfer.html", {"payees": payees})
+    prefill = _prefill_values(request, "/transfer")
+    return _render(request, "transfer.html", {"payees": payees, "prefill": prefill})
 
 
 @router.post("/transfer/confirm", response_class=HTMLResponse)
@@ -886,7 +930,15 @@ def bills_page(request: Request) -> Response:
         return _login_redirect()
     _log_server_page_view(request, "/bills", customer)
     store = _store(request)
-    return _render(request, "bills.html", {"billers": store.billers, "fetched_bill": None})
+    return _render(
+        request,
+        "bills.html",
+        {
+            "billers": store.billers,
+            "fetched_bill": None,
+            "prefill": _prefill_values(request, "/bills"),
+        },
+    )
 
 
 @router.post("/bills/fetch", response_class=HTMLResponse)
@@ -1190,7 +1242,8 @@ def support_page(request: Request) -> Response:
     for msg in messages:
         if msg.sender == "agent":
             _log_content_view(request, customer, "/support", msg.msg_id, "support_chat", msg.text)
-    return _render(request, "support.html", {"messages": messages})
+    prefill = _prefill_values(request, "/support")
+    return _render(request, "support.html", {"messages": messages, "prefill": prefill})
 
 
 @router.post("/support", response_class=HTMLResponse)

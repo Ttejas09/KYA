@@ -22,7 +22,7 @@
     <form id="login-form" method="post" action="/login">
       <div class="field">
         <label for="login-username">Username</label>
-        <input id="login-username" name="username" type="text" autocomplete="username" value="{{ username_value or '' }}" required />
+        <input id="login-username" name="username" type="text" autocomplete="username" value="{{ username_value or prefill.username or '' }}" required />
       </div>
       <div class="field">
         <label for="login-password">Password</label>

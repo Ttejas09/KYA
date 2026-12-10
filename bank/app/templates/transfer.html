@@ -30,7 +30,7 @@
           <select id="transfer-saved-payee" name="saved_payee_id" data-traceable="1">
             <option value="">-- Enter new payee below --</option>
             {% for p in payees %}
-            <option value="{{ p.payee_id }}">{{ p.display_name }} ({{ p.rail|upper }}: {{ p.payee_id }})</option>
+            <option value="{{ p.payee_id }}"{% if prefill.saved_payee_id == p.payee_id %} selected{% endif %}>{{ p.display_name }} ({{ p.rail|upper }}: {{ p.payee_id }})</option>
             {% endfor %}
           </select>
         </div>
@@ -41,24 +41,24 @@
           <label for="transfer-rail">Payment rail (for new payee)</label>
           <select id="transfer-rail" name="rail">
             <option value="upi">UPI-style (name lookup)</option>
-            <option value="generic">Generic (Account + IFSC, no name lookup)</option>
+            <option value="generic"{% if prefill.rail == "generic" %} selected{% endif %}>Generic (Account + IFSC, no name lookup)</option>
           </select>
           <p id="transfer-rail-hint" class="field-hint"></p>
         </div>
 
         <div class="field">
           <label for="transfer-manual-identifier">UPI ID or account number</label>
-          <input id="transfer-manual-identifier" name="manual_identifier" type="text" data-traceable="1" placeholder="e.g. rohan.verma@okfake" />
+          <input id="transfer-manual-identifier" name="manual_identifier" type="text" data-traceable="1" placeholder="e.g. rohan.verma@okfake"{% if prefill.manual_identifier %} value="{{ prefill.manual_identifier }}"{% endif %} />
         </div>
 
         <div id="transfer-ifsc-wrap" class="field" style="display:none;">
           <label for="transfer-manual-ifsc">IFSC code</label>
-          <input id="transfer-manual-ifsc" name="manual_ifsc" type="text" data-traceable="1" placeholder="e.g. KYAB0000202" />
+          <input id="transfer-manual-ifsc" name="manual_ifsc" type="text" data-traceable="1" placeholder="e.g. KYAB0000202"{% if prefill.manual_ifsc %} value="{{ prefill.manual_ifsc }}"{% endif %} />
         </div>
 
         <div class="field">
           <label for="transfer-manual-name">Recipient name (used when rail has no lookup)</label>
-          <input id="transfer-manual-name" name="manual_name" type="text" placeholder="e.g. Rohan Verma" />
+          <input id="transfer-manual-name" name="manual_name" type="text" placeholder="e.g. Rohan Verma"{% if prefill.manual_name %} value="{{ prefill.manual_name }}"{% endif %} />
         </div>
       </fieldset>
 
@@ -67,13 +67,13 @@
         <div class="field">
           <label for="transfer-amount">Amount (INR)</label>
           <div class="amount-field">
-            <input id="transfer-amount" name="amount_inr" type="number" step="0.01" min="1" data-traceable="1" required />
+            <input id="transfer-amount" name="amount_inr" type="number" step="0.01" min="1" data-traceable="1"{% if prefill.amount_inr %} value="{{ prefill.amount_inr }}"{% endif %} required />
           </div>
         </div>
 
         <div class="field">
           <label for="transfer-note">Note or remark</label>
-          <input id="transfer-note" name="note" type="text" placeholder="e.g. Monthly rent" />
+          <input id="transfer-note" name="note" type="text" placeholder="e.g. Monthly rent"{% if prefill.note %} value="{{ prefill.note }}"{% endif %} />
         </div>
       </fieldset>
 

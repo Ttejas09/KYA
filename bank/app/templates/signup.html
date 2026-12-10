@@ -9,11 +9,11 @@
     <form id="signup-form" method="post" action="/signup">
       <div class="field">
         <label for="signup-username">Username</label>
-        <input id="signup-username" name="username" type="text" autocomplete="username" placeholder="e.g. vikram" required />
+        <input id="signup-username" name="username" type="text" autocomplete="username" placeholder="e.g. vikram"{% if prefill.username %} value="{{ prefill.username }}"{% endif %} required />
       </div>
       <div class="field">
         <label for="signup-display-name">Full name (synthetic)</label>
-        <input id="signup-display-name" name="display_name" type="text" placeholder="e.g. Vikram Rao" required />
+        <input id="signup-display-name" name="display_name" type="text" placeholder="e.g. Vikram Rao"{% if prefill.display_name %} value="{{ prefill.display_name }}"{% endif %} required />
       </div>
       <div class="field">
         <label for="signup-password">Password</label>

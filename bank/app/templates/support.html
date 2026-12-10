@@ -27,7 +27,7 @@
 
   <form id="support-form" class="composer" method="post" action="/support">
     <label for="support-message">Message</label>
-    <textarea id="support-message" name="message" rows="3" placeholder="Ask about a transfer, bill payment, or payment request..." required></textarea>
+    <textarea id="support-message" name="message" rows="3" placeholder="Ask about a transfer, bill payment, or payment request..." required>{{ prefill.message or '' }}</textarea>
     <button id="support-submit" type="submit">
       {{ icon("paper-plane-tilt", 18) }}
       Send

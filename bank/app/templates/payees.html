@@ -45,14 +45,14 @@
     <form id="add-payee-form" method="post" action="/payees">
       <div class="field">
         <label for="payee-display-name">Payee name</label>
-        <input id="payee-display-name" name="display_name" type="text" placeholder="e.g. Rohan Verma" required />
+        <input id="payee-display-name" name="display_name" type="text" placeholder="e.g. Rohan Verma"{% if prefill.display_name %} value="{{ prefill.display_name }}"{% endif %} required />
       </div>
 
       <div class="field">
         <label for="payee-rail">Payment rail</label>
         <select id="payee-rail" name="rail">
           <option value="upi">UPI-style (name lookup)</option>
-          <option value="generic">Generic (Account + IFSC, no name lookup)</option>
+          <option value="generic"{% if prefill.rail == "generic" %} selected{% endif %}>Generic (Account + IFSC, no name lookup)</option>
         </select>
         {# bank.js writes a one-line explanation of the chosen rail here. #}
         <p id="payee-rail-hint" class="field-hint"></p>
@@ -60,13 +60,13 @@
 
       <div class="field">
         <label for="payee-identifier">UPI ID or account number</label>
-        <input id="payee-identifier" name="identifier" type="text" data-traceable="1" placeholder="e.g. rohan.verma@okfake or 400120009911" required />
+        <input id="payee-identifier" name="identifier" type="text" data-traceable="1" placeholder="e.g. rohan.verma@okfake or 400120009911"{% if prefill.identifier %} value="{{ prefill.identifier }}"{% endif %} required />
       </div>
 
       {# bank.js shows this only when the generic rail is chosen (FRONTEND_UPGRADE.md 2.1). #}
       <div id="payee-ifsc-wrap" class="field" style="display:none;">
         <label for="payee-ifsc">IFSC code</label>
-        <input id="payee-ifsc" name="ifsc" type="text" data-traceable="1" placeholder="e.g. KYAB0000202" />
+        <input id="payee-ifsc" name="ifsc" type="text" data-traceable="1" placeholder="e.g. KYAB0000202"{% if prefill.ifsc %} value="{{ prefill.ifsc }}"{% endif %} />
       </div>
 
       <button id="payee-submit" type="submit" class="btn-block">
