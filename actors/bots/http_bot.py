@@ -66,7 +66,10 @@ def run(
                     succeeded = 'id="account-balance"' in resp.text
                     attempts.append({"username": uname, "succeeded": succeeded})
                     if succeeded:
-                        details["balance"] = parse_balance_inr(resp.text)
+                        # Read the balance box itself: the first number on the whole page
+                        # is some other figure.
+                        match = _BALANCE_RE.search(resp.text)
+                        details["balance"] = parse_balance_inr(match.group(1)) if match else None
                         break
                     sleep_wait(rng, cfg)
                 details["attempts"] = attempts

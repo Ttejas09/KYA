@@ -10,6 +10,7 @@ Every transaction carries `rail` and `payee_type` (`person`, `merchant`, `biller
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
@@ -147,7 +148,9 @@ def execute_payment(
         return PaymentResult(ok=False, message="Customer not found.")
 
     rounded = round(amount_inr, 2)
-    if rounded <= 0:
+    # NaN slips past "<= 0" (every comparison with NaN is false) and would turn the balance into
+    # NaN, after which every balance check passes; infinity can't be paid either.
+    if not math.isfinite(rounded) or rounded <= 0:
         return PaymentResult(ok=False, message="Amount must be greater than ₹0.")
 
     if customer.balance_inr < rounded:

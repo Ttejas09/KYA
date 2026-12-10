@@ -402,6 +402,10 @@ def _run_payment_decision(
         payee_type,
         merchant_category,
     )
+    if tx_event_id is None:
+        # The payment's own event wasn't written, so the scorer would judge a log without it and
+        # the payment would go through unscored. Fail closed instead (bug found in 1.7).
+        return "error", "This payment could not be recorded, so it was not sent.", None
     visit_events = _logger(request).events_for(sid)
     decision = ask_scorer(visit_events, scorer_url=request.app.state.scorer_url)
     decided_action = str(decision.get("action", "step_up"))
@@ -815,6 +819,8 @@ def transfer_confirm_page(
     if customer is None:
         return _login_redirect()
     _log_server_page_view(request, "/transfer/confirm", customer)
+    if not math.isfinite(amount_inr):
+        amount_inr = 0.0  # the confirm page only shows the amount; the submit refuses it
     return _render(
         request,
         "transfer_confirm.html",
@@ -857,7 +863,9 @@ def transfer_submit(
     rail_name = cast(RailName, rail)
 
     rounded_amount = round(amount_inr, 2)
-    if rounded_amount <= 0:
+    # A form field reading "nan" or "inf" parses as a float; refuse it before anything is logged,
+    # or it poisons the log (NaN isn't JSON) and, for NaN, the balance (bug found in 1.7).
+    if not math.isfinite(rounded_amount) or rounded_amount <= 0:
         return _render(
             request,
             "transfer.html",

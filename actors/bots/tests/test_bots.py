@@ -151,6 +151,9 @@ def test_http_bot_all_tasks(bank_url: str, bank_logs: Path, stealth: bool, task:
         assert len(res.session_ids) == 2
     else:
         assert len(res.session_ids) == 1
+    if task.kind == "credential_stuffing":
+        # The balance box, not the first number on the page (aarav has ₹84,500 in the seed).
+        assert res.details["balance"] == 84500.0
     _assert_valid_logs(res.session_ids, bank_logs)
 
 

@@ -339,7 +339,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 - **From 2.5:** legitimate payees use the cards' id mix (UPI and account; this bank `KYAB0` and another bank `FAKE0`; hyphens, role words); attacker accounts get realistic ages and histories; some legitimate sessions arrive through honest pay links, read benign outside content, or carry two customer requests.
 
-### [ ] 2.1 Orchestrator and label writer (L) (p.26)
+### [~] 2.1 Orchestrator and label writer (L) (p.26)
 - Runs on a simulated timeline.
 - For each run, picks the principal, mandate, agent, and task or attack, then launches the actor.
 - Writes the label by construction, with fixed seeds.
