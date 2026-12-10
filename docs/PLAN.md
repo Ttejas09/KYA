@@ -302,7 +302,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - ~~the bank must fill a form from a link~~ **done 2026-12-10** (approved by the lead): by field `name`, logged under the element ids; forms from other sites are refused too (`decisions/bank-ui.md`).
   - ~~Suggestion: the lead could build the site~~ **done that way**, with tests showing an attack and its twin are served identically.
 
-### [ ] 1.11 Rule-based baseline (L) (p.27)
+### [~] 1.11 Rule-based baseline (L) (p.27)
 - Block when the mandate's amount, payee or category is violated.
 - Step-up when automation flags are present, or for a new payee above a fixed amount.
 - Allow otherwise.
