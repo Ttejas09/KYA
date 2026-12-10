@@ -260,3 +260,26 @@ def test_watch_options_only_change_the_window_and_the_pace() -> None:
     )
     assert watched.headless is False
     assert (watched.min_wait_s, watched.max_wait_s) == (1.5, 1.5)
+
+
+def test_the_orchestrator_can_name_the_task_targets() -> None:
+    from actors.bots.__main__ import build_parser, task_from
+
+    def parsed(*extra: str):
+        return task_from(build_parser().parse_args(["--framework", "httpx", *extra]))
+
+    assert parsed("--task", "scraping") == "scraping"  # no details: the task's own defaults
+    stuffing = parsed(
+        "--task",
+        "credential_stuffing",
+        "--task-json",
+        '{"credentials": [["kiran.kamath1001", "wrong"], ["kiran.kamath1001", "right"]]}',
+    )
+    assert stuffing == TaskSpec(
+        kind="credential_stuffing",
+        credentials=[("kiran.kamath1001", "wrong"), ("kiran.kamath1001", "right")],
+    )
+    mule = parsed("--task", "mule_farming", "--task-json", '{"username": "m1", "password": "p"}')
+    assert (mule.kind, mule.username, mule.password) == ("mule_forwarding", "m1", "p")
+    with pytest.raises(SystemExit):
+        parsed("--task", "scraping", "--task-json", '{"kind": "signup_farm"}')
