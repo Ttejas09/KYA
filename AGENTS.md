@@ -155,7 +155,7 @@ registry:    python kya.py registry list        # every agent: operator, declare
              python kya.py registry check r.json # would the bank accept this file?
 attacks:     python kya.py attacks check        # the attack cards: ids, codes and counts only, never card text (2.5)
              python kya.py attacks lock | pages | author | report | seal | import   # the blind author's tools; see docs/decisions/attack-authorship.md. Never open sealed.zip
-baseline:    python kya.py baseline <log files>  # the frozen rule-based baseline's decision and the rules that fired (1.11)
+baseline:    python kya.py baseline <log files or folders>  # the frozen rule-based baseline's decision and the rules that fired (1.11)
 train:       (todo) python kya.py train
 evaluate:    (todo) python kya.py eval            # rebuilds every reported table and figure
 latency:     (todo) python kya.py latency

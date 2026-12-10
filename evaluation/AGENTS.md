@@ -22,7 +22,7 @@ One command rebuilds every reported table and figure into `evaluation/results/`.
 
 ## Baselines
 
-- **Rule-based** (PLAN 1.11, design p.27): `baselines/rule_based.py`, version 1.0.0, **frozen** (`docs/decisions/rule-baseline.md`). `decide_rule_baseline(log)` gives allow / step_up / block, with the rules that fired and the events that prove them. Try it with `python kya.py baseline <log files>`. A test pins the file's SHA-256 and its answer on every golden; never edit it to improve a result.
+- **Rule-based** (PLAN 1.11, design p.27): `baselines/rule_based.py`, version 1.0.0, **frozen** (`docs/decisions/rule-baseline.md`). `decide_rule_baseline(log)` gives allow / step_up / block, with the rules that fired and the events that prove them. Try it with `python kya.py baseline <log files or folders>`. A test pins the file's SHA-256 and its answer on every golden; never edit it to improve a result.
 - **Allow-all** needs no code. **"Block every agent"** (PLAN addition 4) is built with the metrics (4.6).
 - All three are scored with the same cost function as KYA (`common/decision_math.py`), on the same sessions and exposures.
 

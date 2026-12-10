@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from common.contracts import session_problems
+from common.contracts import session_problems, to_base
 from evaluation.baselines.rule_based import (
     NEW_PAYEE_STEP_UP_ABOVE_INR,
     RULE_ACTIONS,
@@ -267,3 +267,55 @@ def test_the_baseline_never_holds():
 def test_an_empty_log_is_refused():
     with pytest.raises(ValueError):
         decide_rule_baseline([])
+
+
+# --- found by the independent review (step 1.11) ---------------------------------------
+
+
+def test_huge_whole_numbers_are_compared_without_crashing():
+    # JSON integers have no size limit, and the mandate header carries 400 digits easily.
+    huge = 10**400
+    assert decide(payment(1, mandate=mandate(max_amount_per_txn=huge))).action == "allow"
+    assert rules(decide(payment(1, amount=huge, mandate=mandate()))) == ["mandate_amount"]
+    assert rules(decide(transfer(1, amount=huge, new_payee=True))) == ["new_payee_amount"]
+
+
+def test_the_mandate_is_read_literally():
+    # A junk entry matches nothing, but doesn't hide the payee that is bound; a limit outside
+    # the mandate format still means what it says. Format is the authority lane's job.
+    with_junk = mandate(allowed_payees=[CITYPOWER, 7], allowed_merchant_categories=["utilities", 5])
+    assert decide(payment(1, mandate=with_junk)).action == "allow"
+    assert rules(decide(payment(1, mandate=mandate(allowed_payees=[7])))) == ["mandate_payee"]
+    assert decide(payment(1, amount=5000.25, mandate=mandate(max_amount_per_txn=5000.5))).hits == ()
+
+
+def test_a_payment_outcome_is_never_read_even_before_the_decision_point():
+    outcome = event(
+        3,
+        "payment_outcome",
+        client={"automation_flag": True},  # the bank never writes one; still not read
+        payment_outcome={
+            "transaction_event_id": "e002",
+            "decided_action": "allow",
+            "status": "executed",
+        },
+    )
+    assert decide(page(1), payment(2), outcome, payment(4)).action == "allow"
+
+
+def test_a_flag_riding_on_an_extended_event_is_lost_in_a_base_log():
+    # telemetry.js attaches the browser's details to the first event of each page, often an
+    # input_change or mouse_move. to_base() drops those, so a base-only log can lose the
+    # flag, for KYA's actor lane too (carried to the schema-stress study, PLAN 4.7).
+    typed = event(
+        2,
+        "input_change",
+        page="/pay",
+        element_id="amount",
+        client={"automation_flag": True},
+        input_change={"source": "programmatic", "length": 4, "value": "1840"},
+    )
+    log = [event(1, "page_view", page="/pay"), typed, payment(3)]
+    assert session_problems(log) == []
+    assert decide_rule_baseline(log).action == "step_up"
+    assert decide_rule_baseline(to_base(log)).action == "allow"

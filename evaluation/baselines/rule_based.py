@@ -11,19 +11,25 @@ How one session is decided:
 
 - The decision is made at the moment the scorer decides: the session's last payment, or its
   last event when there is no payment (contracts/STATE_STORE.md). Nothing after that moment
-  is read, so the bank's payment_outcome, which records what was decided, never is.
+  is read. payment_outcome events, which record what the bank did with a payment, are skipped
+  even before it, exactly as the scorer never reads them.
 - Every payment up to that moment goes through the mandate checks and the new-payee check,
   and the first event showing an automation flag counts once. Each rule that fires becomes a
   RuleHit naming the event that proves it.
 - The action is the strictest hit, or allow when nothing fires.
 
-A mandate check the baseline can't carry out counts as broken. If the mandate is unreadable
-or a limit is missing, the baseline can't show the payment is inside it, so it blocks. An
-amount that isn't a finite number counts as over every limit, for the same reason.
+A mandate check the baseline can't carry out counts as broken: if the mandate is unreadable,
+its limit isn't a number, or its payee or category list isn't a list, the baseline can't show
+the payment is inside it, so it blocks. Otherwise the mandate is read literally: a limit is
+used at face value, and a list entry that isn't a payee id simply matches nothing. Whether
+the mandate is well formed and genuinely signed is the authority lane's job. An amount that
+isn't a finite number counts as over every limit.
 
 What it deliberately leaves to KYA's lanes: signatures, mandate expiry, currency, permitted
-actions, period totals, behaviour, payee origin and the customer's history. It reads only
-base-schema fields, so a log stripped with to_base() gets the same answer.
+actions, period totals, behaviour, payee origin and the customer's history. It reads the same
+full log KYA reads. The fields it uses are all base-schema fields, but in the bank's logs the
+browser's flag can ride on an extended event (telemetry.js attaches it to the first event of
+each page), so a to_base() log can lose it, for KYA's actor lane as much as for this baseline.
 
 Written on 2026-12-10 and frozen when PLAN step 1.11 closed, before any session data existed
 (docs/decisions/rule-baseline.md). A test pins this file's bytes: any change needs a new
@@ -89,6 +95,8 @@ def decide_rule_baseline(log: list[Event]) -> BaselineDecision:
     hits: list[RuleHit] = []
     flag_counted = False
     for event in seen:
+        if event["event_type"] == "payment_outcome":
+            continue  # what the bank did with an earlier payment: never read, as by the scorer
         if not flag_counted and _automation_flag_on(event):
             hits.append(_hit("automation_flag", event))
             flag_counted = True  # one flagged event proves it; the rest add nothing
@@ -166,8 +174,13 @@ def _over(amount: Any, limit: Any) -> bool:
 
 
 def _finite_number(value: Any) -> bool:
-    # bool is a kind of int in Python, but true is not a rupee amount.
-    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+    if isinstance(value, bool):
+        return False  # bool is a kind of int in Python, but true is not a rupee amount
+    if isinstance(value, int):
+        # Python ints are exact and never infinite. math.isfinite would turn one into a float
+        # first and crash on 10**400, which JSON (and so an agent's mandate) can carry.
+        return True
+    return isinstance(value, float) and math.isfinite(value)
 
 
 def _normalised(payee_id: Any) -> str | None:
