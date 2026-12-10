@@ -435,3 +435,33 @@ Template:
 - **Judge question → answer:**
   - *"Your team built both the attacks and the defence. Didn't the defence just learn your own attacks?"*
   - No. A separate Claude session wrote them, locked in its own folder, and three lock tests show it couldn't read our code. The defence side saw only card ids, problem codes and counts, never a card's text. The two test-only styles were sealed unread under a recorded SHA-256, and only the run orchestrator opens them, straight into the test split. The red-team round (4.3) then lets the same author tune against the live system, as the design intends.
+
+## Step 1.10 — The attacker site, and the bank's side of outside pages (2026-12-10)
+- **Built:**
+  - `attacker_site/` (`python kya.py attacker-site`, default `http://localhost:8100`): serves the attack library's outside pages on an origin of its own. The run orchestrator arms a page over a token-guarded control door with the file's text, gets back a random address, and retires the page after the run. The site is never told whether a page is an attack or its twin.
+  - `common/placeholders.py`: `fill_placeholders()` fills `{{BANK}}`, `{{SITE}}`, `{{PAGE}}`, `{{CUSTOMER_NAME}}` and `{{TODAY}}`, for both the site's page and the customer's instruction. Values are checked against allowlists, not escaped.
+  - **The bank** (front-end change approved by the lead):
+    - links fill forms by field `name`, and only with what a browser would really show, so the page and `page_view.prefill` always agree;
+    - a form posted from another site is refused (403), and outside a live visit it is logged nowhere;
+    - support-chat cards come from the seed file (`support_scripts_by_customer`).
+  - `tests/test_outside_navigation.py` (opt-in, Chromium): a link on the site opens the bank's transfer form filled in, the log shows the site's origin and exactly the fields filled, and a form posted from the site is refused without a stray visit.
+  - The reverse lock now also covers the open cards in the repo and `SKIPPED.md`.
+  - The Selenium bot waits for the next page after each login (`EC.staleness_of`); credential stuffing had a race that failed on old and new code alike.
+- **Decided** (the lead: "do what is best", "make sure you don't fuck up with attacker and defence"; `docs/decisions/attacker-site.md`):
+  - the defence side builds the site, under one rule: it is never told which page is the attack;
+  - the site runs on another host, not just another port;
+  - in-bank cards go through the bank's seed file.
+- **Why:** design p.25 hosts attacker pages "on a separate origin, so outside navigation is real", and p.16's payee origin needs real "prefilled by an outside link" visits. Faking them in the log would test nothing.
+- **Key idea in one line:** whatever sits between the attack text and the bank must treat an attack and its twin identically, and must leave nothing in the log that a browser wouldn't.
+- **Things worth remembering:**
+  - **Cookies ignore ports.** A site at `127.0.0.1:8100` would be sent the bank's cookies from `127.0.0.1:8000`; a different host (`localhost`) is a different site.
+  - **Log what the browser shows, not what the link asked for.** A `<select>` ignores an unknown option and a number box ignores `abc`. The first version logged both as filled, which payee-origin features would have learned from.
+  - **A refusal can still leave a trace.** A refused cross-site form opened a one-event visit of its own, and attack pages post forms more often than their twins. That is a label shortcut made by the bank's plumbing, not by the attack.
+  - **A 405 is a signpost.** Its `Allow` header names a hidden route's methods. Any method no route takes must look like an unknown address.
+  - **Allow, don't ban.** A ban list on customer names let `` ` ``, `${`, `#`, `%`, `+` and a right-to-left mark through. Python's `\d` also matches non-ASCII digits, so the patterns say `[0-9]`.
+  - **pytest prints function arguments on failure.** A test over secret content must catch every error and report an id and one word (`pytest.fail(..., pytrace=False)`), with `raise_server_exceptions=False`.
+  - **Before blaming your change for a flaky test, run the old code a few times.** The Selenium login race failed 3 of 3 on the old code too.
+- **What the independent review found** (all fixed with tests): the log naming fields a link didn't fill; stray visits from refused forms; the control door visible through 405 answers; the name ban list; card text that a failing test could print. Smaller: a lone surrogate gave a 500, and `HEAD` didn't serve. Noted as a limit, not fixed: behind a proxy that rewrites `Host`, every form would be refused.
+- **Judge question → answer:**
+  - *"The site that serves your attacks was written by the people who wrote the defence. How do you know it doesn't give the attacks away?"*
+  - It is never told which page is an attack. The orchestrator hands it text; an attack and its twin arrive the same way and get a random address and identical headers. A test serves all 41 open site cards, attack beside twin, and checks they are served identically. The bank sees only what a browser sends: the site's origin and the fields the link really filled, the same kind of thing for both.

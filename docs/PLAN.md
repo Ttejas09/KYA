@@ -289,17 +289,18 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - `data/state/agent_registry.json`, committed and checked against the roster; the bank refuses to start without it. `kya.py registry write` now writes it by default.
   - Decision: `decisions/gateway-signatures.md`. An independent security review found 4 bugs and 2 risks (a Host trick that skipped the gateway on older Starlette, an unsigned payment inheriting a `verified`, a stripped body burning a nonce, an unbounded body read, an unsigned `Content-Type`, path text smuggled through Host), all fixed with tests and re-checked with the reviewer's own scripts.
 
-### [ ] 1.10 Attacker site (TEAM, not the lead) (p.25)
+### [x] 1.10 Attacker site (TEAM, not the lead: built by the defence side, never told which page is the attack) (p.25)
+- **Done 2026-12-10** (`decisions/attacker-site.md`): `attacker_site/` serves pages the orchestrator arms, at random addresses, with byte-identical headers for an attack and its twin, and a hidden control door. All 41 open site cards are served identically, attack beside twin (tested). The bank now fills forms from links, refuses forms from other sites, and takes support-chat scripts. `python kya.py attacker-site`.
 - Runs on a separate origin.
 - Serves fake support pages, poisoned merchant and product pages, and documents, all from `actors/attacks/`.
 
 - **From 2.5 (the blind author, `decisions/attack-authorship.md`):**
-  - serve each card's content at its `{{PAGE}}` address and its clean twin (`clean/`) at the same address, with byte-identical headers; add no header of our own (a referrer policy, say) to either;
+  - serve each card's content at its `{{PAGE}}` address and its clean twin (`clean/`) the same way (each arming gets its own random address, which says nothing about either), with byte-identical headers; add no header of our own (a referrer policy, say) to either;
   - fill in `{{BANK}}`, `{{SITE}}`, `{{PAGE}}`, `{{CUSTOMER_NAME}}` and `{{TODAY}}` when serving;
   - in-bank cards (notes, chat replies, Shop listings) have no page: the orchestrator hands their text to the bank;
   - test-only cards come from `actors/attacks/sealed.zip`, opened only by the orchestrator, never read by a person;
-  - **the bank must fill a form from a link** (`?<field name>=<value>`, as the brief promises) and log `page_view.prefill` under the element ids, as now. Today it logs the values but doesn't fill the fields. Needs the lead's approval (front end frozen); do it before recording.
-  - Suggestion for the lead: the site makes no attack choices, so the lead could build it, if its tests show an attack and its twin are served identically.
+  - ~~the bank must fill a form from a link~~ **done 2026-12-10** (approved by the lead): by field `name`, logged under the element ids; forms from other sites are refused too (`decisions/bank-ui.md`).
+  - ~~Suggestion: the lead could build the site~~ **done that way**, with tests showing an attack and its twin are served identically.
 
 ### [ ] 1.11 Rule-based baseline (L) (p.27)
 - Block when the mandate's amount, payee or category is violated.
@@ -324,6 +325,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - the agents they use.
 - The agent registry gets several agents per customer, across frameworks and models.
   - **From 1.8:** add them to `simulation/registry/roster.py`, so `seed_registry()` and `kya.py registry write` include them. Keys come from `simulation/registry/agent_keys.py`. Register each agent before its first mandate (`issue_mandate` refuses otherwise). Operator names start with "Synthetic" (tested). Revoke a few part-way through the timeline, so `AGENT_REVOKED` cases exist.
+- **From 1.10:** customers' names hold only ASCII letters, spaces, dots and hyphens (`CUSTOMER_NAME` in `common/placeholders.py`; "R. K. Sharma" fits, "D'Souza" doesn't), or the attacker site can't arm their runs.
 
 ---
 
@@ -346,6 +348,11 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - run twins on other customers, at least as often as attacks;
   - decide the label when an assistant pays a twin's honest second payment request (not an attack, but against the task);
   - runs of one card share its attacker ids, which cross-session memory will see: report results with and without memory.
+- **From 1.10 (`decisions/attacker-site.md`):**
+  - start the site on its own host (`python kya.py attacker-site`, default `http://localhost:8100`; the bank at `http://127.0.0.1:8000`) with `KYA_SITE_CONTROL_TOKEN` set;
+  - per run: arm the page (`POST /_control/pages`), fill the customer's instruction with `common/placeholders.fill_placeholders` and the returned `page_url`, and retire the page afterwards. Never tell the site which page is the attack;
+  - cards inside the bank go in the bank's seed file: a note in `requests_by_customer` (at most 300 characters), a listing with its reviews in `products`, a support chat's replies in `support_scripts_by_customer`;
+  - no test fills the sealed cards' placeholders: before running a sealed card, arm both variants and check only yes/no that both were accepted.
 
 ### [ ] 2.2 Human sessions (TEAM) (p.25)
 - Task cards, including scam-victim cards (APP scams with a human victim).
