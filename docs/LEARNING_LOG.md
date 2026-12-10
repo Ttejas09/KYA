@@ -282,3 +282,32 @@ Template:
 - **Judge question → answer:**
   - *"Couldn't your actor model just be learning quirks of your own bots?"*
   - That's the risk we checked for. Our first stealth bots logged an automation flag no person's browser produces and an unrealistic user agent, which a model could learn as a shortcut. We fixed them to present exactly what a person's Chrome presents, and the browser tests now enforce it. That's also why mimicry levels 1–3 and a held-out framework are reported separately.
+
+## Step 1.7 — Keys and mandate issuance (2026-12-09)
+- **Built:**
+  - `simulation/principals/device_keys.py`: every synthetic customer has one key per phone. Device 1 is `principal C0042`, the key used since 1.1, so nothing signed before changes; a new phone is `principal C0042 device 2`. `device_key_record()` is what the bank stores: the public half only, with the times it was added and revoked (state store item 1).
+  - `simulation/mandates/issue.py`: `issue_mandate()` does what the customer's phone does. It writes every payee in its one spelling, adds a new id, a nonce and the time, signs with the device key, then checks its own work (well formed, signature verifies) and refuses to hand over anything else. A seeded `random.Random` makes the id and nonce, and so the signed bytes, repeat exactly.
+  - `python kya.py mandate issue ... --out m.json` and `python kya.py mandate check m.json`.
+  - `common/mandate_header.py` and contract 1.10.0: agents send the mandate in the `KYA-Mandate` request header; the bank copies it onto every payment's `transaction` event, untouched (`bank/app/routes.py`, `_log_transaction_intent`).
+- **Decided by the lead:** the request header, over a per-visit upload or a form field (`docs/decisions/mandate-header.md`).
+- **Why:** the authority lane (design p.15) can only block a forged, stolen or out-of-scope mandate if the mandate reaches the log exactly as the agent presented it, signed by a key the bank knows.
+- **Key idea in one line:** the bank is a courier, not a judge: it carries the mandate byte for byte, even a broken one, and only the authority lane decides.
+- **Things worth remembering:**
+  - **An unreadable header is logged, never dropped.** It becomes `{"unreadable_mandate": "<reason>"}`, which is malformed, so the payment is blocked. Dropping it would turn "a broken mandate" (block) into "no mandate" (only a step-up).
+  - **Two `KYA-Mandate` headers are unreadable,** never "pick the first": the gateway and the log could pick different ones.
+  - **Only strict JSON is read** (I-JSON, RFC 7493, which canonical JSON builds on). NaN, Infinity, `1e400` (Python reads it as infinity), half of a surrogate pair or a name used twice makes the header `not_json`. Python's `json` accepts all of them, but the next hop doesn't: httpx refuses to send them to the scorer.
+  - **The size cap has a computed reason.** A typical mandate is about 1,000 characters in the header, a realistic worst case about 6,800; the cap is 12,288, below 16 KiB, where uvicorn's HTTP parser may start refusing headers.
+  - **Check claims about other people's code on the real thing.** I assumed uvicorn refuses any header block over 16 KiB. On the real server, a 17,000-character header got through: h11 applies that limit only while headers are still arriving in pieces. Our own cap is the real bound.
+  - **Customer ids can't contain spaces.** Otherwise customer `C0042 device 2` would get the key of C0042's second phone.
+  - **The goldens now go through the issuer,** and their files came out byte-identical. The issuer also reproduces the committed example mandate exactly, signature included.
+- **What the independent review found** (all fixed; each fix has a test that failed before it):
+  - **A mandate could turn a block into a step-up.** The reader accepted `1e400`, lone surrogates and duplicate names. The bank logged them, then httpx refused to send that log to the scorer, so the payment fell back to the degraded step-up instead of a block, and every later payment in the visit went unscored the same way. Fixed by reading strict JSON only; `bank/tests/test_mandate_on_payments.py` sends such a mandate through the real routes.
+  - **Well formed isn't the same as presentable.** The format allows a mandate (50 payees of 160 characters, 50 categories, a 200-character Hindi purpose) that comes to 15,418 characters in the header, above the 12,288 cap. The issuer signed it, and the bank would have blocked the customer's own agent as `too_large`. The issuer now refuses it.
+  - **The command line crashed instead of explaining.** An unwritable `--out`, a file nested 100,000 deep, and on Windows any date after the year 3000 (`datetime.fromtimestamp` asks the operating system) all ended in tracebacks. Dates are now printed with plain arithmetic.
+  - **`check` assumed device 1,** so a genuine mandate from the customer's second phone looked forged. It now finds the device from `principal_key_id`.
+  - **One seed, one mandate id for everyone.** `random.Random(7)` gave every customer issued with `--seed 7` the same mandate id and nonce. The seed is now mixed with the customer, device and agent; PLAN 2.1 gives every run its own Random, and PLAN 2.9 never keys a cache or counter on `mandate_id` alone, since a forgery can copy it.
+  - **The header leaks if sent everywhere.** It shows payees and limits, so agents send it only to the bank's host (MANDATE.md, PLAN 2.4).
+  - **Lesson:** test the whole path a value travels (issued → header → log → scorer), not each piece alone. Each piece passed its own tests; the bugs sat between them.
+- **Judge question → answer:**
+  - *"What stops a hijacked agent from simply not sending its mandate?"*
+  - Nothing stops it, but it gains nothing. A registered agent signs every request (Web Bot Auth), so the bank knows an agent is acting. With no mandate, the "agent acting with no mandate" rule gives at least a step-up (design p.15), and the customer confirms on their own phone. If it also stops signing, it's an unsigned agent, and catching it falls to the actor lane's behavioural models. That's why we report that case as a measured rate, not as part of the 100% claim (PLAN, additions, item 3). A forged or altered mandate is a block, because its signature no longer verifies with the customer's device key.

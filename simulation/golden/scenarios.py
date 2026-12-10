@@ -5,9 +5,10 @@ Expected actions come from the design's typology table (p.22-24) and anti-goals 
 - Fraud sessions must get AT LEAST the design's action. A stricter action is never wrong for
   fraud under the brief's cost matrix (blocking fraud costs ₹0).
 
-Every signature is genuine: each customer signs their mandates with a synthetic device key, and
-each agent has a synthetic key (common/ed25519.py). Everything here is synthetic: names,
-accounts, billers, money and keys.
+Every signature is genuine: each customer's mandates are issued and signed the same way as every
+other mandate (simulation/mandates/issue.py, with the customer's synthetic device key), and each
+agent has a synthetic key (common/ed25519.py). Everything here is synthetic: names, accounts,
+billers, money and keys.
 """
 
 from __future__ import annotations
@@ -15,8 +16,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from common.ed25519 import public_jwk, sign_mandate, synthetic_key
+from common.ed25519 import public_jwk, synthetic_key
 from simulation.golden.session import SessionBuilder, ist
+from simulation.mandates.issue import MandateTerms, issue_mandate
+from simulation.principals import device_keys
 
 # --- People, agents and payees (all synthetic) ------------------------------------------------
 
@@ -38,8 +41,8 @@ def agent_key(agent_id: str) -> str:
 
 
 def device_key(principal_id: str) -> str:
-    """The thumbprint (key id) of a synthetic customer's device key, which signs mandates."""
-    return public_jwk(synthetic_key(f"principal {principal_id}"))["kid"]
+    """The thumbprint (key id) of a synthetic customer's first device key, which signs mandates."""
+    return device_keys.device_key_id(principal_id)
 
 
 A0007_KEY = (
@@ -116,31 +119,33 @@ def mandate(
     payees: list[str],
     step_up_above: int | None = None,
 ) -> dict[str, Any]:
-    """A mandate in contracts/mandate.schema.json form, signed by the customer's device key."""
-    unsigned = {
-        "mandate_id": mandate_id,
-        "version": 1,
-        "principal_id": principal_id,
-        "principal_key_id": device_key(principal_id),
-        "agent_id": agent_id,
-        "agent_key_thumbprint": agent_key_thumbprint,
-        "purpose_code": purpose,
-        "purpose_text": f"Golden-session mandate {mandate_id}",
-        "permitted_actions": actions,
-        "currency": "INR",
-        "max_amount_per_txn": per_payment,
-        "max_total_per_period": per_period,
-        "period": period,
-        "max_txn_per_day": per_day,
-        "allowed_merchant_categories": categories,
-        "allowed_payees": payees,
-        "issued_at": ist("2026-10-25 10:00:00"),
-        "valid_from": ist("2026-10-25 10:00:00"),
-        "expires_at": ist("2027-01-25 10:00:00"),
-        "nonce": f"nonce-{mandate_id}-golden",
-        "step_up_above": step_up_above,
-    }
-    return sign_mandate(unsigned, synthetic_key(f"principal {principal_id}"))
+    """A mandate issued and signed by the customer's first device (simulation/mandates/issue.py).
+
+    The id, nonce and times are fixed here, so the committed golden files never change.
+    """
+    terms = MandateTerms(
+        agent_id=agent_id,
+        agent_key_thumbprint=agent_key_thumbprint,
+        purpose_code=purpose,
+        purpose_text=f"Golden-session mandate {mandate_id}",
+        permitted_actions=actions,
+        max_amount_per_txn=per_payment,
+        max_total_per_period=per_period,
+        period=period,
+        max_txn_per_day=per_day,
+        allowed_merchant_categories=categories,
+        allowed_payees=payees,
+        valid_from=ist("2026-10-25 10:00:00"),
+        expires_at=ist("2027-01-25 10:00:00"),
+        step_up_above=step_up_above,
+    )
+    return issue_mandate(
+        principal_id,
+        terms,
+        issued_at=ist("2026-10-25 10:00:00"),
+        mandate_id=mandate_id,
+        nonce=f"nonce-{mandate_id}-golden",
+    )
 
 
 # --- What one golden session is ----------------------------------------------------------------

@@ -147,6 +147,8 @@ tests:       python kya.py test                  # extra pytest options go after
 lint:        python kya.py lint                  # ruff check + format check
 validate:    python kya.py validate <files> [--base | --mandate | --card | --label | --decision]
 golden:      python kya.py golden               # rebuild contracts/golden/ from simulation/golden/scenarios.py
+mandate:     python kya.py mandate issue --principal C0101 --agent A0008 ... --out m.json   # signed by the customer's device key
+             python kya.py mandate check m.json # well formed? signature genuine?
 train:       (todo) python kya.py train
 evaluate:    (todo) python kya.py eval            # rebuilds every reported table and figure
 latency:     (todo) python kya.py latency

@@ -7,8 +7,12 @@
 
 ```
 simulation/
-  principals/    a few hundred synthetic customers with months of history seeded from PaySim distributions:
-                 usual payees, spend per category (median + spread), usual days/hours, devices, session rhythm, agents used
+  principals/    device_keys.py (PLAN 1.7): each customer's phone keys, which sign mandates, and the public
+                 record the bank stores (state store item 1). Later (1.12): a few hundred synthetic customers
+                 with months of history seeded from PaySim distributions: usual payees, spend per category
+                 (median + spread), usual days/hours, devices, session rhythm, agents used
+  mandates/      issue.py (PLAN 1.7): issue_mandate(), what the customer's phone does when it grants an agent
+                 a mandate; `python kya.py mandate issue | check` runs it from the command line
   registry/      agents across frameworks and models, several per customer; keys and agent cards
   orchestrator/  simulated timeline; picks principal, mandate, agent, task/attack; launches the actor; writes the label
   population/    population scenarios: thousands of cheap scripted sessions for mule farming and sign-up farms

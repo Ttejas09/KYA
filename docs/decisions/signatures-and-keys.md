@@ -40,3 +40,12 @@ The policy checks (is the key registered, is the signature fresh, has the nonce 
 - **No private keys stored in git.** Anyone can rebuild them, which is fine: they are test fixtures for synthetic people, never secrets.
 - A real customer's key would be made at random on their own device, and its private half would never leave it. A judge asking "anyone can derive your keys?" gets exactly that answer.
 - Random keys per run would change every golden file on every build.
+
+## 4. Several device keys per customer (added in PLAN 1.7)
+
+**Decision:** each of a customer's phones has its own key (`simulation/principals/device_keys.py`). Device 1 keeps the 1.1 label, `principal C0042`; a later phone is `principal C0042 device 2`, and so on. The bank stores only the public half, with the times it was added and revoked (state store item 1).
+
+**Why:**
+- The contract already allows it: `principal_key_id` says *which* of the customer's device keys signed (`MANDATE.md`), and the store keeps keys "with added and revoked times" (`STATE_STORE.md`). One key per customer would have no answer to "what if the phone is lost?".
+- Keeping device 1's label means every mandate signed since 1.1 (the example, the goldens) still verifies. The goldens were rebuilt through the new issuer and came out byte-identical.
+- A customer id may not contain spaces (the contract's `id` rule, checked in `device_key`). Otherwise customer `C0042 device 2` would get exactly the label of C0042's second phone.

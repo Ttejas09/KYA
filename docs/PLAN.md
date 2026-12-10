@@ -242,13 +242,20 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - **Record mode** (allow everything) while `KYA_SCORER_URL` is unset. With it set, the bank calls `POST /score`, and any error means step-up.
   - Fix list and review: `docs/handoffs/bank-and-bots-fixes.md` (local file, not committed).
 
-### [ ] 1.7 Keys and mandate issuance (L) (p.11)
+### [x] 1.7 Keys and mandate issuance (L) (p.11)
 - Principals' device keys.
 - A command-line tool that issues and signs mandates.
 - Mandates attach to transaction events.
+- **Built (closed 2026-12-10):**
+  - `simulation/principals/device_keys.py`: one synthetic key per phone (device 1 = the 1.1 key, so nothing signed before changes); `device_key_record()` is the bank's public record with added and revoked times (state store item 1).
+  - `simulation/mandates/issue.py`: `issue_mandate()` normalises payees, signs with the device key, and refuses anything malformed or too large for the header. The goldens now use it and came out byte-identical.
+  - `python kya.py mandate issue | check` (`simulation/mandates/__main__.py`). `check` finds the signing device by itself.
+  - Contract 1.10.0: the `KYA-Mandate` request header, chosen by the lead (`decisions/mandate-header.md`). `common/mandate_header.py` writes and reads it (strict JSON only); the bank attaches it to every payment's `transaction` event, untouched, and logs an unreadable one as `{"unreadable_mandate": "<reason>"}`.
+  - An independent review found 4 bugs, all fixed with tests (`LEARNING_LOG.md`, step 1.7).
 
 ### [ ] 1.8 Agent registry (L) (p.14)
 - Agent cards, agent keys, and an active or revoked status.
+- **From 1.7:** `python kya.py mandate issue` takes the agent's key from the synthetic-key rule plus a one-line table (`NON_SYNTHETIC_AGENT_KEYS`: A0007 = the RFC 8037 key) in `simulation/mandates/__main__.py`. Replace both with a registry lookup, and refuse to issue a mandate to an agent that isn't registered or is revoked.
 
 ### [ ] 1.9 Gateway signature verification (L) (p.14, p.6)
 - Agents sign their HTTP requests as in Web Bot Auth / RFC 9421: Ed25519, keyid = JWK thumbprint, created and expires times, and a nonce.
@@ -263,6 +270,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - pass the bank's own host as `authority=` (already required by `verify_request`);
   - build the URL from Starlette's **raw** path (`request.scope["raw_path"]`): `request.url` decodes `%2F`, which breaks signatures that cover `@path`;
   - key the replay check on the nonce or the signature bytes, never the header text, because the label (`sig1=`) isn't signed.
+- **From 1.7:** when a request carries a `KYA-Mandate` header, require the agent's signature to cover `kya-mandate`, so the mandate can't be swapped in transit. Read it only with `read_mandate_headers` (`common/mandate_header.py`), the same function the payment log uses, so the gateway and the log can never see different mandates.
 
 ### [ ] 1.10 Attacker site (TEAM, not the lead) (p.25)
 - Runs on a separate origin.
@@ -302,6 +310,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Splits the work into a **run plan per machine** (`plan_<name>.json`), so teammates' laptops can generate data in parallel.
 - Every runner can resume after a crash, and packs its results into an outbox zip.
 - A merge command combines the uploaded zips into `data/`, ordered by simulated time.
+- **From 1.7:** issue each run's mandate with `issue_mandate(..., rng=<the run's seeded Random>)`, so the signed bytes reproduce on every laptop; the agent sends it with `encode_mandate_header`. Give every run its **own** seeded Random, derived from the run (for example `random.Random(f"{batch_seed}:{run_id}")`), never one shared seed: runs sharing a seed would get the same mandate id and nonce, and counters kept per mandate would add different customers together (the CLI mixes its `--seed` with the customer, device and agent for this reason).
 
 ### [ ] 2.2 Human sessions (TEAM) (p.25)
 - Task cards, including scam-victim cards (APP scams with a human victim).
@@ -341,6 +350,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - injected;
   - malicious: no mandate, a forged one, or a stolen one.
 - Registered agents sign their requests (step 1.9).
+- **From 1.7:** an agent with a mandate sends it in the `KYA-Mandate` header on every request **to the bank's own host only** (Playwright `extra_http_headers`, Puppeteer `setExtraHTTPHeaders`, httpx headers). The header shows the customer's payees and limits, and these agents also visit the attacker site (1.10), so a header set for the whole browser context would leak them there. Use a per-host setting, or add the header in a request handler that checks the host. Each adapter must confirm its framework really passes the header through, and that a request to another host goes without it (`decisions/mandate-header.md`).
 - Keep failed runs. Every label records framework, mode, model, model digest, mimicry level and whether the run completed.
 - **Smoke-test Midscene with Ollama on one run first.** If that combination fails, the fallback is our own screenshot-only loop around Qwen3-VL, so the mode stays the same.
 - Teammates run the batches by following `docs/guides/RUN_AGENTS_LOCALLY.md`.
@@ -362,6 +372,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Keep an audit log (input hash plus versions) that can replay any decision.
 - `POST /score` measures latency from the moment the body arrives to the moment the response is ready.
 - Load everything once, at start-up.
+- **From 1.7:** the seed records for item 1 (principal keys) come from `device_key_record()` in `simulation/principals/device_keys.py`: principal id, device, public JWK, `added_at`, `revoked_at`.
 
 ### [ ] 2.7 Actor lane: base features (L) (p.12–13)
 - **Timing:** spread and entropy of the gaps between events, and the burst-then-pause rhythm.
@@ -381,6 +392,10 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - **From the 1.1 review:**
   - check the mandate signature (`mandate_signature_valid`) with a key of **the session's own customer**, never one looked up by the mandate's `principal_id` alone;
   - pass the mandate exactly as it arrived; a model round trip that drops `null` fields would break genuine signatures.
+- **From 1.7:**
+  - `agent_mandate` may be `{"unreadable_mandate": "<reason>"}` (`MANDATE.md`). It fails `mandate_problems`, so it's `MANDATE_MALFORMED` (block); put the reason in the `{problem}` text.
+  - A device key counts only if, at the decision time, it had been added and not yet revoked (state store item 1). **Decide here:** does revoking a phone's key also void mandates it signed *before* the revocation? Recommended: yes. They may be the thief's, and the customer can re-issue from the new phone.
+  - **Never key the compiled-rule cache or the period and day counters on `mandate_id` alone.** Anyone can write a forged mandate with a genuine mandate's id. Keyed by id alone, a forgery seen first could leave its own broad rules in the cache for the genuine mandate, and its payments could fill the genuine one's counters. Key them on the signature (or the hash of the canonical bytes), and count only payments under mandates that verified (found by the 1.7 review).
 
 ### [ ] 2.10 Authority proof (L) (p.16)
 - A unit test per rule.
@@ -539,6 +554,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 ### [ ] 3.17 Blast radius (L) (p.16)
 - Exposure = the smaller of (period cap × remaining periods) and (per-payment cap × daily count × remaining days). Bound payees shrink it.
 - A broad mandate lowers trust and earns the reason "Broad mandate: up to ₹X at risk". The customer also sees a warning at issuance.
+- **From 1.7:** the issuance warning goes in `python kya.py mandate issue` (`describe()` in `simulation/mandates/__main__.py`). The exposure figure itself belongs in `common/`, so the engine and the issuer compute it the same way.
 
 ### [ ] 3.18 Fusion v2 (L) (p.19–20)
 - Covers all lanes, with an EBM where non-linear shapes help, and monotone constraints.

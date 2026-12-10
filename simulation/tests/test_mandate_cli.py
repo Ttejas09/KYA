@@ -1,0 +1,184 @@
+"""The mandate command line (PLAN 1.7): `python kya.py mandate issue ...` and `... check <file>`."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from common.contracts import mandate_problems
+from common.ed25519 import sign_mandate
+from simulation.mandates.__main__ import agent_key_id, india_time_ms, main
+from simulation.principals.device_keys import device_key
+
+AGENT_CARD = Path(__file__).resolve().parents[2] / "contracts/examples/agent_card.example.json"
+
+
+def issue_args(out: Path, *extra: str) -> list[str]:
+    """C0101 grants agent A0008 her CityPower bill, issued at a fixed time with a fixed seed."""
+    return [
+        "issue", "--principal", "C0101", "--agent", "A0008", "--purpose", "utility_bill",
+        "--text", "Pay my CityPower bill", "--action", "bill_payment",
+        "--max-per-payment", "5000", "--max-per-period", "5000", "--period", "month",
+        "--max-per-day", "1", "--category", "utilities", "--payee", "bbps:citypower/123456789",
+        "--step-up-above", "3000", "--issued-at", "2026-12-09 10:00", "--seed", "7",
+        "--out", str(out), *extra,
+    ]  # fmt: skip
+
+
+def test_issue_writes_a_genuine_mandate_and_check_accepts_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "mandate.json"
+    assert main(issue_args(out)) == 0
+    mandate = json.loads(out.read_text(encoding="utf-8"))
+    assert mandate_problems(mandate) == []
+    assert mandate["agent_key_thumbprint"] == agent_key_id("A0008")
+    assert "₹5,000 a payment" in capsys.readouterr().out  # the customer reads it in rupees
+
+    assert main(["check", str(out)]) == 0
+    assert "OK: well formed" in capsys.readouterr().out
+
+
+def test_the_same_seed_writes_the_same_file(tmp_path: Path) -> None:
+    assert main(issue_args(tmp_path / "first.json")) == 0
+    assert main(issue_args(tmp_path / "second.json")) == 0
+    assert (tmp_path / "first.json").read_bytes() == (tmp_path / "second.json").read_bytes()
+
+
+def test_check_fails_a_mandate_changed_after_signing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "mandate.json"
+    assert main(issue_args(out)) == 0
+    # The attacker's consumer number at the same biller: still well formed, no longer genuine.
+    out.write_text(out.read_text(encoding="utf-8").replace("123456789", "987654321"), "utf-8")
+    capsys.readouterr()
+    assert main(["check", str(out)]) == 1
+    assert "SIGNATURE DOES NOT VERIFY" in capsys.readouterr().out
+
+
+def test_check_fails_a_malformed_mandate(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "mandate.json"
+    assert main(issue_args(out)) == 0
+    mandate = json.loads(out.read_text(encoding="utf-8"))
+    del mandate["nonce"]
+    out.write_text(json.dumps(mandate), encoding="utf-8")
+    capsys.readouterr()
+    assert main(["check", str(out)]) == 1
+    assert "MALFORMED" in capsys.readouterr().out
+
+
+def test_bad_terms_are_refused_and_nothing_is_written(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "mandate.json"
+    args = issue_args(out)
+    args[args.index("--max-per-payment") + 1] = "6000"  # above the monthly limit
+    assert main(args) == 1
+    assert not out.exists()
+    assert "Not issued" in capsys.readouterr().out
+
+
+def test_check_finds_the_signing_device_by_itself(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Found by the review: check used to try device 1 unless told otherwise, so a genuine
+    # mandate from the customer's second phone was reported as a bad signature.
+    out = tmp_path / "mandate.json"
+    assert main(issue_args(out, "--device", "2")) == 0
+    capsys.readouterr()
+    assert main(["check", str(out)]) == 0
+    assert "signed by customer C0101's device 2 key" in capsys.readouterr().out
+    # Told to use device 1, it says plainly that device 1 didn't sign it.
+    assert main(["check", str(out), "--device", "1"]) == 1
+    assert "SIGNATURE DOES NOT VERIFY with customer C0101's device 1" in capsys.readouterr().out
+
+
+def test_check_fails_a_mandate_signed_with_another_customers_key(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "mandate.json"
+    assert main(issue_args(out)) == 0
+    # C0666 re-signs C0101's mandate with their own key. The signature is real, but it isn't
+    # any of C0101's device keys, so it can't be C0101's permission.
+    mandate = json.loads(out.read_text(encoding="utf-8"))
+    unsigned = {k: v for k, v in mandate.items() if k not in ("principal_key_id", "signature")}
+    out.write_text(json.dumps(sign_mandate(unsigned, device_key("C0666"))), encoding="utf-8")
+    capsys.readouterr()
+    assert main(["check", str(out)]) == 1
+    assert "NOT SIGNED BY THIS CUSTOMER" in capsys.readouterr().out
+
+
+def test_one_seed_gives_each_customer_their_own_mandate_id(tmp_path: Path) -> None:
+    # Found by the review: a bare random.Random(7) gave every customer the same mandate id and
+    # nonce, so counters kept per mandate would have added different customers together.
+    first, second = tmp_path / "c0101.json", tmp_path / "c0102.json"
+    assert main(issue_args(first)) == 0
+    args = issue_args(second)
+    args[args.index("--principal") + 1] = "C0102"
+    assert main(args) == 0
+    one = json.loads(first.read_text(encoding="utf-8"))
+    two = json.loads(second.read_text(encoding="utf-8"))
+    assert one["mandate_id"] != two["mandate_id"]
+    assert one["nonce"] != two["nonce"]
+
+
+def test_a_bad_out_path_is_reported_not_raised(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "no-such-folder" / "mandate.json"
+    assert main(issue_args(out)) == 1
+    assert "Not written" in capsys.readouterr().out
+    assert not out.exists()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        None,  # no file at all
+        b"\xff\xfe not UTF-8",
+        b"[" * 100_000 + b"]" * 100_000,  # nested too deep for Python's JSON reader
+    ],
+)
+def test_check_reports_an_unreadable_file_not_raised(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], content: bytes | None
+) -> None:
+    path = tmp_path / "mandate.json"
+    if content is not None:
+        path.write_bytes(content)
+    assert main(["check", str(path)]) == 1
+    assert "Could not read" in capsys.readouterr().out
+
+
+def test_dates_far_in_the_future_print_without_crashing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The format sets no last date. Windows refuses to convert times after the year 3000, and
+    # Python's calendar ends at 9999; both used to crash the printout of a well-formed mandate.
+    out = tmp_path / "mandate.json"
+    assert main(issue_args(out, "--valid-days", "357000")) == 0
+    expected = date(2026, 12, 9) + timedelta(days=357_000)  # counted in days, not via ms
+    assert f"to {expected:%Y-%m-%d} 10:00, India time" in capsys.readouterr().out
+    assert main(["check", str(out)]) == 0
+
+    assert main(issue_args(out, "--valid-days", "100000000")) == 0  # about 274,000 years
+    assert "after the year 9999" in capsys.readouterr().out
+    assert main(["check", str(out)]) == 0
+    assert "OK: well formed" in capsys.readouterr().out
+
+
+def test_agent_a0007_gets_the_key_on_its_card_by_default() -> None:
+    card = json.loads(AGENT_CARD.read_text(encoding="utf-8"))
+    assert card["agent_id"] == "A0007"
+    assert agent_key_id("A0007") == card["keys"][0]["kid"]
+
+
+def test_times_are_read_as_india_time() -> None:
+    # 10:00 in India is 04:30 in UTC (India is UTC+05:30 all year).
+    utc = datetime(2026, 12, 9, 4, 30, tzinfo=UTC)
+    assert india_time_ms("2026-12-09 10:00") == int(utc.timestamp()) * 1000
