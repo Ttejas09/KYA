@@ -11,24 +11,33 @@ One middleware sees every request. For each one, in order:
 3. the route runs, unless a page on another site sent the form (then 403; see from_another_site);
    that only happens to a client that sends the visit cookie anyway, such as a script;
 4. it logs the request as an api_call event, and ends the visit at logout.
+
+One request skips all of that: the run orchestrator's POST /_control/finish with the right
+token (PLAN 2.1). It ends every open visit and returns the bank's state, and it exists only
+when KYA_BANK_CONTROL_TOKEN is set. Without the token the request goes through the steps above
+like any other, and gets the same logged 404 as any unknown address, so a visitor can't tell
+the door is there.
 """
 
 from __future__ import annotations
 
+import os
+import secrets
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from bank.app import display
+from bank.app.clock import start_clock
 from bank.app.logger import SessionLogger, hash_network, new_session_id, now_ms
 from bank.app.routes import LOG_COOKIE, SESSION_COOKIE, router
-from bank.app.store import BankStore, seed_store
+from bank.app.store import BankStore, seed_store, state_as_seed
 from bank.gateway import (
     IdentityResult,
     NonceMemory,
@@ -44,6 +53,16 @@ from common.web_bot_auth import MAX_BODY_BYTES
 APP_DIR = Path(__file__).resolve().parent
 TELEMETRY_DIR = APP_DIR.parent / "telemetry"
 _SKIP_API_LOG_PREFIXES = ("/static/", "/telemetry/", "/events", "/api/time")
+CONTROL_TOKEN_ENV = "KYA_BANK_CONTROL_TOKEN"
+FINISH_PATH = "/_control/finish"
+
+
+def is_control_request(request: Request, control_token: str | None) -> bool:
+    """True only for POST /_control/finish carrying `Authorization: Bearer <the token>`."""
+    if not control_token or request.method != "POST" or request.scope["path"] != FINISH_PATH:
+        return False
+    sent = request.headers.get("authorization", "")
+    return secrets.compare_digest(sent.encode(), f"Bearer {control_token}".encode())
 
 
 def load_agent_registry(path: Path = REGISTRY_FILE) -> AgentRegistry:
@@ -100,11 +119,15 @@ def create_app(
     scorer_url: str | None = None,
     registry: AgentRegistry | None = None,
     authorities: frozenset[str] | None = None,
+    control_token: str | None = None,
 ) -> FastAPI:
     """Build and configure the mock bank FastAPI app.
 
     registry defaults to data/state/agent_registry.json. authorities are the bank's own host
     names for checking signatures; by default they come from the socket each request arrived on.
+    store defaults to the seed KYA_BANK_SEED names (else the demo seed), and the bank's clock
+    starts at that seed's clock_start_ms. control_token (default: KYA_BANK_CONTROL_TOKEN) opens
+    the orchestrator's door; with none, there is no door.
     """
 
     @asynccontextmanager
@@ -117,6 +140,9 @@ def create_app(
 
     app = FastAPI(title="KYA Synthetic Bank", version="0.2.0", lifespan=lifespan)
     app.state.store = store if store is not None else seed_store()
+    start_clock(app.state.store.clock_start_ms)
+    if control_token is None:
+        control_token = os.environ.get(CONTROL_TOKEN_ENV, "").strip() or None
     app.state.logger = SessionLogger(log_dir=log_dir)
     app.state.scorer_url = scorer_url
     app.state.registry = registry if registry is not None else load_agent_registry()
@@ -191,6 +217,15 @@ def create_app(
         path = request.scope["path"]  # the path that is routed, never one built from Host
         existing_sid = request.cookies.get(LOG_COOKIE)
         logger_inst: SessionLogger = app.state.logger
+
+        if is_control_request(request, control_token):
+            # The orchestrator's end of a run: end every open visit exactly as a shutdown would
+            # (sorted logs, sent to /observe), then hand back the bank's state. Logged nowhere.
+            for sid in logger_inst.active_sessions():
+                finished = logger_inst.finalize(sid)
+                app.state.agent_visits.discard(sid)
+                post_observe(finished, scorer_url=app.state.scorer_url)
+            return JSONResponse(state_as_seed(app.state.store))
 
         # The attack brief tells its author "the bank ignores forms submitted from other sites",
         # so a form posted from an outside page never reaches a route.

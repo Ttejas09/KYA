@@ -13,6 +13,7 @@ from fastapi import APIRouter, Body, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
+from bank.app import clock
 from bank.app.logger import SessionLogger, hash_device, hash_network, now_ms
 from bank.app.store import BankStore, Customer, Payee, PendingStepUp, Product
 from bank.rails import (
@@ -532,7 +533,17 @@ def ingest_events(
             return JSONResponse(
                 {"ok": False, "error": "timestamp_ms must be an integer"}, status_code=400
             )
-        if raw_ts < visit_start_ms - 5000 or raw_ts > server_now_ms + 5000:
+
+        def within_visit(ts: int) -> bool:
+            return visit_start_ms - 5000 <= ts <= server_now_ms + 5000
+
+        shift = clock.offset_ms()
+        if shift and not within_visit(raw_ts) and within_visit(raw_ts + shift):
+            # Stamped by the browser's own clock before telemetry.js heard the bank's time from
+            # /api/time (a bot can click within milliseconds of a page loading). Apply the same
+            # correction telemetry.js applies afterwards; only a simulated clock needs it.
+            raw_ts += shift
+        if not within_visit(raw_ts):
             return JSONResponse(
                 {"ok": False, "error": "timestamp_ms out of visit bounds"}, status_code=400
             )
@@ -769,7 +780,7 @@ def add_payee_submit(
             {"payees": payees, "error": PAYEE_FORMAT_HELP},
             status_code=400,
         )
-    verified_name = lookup_payee_name(rail_name, payee_id)
+    verified_name = lookup_payee_name(rail_name, payee_id, store.directory)
     payees.append(
         Payee(
             payee_id=payee_id,
@@ -904,7 +915,7 @@ def transfer_submit(
                 status_code=400,
             )
         payee_id = manual_payee_id
-        looked_up = lookup_payee_name(rail_name, payee_id)
+        looked_up = lookup_payee_name(rail_name, payee_id, store.directory)
         payee_name = looked_up or manual_name.strip() or manual_identifier.strip()
 
     status, message, pending = _run_payment_decision(

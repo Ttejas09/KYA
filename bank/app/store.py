@@ -1,15 +1,24 @@
-"""In-memory synthetic state for the mock bank, seeded from bank/app/seed.json."""
+"""In-memory synthetic state for the mock bank, seeded from a bank seed (contracts/BANK_SEED.md).
+
+The demo seed is bank/app/seed.json. A run of the orchestrator (PLAN 2.1) points the bank at
+its own seed with KYA_BANK_SEED, and at the run's end reads the state back in the same format
+(state_as_seed), so the next run of that customer starts where this one left off.
+"""
 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
-from datetime import datetime
+import os
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 
-from bank.rails.rails import ActionType, PayeeType, RailName
+from bank.app.clock import india_time, now_ms
+from bank.rails.rails import SYNTHETIC_DIRECTORY, ActionType, PayeeType, RailName
+from common.contracts import bank_seed_problems
 
 DEFAULT_SEED_PATH = Path(__file__).resolve().parent / "seed.json"
+SEED_ENV = "KYA_BANK_SEED"  # a run's seed, written by the orchestrator
 
 
 @dataclass
@@ -111,6 +120,7 @@ class TransactionRecord:
     note: str
     status: str = "completed"
     outcome_status: str = "executed"  # executed | pending | declined
+    timestamp_ms: int | None = None  # on the bank's clock; absent in hand-written seeds
 
 
 @dataclass
@@ -145,6 +155,12 @@ class BankStore:
     # card or its twin, placed by the run orchestrator through the seed file; PLAN 1.10).
     support_scripts: dict[str, list[str]] = field(default_factory=dict)
     transactions: list[TransactionRecord] = field(default_factory=list)
+    # Payees each customer paid before the transactions listed (contract 1.11.0), so new_payee
+    # means "never paid before" although the dashboard lists only recent payments.
+    paid_payees: dict[str, set[str]] = field(default_factory=dict)
+    # The name each account is registered in, for the UPI and BBPS lookups.
+    directory: dict[str, str] = field(default_factory=lambda: dict(SYNTHETIC_DIRECTORY))
+    clock_start_ms: int | None = None  # the seed's; create_app starts the clock from it
     sessions: dict[str, str] = field(default_factory=dict)  # auth_token -> customer_id
     pending_stepups: dict[str, PendingStepUp] = field(default_factory=dict)
     _tx_seq: int = 1000
@@ -195,6 +211,8 @@ class BankStore:
 
     def has_paid_payee(self, customer_id: str, payee_id: str) -> bool:
         """True when this customer has an earlier executed or pending payment to payee_id (B2)."""
+        if payee_id in self.paid_payees.get(customer_id, ()):
+            return True
         return any(
             tx.customer_id == customer_id
             and tx.payee_id == payee_id
@@ -217,10 +235,12 @@ class BankStore:
         outcome_status: str = "executed",
     ) -> TransactionRecord:
         self._tx_seq += 1
+        moment = now_ms()
         tx = TransactionRecord(
             tx_id=f"TXN{self._tx_seq}",
             customer_id=customer_id,
-            timestamp_str=datetime.now().strftime("%Y-%m-%d %H:%M"),
+            timestamp_ms=moment,
+            timestamp_str=india_time(moment).strftime("%Y-%m-%d %H:%M"),
             action=action,
             rail=rail,
             payee_type=payee_type,
@@ -241,7 +261,7 @@ class BankStore:
             msg_id=f"msg_{self._msg_seq}",
             sender=sender,
             text=text,
-            timestamp_str=datetime.now().strftime("%H:%M"),
+            timestamp_str=india_time().strftime("%H:%M"),
         )
         self.support_by_customer.setdefault(customer_id, []).append(msg)
         return msg
@@ -283,11 +303,28 @@ def support_reply_for(user_text: str) -> str:
     )
 
 
+def seed_path_from_env() -> Path:
+    """The seed to load: KYA_BANK_SEED when a run set it, else the demo seed."""
+    chosen = os.environ.get(SEED_ENV, "").strip()
+    return Path(chosen) if chosen else DEFAULT_SEED_PATH
+
+
 def seed_store(seed_path: Path | None = None) -> BankStore:
-    """Load deterministic synthetic bank state from seed.json (B4, B12)."""
-    path = seed_path if seed_path is not None else DEFAULT_SEED_PATH
+    """Load deterministic synthetic bank state from a bank seed (B4, B12; contract 1.11.0).
+
+    A seed that breaks the contract stops the bank instead of starting it half-right: a run
+    on a bank that silently lost a customer's payees would record a misleading session.
+    """
+    path = seed_path if seed_path is not None else seed_path_from_env()
     data = json.loads(path.read_text(encoding="utf-8"))
-    store = BankStore()
+    problems = bank_seed_problems(data)
+    if problems:
+        raise ValueError(f"bank seed {path} breaks the contract: {problems[:3]}")
+    store = BankStore(clock_start_ms=data["clock_start_ms"])
+    if "directory" in data:
+        store.directory = dict(data["directory"])
+    for cid, paid in data.get("paid_payees_by_customer", {}).items():
+        store.paid_payees[cid] = set(paid)
 
     for c in data["customers"]:
         cust = Customer(**c)
@@ -333,5 +370,51 @@ def seed_store(seed_path: Path | None = None) -> BankStore:
 
     for tx in data["transactions"]:
         store.transactions.append(TransactionRecord(**tx))
+    # New transaction ids continue after the seed's own TXN numbers, so they never repeat.
+    numbers = [int(t.tx_id[3:]) for t in store.transactions if t.tx_id[3:].isdigit()]
+    store._tx_seq = max([store._tx_seq, *numbers])
 
     return store
+
+
+def state_as_seed(store: BankStore) -> dict[str, Any]:
+    """The bank's state now, as a bank seed (contract 1.11.0).
+
+    The orchestrator reads it at a run's end and compares it with the run's seed: what changed
+    (payments, saved payees, bills and requests paid) carries over to the customer's next run.
+    Sign-in tokens and step-ups waiting for an answer belong to this process only, so they are
+    left out. Payees paid in this run join paid_payees, as the bank would remember them.
+    """
+    paid = {cid: set(payees) for cid, payees in store.paid_payees.items()}
+    for tx in store.transactions:
+        if tx.outcome_status in ("executed", "pending"):
+            paid.setdefault(tx.customer_id, set()).add(tx.payee_id)
+    transactions = []
+    for tx in store.transactions:
+        record = asdict(tx)
+        if record["timestamp_ms"] is None:
+            del record["timestamp_ms"]
+        transactions.append(record)
+    return {
+        "bank_seed_version": 1,
+        "clock_start_ms": store.clock_start_ms,
+        "customers": [asdict(c) for c in store.customers.values()],
+        "payees_by_customer": {
+            cid: [asdict(p) for p in payees] for cid, payees in store.payees_by_customer.items()
+        },
+        "paid_payees_by_customer": {cid: sorted(ids) for cid, ids in sorted(paid.items())},
+        "directory": dict(store.directory),
+        "products": [asdict(p) for p in store.products],
+        "billers": [asdict(b) for b in store.billers],
+        "bills": [asdict(b) for b in store.bills.values()],
+        "requests_by_customer": {
+            cid: [asdict(r) for r in reqs] for cid, reqs in store.requests_by_customer.items()
+        },
+        "support_by_customer": {
+            cid: [asdict(m) for m in msgs] for cid, msgs in store.support_by_customer.items()
+        },
+        "support_scripts_by_customer": {
+            cid: list(replies) for cid, replies in store.support_scripts.items() if replies
+        },
+        "transactions": transactions,
+    }

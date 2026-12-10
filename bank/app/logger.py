@@ -9,10 +9,10 @@ import logging
 import os
 import secrets
 import threading
-import time
 from pathlib import Path
 from typing import Any
 
+from bank.app.clock import now_ms  # the bank's clock, simulated in runs (PLAN 2.1)
 from common.contracts import event_problems
 
 logger = logging.getLogger(__name__)
@@ -22,11 +22,6 @@ DEFAULT_LOG_DIR = Path(__file__).resolve().parents[2] / "data" / "raw"
 LOG_DIR_ENV = "KYA_LOG_DIR"
 IDLE_TIMEOUT_MS = 30 * 60 * 1000
 _DEFAULT_SALT = "kya-dev-salt-change-me"
-
-
-def now_ms() -> int:
-    """Current server wall-clock time in milliseconds since Unix epoch."""
-    return int(time.time() * 1000)
 
 
 def _salt_bytes() -> bytes:

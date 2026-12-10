@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
@@ -113,13 +114,19 @@ def format_payee_id(
     return account_payee(identifier, ifsc)
 
 
-def lookup_payee_name(rail: RailName, payee_id: str) -> str | None:
-    """Simulate rail name lookup. Returns None for the generic rail."""
+def lookup_payee_name(
+    rail: RailName, payee_id: str, directory: Mapping[str, str] = SYNTHETIC_DIRECTORY
+) -> str | None:
+    """Simulate rail name lookup. Returns None for the generic rail.
+
+    directory is the bank's own (the seed's, contract 1.11.0); the demo directory above is the
+    default for the demo seed and for tests.
+    """
     spec = RAIL_SPECS.get(rail)
     if spec is None or not spec.supports_name_lookup:
         return None
     try:
-        return SYNTHETIC_DIRECTORY.get(normalise_payee_id(payee_id))
+        return directory.get(normalise_payee_id(payee_id))
     except ValueError:
         return None
 
