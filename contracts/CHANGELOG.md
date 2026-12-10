@@ -2,6 +2,16 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.10.0 (2026-12-09, PLAN step 1.7)
+
+- **How an agent presents its mandate** (`MANDATE.md`): in the `KYA-Mandate` request header, as base64url of the mandate's UTF-8 JSON. The lead chose a header over a per-visit upload or a form field (`docs/decisions/mandate-header.md`). When the bank logs a payment, it copies the mandate into the `transaction` event's `agent_mandate` exactly as presented (`common/mandate_header.py`).
+  - **A header the bank can't read** is logged as `{"unreadable_mandate": "<reason>"}`, so the authority lane blocks it as malformed instead of treating it as "no mandate". The `agent_mandate` field stays an open object, so no schema rule changed; its description names the header and the stand-in.
+  - **Only strict JSON is read** (I-JSON, RFC 7493, which RFC 8785 builds on). A duplicate name, a number such as `1e400` or a lone surrogate is logged as `not_json`. Kept as it was, such a mandate would make a log the bank couldn't send to the scorer.
+  - **At most 12,288 characters**, comfortably above a realistic worst case (about 6,800), and below 16 KiB, where the web server (uvicorn, through h11) may start refusing a request's headers. A longer header that reaches the bank is logged as `too_large`, and the issuer refuses to sign a mandate that wouldn't fit.
+  - **The agent sends it only to the bank's own host:** it shows the customer's payees and limits.
+- **Issuing mandates and device keys** (`MANDATE.md`): `python kya.py mandate issue | check`. Each of a customer's phones has its own synthetic key; device 1 is the key used since 1.8.0, so every signed example and golden is unchanged.
+- **Goldens:** their mandates are now issued by `simulation/mandates/issue.py`. The committed files are byte-identical, which shows the issuer reproduces them exactly.
+
 ## 1.9.2 (2026-12-09, bug fix)
 
 - **Goldens:** browser user agents now use the form real Chrome sends, `Chrome/131.0.0.0` (was `Chrome/131.0`). Chrome's reduced user agent always shows the major version followed by `.0.0.0`. A format no real browser sends would make the golden human look odd to the actor model for the wrong reason.

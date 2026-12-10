@@ -28,7 +28,7 @@ The machine-checkable versions are [event.base.schema.json](event.base.schema.js
 | `keystroke` | base | telemetry.js | `keystroke`: dwell_ms, flight_ms, backspace (optional; **never the key**) |
 | `form_submit` | base | telemetry.js | none |
 | `api_call` | base | bank server, for every API request | `api_call`: method, path, status, duration_ms (optional) |
-| `transaction` | base | bank server, when a payment is submitted, **before** it runs | `transaction` (required), plus `agent_mandate` when there is one |
+| `transaction` | base | bank server, when a payment is submitted, **before** it runs | `transaction` (required), plus `agent_mandate` when the agent presented one in the `KYA-Mandate` header ([MANDATE.md](MANDATE.md)) |
 | `mouse_move` | extended | telemetry.js, in batches of at most 200 samples | `mouse_move.points[]`: dt_ms, x, y |
 | `scroll` | extended | telemetry.js | `scroll`: dx, dy, viewport_top, viewport_height |
 | `input_change` | extended | telemetry.js, whenever a field's value changes | `input_change`: source (typed / pasted / programmatic / autofill), length, value |

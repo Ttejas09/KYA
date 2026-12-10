@@ -21,6 +21,7 @@ from bank.rails import (
 )
 from bank.rails.rails import ActionType, PayeeType, RailName
 from bank.stepup import ask_scorer
+from common.mandate_header import MANDATE_HEADER, read_mandate_headers
 
 router = APIRouter()
 SESSION_COOKIE = "kya_bank_session"
@@ -224,27 +225,31 @@ def _log_transaction_intent(
     merchant_category: str | None,
 ) -> str | None:
     store = _store(request)
-    written = _logger(request).append(
-        _log_sid(request),
-        {
-            "event_type": "transaction",
-            "timestamp_ms": now_ms(),
-            "page": page,
-            "element_id": element_id,
-            "principal_id": customer.customer_id,
-            "client": _client_meta(request),
-            "transaction": {
-                "action": action,
-                "amount": round(amount_inr, 2),
-                "currency": "INR",
-                "payee_id": payee_id,
-                "new_payee": not store.has_paid_payee(customer.customer_id, payee_id),
-                "merchant_category": merchant_category,
-                "rail": rail,
-                "payee_type": payee_type,
-            },
+    event: dict[str, Any] = {
+        "event_type": "transaction",
+        "timestamp_ms": now_ms(),
+        "page": page,
+        "element_id": element_id,
+        "principal_id": customer.customer_id,
+        "client": _client_meta(request),
+        "transaction": {
+            "action": action,
+            "amount": round(amount_inr, 2),
+            "currency": "INR",
+            "payee_id": payee_id,
+            "new_payee": not store.has_paid_payee(customer.customer_id, payee_id),
+            "merchant_category": merchant_category,
+            "rail": rail,
+            "payee_type": payee_type,
         },
-    )
+    }
+    # PLAN 1.7: an agent presents its mandate in the KYA-Mandate header (contracts/MANDATE.md).
+    # The bank attaches it to the payment exactly as presented and never judges it: a forged or
+    # unreadable mandate must still reach the log, so the authority lane can block it (2.9).
+    mandate = read_mandate_headers(request.headers.getlist(MANDATE_HEADER))
+    if mandate is not None:
+        event["agent_mandate"] = mandate
+    written = _logger(request).append(_log_sid(request), event)
     return cast(str, written["event_id"]) if written else None
 
 

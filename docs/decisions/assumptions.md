@@ -160,3 +160,4 @@ The brief rewards stated assumptions: "Where something is unspecified, make a re
 | Reason-code wording | Catalogue 1.1.0 ([reason_codes.toml](../../contracts/reason_codes.toml)); wording PRs welcome |
 | Cedar or plain Python for mandate rules | PLAN 2.9 |
 | RFC 9421 library or our own | **Decided in PLAN 1.1: our own** (`signatures-and-keys.md`) |
+| How an agent presents its mandate (the design leaves it open, p.9–10) | **Decided in PLAN 1.7: the `KYA-Mandate` request header** ([mandate-header.md](mandate-header.md)) |

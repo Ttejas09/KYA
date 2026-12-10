@@ -3,7 +3,7 @@
   "$id": "https://kya.example/contracts/event.base.schema.json",
   "title": "KYA event: base schema",
   "description": "One event in a session log, using only the fields the brief lists, plus the few the design adds to its base table (event_id, and action/rail/payee_type on transactions). A base-only log is a time-ordered JSON list of these. Human guide: contracts/EVENTS.md.",
-  "x-contract-version": "1.9.2",
+  "x-contract-version": "1.10.0",
   "type": "object",
   "required": ["session_id", "event_id", "timestamp_ms", "event_type"],
   "additionalProperties": false,
@@ -140,7 +140,7 @@
     },
     "agent_mandate": {
       "type": "object",
-      "description": "The mandate exactly as the agent presented it, when there is one. It is deliberately NOT checked against mandate.schema.json here: a forged or broken mandate must still produce a valid log, so that the authority lane can see it and block it (PLAN 2.9). See contracts/MANDATE.md."
+      "description": "The mandate exactly as the agent presented it in the KYA-Mandate request header, when there is one. A header the bank can't read is recorded as {\"unreadable_mandate\": \"<reason>\"}. It is deliberately NOT checked against mandate.schema.json here: a forged or broken mandate must still produce a valid log, so that the authority lane can see it and block it (PLAN 2.9). See contracts/MANDATE.md."
     },
     "action": {
       "enum": ["transfer", "merchant_payment", "bill_payment", "request_payment"],
