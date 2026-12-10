@@ -26,6 +26,7 @@ Decided so far:
 - [payee-identifiers.md](payee-identifiers.md): one spelling per payee id; IFSC in upper case, checked against the RBI format
 - [mandate-header.md](mandate-header.md): an agent presents its mandate in the `KYA-Mandate` request header; the bank attaches it to the payment untouched (PLAN 1.7)
 - [agent-registry.md](agent-registry.md): the agent registry in `common/`, read as of a moment; mandates only for registered, active agents; agents' keys and rotation (PLAN 1.8)
+- [gateway-signatures.md](gateway-signatures.md): which requests the gateway checks, our Web Bot Auth policy (nonce required, 5-minute window, query, body and mandate covered), the order of failure reasons, and that it logs but never rejects (PLAN 1.9)
 - [bank-ui.md](bank-ui.md): the bank front-end brief's open decisions, and the design freeze on 2026-12-10
 - [licences.md](licences.md): every reused standard, model, tool, library and dataset, with its verified licence and any obligations, plus every citation checked against its source.
 

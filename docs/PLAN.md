@@ -363,6 +363,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - injected;
   - malicious: no mandate, a forged one, or a stolen one.
 - Registered agents sign their requests (step 1.9).
+- **From 1.9:** sign **every** request with `sign_agent_request` (`common/web_bot_auth.py`), at the moment it is sent, and never reuse a signature: a redirect or retry needs a fresh one (a test client that resends the old headers is logged `bad_signature`, rightly). Present the mandate in `KYA-Mandate` *before* signing, so it is covered. In a browser, add the headers in a per-request handler for the bank's host only (the same handler as the mandate header).
 - **From 1.8:** the orchestrator hands each agent run its private key (`agent_key(agent_id, n)` in `simulation/registry/agent_keys.py`), as an operator provisions its agent; `actors/` never derives keys (`decisions/agent-registry.md` §4). Sign with the key on the agent's card that its mandate binds.
 - **From 1.7:** an agent with a mandate sends it in the `KYA-Mandate` header on every request **to the bank's own host only** (Playwright `extra_http_headers`, Puppeteer `setExtraHTTPHeaders`, httpx headers). The header shows the customer's payees and limits, and these agents also visit the attacker site (1.10), so a header set for the whole browser context would leak them there. Use a per-host setting, or add the header in a request handler that checks the host. Each adapter must confirm its framework really passes the header through, and that a request to another host goes without it (`decisions/mandate-header.md`).
 - Keep failed runs. Every label records framework, mode, model, model digest, mimicry level and whether the run completed.
@@ -428,6 +429,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 | Agent is unsigned | No credit; with no mandate, a step-up minimum |
 
 - **From 1.8:** read cards only through `card(agent_id, at)` / `card_for_key(kid, at)` at the decision time (or the 2.6 store view built the same way), so a later revocation never shows. Unknown key → `AGENT_KEY_UNKNOWN` (block); revoked → `AGENT_REVOKED` (block).
+- **From 1.9:** a payment's own signature check is **the last `agent_identity` event before its `transaction`** in the same visit (the gateway logs it before the request's own events). `failed` with any reason → block; `absent` → no credit (with a mandate, the key check fails too). Only a `verified` event carries `agent_id`. Decide here whether to close the race between two concurrent requests of one visit with a contract field linking a request's events (`decisions/gateway-signatures.md`, known limits).
 
 ### [ ] 2.12 Evidence ledger and fusion v1 (L) (p.19)
 - Ledger items from every lane built so far.
