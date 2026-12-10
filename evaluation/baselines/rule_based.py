@@ -25,8 +25,9 @@ What it deliberately leaves to KYA's lanes: signatures, mandate expiry, currency
 actions, period totals, behaviour, payee origin and the customer's history. It reads only
 base-schema fields, so a log stripped with to_base() gets the same answer.
 
-Frozen on 2026-12-10, before any data existed (docs/decisions/rule-baseline.md). A test pins
-this file's bytes: any change needs a new BASELINE_VERSION and a line in that record.
+Written on 2026-12-10 and frozen when PLAN step 1.11 closed, before any session data existed
+(docs/decisions/rule-baseline.md). A test pins this file's bytes: any change needs a new
+BASELINE_VERSION and a line in that record.
 """
 
 from __future__ import annotations

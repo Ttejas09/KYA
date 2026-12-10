@@ -19,7 +19,7 @@ Decided so far:
 - [fraud-prevalence.md](fraud-prevalence.md): the real-world fraud rate used for re-weighting
 - [agents-bots-and-models.md](agents-bots-and-models.md): bots, AI agents, models, the held-out framework, and a ₹0 budget
 - [state-store.md](state-store.md): in-memory store with a write journal, owned by `service/` (not Redis)
-- [assumptions.md](assumptions.md): **every assumption**. The design's eleven, the seventeen we added, and the status of the open questions and builder choices, each pointing to the file or test that enforces it.
+- [assumptions.md](assumptions.md): **every assumption**. The design's eleven, the eighteen we added, and the status of the open questions and builder choices, each pointing to the file or test that enforces it.
 
 - [bank-framework.md](bank-framework.md): the mock bank uses FastAPI + Jinja2 + plain JS, with telemetry injected from one template block
 - [signatures-and-keys.md](signatures-and-keys.md): the `cryptography` library for Ed25519, our own RFC 9421 code, and synthetic test keys derived from a public label
@@ -30,6 +30,7 @@ Decided so far:
 - [bank-ui.md](bank-ui.md): the bank front-end brief's open decisions, and the design freeze on 2026-12-10
 - [attack-authorship.md](attack-authorship.md): a blind, locked Claude session wrote the attack library (PLAN 1.10/2.5 had no free teammate); the lock and its tests, the brief, clean twins, the sealed test-only styles and their SHA-256, honest limits
 - [attacker-site.md](attacker-site.md): the attacker site (PLAN 1.10), built by the defence side but never told which page is the attack; random addresses, identical headers, a hidden control door; the bank fills forms from links, refuses forms from other sites, and takes support-chat scripts
+- [rule-baseline.md](rule-baseline.md): the rule-based baseline (PLAN 1.11), frozen before any data: block on a mandate amount, payee or category breach; step up on an automation flag or a new payee above ₹10,000 (RBI discussion paper, April 2026); a mandate check it can't carry out counts as broken
 - [licences.md](licences.md): every reused standard, model, tool, library and dataset, with its verified licence and any obligations, plus every citation checked against its source.
 
 Still to write: one file for each remaining builder choice as it gets decided.
