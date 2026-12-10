@@ -8,8 +8,9 @@ change to the world can't slip in unnoticed.
                      billers (each with the time it was saved), regular shops, the agents they take
                      up (the runs' plan), and "habits", the generator's settings
     payees.json      the people (with account opening times), shops and billers they pay
-    history.jsonl    one session per line, 1 May to 31 Oct 2026, ordered by start; each has an
-                     end time, when the after-session updaters see it
+    history.jsonl    one session per line, 1 May to 31 Dec 2026, ordered by start (from 1 Nov,
+                     the background the runs fall between); each has an end time, when the
+                     after-session updaters see it
     profiles.json    each customer's profile as of 1 Nov 2026 (state store item 2)
     manifest.json    the seed, counts and each file's SHA-256
 

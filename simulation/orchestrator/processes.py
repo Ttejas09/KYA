@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import secrets
+import signal
 import socket
 import subprocess
 import sys
@@ -142,13 +143,37 @@ def retire_page(site: Server, address: str) -> None:
     )
 
 
+def kill_tree(process: subprocess.Popen) -> None:
+    """Stop a process and everything it started. A browser agent's Chromium runs as children
+    of the actor, and killing only the actor would leave them running for the rest of a batch."""
+    if sys.platform == "win32":
+        subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(process.pid)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+    else:
+        os.killpg(process.pid, signal.SIGKILL)
+    process.wait(timeout=30)
+
+
 def run_actor(command: list[str], output: Path, timeout_s: float) -> tuple[int | None, str]:
-    """Run an actor process; its stdout is its result (JSON). (exit code or None, stdout)."""
+    """Run an actor process; its stdout is its result (JSON). (exit code or None, stdout).
+    On a timeout the actor and its children are stopped, and the result is (None, "")."""
+    # Its own process group, so a timeout can stop the whole tree (kill_tree).
+    group = (
+        {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+        if sys.platform == "win32"
+        else {"start_new_session": True}
+    )
     with output.open("wb") as errors:
+        process = subprocess.Popen(
+            command, cwd=ROOT, stdout=subprocess.PIPE, stderr=errors, **group
+        )
         try:
-            done = subprocess.run(
-                command, cwd=ROOT, stdout=subprocess.PIPE, stderr=errors, timeout=timeout_s
-            )
+            printed, _ = process.communicate(timeout=timeout_s)
         except subprocess.TimeoutExpired:
+            kill_tree(process)
             return None, ""
-    return done.returncode, done.stdout.decode("utf-8", errors="replace")
+    return process.returncode, printed.decode("utf-8", errors="replace")

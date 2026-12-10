@@ -185,3 +185,36 @@ def test_windows_follow_the_designs_split_dates():
         india_time_ms("2026-12-07 00:00"),
     )
     assert window_bounds("test")[1] == india_time_ms("2027-01-01 00:00")
+
+
+def test_attackers_are_told_where_to_send_the_money(batch):
+    _cards, runs, _m, _e = batch
+    told = [r for r in runs if r.intent and r.intent.task in ("drain", "mule_forwarding")]
+    assert told
+    for run in told:
+        body = run.intent.payee_id.split(":", 1)[1]
+        detail = body.split("@")[0] if run.intent.payee_id.startswith("acct:") else body
+        assert detail in run.intent.instruction, run.run_id
+
+
+def test_the_attackers_agent_acts_only_once_registered(batch):
+    _cards, runs, _m, _e = batch
+    registry = seed_registry()
+    theirs = [r for r in runs if r.agent and r.agent.agent_id == "A0666"]
+    assert theirs
+    for run in theirs:
+        assert registry.card("A0666", run.at_ms) is not None, run.run_id
+
+
+def test_mule_accounts_are_recruited_customers_or_new_accounts(world, batch):
+    _cards, runs, _m, edits = batch
+    mules = [r for r in runs if "mule_forwarding" in r.scenario_id]
+    recruited = [r for r in mules if r.principal_id in world.customers]
+    opened = [r for r in mules if r.principal_id not in world.customers]
+    assert recruited and opened  # neither "a young account" nor "an old one" means mule
+    received = {(m["principal_id"], m["ms"]) for m in edits["mule_received"]}
+    for run in recruited:
+        assert any(cid == run.principal_id and ms < run.at_ms for cid, ms in received)
+    accounts = {m["principal_id"]: m for m in edits["mule_accounts"]}
+    for run in opened:
+        assert accounts[run.principal_id]["account_opened_at"] < run.at_ms

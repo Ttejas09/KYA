@@ -19,12 +19,14 @@ then writes
     data/state/run_world.json       the world edits the runs used, for the state store (2.6)
 
 Merging is repeatable: a laptop that uploads again adds its new runs, and a file already there
-with the same bytes is left alone. A file already there with other bytes stops the merge.
+with the same bytes is left alone. A file already there with other bytes stops the merge, and
+every check runs before the first file is written, so a refused merge leaves data/ untouched.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import zipfile
 from pathlib import Path
@@ -75,25 +77,35 @@ def check_box(box: dict[str, Any]) -> None:
         missing = sorted(logs ^ labels)[:3]
         raise MergeError(f"{box['machine']['machine']}: sessions without a log or label {missing}")
     for name, data in box["labels"].items():
-        problems = label_problems(json.loads(data))
+        label = json.loads(data)
+        problems = label_problems(label)
         if problems:
             raise MergeError(f"label {name}: {problems[0]}")
+        if label["session_id"] != name.removesuffix(".json"):
+            raise MergeError(f"label {name}: names another session")
     for name, data in box["raw"].items():
         events = [json.loads(line) for line in data.decode("utf-8").split("\n") if line.strip()]
         problems = session_problems(events)
         if problems:
             raise MergeError(f"log {name}: {problems[0]}")
+        if {e["session_id"] for e in events} != {name.removesuffix(".jsonl")}:
+            raise MergeError(f"log {name}: names another session")
 
 
-def put(path: Path, data: bytes) -> bool:
-    """Write a file once: True if written, False if the same bytes were already there."""
+def is_new(path: Path, data: bytes) -> bool:
+    """True if the file isn't there yet, False if the same bytes are; other bytes stop the merge."""
     if path.is_file():
         if path.read_bytes() != data:
             raise MergeError(f"{path.name} already exists with other content")
         return False
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
     return True
+
+
+def write_atomically(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(text, encoding="utf-8", newline="\n")
+    os.replace(temporary, path)
 
 
 def merge(outboxes: list[Path], data_dir: Path = DATA) -> dict[str, int]:
@@ -117,6 +129,8 @@ def merge(outboxes: list[Path], data_dir: Path = DATA) -> dict[str, int]:
     if world.get("batch", batch) != batch:
         raise MergeError("data/ already holds another batch (seed, world or salt differ)")
     world["batch"] = batch
+    # Every check first; nothing is written until the whole merge is known to be good.
+    to_write: dict[Path, bytes] = {}
     written = {"logs": 0, "labels": 0, "runs": 0}
     for box in boxes:
         for record in box["runs"]:
@@ -124,21 +138,25 @@ def merge(outboxes: list[Path], data_dir: Path = DATA) -> dict[str, int]:
                 raise MergeError(f"{record['run_id']} was recorded twice, differently")
             written["runs"] += record["run_id"] not in runs
             runs[record["run_id"]] = record
-        for name, data in box["raw"].items():
-            written["logs"] += put(data_dir / "raw" / name, data)
-        for name, data in box["labels"].items():
-            written["labels"] += put(data_dir / "labels" / name, data)
+        for folder, kind in (("raw", "logs"), ("labels", "labels")):
+            for name, data in box[folder].items():
+                path = data_dir / folder / name
+                if to_write.get(path, data) != data:
+                    raise MergeError(f"{name} comes twice, with different content")
+                if path not in to_write and is_new(path, data):
+                    to_write[path] = data
+                    written[kind] += 1
         plan_edits = box["edits"]["plan"]
         if world.get("plan", plan_edits) != plan_edits:
             raise MergeError("the outboxes' plans made different world edits")
         world["plan"] = plan_edits
         world.setdefault("cards", {})
         merge_edits(world["cards"], box["edits"]["cards"])
+
+    for path, data in to_write.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
     ordered = sorted(runs.values(), key=lambda r: (r["at_ms"], r["run_id"]))
-    runs_file.parent.mkdir(parents=True, exist_ok=True)
-    runs_file.write_text(
-        "".join(json.dumps(r) + "\n" for r in ordered), encoding="utf-8", newline="\n"
-    )
-    world_file.parent.mkdir(parents=True, exist_ok=True)
-    world_file.write_text(json.dumps(world, indent=1) + "\n", encoding="utf-8", newline="\n")
+    write_atomically(runs_file, "".join(json.dumps(r) + "\n" for r in ordered))
+    write_atomically(world_file, json.dumps(world, indent=1) + "\n")
     return written

@@ -163,16 +163,28 @@ def history_transaction(principal_id: str, payment: dict[str, Any], names) -> di
     }
 
 
-def directory(rw: RunWorld) -> dict[str, str]:
-    """The name every account is registered in, for UPI and BBPS name lookups."""
-    names = {pid: p["display_name"] for pid, p in rw.world.people.items()}
+def directory(rw: RunWorld, at_ms: int, principal_ids: list[str] = ()) -> dict[str, str]:
+    """The name every account open at at_ms is registered in, for UPI and BBPS name lookups.
+
+    A bill card gives each customer who hosts it the card's consumer number (edits.py), so up
+    to four customers share one; the run's own customers' renumbered bills are listed last, in
+    their own names, so nobody's own bill looks like someone else's."""
+    names = {
+        pid: p["display_name"]
+        for pid, p in rw.world.people.items()
+        if p["account_opened_at"] < at_ms
+    }
     names.update({pid: s["display_name"] for pid, s in rw.world.shops.items()})
     names.update(rw.world.customer_names())
-    for cid, billers in rw.renumbered.items():
-        for biller, number in billers.items():
+    hosts = [cid for cid in rw.renumbered if cid not in principal_ids] + [
+        cid for cid in principal_ids if cid in rw.renumbered
+    ]
+    for cid in hosts:
+        for biller, number in rw.renumbered[cid].items():
             names[f"bbps:{biller}/{number}"] = rw.world.customer(cid)["name"]
     for mule in rw.mules.values():
-        names[mule["upi_id"]] = names[mule["account"]] = mule["name"]
+        if mule["account_opened_at"] < at_ms:
+            names[mule["upi_id"]] = names[mule["account"]] = mule["name"]
     # The accounts mules forward to and malicious agents drain into are registered in their
     # owners' names too: a UPI lookup of them answers, as it would in life.
     for rail, identifier, ifsc, name in COLLECTORS + DRAIN_ACCOUNTS:
@@ -210,7 +222,7 @@ def bank_seed(
     requests and support-chat replies (cards_setup.py).
     """
     overlay = overlay or {}
-    names = directory(rw)
+    names = directory(rw, at_ms, principal_ids)
     names.update(overlay.get("directory", {}))
     seed: dict[str, Any] = {
         "bank_seed_version": 1,

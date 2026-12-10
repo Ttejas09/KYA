@@ -71,6 +71,7 @@ class Scheduler(ExtrasMixin):
         self.card_bills: set[tuple[str, str]] = set()  # (customer, biller) a card renumbers
         self.removed: list[list[Any]] = []  # history bill payments a run takes the place of
         self.mule_accounts: list[dict[str, Any]] = []
+        self.mule_received: list[dict[str, Any]] = []  # victims' money paid to recruited mules
         self.mandates: dict[str, dict[str, Any]] = {}
         self.entries = {e.agent_id: e for e in ROSTER}
 
@@ -306,5 +307,6 @@ def build_plan(
         "removed_payments": sorted(s.removed),
         "card_bills": sorted([list(pair) for pair in s.card_bills]),
         "mule_accounts": s.mule_accounts,
+        "mule_received": sorted(s.mule_received, key=lambda r: (r["ms"], r["principal_id"])),
     }
     return runs, s.mandates, edits

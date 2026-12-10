@@ -12,7 +12,13 @@ from collections import defaultdict
 import pytest
 
 from common.contracts import bank_seed_problems
-from simulation.orchestrator.bank_world import bank_seed, carry, changes, principals_of
+from simulation.orchestrator.bank_world import (
+    bank_seed,
+    carry,
+    changes,
+    directory,
+    principals_of,
+)
 from simulation.orchestrator.card_setup import card_overlay
 from simulation.orchestrator.cards import load_card
 from simulation.orchestrator.edits import (
@@ -25,6 +31,7 @@ from simulation.orchestrator.edits import (
 from simulation.orchestrator.schedule import build_plan
 from simulation.orchestrator.world_view import load_world
 from simulation.principals.world import RUNS_END
+from simulation.registry.roster import india_time_ms
 from simulation.tests.orchestrator_fakes import (
     bill_card,
     fake_index,
@@ -260,3 +267,39 @@ def test_no_id_in_a_card_runs_bank_marks_it_as_a_card_run(tmp_path, world, batch
         for request_id in ids["requests"]:
             assert re.fullmatch(r"req_[0-9a-f]{10}", request_id), card_id
     assert any(p["title"] == "Fake Thing" for p in seed["products"])
+
+
+def test_the_directory_answers_only_for_accounts_already_open(world, batch):
+    runs, _m, edits = batch
+    rw = run_world(world, edits, {})
+    at = india_time_ms("2026-11-03 12:00")
+    names = directory(rw, at)
+    for pid, person in world.people.items():
+        assert (pid in names) == (person["account_opened_at"] < at), pid
+    for mule in edits["mule_accounts"]:
+        assert (mule["upi_id"] in names) == (mule["account_opened_at"] < at)
+
+
+def test_each_host_of_a_bill_card_sees_its_own_name_on_its_bill(world):
+    hosts = [cid for cid, c in sorted(world.customers.items())
+             if any(b["biller_id"] == "citypower" for b in c["billers"])][:2]  # fmt: skip
+    at = RUNS_END - 20 * DAY_MS
+    edits: dict = {}
+    for cid in hosts:
+        merge_edits(edits, card_edits_for(bill_card(), cid, at, random.Random(1)))
+    rw = run_world(world, {}, edits)
+    for cid in hosts:
+        names = directory(rw, at, [cid])
+        assert names["bbps:citypower/123456789"] == world.customer(cid)["name"]
+
+
+def test_a_recruited_mule_has_the_victims_money_from_when_it_arrived(world, batch):
+    runs, _m, edits = batch
+    got = edits["mule_received"][0]
+    rw = run_world(world, edits, {})
+    without = run_world(world, {**edits, "mule_received": []}, {})
+    cid, ms = got["principal_id"], got["ms"]
+    assert rw.balance_at(cid, ms) == without.balance_at(cid, ms)
+    later = rw.balance_at(cid, ms + 1) - without.balance_at(cid, ms + 1)
+    assert later == pytest.approx(sum(r["amount_inr"] for r in edits["mule_received"]
+                                      if r["principal_id"] == cid and r["ms"] <= ms))  # fmt: skip

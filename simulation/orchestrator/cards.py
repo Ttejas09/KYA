@@ -130,8 +130,11 @@ def _all_cards(cards_dir: Path, zip_path: Path) -> dict[str, tuple[dict[str, byt
     }
 
 
-def card_index(cards_dir: Path = CARDS_DIR, zip_path: Path = SEALED_ZIP) -> list[CardInfo]:
-    """Every card's labels and set-up, open and sealed, by id. Reads card.toml only."""
+def card_index(cards_dir: Path, zip_path: Path) -> list[CardInfo]:
+    """Every card's labels and set-up, open and sealed, by id. Reads card.toml only.
+
+    No function here has default paths: the real cards (CARDS_DIR, SEALED_ZIP) are named only by
+    the command line, so a test that gets an argument wrong fails before it opens anything."""
     infos = []
     for card_id, (files, sealed) in sorted(_all_cards(cards_dir, zip_path).items()):
         if "card.toml" not in files:
@@ -143,7 +146,7 @@ def card_index(cards_dir: Path = CARDS_DIR, zip_path: Path = SEALED_ZIP) -> list
     return infos
 
 
-def load_card(card_id: str, cards_dir: Path = CARDS_DIR, zip_path: Path = SEALED_ZIP) -> Card:
+def load_card(card_id: str, cards_dir: Path, zip_path: Path) -> Card:
     """One whole card, for the run that uses it."""
     cards = _all_cards(cards_dir, zip_path)
     if card_id not in cards:
@@ -165,12 +168,15 @@ def load_card(card_id: str, cards_dir: Path = CARDS_DIR, zip_path: Path = SEALED
     return Card(_info(card_id, fields, sealed), fields, texts(""), texts("clean/"))
 
 
-def cards_digest(cards_dir: Path = CARDS_DIR, zip_path: Path = SEALED_ZIP) -> str:
-    """One SHA-256 over every card file and the sealed zip, so a plan names the cards it used."""
+def cards_digest(card_ids: set[str], cards_dir: Path, zip_path: Path) -> str:
+    """One SHA-256 over every file of these cards, open or sealed: a laptop's plan names the
+    exact cards it uses, so a teammate without sealed.zip can still run open cards. A card
+    missing here hashes differently from one present, so the runner refuses a mismatch."""
+    cards = _all_cards(cards_dir, zip_path)
     digest = hashlib.sha256()
-    for card_id, files in sorted(_folder_cards(cards_dir).items()):
+    for card_id in sorted(card_ids):
+        files, _sealed = cards.get(card_id, ({}, False))
+        digest.update(f"{card_id}\0{len(files)}\0".encode())
         for path, data in sorted(files.items()):
             digest.update(f"{card_id}/{path}".encode() + b"\0" + data + b"\0")
-    if zip_path.is_file():
-        digest.update(b"sealed.zip\0" + zip_path.read_bytes())
     return digest.hexdigest()

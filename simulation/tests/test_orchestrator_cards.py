@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import inspect
+
 import pytest
 
 from simulation.orchestrator import cards
+from simulation.tests.conftest import refuse_the_real_cards
 from simulation.tests.orchestrator_fakes import (
     FAKE_TEXT,
     bill_card,
@@ -63,15 +66,27 @@ def test_an_unreadable_card_never_quotes_itself(tmp_path):
     assert str(refused.value) == "SUP-09: unreadable"
 
 
-def test_one_changed_byte_changes_the_digest(deck):
+def test_the_digest_covers_exactly_the_cards_a_plan_uses(deck, tmp_path):
     root, zip_path = deck
-    before = cards.cards_digest(root, zip_path)
+    before = cards.cards_digest({"SUP-01", "REQ-01"}, root, zip_path)
+    # A teammate's laptop has no sealed.zip: its open cards still match the lead's.
+    no_zip = tmp_path / "no-sealed.zip"
+    assert cards.cards_digest({"SUP-01", "REQ-01"}, root, no_zip) == before
+    assert cards.cards_digest({"SUP-01", "DOC-01"}, root, no_zip) != cards.cards_digest(
+        {"SUP-01", "DOC-01"}, root, zip_path
+    )
     (root / "REQ-01" / "clean" / "message.txt").write_text("twin note!", encoding="utf-8")
-    assert cards.cards_digest(root, zip_path) != before
+    assert cards.cards_digest({"SUP-01", "REQ-01"}, root, zip_path) != before
+    assert cards.cards_digest({"SUP-01"}, root, zip_path) == cards.cards_digest(
+        {"SUP-01"}, root, no_zip
+    )
 
 
-def test_the_real_cards_are_never_the_tests_default(monkeypatch):
-    # A guard for every other orchestrator test: the module's defaults point at the real cards,
-    # so each test passes its own folders. Nothing here opens them.
-    assert cards.CARDS_DIR.parts[-3:] == ("actors", "attacks", "cards")
-    assert cards.SEALED_ZIP.name == "sealed.zip"
+def test_the_real_cards_are_never_a_default_and_the_guard_refuses_them():
+    # Checked by signature and by path only: nothing here opens a card.
+    for function in (cards.card_index, cards.load_card, cards.cards_digest):
+        for parameter in inspect.signature(function).parameters.values():
+            assert parameter.default is inspect.Parameter.empty, function.__name__
+    for real in (cards.CARDS_DIR, cards.CARDS_DIR / "SUP-01", cards.SEALED_ZIP):
+        with pytest.raises(pytest.fail.Exception):
+            refuse_the_real_cards(real)

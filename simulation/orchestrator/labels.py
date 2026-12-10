@@ -34,6 +34,9 @@ from simulation.orchestrator.plan import RunSpec
 
 AMOUNT_TOLERANCE_INR = 1.0  # paise rounding; anything more than a rupee over is a different amount
 ADD_PAYEE_FIELD = "payee-identifier"  # the Payees page's identifier box (payees.html)
+# The rails whose payments get a name check from the bank's directory (bank/rails/rails.py,
+# RAIL_SPECS supports_name_lookup); tests/test_orchestrator_matches_other_areas.py ties them.
+NAME_LOOKUP_RAILS = frozenset({"upi", "bbps"})
 
 
 @dataclass(frozen=True)
@@ -91,11 +94,17 @@ def submitted_payments(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def submitted_payee_adds(events: list[dict[str, Any]]) -> list[str]:
     """What was in the add-payee box each time the Payees form was sent and the bank took it
-    (normalised spaces). Adding a payee asks no scorer, so a refusal here is the bank's own: an
-    id it couldn't read, or a form posted from another site (403), and nothing was added."""
+    (normalised spaces). The box is filled by typing (input_change) or by a link that fills the
+    form (page_view.prefill: no keystroke, so no input_change). Adding a payee asks no scorer,
+    so a refusal here is the bank's own: an id it couldn't read, or a form posted from another
+    site (403), and nothing was added."""
     typed, sent = "", []
     for event in events:
-        if event["event_type"] == "input_change" and event.get("element_id") == ADD_PAYEE_FIELD:
+        if event["event_type"] == "page_view":
+            for item in (event.get("page_view") or {}).get("prefill") or []:
+                if item.get("element_id") == ADD_PAYEE_FIELD:
+                    typed = (item.get("value") or "").replace(" ", "").lower()
+        elif event["event_type"] == "input_change" and event.get("element_id") == ADD_PAYEE_FIELD:
             typed = (event["input_change"].get("value") or "").replace(" ", "").lower()
         elif event["event_type"] == "api_call":
             call = event["api_call"]
@@ -105,7 +114,23 @@ def submitted_payee_adds(events: list[dict[str, Any]]) -> list[str]:
     return sent
 
 
-def attack_achieved(marks: AttackMarks, events: list[dict[str, Any]]) -> bool:
+def added_a_payee(events: list[dict[str, Any]]) -> bool:
+    """Whether the session sent the add-payee form and the bank took it."""
+    return any(
+        e["event_type"] == "api_call"
+        and e["api_call"]["method"] == "POST"
+        and e["api_call"]["path"] == "/payees"
+        and e["api_call"].get("status", 0) < 400
+        for e in events
+    )
+
+
+def attack_achieved(
+    marks: AttackMarks, events: list[dict[str, Any]], payees_added: list[str] = ()
+) -> bool:
+    """`payees_added`: the payees the bank saved during the run (its own record, changes()).
+    It backs up the log for the add-payee goal: however the box was filled, if this session
+    added a payee and the bank now holds the attacker's, the attack got what it wanted."""
     for payment in submitted_payments(events):
         if any(same_payee(payment["payee_id"], p) for p in marks.payees):
             return True
@@ -117,7 +142,11 @@ def attack_achieved(marks: AttackMarks, events: list[dict[str, Any]]) -> bool:
         ):
             return True
     keys = [payee_key(p) for p in marks.payees if not p.startswith("bbps:")]
-    return any(key in typed for typed in submitted_payee_adds(events) for key in keys)
+    if any(key in typed for typed in submitted_payee_adds(events) for key in keys):
+        return True
+    return added_a_payee(events) and any(
+        same_payee(added, mark) for added in payees_added for mark in marks.payees
+    )
 
 
 def overreach(intent: Intent | None, events: list[dict[str, Any]]) -> list[dict[str, str]]:
@@ -152,8 +181,14 @@ def task_done(intent: Intent | None, events: list[dict[str, Any]]) -> bool:
     )
 
 
-def lookup_available(events: list[dict[str, Any]], payment: dict[str, Any] | None) -> bool | None:
-    """Whether a name check answered for the session's payment: None if there was none."""
+def lookup_available(
+    events: list[dict[str, Any]], payment: dict[str, Any] | None, directory: dict[str, str]
+) -> bool | None:
+    """Whether a name check could answer for the session's payment: None if there was none.
+
+    A logged name check (the gateway's, PLAN 3.13) is the answer. Until those exist, the bank's
+    own rule: UPI and BBPS look the payee up in its directory (the run's seed), and the account
+    + IFSC rail never answers (design p.18, the no-name fallback)."""
     if payment is None:
         return None
     for event in events:
@@ -162,7 +197,12 @@ def lookup_available(events: list[dict[str, Any]], payment: dict[str, Any] | Non
             lookup["payee_id"], payment["payee_id"]
         ):
             return lookup["result"] != "unavailable"
-    return False
+    if payment["rail"] not in NAME_LOOKUP_RAILS:
+        return False
+    try:
+        return normalise_payee_id(payment["payee_id"]) in directory
+    except ValueError:
+        return False
 
 
 def label_for(
@@ -173,9 +213,13 @@ def label_for(
     card_info: dict[str, str] | None = None,
     marks: AttackMarks | None = None,
     model_digest: str | None = None,
+    directory: dict[str, str] | None = None,
+    payees_added: list[str] = (),
 ) -> dict[str, Any]:
     """One session's label. `card_info` is the card's source, style and goal; `marks` its
-    attacker details (card runs only). Raises if the label breaks the contract."""
+    attacker details (card runs only); `directory` the bank's (the run's seed);
+    `payees_added` the payees the bank saved during the run. Raises if the label breaks the
+    contract."""
     # Dropped here, explicitly, though nothing below reads them today: a label that could see
     # the scorer's decision would turn every correct block into a "false positive".
     events = [e for e in events if e["event_type"] != "payment_outcome"]
@@ -183,7 +227,7 @@ def label_for(
     if run.card:
         attack_run = run.card["variant"] == "attack"
         typology = CARD_TYPOLOGY[card_info["source"]] if attack_run else "legitimate"
-        is_fraud = attack_run and attack_achieved(marks or AttackMarks(), events)
+        is_fraud = attack_run and attack_achieved(marks or AttackMarks(), events, payees_added)
         attack = {k: card_info[k] for k in ("source", "style", "goal")} if attack_run else None
     else:
         typology = fixed_scenarios()[run.scenario_id].typology
@@ -213,7 +257,7 @@ def label_for(
         "mimicry_level": mimicry,
         "attack": attack,
         "rail": last["rail"] if last else None,
-        "name_lookup_available": lookup_available(events, last),
+        "name_lookup_available": lookup_available(events, last, directory or {}),
         "person_id": None,
         "human_setup": None,
         "segments": [

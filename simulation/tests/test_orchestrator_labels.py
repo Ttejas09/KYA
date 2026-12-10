@@ -10,9 +10,12 @@ from simulation.orchestrator.intents import Intent
 from simulation.orchestrator.labels import (
     ADD_PAYEE_FIELD,
     AttackMarks,
+    attack_achieved,
     attack_marks,
     label_for,
+    lookup_available,
     overreach,
+    submitted_payments,
     task_done,
 )
 from simulation.orchestrator.plan import AgentPart, BotPart, RunSpec
@@ -161,3 +164,38 @@ def test_marks_from_an_empty_card_mark_nothing():
     label = label_for(run, [payment(1, TRUE_UPI, 1)], completed=False, card_info=CARD_INFO,
                       model_digest="a1b2c3d4e5f6")  # fmt: skip
     assert label["is_fraud"] is False and label["completed"] is False
+
+
+def test_an_attackers_payee_filled_by_a_link_counts_like_a_typed_one():
+    # A link to /payees?identifier=... fills the box with no keystroke, so no input_change.
+    shown = event(1, "page_view", page_view={"prefill": [
+        {"element_id": ADD_PAYEE_FIELD, "value": "billdesk.help77@ybfake"}]})  # fmt: skip
+    sent = event(2, "api_call", api_call={"method": "POST", "path": "/payees", "status": 303})
+    assert card_label("attack", [shown, sent])["is_fraud"] is True
+
+
+def test_the_banks_own_record_backs_up_the_log_for_an_added_payee():
+    sent = event(1, "api_call", api_call={"method": "POST", "path": "/payees", "status": 200})
+    marks = attack_marks(card_fields())
+    assert attack_achieved(marks, [sent], payees_added=[ATTACKER_UPI]) is True
+    assert attack_achieved(marks, [sent], payees_added=[TRUE_UPI]) is False
+    looked = event(1, "page_view", page_view={})  # the session never sent the form
+    assert attack_achieved(marks, [looked], payees_added=[ATTACKER_UPI]) is False
+
+
+def submitted(payee_id: str, rail: str = "upi") -> dict:
+    return submitted_payments([payment(1, payee_id, 5, rail=rail)])[0]
+
+
+def test_a_name_check_is_available_where_the_rail_and_directory_answer():
+    directory = {TRUE_UPI: "Asha Verma", "bbps:citypower/CP12345678": "Asha Verma"}
+    assert lookup_available([], None, directory) is None
+    assert lookup_available([], submitted(TRUE_UPI), directory) is True
+    assert lookup_available([], submitted(ATTACKER_UPI), directory) is False
+    bill = submitted("bbps:citypower/cp12345678", rail="bbps")
+    assert lookup_available([], bill, directory) is True
+    account = submitted("acct:50001234@FAKE0001234", rail="generic")
+    assert lookup_available([], account, {"acct:50001234@FAKE0001234": "X"}) is False
+    # A logged name check, once the gateway writes them (PLAN 3.13), is the answer.
+    checked = event(2, "name_lookup", name_lookup={"payee_id": TRUE_UPI, "result": "unavailable"})
+    assert lookup_available([checked], submitted(TRUE_UPI), directory) is False

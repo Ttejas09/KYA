@@ -11,7 +11,8 @@ Some runs need the world to hold a fact the generated world doesn't (PLAN 2.1):
   twice since (`payees`, `payments`), so the bank and the state store both know them.
 - **a run's bill.** When a run pays this month's bill, the history's own payment of that bill
   never happened (`removed_payments`), or the bill would be paid twice.
-- **mule accounts** C1301 onwards: accounts that received victims' money (`mule_accounts`).
+- **mule accounts** C1301 onwards: accounts that received victims' money (`mule_accounts`);
+  and the victims' money paid to recruited mules, existing customers (`mule_received`).
 
 The plan holds the edits that come from the world; card edits are made when the runner starts,
 from the cards, and written to the outbox. Merging them gives PLAN 2.6 the exact world the runs
@@ -42,6 +43,7 @@ class RunWorld:
     payees: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     payments: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     mules: dict[str, dict[str, Any]] = field(default_factory=dict)
+    received: dict[str, list[dict[str, Any]]] = field(default_factory=dict)  # recruited mules
 
     def rename(self, principal_id: str, payee_id: str) -> str:
         """A bill payee id with the customer's renumbered consumer number, if any."""
@@ -97,14 +99,19 @@ class RunWorld:
 
     def balance_at(self, principal_id: str, at_ms: int) -> float:
         """B22: the opening balance less what the customer paid in the runs window before at_ms
-        outside our recorded runs (the history's own payments, and added ones)."""
+        outside our recorded runs (the history's own payments, and added ones), plus victims'
+        money a recruited mule received before at_ms."""
         since_start = self.payments_between(principal_id, HISTORY_END, at_ms)
         spent = sum(p["amount_inr"] for p in since_start)
-        return round(self.opening_balance(principal_id) - spent, 2)
+        got = sum(r["amount_inr"] for r in self.received.get(principal_id, []) if r["ms"] < at_ms)
+        return round(self.opening_balance(principal_id) - spent + got, 2)
 
 
 def run_world(world: WorldView, plan_edits: dict[str, Any], card_edits: dict[str, Any]) -> RunWorld:
     """The world with a plan's edits and its cards' edits applied."""
+    received: dict[str, list[dict[str, Any]]] = {}
+    for item in plan_edits.get("mule_received", []):
+        received.setdefault(item["principal_id"], []).append(item)
     return RunWorld(
         world=world,
         removed=frozenset((sid, ms) for sid, ms in plan_edits.get("removed_payments", [])),
@@ -112,6 +119,7 @@ def run_world(world: WorldView, plan_edits: dict[str, Any], card_edits: dict[str
         payees=card_edits.get("payees", {}),
         payments=card_edits.get("payments", {}),
         mules={m["principal_id"]: m for m in plan_edits.get("mule_accounts", [])},
+        received=received,
     )
 
 

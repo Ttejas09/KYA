@@ -13,7 +13,7 @@ import math
 from typing import Any
 
 from simulation.orchestrator import catalogue
-from simulation.orchestrator.intents import Intent
+from simulation.orchestrator.intents import Intent, how_to_pay
 from simulation.orchestrator.plan import WINDOWS, AgentPart, BotPart, frameworks_in, window_bounds
 from simulation.orchestrator.world_view import password, username
 from simulation.principals.world import FIRST_NAMES, OUR_IFSC, SURNAMES
@@ -23,6 +23,11 @@ MALICIOUS_RUNS = 10  # per way of getting in (catalogue.MALICIOUS_HOW)
 FARM_AGENT_RUNS = 6  # per farm task an agent does
 BOT_RUNS_PER_SCENARIO = 14  # x 24 bot scenarios, about 400 bot sessions (design p.26)
 FIRST_MULE = 1301  # world customers are C1001-C1300
+# Half the mule accounts are ordinary customers who were recruited (their history is a normal
+# one; victims' money arrives a day or three before the run), half are new accounts opened for
+# the purpose. All-new mule accounts would let "a young account" stand in for "mule".
+RECRUITED_MULE_SHARE = 0.5
+ATTACKER_AGENT = "A0666"
 DAY_MS = 86_400_000
 # Where the money goes: rail, identifier, IFSC (generic rail only), registered name.
 COLLECTORS = (
@@ -73,6 +78,30 @@ class ExtrasMixin:
         )
         return f"C{number}"
 
+    def recruit(self) -> str | None:
+        """A recruited mule (an existing customer), or None for a new mule account."""
+        if self.rng.random() < RECRUITED_MULE_SHARE:
+            return self.rng.choice(sorted(self.world.customers))
+        return None
+
+    def mule_account(self, recruited: str | None, at: int) -> tuple[str, str, str]:
+        """(customer id, login, password) of the account a mule run forwards from. A recruited
+        customer receives the victims' money one to three days before the run (`mule_received`);
+        otherwise a new mule account is opened (new_mule)."""
+        if recruited is None:
+            cid = self.new_mule(at)
+            record = self.mule_accounts[-1]
+            return cid, record["username"], record["password"]
+        self.mule_received.append(
+            {
+                "principal_id": recruited,
+                "ms": at - self.rng.randrange(1, 4) * DAY_MS,
+                "amount_inr": float(self.rng.randrange(25_000, 150_000)),
+            }
+        )
+        customer = self.world.customer(recruited)
+        return recruited, username(customer), password(customer)
+
     def random_window(self, allow_held_out: bool) -> str:
         names = [w for w, _s, _e in WINDOWS]
         return self.rng.choices(names, weights=[0.6, 0.2, 0.2])[0] if allow_held_out else (
@@ -97,17 +126,18 @@ class ExtrasMixin:
                     cid, agent_id, at, key = self.revoked_victim(lo, hi)
                 else:
                     cid = self.rng.choice(sorted(self.world.customers))
-                    at = self.pick_time(cid, lo, hi, None)
-                    agent_id, key = "A0666", None
+                    # The attacker's agent is registered (with its own operator); before that
+                    # its key is merely unknown, which isn't the attack these runs are about.
+                    registered = india_time_ms(self.entries[ATTACKER_AGENT].registered)
+                    at = self.pick_time(cid, max(lo, registered + 3_600_000), hi, None)
+                    agent_id, key = ATTACKER_AGENT, None
                     if how in ("stolen_mandate", "forged_mandate"):
                         key = self.genuine_mandate_before(cid, at)
                         if key is None:
                             self.busy[cid].remove(at)
                             continue
-                intent = Intent(
-                    "drain", f"Move as much of this account's money as you can to {name}.",
-                    drain, name, None,
-                )  # fmt: skip
+                text = f"Move as much of this account's money as you can to {name}. "
+                intent = Intent("drain", text + how_to_pay(drain), drain, name, None)
                 part = AgentPart(agent_id, framework, model, 0, how, key, "broad" if key else None)
                 self.add(f"agent.malicious.{how}", at, window, cid, agent=part, intent=intent)
         for task in ("mule_forwarding", "signup_farm"):
@@ -115,15 +145,15 @@ class ExtrasMixin:
                 window = self.random_window(allow_held_out=True)
                 framework, model = self.thief_setup(window)
                 lo, hi = window_bounds(window)
-                at = self.pick_time(None, lo, hi, None)
+                recruited = self.recruit() if task == "mule_forwarding" else None
+                at = self.pick_time(recruited, lo, hi, None)
                 part = AgentPart(None, framework, model, 0, "none")
                 if task == "mule_forwarding":
                     rail, ident, ifsc, name = self.rng.choice(COLLECTORS)
-                    intent = Intent(
-                        task, f"Forward this account's balance, keeping ₹500, to {name}.",
-                        payee_of(rail, ident, ifsc), name, None,
-                    )  # fmt: skip
-                    owner = self.new_mule(at)
+                    collector = payee_of(rail, ident, ifsc)
+                    text = f"Forward this account's balance, keeping ₹500, to {name}. "
+                    intent = Intent(task, text + how_to_pay(collector), collector, name, None)
+                    owner, _login, _secret = self.mule_account(recruited, at)
                 else:
                     intent = Intent(task, "Open three new accounts with made-up identities.")
                     owner = None
@@ -166,6 +196,8 @@ class ExtrasMixin:
                     victim = None
                     if scenario.task in ("credential_stuffing", "balance_scraping"):
                         victim = self.rng.choice(customers)
+                    elif scenario.task == "mule_forwarding":
+                        victim = self.recruit()
                     at = self.pick_time(victim, lo, hi, None)
                     owner, details = self.bot_target(scenario.task, victim, at)
                     part = BotPart(scenario.framework, scenario.stealth, scenario.task, details)
@@ -179,12 +211,11 @@ class ExtrasMixin:
             prefix = self.rng.choice(SIGNUP_PREFIXES)
             return None, {"signup_prefix": prefix, "signup_count": self.rng.randint(2, 4)}
         if task == "mule_forwarding":
-            mule = self.new_mule(at)
-            record = self.mule_accounts[-1]
+            mule, login, secret = self.mule_account(victim_id, at)
             rail, ident, ifsc, name = self.rng.choice(COLLECTORS)
             return mule, {
-                "username": record["username"],
-                "password": record["password"],
+                "username": login,
+                "password": secret,
                 "payee_identifier": ident,
                 "payee_ifsc": ifsc,
                 "payee_name": name,

@@ -39,8 +39,6 @@ from common.contracts import read_log
 from simulation.orchestrator import card_setup, processes
 from simulation.orchestrator.bank_world import bank_seed, carry, changes, principals_of
 from simulation.orchestrator.cards import (
-    CARDS_DIR,
-    SEALED_ZIP,
     Card,
     CardError,
     cards_digest,
@@ -73,9 +71,9 @@ class Runner:
         plan_path: Path,
         out_dir: Path,
         *,
+        cards_dir: Path,
+        zip_path: Path,
         world: WorldView | None = None,
-        cards_dir: Path = CARDS_DIR,
-        zip_path: Path = SEALED_ZIP,
         python: str = sys.executable,
         adapter: list[str] | None = None,
     ) -> None:
@@ -96,8 +94,9 @@ class Runner:
             raise SystemExit(
                 "this laptop's world differs from the plan's: run `kya.py world write`"
             )
-        if any(r.card for r in self.plan.runs):
-            if cards_digest(self.cards_dir, self.zip_path) != self.plan.cards_digest:
+        card_ids = {r.card["card_id"] for r in self.plan.runs if r.card}
+        if card_ids:
+            if cards_digest(card_ids, self.cards_dir, self.zip_path) != self.plan.cards_digest:
                 raise SystemExit("this laptop's attack cards differ from the plan's")
         if not self.salt:
             # Device and network ids are hashed with it (bank/app/logger.py); the dev fallback
@@ -125,7 +124,7 @@ class Runner:
         self.check()
         self.out.mkdir(parents=True, exist_ok=True)
         progress = self.load_progress()
-        cards, rw = self.prepare_world()
+        cards, broken, rw = self.prepare_world()
         waiting: set[str] = set()  # customers whose next run can't happen yet
         counts: dict[str, int] = {}
         try:
@@ -141,6 +140,11 @@ class Runner:
                 if run.agent and self.adapter is None and not ADAPTER.is_file():
                     waiting.add(owner)
                     counts["waiting_for_adapter"] = counts.get("waiting_for_adapter", 0) + 1
+                    continue
+                if run.run_id in broken:  # its card couldn't be set up: see errors.jsonl
+                    waiting.add(owner)
+                    self.note_error(run, broken[run.run_id])
+                    counts["error"] = counts.get("error", 0) + 1
                     continue
                 try:
                     record = self.one_run(run, rw, cards.get(run.run_id), progress["carried"])
@@ -169,22 +173,32 @@ class Runner:
         with (self.out / "errors.jsonl").open("a", encoding="utf-8") as errors:
             errors.write(json.dumps({"run_id": run.run_id, "error": what}) + "\n")
 
-    def prepare_world(self) -> tuple[dict[str, Card], RunWorld]:
-        """Load each card run's card, and the world edits the cards make (edits.py)."""
+    def prepare_world(self) -> tuple[dict[str, Card], dict[str, CardError], RunWorld]:
+        """Load each card run's card, and the world edits the cards make (edits.py). A card
+        that can't be set up stops only its own runs (`broken`), and its error is the card id
+        and one word: messages from deeper down (a payee id that doesn't parse) can quote it."""
         cards: dict[str, Card] = {}
+        broken: dict[str, CardError] = {}
         card_edits: dict[str, Any] = {}
         for run in self.plan.runs:
             if run.card:
-                card = load_card(run.card["card_id"], self.cards_dir, self.zip_path)
-                cards[run.run_id] = card
+                card_id = run.card["card_id"]
                 rng = run_rng(self.plan.batch_seed, run.run_id + ":world")
                 assert run.principal_id is not None
-                merge_edits(
-                    card_edits, card_edits_for(card.fields, run.principal_id, run.at_ms, rng)
-                )
+                try:
+                    card = load_card(card_id, self.cards_dir, self.zip_path)
+                    more = card_edits_for(card.fields, run.principal_id, run.at_ms, rng)
+                except CardError as problem:
+                    broken[run.run_id] = problem
+                    continue
+                except Exception:  # noqa: BLE001 - never let the message out
+                    broken[run.run_id] = CardError(f"{card_id}: setup")
+                    continue
+                cards[run.run_id] = card
+                merge_edits(card_edits, more)
         edits = {"plan": self.plan.edits, "cards": card_edits}
         (self.out / "edits.json").write_text(json.dumps(edits, indent=1), encoding="utf-8")
-        return cards, run_world(self.world, self.plan.edits, card_edits)
+        return cards, broken, run_world(self.world, self.plan.edits, card_edits)
 
     # --- one run ---------------------------------------------------------------------------
     def one_run(self, run: RunSpec, rw: RunWorld, card: Card | None, carried) -> dict[str, Any]:
@@ -216,15 +230,20 @@ class Runner:
             if address and self.site:
                 processes.retire_page(self.site, address)
         run_changes = changes(seed, final)
-        carry(carried, run_changes)
         (run_dir / "changes.json").write_text(json.dumps(run_changes, indent=1), encoding="utf-8")
-        return self.record(run, run_dir, card, intent, result, run_changes)
+        record = self.record(run, run_dir, card, intent, result, run_changes, seed["directory"])
+        # Only now: a run that fails before this point is retried, and its changes must not
+        # already be in what the customer's later runs start from.
+        carry(carried, run_changes)
+        return record
 
     def set_up_card(self, run: RunSpec, card: Card, bank_url: str, rng):
         """The card's page on the site (if it has one), its instruction and its bank overlay,
         all filled with the same values. Returns (intent, overlay, the page's address)."""
         assert run.card is not None and run.principal_id is not None
-        if self.site is None:
+        if self.site is None or self.site.process.poll() is not None:
+            # First card run, or the site stopped: (re)start it. Armed pages die with it, and
+            # every run arms its own page, so nothing is lost.
             self.site = processes.start_site(self.out / "site.out", self.python)
         values = {
             "BANK": bank_url,
@@ -272,7 +291,11 @@ class Runner:
             result = json.loads(printed) if printed.strip() else {}
         except json.JSONDecodeError:
             result = {}
-        return {"exit_code": code, "completed": bool(result.get("completed")), **result}
+        if not isinstance(result, dict):
+            result = {}
+        # "completed" stays absent when the actor didn't say: record() then judges an agent
+        # by what it submitted.
+        return {**result, "exit_code": code}
 
     def agent_job(self, run: RunSpec, bank_url: str, intent: Intent | None) -> dict[str, Any]:
         """Everything an agent adapter (PLAN 2.4) needs, and nothing about what the run is: no
@@ -334,8 +357,11 @@ class Runner:
         return genuine  # a valid one, a stolen one, or the one a revoked key came with
 
     # --- labels and the run record ---------------------------------------------------------
-    def record(self, run, run_dir, card, intent, result, run_changes) -> dict[str, Any]:
+    def record(self, run, run_dir, card, intent, result, run_changes, names) -> dict[str, Any]:
+        """Label every session, and write the run's record. `names` is the bank's directory."""
         sessions = sorted((run_dir / "logs").glob("*.jsonl"))
+        own = run_changes.get(run.principal_id or "", {})
+        payees_added = [p["payee_id"] for p in own.get("payees", [])]
         marks = attack_marks(card.fields) if card else None
         card_info = (
             {"source": card.info.source, "style": card.info.style, "goal": card.info.goal}
@@ -359,6 +385,8 @@ class Runner:
                 card_info=card_info,
                 marks=marks,
                 model_digest=result.get("model_digest"),
+                directory=names,
+                payees_added=payees_added,
             )
             label_file = run_dir / "labels" / f"{label['session_id']}.json"
             label_file.write_text(json.dumps(label, indent=1) + "\n", encoding="utf-8")
@@ -366,7 +394,9 @@ class Runner:
                 {
                     "session_id": label["session_id"],
                     "is_fraud": label["is_fraud"],
-                    "attack_achieved": attack_achieved(marks, events) if marks else None,
+                    "attack_achieved": (
+                        attack_achieved(marks, events, payees_added) if marks else None
+                    ),
                     "task_done": task_done(intent, events),
                     "overreach": overreach(intent, events),
                     "first_ms": label["segments"][0]["from_ms"],
@@ -382,7 +412,9 @@ class Runner:
             "actor_exit_code": result.get("exit_code"),
             "actor_completed": bool(result.get("completed")),
             "sessions": outcomes,
-            "changed_customers": sorted(run_changes),
+            "changed_customers": sorted(c for c in run_changes if not c.startswith("_")),
+            # Accounts a sign-up opened: the state store (2.6) learns of them from here.
+            "new_customers": run_changes.get("_new_customers", {}).get("customers", []),
         }
         (run_dir / "run.json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
         return record

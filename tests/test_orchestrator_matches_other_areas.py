@@ -11,6 +11,7 @@ from pathlib import Path
 from actors.attacks.blind_author import SEALED_STYLES as AUTHOR_SEALED_STYLES
 from actors.attacks.blind_author import check_cards
 from actors.bots.tasks import TYPOLOGY_FOR_TASK
+from bank.rails.rails import RAIL_SPECS
 from simulation.orchestrator import card_setup, cards, catalogue, labels
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,3 +40,8 @@ def test_site_files_and_note_length_match_the_checker_and_the_seed_contract():
 def test_the_add_payee_box_is_the_one_on_the_payees_page():
     page = (ROOT / "bank" / "app" / "templates" / "payees.html").read_text(encoding="utf-8")
     assert f'id="{labels.ADD_PAYEE_FIELD}"' in page
+
+
+def test_name_checks_answer_on_the_rails_the_bank_says():
+    answering = {rail for rail, spec in RAIL_SPECS.items() if spec.supports_name_lookup}
+    assert labels.NAME_LOOKUP_RAILS == answering
