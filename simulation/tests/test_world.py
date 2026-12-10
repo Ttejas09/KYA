@@ -32,7 +32,7 @@ from simulation.registry.roster import FLEET_SETUPS, ROSTER, agent_card, india_t
 
 # Pinned after the first build (2026-12-11). Change it only on purpose, with a line in
 # docs/decisions/synthetic-world.md: every laptop must make exactly this world.
-WORLD_DIGEST = "49e3d50363bd3d07399b9bf9d18b922db59852e89798dee1652fa053914c9ed7"
+WORLD_DIGEST = "81f2d15dc828c44a280f193cab6287927d42b3dd8d6147c231cfbdd63c3a70ac"
 
 
 @pytest.fixture(scope="module")
