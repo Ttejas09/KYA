@@ -18,6 +18,7 @@ Usage:
                             http://localhost:8100): see attacker_site/site.py
     python kya.py baseline  what the frozen rule-based baseline decides for session logs:
                             baseline <log files>
+    python kya.py paysim    fetch PaySim from Kaggle (fetch), or extract its shapes (profile)
 
 Why a Python script and not a Makefile: Windows has no `make`, and teammates who
 don't code should only ever need to type `python kya.py <command>`.
@@ -108,7 +109,8 @@ def cmd_setup(_args: argparse.Namespace) -> int:
     print("Installing the project and its tools ...")
     if run([venv_python(), "-m", "pip", "install", "--quiet", "--upgrade", "pip"]) != 0:
         return 1
-    if run([venv_python(), "-m", "pip", "install", "--quiet", "-e", ".[dev]"]) != 0:
+    # dev: tests and lint; data: pandas and matplotlib for simulation/, training/, evaluation/
+    if run([venv_python(), "-m", "pip", "install", "--quiet", "-e", ".[dev,data]"]) != 0:
         return 1
     print("\nSetup OK")
     return 0
@@ -162,6 +164,12 @@ def cmd_baseline(args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
     return run([venv_python(), "-m", "evaluation.baselines", *args.passthrough])
+
+
+def cmd_paysim(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "simulation.principals", *args.passthrough])
 
 
 def cmd_bank(args: argparse.Namespace) -> int:
@@ -227,6 +235,9 @@ def main() -> int:
     commands.add_parser(
         "baseline", help="decide session logs with the frozen rule-based baseline: <log files>"
     ).set_defaults(func=cmd_baseline, passes_through=True)
+    commands.add_parser(
+        "paysim", help="PaySim: fetch (download from Kaggle) | profile (extract its shapes)"
+    ).set_defaults(func=cmd_paysim, passes_through=True)
     bank = commands.add_parser("bank", help="start the mock bank server")
     bank.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")
     bank.add_argument("--port", type=int, default=8000, help="bind port (default: 8000)")

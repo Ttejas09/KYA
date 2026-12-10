@@ -25,6 +25,12 @@ dev = [
     "pytest>=8",
     "ruff>=0.6",
 ]
+# Data and charts, for simulation/, training/ and evaluation/ only (AGENTS.md §8).
+# First used to read PaySim's 6 million rows and chart its shapes (step 1.12).
+data = [
+    "pandas>=2.2",
+    "matplotlib>=3.9",
+]
 actors = [
     "selenium>=4.25",
     "playwright>=1.48",

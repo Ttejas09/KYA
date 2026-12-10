@@ -314,7 +314,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - The lead chose no ₹2,000 variant, and no `telemetry.js` change.
   - An independent review found an overflow crash, a false base-log claim, a freeze gap and smaller issues, all fixed with tests before the freeze.
 
-### [ ] 1.12 Synthetic principals and histories (L; TEAM-ready with the spec) (p.18, p.25)
+### [~] 1.12 Synthetic principals and histories (L; TEAM-ready with the spec) (p.18, p.25)
 - **PaySim profile first** (TEAM-ready; `simulation/principals/`). After the licence check in 0.11, download PaySim. **Never commit the raw file.** Record only the derived numbers in `paysim_profile.json`, with a notes file and the citation (Lopez-Rojas, Elmir & Axelsson, *PaySim*, EMSS 2016):
   - the spread of amounts for PAYMENT and for TRANSFER;
   - the share of transactions in each hour of the day;
