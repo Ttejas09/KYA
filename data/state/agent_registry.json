@@ -1,0 +1,110 @@
+[
+  {
+    "card_version": 1,
+    "agent_id": "A0007",
+    "operator_id": "OP-001",
+    "operator_name": "Synthetic Assist Pvt Ltd",
+    "declared_framework": "browser-use",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+        "kid": "kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1764000000000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0008",
+    "operator_id": "OP-002",
+    "operator_name": "Synthetic Errands Pvt Ltd",
+    "declared_framework": "playwright-mcp-loop",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "BdZ8DlNdAbHs9vPdUDkzH0L20mcGFkVkFmwPy1oWA8w",
+        "kid": "mrIgpEMfSjZZ0gtpLptOt663Lp5ZEm0_bWBFV6GvmYc"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1772429400000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0009",
+    "operator_id": "OP-003",
+    "operator_name": "Synthetic Concierge LLP",
+    "declared_framework": "browser-use",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "iY-rlDT9DTTeQ31TrJMwLjrMGOP8nOeg5UKGBgeoTxk",
+        "kid": "5LqtylDac5PCGFYSdGyxHm6H7mZfRRoX46sHyZuEx0I"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1781520600000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0010",
+    "operator_id": "OP-002",
+    "operator_name": "Synthetic Errands Pvt Ltd",
+    "declared_framework": "browser-use",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "_TYh3X7RLMz53-IydRpyH4R5vCHsFzY1Xu5Fb0ixDfY",
+        "kid": "j8m_HlcoY-szW7PL0q9hMDYqzxod-8sAzv8XCotrpi0"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1786335300000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0011",
+    "operator_id": "OP-003",
+    "operator_name": "Synthetic Concierge LLP",
+    "declared_framework": "playwright-mcp-loop",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "Dni8TWtycDPUEE40D2gHk54sePP8GR1njZtZFgCEzYs",
+        "kid": "D8yI1ml9x_UrvjEbgcvZSIiLdh0KXF_iN7z-MgPrLiw"
+      }
+    ],
+    "status": "revoked",
+    "registered_at": 1775025000000,
+    "revoked_at": 1793507400000
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0666",
+    "operator_id": "OP-666",
+    "operator_name": "Synthetic Night Desk Ltd",
+    "declared_framework": "playwright-mcp-loop",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "FM7TtAQVsPu6uVIa1Y3yJLCryKcllEnd1szWhzeoyAM",
+        "kid": "dgcVl70xJc-4XgsC46ffM1hvy-3vXyp4RMt1dAAasng"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1795023600000,
+    "revoked_at": null
+  }
+]

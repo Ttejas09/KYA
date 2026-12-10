@@ -21,6 +21,7 @@ All operators and their names are synthetic.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -129,6 +130,11 @@ def agent_card(entry: AgentEntry) -> dict[str, Any]:
 def roster_cards() -> list[dict[str, Any]]:
     """Every agent's card, in roster order: the registry's seed file."""
     return [agent_card(entry) for entry in ROSTER]
+
+
+def registry_file_text() -> str:
+    """The seed file's exact text: every card as one JSON list (`python kya.py registry write`)."""
+    return json.dumps(roster_cards(), indent=2) + "\n"
 
 
 def seed_registry() -> AgentRegistry:

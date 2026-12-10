@@ -2,7 +2,9 @@
 
     python kya.py registry list               every agent, in words
     python kya.py registry card A0008         one agent's card, exactly as the bank stores it
-    python kya.py registry write --out FILE   every card as one JSON list: the seed file
+    python kya.py registry write              every card as one JSON list: the seed file the
+                                              bank loads (data/state/agent_registry.json)
+    python kya.py registry write --out FILE   ... or the same, written somewhere else
     python kya.py registry check FILE         would the bank accept this seed file?
 
 `list` is for people: who runs each agent, what it says it runs on, its key ids, and when it
@@ -25,8 +27,15 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from common.agent_registry import AgentRegistry, read_registry
-from simulation.registry.roster import IST, ROSTER, TIME_FORMAT, agent_card, roster_cards
+from common.agent_registry import REGISTRY_FILE, AgentRegistry, read_registry
+from simulation.registry.roster import (
+    IST,
+    ROSTER,
+    TIME_FORMAT,
+    agent_card,
+    registry_file_text,
+    roster_cards,
+)
 
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
@@ -83,15 +92,14 @@ def cmd_write(args: argparse.Namespace) -> int:
     if (problem := roster_problem()) is not None:
         print(f"Not written: the roster is broken: {problem}")
         return 1
-    cards = roster_cards()
     try:
         # newline="\n": the same bytes on every laptop (Windows would otherwise write \r\n),
         # like the goldens, so a seed file's hash means the same registry everywhere.
-        args.out.write_text(json.dumps(cards, indent=2) + "\n", encoding="utf-8", newline="\n")
+        args.out.write_text(registry_file_text(), encoding="utf-8", newline="\n")
     except OSError as error:
         print(f"Not written: could not write {args.out}: {error}")
         return 1
-    print(f"Wrote {len(cards)} agent cards to {args.out}")
+    print(f"Wrote {len(roster_cards())} agent cards to {args.out}")
     return 0
 
 
@@ -115,7 +123,9 @@ def build_parser() -> argparse.ArgumentParser:
     card.add_argument("agent", help="the agent, e.g. A0008")
     card.set_defaults(func=cmd_card)
     write = commands.add_parser("write", help="save every card as the registry's seed file")
-    write.add_argument("--out", type=Path, required=True, help="the file to write")
+    write.add_argument(
+        "--out", type=Path, default=REGISTRY_FILE, help=f"the file to write ({REGISTRY_FILE.name})"
+    )
     write.set_defaults(func=cmd_write)
     check = commands.add_parser("check", help="would the bank accept this registry file?")
     check.add_argument("file", type=Path, help="the registry file")

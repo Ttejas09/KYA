@@ -42,6 +42,11 @@ from typing import Any
 from common.contracts import card_problems
 from common.ed25519 import public_key_from_jwk
 
+# The seed file the bank's gateway loads (PLAN 1.9) and the state store will (PLAN 2.6, item 5).
+# Written by `python kya.py registry write` from simulation/registry/roster.py, and committed,
+# so the bank starts with it; tests/test_agent_registry_file.py fails if it goes stale.
+REGISTRY_FILE = Path(__file__).resolve().parents[1] / "data" / "state" / "agent_registry.json"
+
 
 def _check_moment(at_ms: int) -> None:
     # A moment is whole milliseconds since 1970, like every event time. Anything else (text, a
