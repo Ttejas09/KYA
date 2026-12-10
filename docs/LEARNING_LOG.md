@@ -502,3 +502,24 @@ Template:
 - **Judge question → answer:**
   - *"How do we know you didn't tune the baseline so KYA looks good?"*
   - It was committed, with its SHA-256 pinned by a test, before a single session was recorded: `data/raw/` was empty. Its answers on the 11 goldens were written down from the rules before we ran it, and a change to even one byte fails the test until the version is bumped and the reason recorded. The ₹10,000 line comes from the RBI's April 2026 discussion paper, not from our data. And it is deliberately literal: it does exactly the three things design p.27 lists, nothing more and nothing less.
+
+## Step 1.12 — Synthetic principals and histories, seeded from PaySim (2026-12-11)
+
+- **What we built:**
+  - **PaySim, with its provenance.** `python kya.py paysim fetch` downloads it anonymously from Kaggle and checks the licence (CC BY-SA 4.0); the raw file stays in `data/external/` (git-ignored) with its SHA-256 recorded. `paysim profile` extracts four shapes (amount percentiles, hour of day, senders per receiver, fraud size and cash-out) plus the evidence behind each caveat. `paysim report` writes `docs/datasets/paysim.html`, printed to `docs/datasets/paysim.pdf`: where it came from, what it is, how each number was extracted (the lead asked for this for every downloaded dataset).
+  - **Rupee anchors per kind of payment** (`simulation/principals/rupees.py`): UPI person ₹2,710, UPI merchant ₹628, IMPS ₹12,692, NEFT ₹46,115, BBPS ₹3,990, each value ÷ count from RBI, PIB and NPCI, recomputed in code.
+  - **The world** (`python kya.py world write | check`): 300 customers C1001–C1300 with names, accounts, device keys, usual payees, billers, regular shops and agents; six months of sessions (1 May–31 Oct 2026, 62,105 sessions, 44,262 payments); each customer's profile as of 1 Nov (`profile_of`). Files are generated, git-ignored, and pinned by one SHA-256.
+  - **The agent fleet:** A0101–A0124 in the roster, 3 operators × every framework and model, 3 revoked part-way; the registry seed now holds 30 cards.
+- **Decided by the lead:** every kind of payment, not mostly UPI ("Dont you think the project is focusing on upi payment too much"), each on its own official average; then "do as you see optimal and fast" for the rest (`decisions/synthetic-world.md`, B19–B21).
+- **Why:** the design seeds principals "from PaySim distributions" (p.18, p.25), and the context lane needs a believable "normal" for each customer to measure a payment against: usual payees, spend per category, hours, devices, agents. The brief forbids real customer data (p.7).
+- **Key idea in one line:** borrow only shapes from public data, set the level from official statistics, and make every fact carry the moment it became true, so a later replay can never see the future.
+- **Things worth remembering:**
+  - **The mean of your sampler isn't the mean of your data.** Reading PaySim's percentiles by straight lines lifts the drawn transfer mean 41% above the data's, because the top 1% spans 10 million to 92 million. Scale by what you draw.
+  - **An id must not tell the story.** One-off payees first got ids built from the customer's number; a model could learn who paid and that they were one-offs.
+  - **"Before T" means ended before T.** A profile that keeps sessions *started* before T includes the payment being decided at T.
+  - **A planning count is a label.** Writing each person's planned number of payers into the seed would have handed the payee lane its own answer (the mule signal).
+  - **Check a sentence against the data before it ships.** "10,000,000 is the simulator's largest transfer" held only for fraud; "one in five take-ups fall in the runs" was really 27.
+- **What the independent review found** (9 problems, all fixed with tests): a profile counted its own session; one-off ids gave away the payer; agents taken up after revocation; `new_payee` wrong at the start of the history; the plan's payer counts in the seed; impossible times; a second device never used; bill variation and spending levels averaging slightly off; building the history changed the world.
+- **Judge question → answer:**
+  - *"Your customers are fake. Why should we believe their spending looks Indian?"*
+  - The levels are India's own: each kind of payment is scaled so its average equals the FY2024-25 figure (UPI person ₹2,710, merchant ₹628, IMPS ₹12,692, NEFT ₹46,115, bills ₹3,990, from RBI, PIB and NPCI), and the mix of kinds follows India's transaction counts. Only the *shapes* (how amounts spread, when in the day, how many people share a payee) come from PaySim, and we publish exactly how each was extracted. Where neither source says anything, such as how often one person pays, it's a written assumption (B20, B21), not a hidden one.

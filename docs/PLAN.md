@@ -314,7 +314,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - The lead chose no ₹2,000 variant, and no `telemetry.js` change.
   - An independent review found an overflow crash, a false base-log claim, a freeze gap and smaller issues, all fixed with tests before the freeze.
 
-### [~] 1.12 Synthetic principals and histories (L; TEAM-ready with the spec) (p.18, p.25)
+### [x] 1.12 Synthetic principals and histories (L; TEAM-ready with the spec) (p.18, p.25)
 - **PaySim profile first** (TEAM-ready; `simulation/principals/`). After the licence check in 0.11, download PaySim. **Never commit the raw file.** Record only the derived numbers in `paysim_profile.json`, with a notes file and the citation (Lopez-Rojas, Elmir & Axelsson, *PaySim*, EMSS 2016):
   - the spread of amounts for PAYMENT and for TRANSFER;
   - the share of transactions in each hour of the day;
@@ -348,6 +348,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - A merge command combines the uploaded zips into `data/`, ordered by simulated time.
 - **From 1.7:** issue each run's mandate with `issue_mandate(..., rng=<the run's seeded Random>)`, so the signed bytes reproduce on every laptop; the agent sends it with `encode_mandate_header`. Give every run its **own** seeded Random, derived from the run (for example `random.Random(f"{batch_seed}:{run_id}")`), never one shared seed: runs sharing a seed would get the same mandate id and nonce, and counters kept per mandate would add different customers together (the CLI mixes its `--seed` with the customer, device and agent for this reason).
 - **From 1.8:** `issue_mandate` takes `registry=` with no default; pass the seed registry (`simulation/registry/roster.seed_registry()`). Pick each run's agent from those active at the run's issue time.
+- **From 1.12:** runs start on 1 Nov 2026 (`HISTORY_END`); pick each run's customer from `data/state/world/customers.json` and its agent from that customer's `agents` (taken up by then; 27 take-ups fall in the runs' first month, so a customer's first session with an agent happens too). A0113 and A0120 are revoked during the runs, so some runs present a revoked agent (`AGENT_REVOKED`). The agent's true framework and model are on its roster entry (`model`), never on its card: copy them into the label.
 
 - **From 2.5 (`decisions/attack-authorship.md`):**
   - keep every run of a card and its twin in one split. Ids can be disguised in content, so there is no per-run id minting;
@@ -431,6 +432,13 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - **Replay what the scorer could see.** The bank numbers events on arrival and writes the log sorted by timestamp, so a telemetry batch that arrives after a payment was scored can sort before it. A replay that cuts the log at the `transaction` would then see events the live decision didn't. Decide here: replay the exact events the bank sent to `POST /score`, or record an arrival order.
   - **The goldens put `client.automation_flag` on server-written events** (`agent_identity`, `api_call`, `transaction`). The real bank never does (`_client_meta` in `bank/app/routes.py`; `telemetry.js` attaches `client` to the first browser event of each page). Bring them in line when the goldens go end to end, and re-pin `FROZEN_GOLDEN_DECISIONS` only if an answer changes (it shouldn't: the full log keeps the flag on each page's first browser event).
   - `read_log` in `common/contracts.py` splits `.jsonl` with `str.splitlines()`, which also splits on U+2028 inside a string. Split on `"\n"` only.
+- **From 1.12 (`decisions/synthetic-world.md`):** seed the store from `data/state/world/` (`python kya.py world write`), every record as a write **at its own time**:
+  - item 1: each customer's `devices` (device_key_record: added, and revoked for those who changed phone);
+  - item 3: each saved payee and biller at its `added_at` (some fall inside the history);
+  - item 4: `payees.json` shops and billers; item 7: people's `account_opened_at`;
+  - item 2: replay `history.jsonl` in time order through the profile updater, and check the result equals `profiles.json` (`profile_of` in `simulation/principals/history.py` is the reference answer);
+  - the bank's `seed.json` customers are replaced by the world's (names, accounts, billers, consumer numbers); balances aren't simulated yet (no incoming money): decide them here;
+  - history sessions record a device **number**; map it to the hashed device id the bank logs when the bank adopts the world.
 - **From 1.8:** item 5 (the agent registry) is seeded from the file `python kya.py registry write` produces. Turn each card into a **registration write at `registered_at`** and, for a revoked card, a **revocation write at `revoked_at`**. Never load a card with a future `revoked_at` as one write: the store refuses a view once it holds any write at or after T, so a replay would be refused (or, without that rule, would see the future). Reads follow `card_as_of` in `common/agent_registry.py`: what happened at T is visible only after T.
 
 ### [ ] 2.7 Actor lane: base features (L) (p.12–13)

@@ -1,6 +1,6 @@
 # Project context: read this first in every new session
 
-> **Last updated:** 2026-12-11, after **step 1.11** (the rule-based baseline, frozen before any data). On 2026-12-10: 1.10 (the attacker site), 2.5 (the attack library, by a blind author), 1.9 (gateway signatures), 1.8 (agent registry), 1.7, the bank front-end merge and the lead's redesign of the bank. **Next for the lead: step 1.12 (synthetic principals and histories), in a new chat.** The explainer `docs/guides/how-the-attacker-was-made.pdf` covers 2.5 and 1.10.
+> **Last updated:** 2026-12-11, after **step 1.12** (PaySim and the synthetic world: 300 customers, six months of history across every kind of payment, a fleet of 24 agents), and 1.11 (the rule-based baseline, frozen before any data). On 2026-12-10: 1.10 (the attacker site), 2.5 (the attack library, by a blind author), 1.9 (gateway signatures), 1.8 (agent registry), 1.7, the bank front-end merge and the lead's redesign of the bank. **Stage 1 is complete. Next for the lead: Stage 2, starting with 2.1 (orchestrator and label writer), in a new chat.** The explainer `docs/guides/how-the-attacker-was-made.pdf` covers 2.5 and 1.10; `docs/datasets/paysim.pdf` covers PaySim.
 > **Keep it current:** `/done` updates this file at the end of every step.
 > This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
 
@@ -56,15 +56,22 @@
     - **frozen before any data existed** (`data/raw/` empty): a test pins the file's SHA-256, its answer on all 11 goldens (written before the first run; all matched), its gaps against the goldens, and payee matching. Never edit it to improve a result;
     - on the goldens: blocks G04; allows G01 and G08; steps up the rest. Too strict on G02, too lenient on G07, G08, G09 and G11;
     - an independent review found an overflow crash (400-digit numbers in a mandate), a false claim that base logs get the same answer, a freeze gap (payee matching runs through `common/identifiers.py`) and smaller issues, all fixed with tests before the freeze (LEARNING_LOG, step 1.11).
+  - **Step 1.12** (synthetic principals and histories), closed 2026-12-11 (`decisions/synthetic-world.md`, assumptions B19–B21):
+    - **PaySim** fetched anonymously from Kaggle (`python kya.py paysim fetch`; raw file in `data/external/paysim/`, git-ignored; SHA-256 recorded in `simulation/principals/paysim_source.json`); its shapes in `paysim_profile.json` (amount percentiles, hour of day, senders per receiver, fraud size and cash-out, plus the evidence for each caveat); **the provenance PDF** `docs/datasets/paysim.pdf` (`python kya.py paysim report`), as the lead asked for every downloaded dataset;
+    - **rupee anchors per payment kind** (`simulation/principals/rupees.py`): UPI person ₹2,710, UPI merchant ₹628, IMPS ₹12,692, NEFT ₹46,115, BBPS ₹3,990 (RBI, PIB, NPCI; value ÷ count, recomputed in code). Each kind borrows a PaySim shape scaled so the **mean of the draws** equals the average;
+    - **the world** (`python kya.py world write | check` → `data/state/world/`, git-ignored, ~18 MB, hash pinned in `simulation/tests/test_world.py`): customers C1001–C1300, the people they pay (shared like PaySim's receivers), 60 Demo shops, 6 billers, 1 May–31 Oct 2026 history, and `profile_of` as of 1 Nov;
+    - **the agent fleet** A0101–A0124 in `simulation/registry/roster.py` (3 operators × every framework and model; A0105 revoked in the history, A0113 and A0120 during the runs); `data/state/agent_registry.json` rewritten (30 cards);
+    - an independent review found 9 problems, all fixed with tests: a profile counted the session being decided (sessions now have end times); one-off payee ids gave away their payer; agents taken up after revocation; `new_payee` wrong at the history's start; the files carried each person's planned payer count (the mule signal); impossible times; a second device never used; amounts averaging slightly off; building the history changed the world.
   - **The bank front end** (Teammate 1's `step-bank-ui-upgrade`) was reviewed, fixed and merged (`2c07529`), then **redesigned the same day at the lead's request** (jade and brass, IBM Plex Serif/Sans/Mono, an engraved account panel, Indian digit grouping), before any recording. **The design is frozen as of that commit** (`docs/decisions/bank-ui.md`). Template, CSS, image or `bank.js` changes now need the lead's approval and a re-record plan.
-  - **Tests:** 1091 pass and 17 browser tests are skipped (`python kya.py test`, after 1.11). All 17 browser tests pass with `KYA_BROWSER_TESTS=1` (after 1.10; 1.11 touched no browser code). Lint is clean.
+  - **Tests:** 1124 pass and 17 browser tests are skipped (`python kya.py test`, after 1.12). All 17 browser tests pass with `KYA_BROWSER_TESTS=1` (after 1.10; 1.11 and 1.12 touched no browser code). Lint is clean.
   - **After pulling,** rerun `python kya.py setup`: 1.1 added `cryptography` (51.0.1 installed).
 - **Actions for a human, from 0.11:**
   1. Request access to **Llama Prompt Guard 2** on Hugging Face (gated, manual approval; needed by 3.6).
   2. Open **Lok Sabha Unstarred Q. 2481** (15 Dec 2025) in a browser once, to confirm the 12.64 lakh / ₹981 crore UPI-fraud row. eparlib.sansad.in doesn't respond from our network.
   3. **From 0.12:** fill in the organiser's name and the **withdrawal deadline** (the day the dataset is frozen) on `actors/humans/CONSENT_FORM.md`, then make the Google Form copy. Start booking volunteers: 2–3 cards each, so 20–25 people for 50 sessions.
-- **Next for the lead: step 1.12** (synthetic principals and histories; the PaySim profile part is TEAM-ready). Then Stage 2, starting with 2.1 (orchestrator and label writer).
-- **Pushed** to `origin/main` up to 1.11 (b) (`63be3c3`). **1.11 (c) and the commit closing 1.11 are local only.**
+- **Next for the lead: Stage 2, starting with 2.1** (orchestrator and label writer). PLAN 2.1 and 2.6 carry 1.12's notes (pick customers and agents from the world; seed the store with timed writes; replay the history through the profile updater and match `profiles.json`).
+- **Pushed** to `origin/main` up to 1.11 (b) (`63be3c3`). **Everything after it is local only:** 1.11 (c), the 1.11 close, and all of 1.12.
+- **Decided in 1.12** (`decisions/synthetic-world.md`): the lead approved the plan, asked that histories cover **every kind of payment, not mostly UPI**, then said "do as you see optimal and fast". So: 300 customers, history 1 May–31 Oct 2026, runs from 1 Nov; every kind on its own official average, matching the mean; the UPI person/merchant split from April–January used for the year (B19); bills as a monthly calendar per biller; payees shared like PaySim's receivers; a shared fleet of 24 agents, 1–3 per customer; world files generated and hash-pinned, not committed. **Every downloaded dataset gets a provenance PDF** (the lead, 2026-12-11; saved in memory too).
 - **Decided in 1.11** (the lead said go to the recommendations, then "No" twice; `decisions/rule-baseline.md`):
   - the fixed amount is ₹10,000, strictly above. The source is the RBI's discussion paper of 9 April 2026, para 1.2; its lag isn't new-payee specific, so only the amount is the RBI's;
   - "automation flags" means `navigator.webdriver` reported true; headless user agents stay in the actor lane;
@@ -82,7 +89,7 @@
   - synthetic keys whose seed is SHA-256 of `KYA test key: <label>`;
   - **upper-case IFSC** (the recommendation was lower case; the lead chose upper case).
   - Files: `decisions/signatures-and-keys.md` and `decisions/payee-identifiers.md`.
-- **Every assumption** (the design's A1–A11 and our B1–B18) is in `docs/decisions/assumptions.md`, with its status and enforcing test.
+- **Every assumption** (the design's A1–A11 and our B1–B21) is in `docs/decisions/assumptions.md`, with its status and enforcing test.
 - **Reference latency machine:** i7-13620H, 10 cores / 16 threads, 15.6 GB RAM, Windows 11 build 26300.
 - **Optional handover:** polishing the wording of the templates in `contracts/reason_codes.toml`, through a pull request. The tests protect the codes, placeholders, floors and length.
 - **Unlocked but on hold by the lead's choice:** the analyst console (5.1). It can be built against `examples/decision.example.json`.
@@ -98,7 +105,7 @@
 
 | Who | Task | Status |
 |---|---|---|
-| **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.12, then the scoring core. Builds most of the system and must defend every line. | Stage 0, 1.1, 1.7–1.11 and 2.5 done |
+| **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.12, then the scoring core. Builds most of the system and must defend every line. | Stage 0, all of Stage 1 (1.1, 1.7–1.12) and 2.5 done |
 | **Teammate 1** (Jatin; built the bank, the bots and the bank front end) | Mock bank (1.2–1.6), scripted bots (2.3), front-end upgrade | Bank and bots merged (`31f0b68`); **front end merged (`2c07529`) and frozen**. **Next for them:** the bank bug fixes in §6 (server logic only, which the freeze allows), then the bank side of 4.2 probes or 3.11 step-up UI, or bot batches once 2.1 exists. The branches `step-1.2-mock-bank`, `step-2.3-bots` and `step-bank-ui-upgrade` can be deleted on GitHub. |
 | ~~Teammate 2~~ | ~~The attacker site (1.10) and the attack library (2.5)~~ | **Both done without a teammate:** 2.5 by a blind author, 1.10 by the defence side under "never told which page is the attack" (`decisions/attacker-site.md`). The red-team round (4.3) reuses the blind author |
 | ~~Teammate 3~~ | ~~Licence checks (0.11), consent form and task cards (0.12)~~ | **Taken over by the lead**; both done |
@@ -354,6 +361,12 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
   - keep `C:\kya-redteam` (the author's folder, now holding only the open cards) and `C:\kya-redteam-runs` (run logs) for the red-team round (4.3);
   - **delete by hand** (left by lock test 1; a safety check refused the delete): `D:\kya-locktest-canary.txt` and the empty folder `C:\kya-locktest-sibling`.
 - **From 1.10:** 2.1 starts the site (`KYA_SITE_CONTROL_TOKEN`), arms and retires a page per run, fills the instruction with `fill_placeholders`, places in-bank cards through the seed, and arms both variants of a sealed card (yes/no) before running it; 1.12 writes customer names that fit `CUSTOMER_NAME` (no apostrophe). Known limit: behind a proxy that rewrites `Host`, the bank would refuse every form.
+- **From 1.12:**
+  - **after pulling, rerun `python kya.py setup`**: 1.12 added the `data` extra (pandas, matplotlib), which the simulation tests import;
+  - **optional, by hand:** NPCI's UPI statistics page (npci.org.in, product/ecosystem-statistics/upi) blocks automated readers. Summing its P2P and P2M figures for April 2024–March 2025 would replace the April–January split (B19);
+  - **offered, not yet decided:** a fraud rate for non-UPI payments for the cost sweep (the 0.00068% prevalence is UPI's);
+  - 2.6 seeds the store from the world with timed writes, decides balances (no income is simulated) and maps history device numbers to the bank's hashed ids (notes in PLAN 2.6);
+  - the realised small-payment share hasn't been compared with RBI's ticket-size table (before 2.15's dataset card).
 - **From 1.11 (the review), written into PLAN:**
   - **2.6:** replay the exact events the bank sent to `POST /score`, or record an arrival order. The bank sorts its log by timestamp, so a late telemetry batch can sort before a payment that was already scored;
   - **2.6:** the goldens put `client.automation_flag` on server-written events, which the real bank never does; bring them in line;
@@ -421,6 +434,10 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 - **JSON integers have no size limit.** `math.isfinite(10**400)` raises `OverflowError`; check `int` before treating a number as a float.
 - **A file hash doesn't freeze what the file imports.** Pin behaviour too (the baseline's payee matching runs through `common/identifiers.py`).
 - **Safe by accident isn't safe.** If a rule must never read something (`payment_outcome`), skip it explicitly, even where today's data never trips it.
+- **The mean of your sampler isn't the mean of your data.** Reading PaySim's percentiles by straight lines makes the top 1% of transfers (10 million up to 92 million) lift the drawn mean 41% above the data's. Scale to the mean of what you actually draw.
+- **An id must not tell the story.** The first one-off payees were `c1001.oneoff1@upifake`: a model could learn "one-off" and the customer from the id. Every payee is now an ordinary synthetic person.
+- **Sorting by one time and flagging by another breaks "first".** Sessions opened a few minutes before their payment, so two quick payments could swap order and `new_payee` landed on the second; a session now never opens before the previous payment.
+- **Check a sentence against the data before it goes in a report.** "10,000,000 is the simulator's largest transfer" was true only for fraud; legitimate transfers reach 92,445,516.64.
 - **Read the primary source, not the news summary.** The press framed the RBI's ₹10,000 lag as "first-time payees"; the paper (para 1.2) doesn't say that.
 
 ## 8. Commit history (main)
@@ -494,7 +511,10 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `4e17a49` | Step 1.11 (a): the rule-based baseline and its unit tests |
 | `63be3c3` | Step 1.11 (b): the baseline frozen, pinned on the goldens, and `kya.py baseline` |
 | `d82c67c` | Step 1.11 (c): fixes from the independent review |
-| (this commit) | Step 1.11 closed: LEARNING_LOG, CONTEXT, PLAN |
+| `8faa367` | Step 1.11 closed: LEARNING_LOG, CONTEXT, PLAN |
+| `c9b9f2c` | Step 1.12 (a): PaySim fetched from Kaggle and its shapes extracted |
+| `8ce20f3` | Step 1.12 (a2): PaySim provenance report and its PDF |
+| (this commit) | Step 1.12 closed: rupee anchors, the synthetic world, the agent fleet; review fixes; LEARNING_LOG, CONTEXT, PLAN |
 
 ## 9. Where everything lives
 
@@ -517,3 +537,5 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | Attacker site | `attacker_site/site.py` (`python kya.py attacker-site`); placeholders `common/placeholders.py`; the browser test `tests/test_outside_navigation.py` |
 | Explainer for the lead | `docs/guides/how-the-attacker-was-made.pdf` (source `.html` beside it) |
 | Rule-based baseline | `evaluation/baselines/rule_based.py` (frozen policy); `evaluation/baselines/__main__.py` (`python kya.py baseline`); freeze tests `evaluation/tests/test_rule_baseline_frozen.py`; record `docs/decisions/rule-baseline.md` |
+| PaySim | `simulation/principals/paysim.py` (fetch), `paysim_profile.py` (shapes), `paysim_report.py` + `paysim_report_page.html` (`python kya.py paysim fetch \| profile \| report`); `paysim_source.json`, `paysim_profile.json`; the PDF `docs/datasets/paysim.pdf` |
+| Synthetic world | `simulation/principals/rupees.py` (anchors), `world.py`, `history.py` (`profile_of`), `world_files.py` (`python kya.py world write \| check` → `data/state/world/`); the fleet in `simulation/registry/roster.py`; tests `simulation/tests/test_world.py`; record `docs/decisions/synthetic-world.md` |

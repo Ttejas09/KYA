@@ -2007,19 +2007,29 @@ L 70.479453 32.489297
 
 <h2>4. What KYA does with it, and what it doesn't</h2>
 <ul class="tight">
-  <li><b>Shapes only.</b> Levels are moved to rupees per payment kind (UPI person-to-person, UPI
-  merchant, IMPS, NEFT, BBPS bills), each anchored on its own official Indian average. The anchors
-  and their sources are recorded in <code>docs/decisions/</code> when the customer histories are
-  built (PLAN 1.12, piece c), and this report is rebuilt then to list them.</li>
+  <li><b>Shapes only, moved to rupees per kind of payment.</b> Each kind borrows one PaySim shape
+  and is scaled so that its average equals India's official FY2024-25 average (the table below;
+  <code>simulation/principals/rupees.py</code>, <code>docs/decisions/synthetic-world.md</code>).
+  The scale matches the mean of the draws themselves: read straight-line between percentiles,
+  PaySim's top 1% of transfers (10,000,000 up to 92,445,516.64) lifts the drawn TRANSFER mean to
+  1,280,666.27 against the data's 906,229.01.</li>
   <li><b>Never trained on.</b> No model sees a PaySim row; <code>isFraud</code> only describes
   fraud's shape.</li>
   <li><b>Not used at all:</b> balances, <code>isFlaggedFraud</code>, CASH_IN, DEBIT, the
   day-to-day volumes and merchant sender counts.</li>
-  <li><b>Our own assumptions, because PaySim can't say:</b> how often each customer pays, and on
-  which days of the week.</li>
+  <li><b>Our own assumptions, because PaySim can't say:</b> how often each customer pays, their
+  favourite hours, and on which days of the week (B20, B21).</li>
   <li><b>Licence:</b> CC BY-SA 4.0. Our profile is shared under the same licence with the
   citation above. PaySim's simulator code (GPL-3.0) is not used.</li>
 </ul>
+
+<div class="block">
+<h3>Rupee anchors</h3>
+<table><thead><tr><th>Kind</th><th>PaySim shape</th><th>Count (lakh)</th><th>Value (Rs crore)</th><th>Average</th><th>Scale</th><th>Source</th></tr></thead><tbody><tr><td>UPI, person to person</td><td>TRANSFER</td><td>570,240.59</td><td>15,453,251</td><td>₹2,710</td><td>0.002116</td><td>RBI PSI Apr-Jan FY2024-25 x PIB 2106794 share; value less PIB 2114335 P2M</td></tr><tr><td>UPI, person to merchant</td><td>PAYMENT</td><td>944,342.65</td><td>5,930,000</td><td>₹628</td><td>0.045402</td><td>RBI PSI Apr-Jan FY2024-25 x PIB 2106794 share; PIB 2114335 value</td></tr><tr><td>IMPS</td><td>TRANSFER</td><td>56,249.68</td><td>7,139,110</td><td>₹12,692</td><td>0.009910</td><td>RBI PSI FY2024-25 (rbi.org.in PSIUserView Id=47), row 2.3 IMPS</td></tr><tr><td>NEFT</td><td>TRANSFER</td><td>96,198.05</td><td>44,361,464</td><td>₹46,115</td><td>0.036008</td><td>RBI PSI FY2024-25 (rbi.org.in PSIUserView Id=47), row 2.5 NEFT</td></tr><tr><td>BBPS bills</td><td>PAYMENT</td><td>25,406.80</td><td>1,013,650</td><td>₹3,990</td><td>0.288459</td><td>NPCI Retail Payments Statistics F.Y-2024-25, row 8 BBPS</td></tr></tbody></table>
+<p class="note">Average = official value / official count. The UPI person-to-person and merchant
+split is published only for April 2024 to January 2025 (assumption B19). A customer's spending
+level multiplies every draw; levels average 1, so the population keeps these averages.</p>
+</div>
 
 <h2>5. Rebuild everything</h2>
 <table>

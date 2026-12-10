@@ -20,6 +20,7 @@ Usage:
                             baseline <log files>
     python kya.py paysim    fetch PaySim from Kaggle (fetch), extract its shapes (profile),
                             or write its provenance report (report)
+    python kya.py world     write the synthetic customers and their history, or check them
 
 Why a Python script and not a Makefile: Windows has no `make`, and teammates who
 don't code should only ever need to type `python kya.py <command>`.
@@ -173,6 +174,12 @@ def cmd_paysim(args: argparse.Namespace) -> int:
     return run([venv_python(), "-m", "simulation.principals", *args.passthrough])
 
 
+def cmd_world(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "simulation.principals.world_files", *args.passthrough])
+
+
 def cmd_bank(args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
@@ -240,6 +247,10 @@ def main() -> int:
         "paysim",
         help="PaySim: fetch (from Kaggle) | profile (its shapes) | report (provenance page)",
     ).set_defaults(func=cmd_paysim, passes_through=True)
+    commands.add_parser(
+        "world",
+        help="synthetic customers and their history: write (to data/state/world/) | check",
+    ).set_defaults(func=cmd_world, passes_through=True)
     bank = commands.add_parser("bank", help="start the mock bank server")
     bank.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")
     bank.add_argument("--port", type=int, default=8000, help="bind port (default: 8000)")

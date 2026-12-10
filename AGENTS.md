@@ -158,6 +158,8 @@ attacks:     python kya.py attacks check        # the attack cards: ids, codes a
 baseline:    python kya.py baseline <log files or folders>  # the frozen rule-based baseline's decision and the rules that fired (1.11)
 paysim:      python kya.py paysim fetch | profile | report   # download PaySim (git-ignored), extract its shapes,
              # write docs/datasets/paysim.html (print it to the PDF beside it); 1.12
+world:       python kya.py world write | check  # the 300 synthetic customers, their 6-month history and profiles
+             # -> data/state/world/ (git-ignored, byte-identical on every laptop; hash pinned in test_world.py)
 train:       (todo) python kya.py train
 evaluate:    (todo) python kya.py eval            # rebuilds every reported table and figure
 latency:     (todo) python kya.py latency

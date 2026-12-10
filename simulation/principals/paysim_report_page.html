@@ -177,19 +177,29 @@ $fraud_table
 
 <h2>4. What KYA does with it, and what it doesn't</h2>
 <ul class="tight">
-  <li><b>Shapes only.</b> Levels are moved to rupees per payment kind (UPI person-to-person, UPI
-  merchant, IMPS, NEFT, BBPS bills), each anchored on its own official Indian average. The anchors
-  and their sources are recorded in <code>docs/decisions/</code> when the customer histories are
-  built (PLAN 1.12, piece c), and this report is rebuilt then to list them.</li>
+  <li><b>Shapes only, moved to rupees per kind of payment.</b> Each kind borrows one PaySim shape
+  and is scaled so that its average equals India's official FY2024-25 average (the table below;
+  <code>simulation/principals/rupees.py</code>, <code>docs/decisions/synthetic-world.md</code>).
+  The scale matches the mean of the draws themselves: read straight-line between percentiles,
+  PaySim's top 1% of transfers (10,000,000 up to $legit_max) lifts the drawn TRANSFER mean to
+  $drawn_transfer_mean against the data's $transfer_mean.</li>
   <li><b>Never trained on.</b> No model sees a PaySim row; <code>isFraud</code> only describes
   fraud's shape.</li>
   <li><b>Not used at all:</b> balances, <code>isFlaggedFraud</code>, CASH_IN, DEBIT, the
   day-to-day volumes and merchant sender counts.</li>
-  <li><b>Our own assumptions, because PaySim can't say:</b> how often each customer pays, and on
-  which days of the week.</li>
+  <li><b>Our own assumptions, because PaySim can't say:</b> how often each customer pays, their
+  favourite hours, and on which days of the week (B20, B21).</li>
   <li><b>Licence:</b> CC BY-SA 4.0. Our profile is shared under the same licence with the
   citation above. PaySim's simulator code (GPL-3.0) is not used.</li>
 </ul>
+
+<div class="block">
+<h3>Rupee anchors</h3>
+$anchors
+<p class="note">Average = official value / official count. The UPI person-to-person and merchant
+split is published only for April 2024 to January 2025 (assumption B19). A customer's spending
+level multiplies every draw; levels average 1, so the population keeps these averages.</p>
+</div>
 
 <h2>5. Rebuild everything</h2>
 <table>

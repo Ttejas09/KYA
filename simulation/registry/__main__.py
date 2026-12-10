@@ -70,6 +70,8 @@ def cmd_list(_args: argparse.Namespace) -> int:
             lines.append(f"  Revoked      {india_time_text(card['revoked_at'])} India time")
         for key in card["keys"]:
             lines.append(f"  Key          {key['kid']}")
+        if entry.model is not None:
+            lines.append(f"  Runs         {entry.model} (the truth; never on the card)")
         lines.append(f"  Why          {entry.why}")
         print("\n".join(lines) + "\n")
     return 0

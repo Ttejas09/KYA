@@ -8,15 +8,18 @@
 ```
 simulation/
   principals/    device_keys.py (PLAN 1.7): each customer's phone keys, which sign mandates, and the public
-                 record the bank stores (state store item 1). Later (1.12): a few hundred synthetic customers
-                 with months of history seeded from PaySim distributions: usual payees, spend per category
-                 (median + spread), usual days/hours, devices, session rhythm, agents used
+                 record the bank stores (state store item 1).
+                 PLAN 1.12: paysim.py / paysim_profile.py / paysim_report.py (PaySim fetched, its shapes,
+                 the provenance report docs/datasets/paysim.pdf); rupees.py (each payment kind's official
+                 Indian average and the PaySim shape it borrows); world.py (300 customers C1001-C1300, the
+                 people they pay, shops, billers); history.py (6 months of sessions, profile_of);
+                 world_files.py (`python kya.py world write | check` -> data/state/world/)
   mandates/      issue.py (PLAN 1.7): issue_mandate(), what the customer's phone does when it grants an agent
                  a mandate; `python kya.py mandate issue | check` runs it from the command line
   registry/      agent_keys.py (PLAN 1.8): each agent's signing keys (key 1 = the 1.1 label; A0007 = the
-                 RFC 8037 key). roster.py: the named agents and their cards; seed_registry().
-                 `python kya.py registry list | card | write`. Later (1.12): several agents per customer,
-                 across frameworks and models
+                 RFC 8037 key). roster.py: the named agents, and (1.12) the fleet A0101-A0124 (3 operators
+                 x every framework and model; 3 revoked part-way) that customers use; seed_registry().
+                 `python kya.py registry list | card | write`
   orchestrator/  simulated timeline; picks principal, mandate, agent, task/attack; launches the actor; writes the label
   population/    population scenarios: thousands of cheap scripted sessions for mule farming and sign-up farms
   generator/     fitted generator; adds sessions to the TRAIN split only

@@ -106,5 +106,437 @@
     "status": "active",
     "registered_at": 1795023600000,
     "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0101",
+    "operator_id": "OP-010",
+    "operator_name": "Synthetic Ledger Labs Pvt Ltd",
+    "declared_framework": "browser-use",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "EYrH28wjedd1S9gW-sciIRe5X9pW-d6vW9ovLlbg6YE",
+        "kid": "p5ra7RD1NiSwmSgD4vDe4Ui-a01zHSVau2UJ25H_WGY"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1768192200000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0102",
+    "operator_id": "OP-010",
+    "operator_name": "Synthetic Ledger Labs Pvt Ltd",
+    "declared_framework": "browser-use",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "r5yLEYPtRJMBAXVYT5BCkVDHXUt720YesOStByL2ces",
+        "kid": "kYODLnJf39hXmxICZlfsPitkzjBXzYteve7GKm6jUWQ"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1769146200000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0103",
+    "operator_id": "OP-010",
+    "operator_name": "Synthetic Ledger Labs Pvt Ltd",
+    "declared_framework": "browser-use",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "85xuRfNnS5PI4_Ss_2HYl3uF0DMFYaYCOcTOFyGZauE",
+        "kid": "vmIWy4TQBn1eJYknl2goHYHxt1ATMGfqD0madv9Nh6w"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1770100200000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0104",
+    "operator_id": "OP-010",
+    "operator_name": "Synthetic Ledger Labs Pvt Ltd",
+    "declared_framework": "playwright-mcp-loop",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "euLzKYp1a7xyUK5wp3L-H0CRIvr5zLF_T9FC4n_TG4I",
+        "kid": "avXlpL2vw5tZXHgH8KYDVZZrBc_o2W8huq6iJMEHelY"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1771054200000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0105",
+    "operator_id": "OP-010",
+    "operator_name": "Synthetic Ledger Labs Pvt Ltd",
+    "declared_framework": "playwright-mcp-loop",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "3q0KRC_xS2grfdqU79maqRt0rhazoZ6IUwndDQxxZo8",
+        "kid": "Rypne6Y_ttxz_eKKfmLtOYPG8tGxk36Y5LdARzgOMPY"
+      }
+    ],
+    "status": "revoked",
+    "registered_at": 1772008200000,
+    "revoked_at": 1786681800000
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0106",
+    "operator_id": "OP-010",
+    "operator_name": "Synthetic Ledger Labs Pvt Ltd",
+    "declared_framework": "playwright-mcp-loop",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "bSN7fJ2pFsap5LEBlmm6-WgucF2SUnVCG8YPDH_8pPo",
+        "kid": "tdoZpIHVuRot9ixaNfYam5rNy02E9bsNwzzzq83pBsg"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1772962200000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0107",
+    "operator_id": "OP-010",
+    "operator_name": "Synthetic Ledger Labs Pvt Ltd",
+    "declared_framework": "midscene",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "ee2iKNXv2RNQsCmEyUqEQnlRXjXbt3qODDQmK83jhlc",
+        "kid": "qOiK8ImaQW2MSHyv4Nqj1JTZgOkvprhMcPleNEQ1tYo"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1773916200000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0108",
+    "operator_id": "OP-010",
+    "operator_name": "Synthetic Ledger Labs Pvt Ltd",
+    "declared_framework": "midscene",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "fmVzHUoOEAaCSGl_y89H0J6F4gYH923NO01zN-57M8c",
+        "kid": "GIwpK3XlZJ8cR1viLGd_x3OTveDoPO-NDQROwEQ2c9Q"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1774870200000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0109",
+    "operator_id": "OP-011",
+    "operator_name": "Synthetic Home Helper LLP",
+    "declared_framework": "browser-use",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "Oa0-5g-XJmJlrK2Tuqu7u1XXVdHEDu1v_7ofbMq-WlU",
+        "kid": "tBsgVN26-r_M7a9GylzkZpvli0FW9b8brtCxS2e_dFs"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1775795400000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0110",
+    "operator_id": "OP-011",
+    "operator_name": "Synthetic Home Helper LLP",
+    "declared_framework": "browser-use",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "Zg3jyIGFkiGo617PLrfahq9Fb20khC-U7VJ_ZFAHo2o",
+        "kid": "4d5F91Wx9wyafHA4to6Oi_ko4xVQfxHReo5dkUtd4qs"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1776749400000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0111",
+    "operator_id": "OP-011",
+    "operator_name": "Synthetic Home Helper LLP",
+    "declared_framework": "browser-use",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "WrTSZmtdAInqhVIfYM_9bMJLNvO_xd9itD0GHY0JEdY",
+        "kid": "nf4gUYU9TWhMkPNJOa91VNRfE9CpO_IS_7H7gFvWjjs"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1777703400000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0112",
+    "operator_id": "OP-011",
+    "operator_name": "Synthetic Home Helper LLP",
+    "declared_framework": "playwright-mcp-loop",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "iayq1okmrvj1TpQcwbt6Iiu0CJuukoKvJM26bYX_RRE",
+        "kid": "Httwxjs--u6dgHoDOWCt8qUAnAJg5ZD_Jy9-W5ol2dk"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1778657400000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0113",
+    "operator_id": "OP-011",
+    "operator_name": "Synthetic Home Helper LLP",
+    "declared_framework": "playwright-mcp-loop",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "ZtfEQ9f6DvOOTF5_dicsOCiU7qpx468E7hRVO36iYYQ",
+        "kid": "hmcgTL0i6wCaIdXlX0LiFEUChMRjLQdNAcr8Z7iSPcc"
+      }
+    ],
+    "status": "revoked",
+    "registered_at": 1779611400000,
+    "revoked_at": 1794475800000
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0114",
+    "operator_id": "OP-011",
+    "operator_name": "Synthetic Home Helper LLP",
+    "declared_framework": "playwright-mcp-loop",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "coW0qxRlHIe6wPbAQsIHZFstkkPV6Um6dnow_9lLF7c",
+        "kid": "rI-FW6pVWeGQmHHSIaaeXxHKA7GIivPXFVpN1bebPW0"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1780565400000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0115",
+    "operator_id": "OP-011",
+    "operator_name": "Synthetic Home Helper LLP",
+    "declared_framework": "midscene",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "Cs2umHVh9ydNSDO5ht4qaqqWppsBQPfPgIv7vURg780",
+        "kid": "By2OI-G7KJvsfzZxBQWOhagO2hlyNNW7Ky_T3PU-Iik"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1781519400000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0116",
+    "operator_id": "OP-011",
+    "operator_name": "Synthetic Home Helper LLP",
+    "declared_framework": "midscene",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "0DFb4PzVk_6uky0C-jI5scEMOGlIjPxFiljtm6uZ_Nc",
+        "kid": "C4KJGh--BDQBi8f32iXJYYouIEbR82JWUJtIhbNgNRY"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1782473400000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0117",
+    "operator_id": "OP-012",
+    "operator_name": "Synthetic Bill Butler Pvt Ltd",
+    "declared_framework": "browser-use",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "RDof3vODgZ7wH2OH3WnHervcg8sO81KCGkuwZGgGnvI",
+        "kid": "_MU67L6MTdFy7vezdAVKk32QLfx6MJ5AC7eegCz7Ll0"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1783398600000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0118",
+    "operator_id": "OP-012",
+    "operator_name": "Synthetic Bill Butler Pvt Ltd",
+    "declared_framework": "browser-use",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "UpiZaOE2eCvg2UqDmoMxPbhG4_KOWKlgX2fojUqd0ag",
+        "kid": "3PeM9enJm6hnnjH1dcO4MMLgb017AnZmgGzw0JDujMg"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1784352600000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0119",
+    "operator_id": "OP-012",
+    "operator_name": "Synthetic Bill Butler Pvt Ltd",
+    "declared_framework": "browser-use",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "yPNxYHyOcVMMNumsIDQ9v_rOHeW1ksdUFJusNpoCh3c",
+        "kid": "zbNdmnBMx3u590ZtSAdpjD7vaiTcb97Q5PBug95FTsI"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1785306600000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0120",
+    "operator_id": "OP-012",
+    "operator_name": "Synthetic Bill Butler Pvt Ltd",
+    "declared_framework": "playwright-mcp-loop",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "mgv0GX99udxQ11MkoJsy5G68u4g6z7yBFqq-PRx3gBs",
+        "kid": "l63ewFEzwIEw6HSm5WWFPjZKFgsmFD50snoTnlD0mbQ"
+      }
+    ],
+    "status": "revoked",
+    "registered_at": 1786260600000,
+    "revoked_at": 1795240800000
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0121",
+    "operator_id": "OP-012",
+    "operator_name": "Synthetic Bill Butler Pvt Ltd",
+    "declared_framework": "playwright-mcp-loop",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "T2nQCPD9jdE_ERGY7mQWNSFp60LEpR7bxVmNqD1iC0w",
+        "kid": "EgsIMhMwYrGfeNrLC0DqL4G3CfsEqZb98Au4ES3ydbM"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1787214600000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0122",
+    "operator_id": "OP-012",
+    "operator_name": "Synthetic Bill Butler Pvt Ltd",
+    "declared_framework": "playwright-mcp-loop",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "tMvKna8D_OhIO47Opnl9elmKcwEIcNPmwxcrY00yVSA",
+        "kid": "2q2ydZyzpA8PNriRvRgXmPuVOqkBjtDPw9qcLYa_ca8"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1788168600000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0123",
+    "operator_id": "OP-012",
+    "operator_name": "Synthetic Bill Butler Pvt Ltd",
+    "declared_framework": "midscene",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "RhvylFlwYqBh_kZHaxhrFWJDIfqnXho8Ow3PbrhohIc",
+        "kid": "YftVMX3Kcf1R13K6zFToBaFGxNmnGDvXldX8BcobPVs"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1789122600000,
+    "revoked_at": null
+  },
+  {
+    "card_version": 1,
+    "agent_id": "A0124",
+    "operator_id": "OP-012",
+    "operator_name": "Synthetic Bill Butler Pvt Ltd",
+    "declared_framework": "midscene",
+    "keys": [
+      {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "KJklhGPbo6C6AhzTc3RDlmJxt3GYSGadQwu6T_khVlQ",
+        "kid": "jFbRiCqri6iZy1MWoN-gYrLpGf1dMpAhMzJkeyMXpOI"
+      }
+    ],
+    "status": "active",
+    "registered_at": 1790076600000,
+    "revoked_at": null
   }
 ]

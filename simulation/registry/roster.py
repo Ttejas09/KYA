@@ -11,8 +11,13 @@ How it works:
    as the seed file the gateway (PLAN 1.9) and the state store (PLAN 2.6, item 5) load.
 
 These are the named agents the contract examples and golden sessions use, plus A0011, revoked so
-that revocation can be shown and tested. PLAN 1.12 adds several agents per customer, across
-frameworks and models.
+that revocation can be shown and tested, and (PLAN 1.12) the fleet: 24 agents A0101-A0124 that
+the synthetic customers use, three operators times every framework and model we run
+(docs/decisions/agents-bots-and-models.md). Each customer uses 1 to 3 of them
+(simulation/principals/world.py), so one agent serves many customers, as a real operator's does,
+and its reputation and behaviour build up across them (state store items 9 and 10). Three are
+revoked part-way: one during the customers' history, two during the runs, so AGENT_REVOKED
+cases exist.
 
 declared_framework is only the operator's claim (contracts/AGENT_CARD.md). Here it uses the
 label's framework words, so a later study can compare the claim with the truth directly.
@@ -51,9 +56,12 @@ class AgentEntry:
     # whole registration; a key added or retired part-way would be a timed card update in the
     # state store (PLAN 2.6), not an entry here. The roster has none today.
     key_numbers: tuple[int, ...] = (1,)
+    # The model it really runs (fleet only). Never on the card: the bank isn't told, and the
+    # true framework and model belong in the run's label.
+    model: str | None = None
 
 
-ROSTER: tuple[AgentEntry, ...] = (
+NAMED: tuple[AgentEntry, ...] = (
     AgentEntry(
         agent_id="A0007",
         operator_id="OP-001",
@@ -104,6 +112,58 @@ ROSTER: tuple[AgentEntry, ...] = (
         why="Registered, signs validly, run by a thief: presents C0106's stolen mandate in G07.",
     ),
 )
+
+
+FLEET_OPERATORS = (
+    ("OP-010", "Synthetic Ledger Labs Pvt Ltd"),
+    ("OP-011", "Synthetic Home Helper LLP"),
+    ("OP-012", "Synthetic Bill Butler Pvt Ltd"),
+)
+# Screenshot agents (midscene) run the vision models; the others run the text models.
+FLEET_SETUPS = (
+    ("browser-use", "qwen3:8b"),
+    ("browser-use", "llama3.1:8b"),
+    ("browser-use", "qwen3:4b"),
+    ("playwright-mcp-loop", "qwen3:8b"),
+    ("playwright-mcp-loop", "llama3.1:8b"),
+    ("playwright-mcp-loop", "qwen3:4b"),
+    ("midscene", "qwen3-vl:8b"),
+    ("midscene", "qwen3-vl:4b"),
+)
+FLEET_REVOKED = {
+    "A0105": ("2026-08-14 10:00", "its operator rotated out a leaked key (during the history)"),
+    "A0113": ("2026-11-12 15:00", "its operator reported misuse (during the runs)"),
+    "A0120": ("2026-11-21 11:30", "its operator shut the product down (during the runs)"),
+}
+
+
+def fleet() -> tuple[AgentEntry, ...]:
+    """A0101-A0124: one agent per operator and setup, registered 11 days apart from 12 Jan 2026."""
+    entries = []
+    first = datetime(2026, 1, 12, 10, 0)
+    for index in range(len(FLEET_OPERATORS) * len(FLEET_SETUPS)):
+        operator_id, operator_name = FLEET_OPERATORS[index // len(FLEET_SETUPS)]
+        framework, model = FLEET_SETUPS[index % len(FLEET_SETUPS)]
+        agent_id = f"A{101 + index:04d}"
+        registered = first + timedelta(days=11 * index, hours=index % 8)
+        revoked, reason = FLEET_REVOKED.get(agent_id, (None, ""))
+        why = f"Fleet: {framework} on {model}, used by synthetic customers (1.12)."
+        entries.append(
+            AgentEntry(
+                agent_id=agent_id,
+                operator_id=operator_id,
+                operator_name=operator_name,
+                declared_framework=framework,
+                registered=registered.strftime(TIME_FORMAT),
+                why=f"{why} Revoked: {reason}." if revoked else why,
+                revoked=revoked,
+                model=model,
+            )
+        )
+    return tuple(entries)
+
+
+ROSTER: tuple[AgentEntry, ...] = NAMED + fleet()
 
 
 def india_time_ms(text: str) -> int:

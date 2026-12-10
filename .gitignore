@@ -19,6 +19,9 @@ data/raw/
 # Downloaded public datasets (PaySim): never committed; their source records are
 # (simulation/principals/paysim_source.json) so anyone can fetch the same bytes again
 data/external/
+# The synthetic world (PLAN 1.12): about 18 MB, rebuilt byte-identically by
+# `python kya.py world write`; simulation/tests/test_world.py pins its SHA-256
+data/state/world/
 # The test-only attack cards, sealed unread; committed by SHA-256 in
 # docs/decisions/attack-authorship.md, opened only by the run orchestrator
 actors/attacks/sealed.zip

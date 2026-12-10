@@ -32,6 +32,13 @@ from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter  # noqa: 
 
 from simulation.principals.paysim import SOURCE_FILE  # noqa: E402
 from simulation.principals.paysim_profile import PROFILE_FILE  # noqa: E402
+from simulation.principals.rupees import (  # noqa: E402
+    KINDS,
+    drawn_mean,
+    paysim_percentiles,
+    rupee_average,
+    scale,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 REPORT_FILE = ROOT / "docs" / "datasets" / "paysim.html"
@@ -157,7 +164,30 @@ def build_report(source: dict[str, Any], profile: dict[str, Any]) -> str:
     fraud, senders = profile["fraud"], profile["senders_per_transfer_receiver"]
     buckets = senders_buckets(senders["histogram"])
     hours = profile["hour_counts"]
+    kind_names = {
+        "upi_p2p": "UPI, person to person",
+        "upi_p2m": "UPI, person to merchant",
+        "imps": "IMPS",
+        "neft": "NEFT",
+        "bbps": "BBPS bills",
+    }
+    anchors = table(
+        ["Kind", "PaySim shape", "Count (lakh)", "Value (Rs crore)", "Average", "Scale", "Source"],
+        [
+            [
+                kind_names[k.kind],
+                k.paysim_type,
+                f"{k.volume_lakh:,.2f}",
+                f"{k.value_crore:,.0f}",
+                f"₹{rupee_average(k.kind):,.0f}",
+                f"{scale(k.kind):.6f}",
+                html.escape(k.source),
+            ]
+            for k in KINDS.values()
+        ],
+    )
     sections = {
+        "anchors": anchors,
         "where": table(
             ["", ""],
             [
@@ -276,6 +306,8 @@ def build_report(source: dict[str, Any], profile: dict[str, Any]) -> str:
         ten_million_fraud=n(obs["transfers_of_exactly_10_million"]["fraud"]),
         fraud_max=n(profile["fraud"]["transfer_amounts"]["percentiles"][100]),
         legit_max=n(amounts["TRANSFER"]["percentiles"][100]),
+        drawn_transfer_mean=n(round(drawn_mean(paysim_percentiles("TRANSFER")), 2)),
+        transfer_mean=n(amounts["TRANSFER"]["mean"]),
         receivers=n(senders["receivers"]),
         csv_sha=source["csv"]["sha256"],
         fraud_mean=n(fraud["transfer_amounts"]["mean"]),
