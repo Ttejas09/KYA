@@ -7,7 +7,10 @@
 
     python kya.py mandate check mandate.json
 
-`issue` plays the customer's phone. It signs with the customer's synthetic device key
+`issue` plays the customer's phone. It asks the bank's agent registry about the agent first
+(simulation/registry/): an agent that isn't registered, or was revoked, by the issue time gets
+no mandate, and the key bound is the one on the agent's card (choose with --agent-key when the
+card lists several). Then it signs with the customer's synthetic device key
 (simulation/mandates/issue.py), writes the mandate to a file, and prints what was granted, in
 words. Add --seed N and --issued-at to get exactly the same mandate every time.
 
@@ -32,10 +35,11 @@ from pathlib import Path
 from typing import Any
 
 from common.contracts import MANDATE_SCHEMA_FILE, SCHEMA_FILES, load_schema, mandate_problems
-from common.ed25519 import mandate_signature_valid, public_jwk, synthetic_key
+from common.ed25519 import mandate_signature_valid, public_jwk
 from common.reason_codes import format_inr
-from simulation.mandates.issue import MandateTerms, issue_mandate
+from simulation.mandates.issue import MandateTerms, agent_card_for_mandate, issue_mandate
 from simulation.principals.device_keys import device_key, device_key_id
+from simulation.registry.roster import seed_registry
 
 # India has no daylight saving, so the fixed +05:30 offset is exact all year round.
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -49,19 +53,6 @@ PER_PERIOD = {"day": "a day", "week": "a week", "month": "a month"}
 # Customers in our simulation have a few devices each. `check` looks for the signing device
 # among the first ten; --device reaches any other.
 DEVICES_SEARCHED = 10
-
-# Agents whose request-signing key isn't derived from a label: A0007 uses the RFC 8037 published
-# test key in every example (contracts/AGENT_CARD.md). Until the agent registry exists (PLAN
-# 1.8), this table plus the synthetic-key rule stand in for reading the agent's card, so the
-# default key is always the one the agent really signs with.
-NON_SYNTHETIC_AGENT_KEYS = {"A0007": "kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k"}
-
-
-def agent_key_id(agent_id: str) -> str:
-    """The thumbprint of the key this agent signs its requests with."""
-    if agent_id in NON_SYNTHETIC_AGENT_KEYS:
-        return NON_SYNTHETIC_AGENT_KEYS[agent_id]
-    return public_jwk(synthetic_key(f"agent {agent_id}"))["kid"]
 
 
 def india_time_ms(text: str) -> int:
@@ -141,9 +132,31 @@ def cmd_issue(args: argparse.Namespace) -> int:
     # Times: issued now unless told otherwise; valid from the issue time for --valid-days days.
     issued_at = args.issued_at if args.issued_at is not None else int(time.time() * 1000)
     valid_from = args.valid_from if args.valid_from is not None else issued_at
+
+    # The agent and its key come from the bank's registry, as it stood at the issue time.
+    # issue_mandate checks the agent again; asking here first gives the default key.
+    registry = seed_registry()
+    try:
+        card = agent_card_for_mandate(registry, args.agent, issued_at)
+    except ValueError as error:
+        print(f"Not issued: {error}. `python kya.py registry list` shows every agent.")
+        return 1
+    agent_key = args.agent_key
+    if agent_key is None:
+        keys = [key["kid"] for key in card["keys"]]
+        if len(keys) > 1:
+            # During a key rotation the card lists old and new keys. Guessing could bind the
+            # key the agent no longer signs with, so the customer must choose.
+            print(
+                f"Not issued: agent {args.agent} has {len(keys)} keys on its card"
+                f" ({', '.join(keys)}); choose the one it signs with using --agent-key."
+            )
+            return 1
+        agent_key = keys[0]
+
     terms = MandateTerms(
         agent_id=args.agent,
-        agent_key_thumbprint=args.agent_key or agent_key_id(args.agent),
+        agent_key_thumbprint=agent_key,
         purpose_code=args.purpose,
         purpose_text=args.text,
         permitted_actions=args.action,
@@ -169,6 +182,7 @@ def cmd_issue(args: argparse.Namespace) -> int:
             args.principal,
             terms,
             issued_at=issued_at,
+            registry=registry,
             device=args.device,
             rng=rng,
             mandate_id=args.mandate_id,
@@ -246,7 +260,9 @@ def build_parser() -> argparse.ArgumentParser:
     issue.add_argument("--principal", required=True, help="the customer, e.g. C0101")
     issue.add_argument("--device", type=device_number, default=1, help="which device signs (1)")
     issue.add_argument("--agent", required=True, help="the one agent allowed, e.g. A0008")
-    issue.add_argument("--agent-key", help="the agent's key thumbprint (default: its known key)")
+    issue.add_argument(
+        "--agent-key", help="the agent's key thumbprint (default: the one on its registry card)"
+    )
     issue.add_argument("--purpose", required=True, choices=mandate_schema["purpose_code"]["enum"])
     issue.add_argument("--text", required=True, help="the purpose in the customer's words")
     issue.add_argument("--action", required=True, action="append", choices=actions)

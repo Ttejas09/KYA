@@ -1,4 +1,4 @@
-"""Issuing mandates (PLAN 1.7): well formed, genuinely signed, one spelling per payee."""
+"""Issuing mandates (PLAN 1.7, 1.8): well formed, genuinely signed, only to registered agents."""
 
 from __future__ import annotations
 
@@ -12,13 +12,16 @@ from typing import Any
 import pytest
 
 from common.contracts import mandate_problems
-from common.ed25519 import mandate_signature_valid, public_jwk
+from common.ed25519 import mandate_signature_valid, public_jwk, synthetic_key
 from simulation.mandates.issue import MandateTerms, issue_mandate
 from simulation.principals.device_keys import device_key
+from simulation.registry.agent_keys import agent_key_id
+from simulation.registry.roster import india_time_ms, seed_registry
 
 EXAMPLE_MANDATE = Path(__file__).resolve().parents[2] / "contracts/examples/mandate.example.json"
 ISSUED_AT = 1_765_400_000_000
 AGENT_KEY = "kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k"  # agent A0007 (RFC 8037 test key)
+REGISTRY = seed_registry()  # the bank's agent registry (simulation/registry/roster.py)
 
 
 def bill_terms(**changes: Any) -> MandateTerms:
@@ -47,7 +50,9 @@ def public(principal_id: str, device: int = 1) -> dict[str, str]:
 
 
 def test_an_issued_mandate_is_well_formed_and_genuine() -> None:
-    mandate = issue_mandate("C0101", bill_terms(), issued_at=ISSUED_AT, rng=random.Random(1))
+    mandate = issue_mandate(
+        "C0101", bill_terms(), issued_at=ISSUED_AT, registry=REGISTRY, rng=random.Random(1)
+    )
     assert mandate_problems(mandate) == []
     assert mandate_signature_valid(mandate, public("C0101"))
     assert not mandate_signature_valid(mandate, public("C0101", 2))  # another of her devices
@@ -78,6 +83,7 @@ def test_the_issuer_reproduces_the_committed_example_mandate() -> None:
         example["principal_id"],
         terms,
         issued_at=example["issued_at"],
+        registry=REGISTRY,
         mandate_id=example["mandate_id"],
         nonce=example["nonce"],
     )
@@ -85,7 +91,7 @@ def test_the_issuer_reproduces_the_committed_example_mandate() -> None:
 
 
 def test_a_second_device_signs_with_its_own_key() -> None:
-    mandate = issue_mandate("C0101", bill_terms(), issued_at=ISSUED_AT, device=2)
+    mandate = issue_mandate("C0101", bill_terms(), issued_at=ISSUED_AT, registry=REGISTRY, device=2)
     assert mandate["principal_key_id"] == public("C0101", 2)["kid"]
     assert mandate_signature_valid(mandate, public("C0101", 2))
     assert not mandate_signature_valid(mandate, public("C0101", 1))
@@ -103,6 +109,7 @@ def test_payee_ids_are_written_in_their_one_spelling() -> None:
         "C0101",
         bill_terms(permitted_actions=["transfer", "bill_payment"], allowed_payees=messy),
         issued_at=ISSUED_AT,
+        registry=REGISTRY,
     )
     assert mandate["allowed_payees"] == [
         "upi:ramesh@okfake",
@@ -114,16 +121,25 @@ def test_payee_ids_are_written_in_their_one_spelling() -> None:
 
 def test_an_impossible_payee_stops_the_issuance() -> None:
     with pytest.raises(ValueError, match="UPI ID"):
-        issue_mandate("C0101", bill_terms(allowed_payees=["upi:no-at-sign"]), issued_at=ISSUED_AT)
+        issue_mandate(
+            "C0101",
+            bill_terms(allowed_payees=["upi:no-at-sign"]),
+            issued_at=ISSUED_AT,
+            registry=REGISTRY,
+        )
 
 
 def test_a_seed_gives_the_same_mandate_and_no_seed_a_fresh_one() -> None:
-    first = issue_mandate("C0101", bill_terms(), issued_at=ISSUED_AT, rng=random.Random(7))
-    again = issue_mandate("C0101", bill_terms(), issued_at=ISSUED_AT, rng=random.Random(7))
+    first = issue_mandate(
+        "C0101", bill_terms(), issued_at=ISSUED_AT, registry=REGISTRY, rng=random.Random(7)
+    )
+    again = issue_mandate(
+        "C0101", bill_terms(), issued_at=ISSUED_AT, registry=REGISTRY, rng=random.Random(7)
+    )
     assert first == again  # same id, nonce and signature: reproducible on every laptop
 
-    one = issue_mandate("C0101", bill_terms(), issued_at=ISSUED_AT)
-    two = issue_mandate("C0101", bill_terms(), issued_at=ISSUED_AT)
+    one = issue_mandate("C0101", bill_terms(), issued_at=ISSUED_AT, registry=REGISTRY)
+    two = issue_mandate("C0101", bill_terms(), issued_at=ISSUED_AT, registry=REGISTRY)
     assert one["nonce"] != two["nonce"] and one["mandate_id"] != two["mandate_id"]
     assert re.fullmatch(r"M-[0-9a-f]{12}", one["mandate_id"])
     assert re.fullmatch(r"[A-Za-z0-9_-]{22}", one["nonce"])
@@ -145,7 +161,7 @@ def test_a_seed_gives_the_same_mandate_and_no_seed_a_fresh_one() -> None:
 )
 def test_malformed_terms_are_refused(changes: dict[str, Any]) -> None:
     with pytest.raises(ValueError):
-        issue_mandate("C0101", bill_terms(**changes), issued_at=ISSUED_AT)
+        issue_mandate("C0101", bill_terms(**changes), issued_at=ISSUED_AT, registry=REGISTRY)
 
 
 @pytest.mark.parametrize(
@@ -158,7 +174,7 @@ def test_malformed_terms_are_refused(changes: dict[str, Any]) -> None:
     ],
 )
 def test_changing_any_term_after_issue_breaks_the_signature(field: str, new_value: Any) -> None:
-    mandate = issue_mandate("C0101", bill_terms(), issued_at=ISSUED_AT)
+    mandate = issue_mandate("C0101", bill_terms(), issued_at=ISSUED_AT, registry=REGISTRY)
     tampered = {**mandate, field: new_value}
     assert mandate_problems(tampered) == []  # still well formed...
     assert not mandate_signature_valid(tampered, public("C0101"))  # ...but no longer genuine
@@ -179,13 +195,72 @@ def test_a_mandate_too_large_to_present_is_never_issued() -> None:
         purpose_text="ब" * 200,
     )
     with pytest.raises(ValueError, match="too large to present"):
-        issue_mandate("C0101", terms, issued_at=ISSUED_AT)
+        issue_mandate("C0101", terms, issued_at=ISSUED_AT, registry=REGISTRY)
 
 
 def test_changing_the_terms_later_cannot_change_a_signed_mandate() -> None:
     terms = bill_terms()
-    mandate = issue_mandate("C0101", terms, issued_at=ISSUED_AT)
+    mandate = issue_mandate("C0101", terms, issued_at=ISSUED_AT, registry=REGISTRY)
     terms.allowed_payees.append("upi:attacker@okfake")
     terms.permitted_actions.append("transfer")
     assert mandate["allowed_payees"] == ["bbps:citypower/123456789"]
     assert mandate["permitted_actions"] == ["bill_payment"]
+
+
+# --- Only a registered, active agent can be granted a mandate (PLAN 1.8, design p.14) ---------
+
+
+def test_the_registry_must_be_named() -> None:
+    # No default registry: an issuer that forgot to ask one gets an error, not a mandate.
+    with pytest.raises(TypeError):
+        issue_mandate("C0101", bill_terms(), issued_at=ISSUED_AT)  # type: ignore[call-arg]
+
+
+def test_an_unregistered_agent_gets_no_mandate() -> None:
+    terms = bill_terms(agent_id="A0999", agent_key_thumbprint=agent_key_id("A0999"))
+    with pytest.raises(ValueError, match="isn't in the agent registry"):
+        issue_mandate("C0101", terms, issued_at=ISSUED_AT, registry=REGISTRY)
+
+
+def test_registration_and_revocation_count_from_the_issue_time() -> None:
+    # The same rule as the state store: what happens at T is known only after T.
+    def terms_for(agent_id: str, issued_at: int) -> MandateTerms:
+        # Valid from the issue time for 30 days, so only the agent's standing can fail.
+        return bill_terms(
+            agent_id=agent_id,
+            agent_key_thumbprint=agent_key_id(agent_id),
+            valid_from=issued_at,
+            expires_at=issued_at + 30 * 86_400_000,
+        )
+
+    registered = india_time_ms("2026-11-18 23:10")  # A0666 (roster.py)
+    with pytest.raises(ValueError, match="isn't in the agent registry"):
+        issue_mandate(
+            "C0101", terms_for("A0666", registered), issued_at=registered, registry=REGISTRY
+        )
+    after = registered + 1
+    issue_mandate("C0101", terms_for("A0666", after), issued_at=after, registry=REGISTRY)
+
+    revoked = india_time_ms("2026-11-01 10:00")  # A0011 (roster.py)
+    issue_mandate("C0101", terms_for("A0011", revoked), issued_at=revoked, registry=REGISTRY)
+    after = revoked + 1
+    with pytest.raises(ValueError, match="was revoked"):
+        issue_mandate("C0101", terms_for("A0011", after), issued_at=after, registry=REGISTRY)
+
+
+@pytest.mark.parametrize(
+    "wrong_key",
+    [
+        agent_key_id("A0009"),  # another registered agent's key
+        public_jwk(synthetic_key("agent A0007"))["kid"],  # A0007's label key, not its RFC key
+        public_jwk(device_key("C0101"))["kid"],  # the customer's own device key
+    ],
+)
+def test_the_key_bound_must_be_on_the_agents_card(wrong_key: str) -> None:
+    with pytest.raises(ValueError, match="isn't on agent A0007's card"):
+        issue_mandate(
+            "C0101",
+            bill_terms(agent_key_thumbprint=wrong_key),
+            issued_at=ISSUED_AT,
+            registry=REGISTRY,
+        )

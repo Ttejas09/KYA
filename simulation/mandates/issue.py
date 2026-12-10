@@ -2,7 +2,10 @@
 
 The steps, in order:
 1. The customer chooses the terms (MandateTerms): which agent and its key, the purpose, the
-   limits, the bound payees and the validity window.
+   limits, the bound payees and the validity window. The phone then asks the bank's agent
+   registry (PLAN 1.8, common/agent_registry.py) about the agent, as of the issue time. It
+   must be registered and not revoked, and the key must be one on its card. A mandate can't be
+   granted to an agent the bank doesn't know, or bind a key the agent doesn't sign with.
 2. Every bound payee id is rewritten in its one normalised spelling (common/identifiers.py). The
    authority lane compares a payment's payee with these ids exactly (p.15), so a mandate that
    said "UPI:Ramesh@OKFake" would otherwise refuse the customer's own payee.
@@ -26,6 +29,7 @@ import secrets
 from dataclasses import dataclass
 from typing import Any
 
+from common.agent_registry import AgentRegistry
 from common.contracts import mandate_problems
 from common.ed25519 import mandate_signature_valid, public_jwk, sign_mandate
 from common.identifiers import normalise_payee_id
@@ -83,11 +87,28 @@ def new_nonce(rng: random.Random | None = None) -> str:
     return b64url(_random_bytes(NONCE_BYTES, rng))
 
 
+def agent_card_for_mandate(registry: AgentRegistry, agent_id: str, at_ms: int) -> dict[str, Any]:
+    """The agent's card, if a mandate may be granted to it at this moment. Else ValueError."""
+    card = registry.card(agent_id, at_ms)
+    if card is None:
+        raise ValueError(
+            f"agent {agent_id} isn't in the agent registry at the issue time;"
+            " only a registered agent can be granted a mandate"
+        )
+    if card["status"] != "active":
+        raise ValueError(
+            f"agent {agent_id} was revoked before the issue time;"
+            " a revoked agent can't be granted a mandate"
+        )
+    return card
+
+
 def issue_mandate(
     principal_id: str,
     terms: MandateTerms,
     *,
     issued_at: int,
+    registry: AgentRegistry,
     device: int = 1,
     rng: random.Random | None = None,
     mandate_id: str | None = None,
@@ -95,10 +116,22 @@ def issue_mandate(
 ) -> dict[str, Any]:
     """A mandate from this customer to terms.agent_id, signed by their device key.
 
-    Raises ValueError instead of returning a mandate that isn't well formed. The mandate id and
-    nonce are drawn from rng, in that order, unless the caller gives them; the golden sessions
-    give both, so their committed files never change.
+    Raises ValueError instead of returning a mandate that isn't well formed, or one for an agent
+    the registry doesn't list as active at issued_at. The registry has no default: every issuer
+    (the command line, the goldens, the orchestrator) must say which registry it asked. The
+    mandate id and nonce are drawn from rng, in that order, unless the caller gives them; the
+    golden sessions give both, so their committed files never change.
     """
+    # Step 1: the agent and its key, as the bank's registry knew them at the issue time.
+    card = agent_card_for_mandate(registry, terms.agent_id, issued_at)
+    if terms.agent_key_thumbprint not in [key["kid"] for key in card["keys"]]:
+        # Binding a key the agent doesn't sign with would make every one of its payments fail
+        # the authenticity lane's key check (AGENT_KEY_MISMATCH, block; design p.14).
+        raise ValueError(
+            f"key {terms.agent_key_thumbprint!r} isn't on agent {terms.agent_id}'s card;"
+            " a mandate binds a key the agent really signs with"
+        )
+
     key = device_key(principal_id, device)
     if mandate_id is None:
         mandate_id = new_mandate_id(rng)

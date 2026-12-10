@@ -8,10 +8,14 @@ from pathlib import Path
 
 import pytest
 
+from common.agent_registry import AgentRegistry
 from common.contracts import mandate_problems
-from common.ed25519 import sign_mandate
-from simulation.mandates.__main__ import agent_key_id, india_time_ms, main
+from common.ed25519 import public_jwk, sign_mandate
+from simulation.mandates import __main__ as mandate_cli
+from simulation.mandates.__main__ import india_time_ms, main
 from simulation.principals.device_keys import device_key
+from simulation.registry.agent_keys import agent_key, agent_key_id
+from simulation.registry.roster import ROSTER, agent_card
 
 AGENT_CARD = Path(__file__).resolve().parents[2] / "contracts/examples/agent_card.example.json"
 
@@ -172,10 +176,92 @@ def test_dates_far_in_the_future_print_without_crashing(
     assert "OK: well formed" in capsys.readouterr().out
 
 
-def test_agent_a0007_gets_the_key_on_its_card_by_default() -> None:
+def test_agent_a0007_gets_the_key_on_its_card_by_default(tmp_path: Path) -> None:
     card = json.loads(AGENT_CARD.read_text(encoding="utf-8"))
     assert card["agent_id"] == "A0007"
     assert agent_key_id("A0007") == card["keys"][0]["kid"]
+    # The command itself binds that key: it reads the card, not a table of exceptions.
+    out = tmp_path / "mandate.json"
+    args = issue_args(out)
+    args[args.index("--agent") + 1] = "A0007"
+    assert main(args) == 0
+    mandate = json.loads(out.read_text(encoding="utf-8"))
+    assert mandate["agent_key_thumbprint"] == card["keys"][0]["kid"]
+
+
+# --- The agent registry decides who can be granted a mandate (PLAN 1.8) ---------------------
+
+
+def with_agent(out: Path, agent: str, *extra: str) -> list[str]:
+    args = issue_args(out, *extra)
+    args[args.index("--agent") + 1] = agent
+    return args
+
+
+def test_an_unregistered_agent_gets_no_mandate(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "mandate.json"
+    assert main(with_agent(out, "A0999")) == 1
+    assert "isn't in the agent registry" in capsys.readouterr().out
+    assert not out.exists()
+
+
+def test_a_revoked_agent_gets_no_mandate_but_could_before_its_revocation(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A0011 was revoked on 2026-11-01 10:00 (roster.py); issue_args issues on 2026-12-09.
+    out = tmp_path / "mandate.json"
+    assert main(with_agent(out, "A0011")) == 1
+    assert "was revoked" in capsys.readouterr().out
+    assert not out.exists()
+    # A month before the revocation it was an ordinary active agent.
+    args = with_agent(out, "A0011")
+    args[args.index("--issued-at") + 1] = "2026-10-01 10:00"
+    assert main(args) == 0
+    assert json.loads(out.read_text(encoding="utf-8"))["agent_key_thumbprint"] == agent_key_id(
+        "A0011"
+    )
+
+
+def test_an_agent_gets_no_mandate_before_it_is_registered(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A0666 was registered on 2026-11-18 23:10 (roster.py).
+    out = tmp_path / "mandate.json"
+    args = with_agent(out, "A0666")
+    args[args.index("--issued-at") + 1] = "2026-11-18 23:10"  # the moment itself: not yet
+    assert main(args) == 1
+    assert "isn't in the agent registry" in capsys.readouterr().out
+    args[args.index("--issued-at") + 1] = "2026-11-18 23:11"
+    assert main(args) == 0
+
+
+def test_a_key_that_is_not_on_the_agents_card_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "mandate.json"
+    assert main(issue_args(out, "--agent-key", agent_key_id("A0009"))) == 1  # A0009's key
+    assert "isn't on agent A0008's card" in capsys.readouterr().out
+    assert not out.exists()
+
+
+def test_with_several_keys_on_the_card_the_customer_must_choose(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A0008 in the middle of a key rotation: its card lists key 1 and key 2.
+    rotated = agent_card(next(entry for entry in ROSTER if entry.agent_id == "A0008"))
+    rotated["keys"].append(public_jwk(agent_key("A0008", 2)))
+    monkeypatch.setattr(mandate_cli, "seed_registry", lambda: AgentRegistry([rotated]))
+
+    out = tmp_path / "mandate.json"
+    assert main(issue_args(out)) == 1
+    assert "choose the one it signs with using --agent-key" in capsys.readouterr().out
+    assert not out.exists()
+
+    assert main(issue_args(out, "--agent-key", agent_key_id("A0008", 2))) == 0
+    mandate = json.loads(out.read_text(encoding="utf-8"))
+    assert mandate["agent_key_thumbprint"] == agent_key_id("A0008", 2)
 
 
 def test_times_are_read_as_india_time() -> None:
