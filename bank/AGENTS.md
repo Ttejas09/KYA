@@ -23,12 +23,14 @@ bank/
 ## Rules
 
 - **Before changing how any page looks, read [FRONTEND_UPGRADE.md](FRONTEND_UPGRADE.md).** It lists everything bots, telemetry, the privacy filter, tests and task cards depend on.
+- **The design is frozen (2026-12-10).** Templates, CSS, images and `bank.js` change only with the lead's approval and a plan to re-record ([decisions/bank-ui.md](../docs/decisions/bank-ui.md)). Server logic fixes are still fine.
 
 - **Output contract:** every session log validates against `contracts/` schemas, and the tests check this.
 - The server logs page_view, form_submit, api_call and transaction events itself, so plain-HTTP bots that run no JS still produce logs.
 - Every piece of third-party text the bank shows is logged as `content_view`, and its write goes to `jobs/injection_scan/`.
 - **Tests never write into `data/raw/`** (the real dataset). The log folder comes from `KYA_LOG_DIR` when set, and the root `conftest.py` sets it to a temporary folder for every test run.
 - **Payee ids** are built only with `common/identifiers.py` (through `format_payee_id`); input that can't be a payee gets a form error, never a saved payee.
+- **Mandates:** an agent presents its mandate in the `KYA-Mandate` request header. Every payment's `transaction` event carries it as `agent_mandate`, exactly as presented and never judged (`read_mandate_headers` in `common/mandate_header.py`, called in `_log_transaction_intent`). Rules: `contracts/MANDATE.md`.
 - **Privacy:** never record which key was pressed. All customers, names, merchants and money are synthetic, and typed values are fake.
 - **Fairness:** probes change nothing a person can see or hear. Check this with a real screen reader.
 - The bank calls the engine only over `POST /score`, never by importing it.

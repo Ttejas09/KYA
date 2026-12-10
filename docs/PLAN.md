@@ -240,7 +240,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - One log per session, validated against the schema.
 - **Done (1.2–1.6):** reviewed by the lead and merged (`31f0b68`). One log per visit; the server cleans and validates every event; `payment_outcome` is logged.
   - **Record mode** (allow everything) while `KYA_SCORER_URL` is unset. With it set, the bank calls `POST /score`, and any error means step-up.
-  - Fix list and review: `docs/handoffs/bank-and-bots-fixes.md` (local file, not committed).
+  - Fix list and review: `docs/handoffs/bank-and-bots-fixes.md` (committed in `c9cfcdb`).
 
 ### [x] 1.7 Keys and mandate issuance (L) (p.11)
 - Principals' device keys.

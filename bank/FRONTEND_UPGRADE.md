@@ -2,8 +2,8 @@
 
 > **For:** whoever restyles the mock bank. The suggested owner is Teammate 1, who built it; the lead reviews every page.
 > **Goal:** the bank should look like a modern, real retail bank, without breaking anything the system depends on.
-> **Status:** not started. Photos, icons and a web font are already in `bank/app/static/` (section 5).
-> **Hard deadline:** finish and **freeze it before the first recorded session** (section 2.11).
+> **Status:** **done and frozen on 2026-12-10** (merge `2c07529`). The section 8 decisions and what the freeze means are in [docs/decisions/bank-ui.md](../docs/decisions/bank-ui.md). Any change to templates, CSS, images or `bank.js` now needs the lead's approval and a plan to re-record.
+> **Hard deadline:** finish and **freeze it before the first recorded session** (section 2.11). Met.
 > **Design refs:** p.24 (mock bank and flows), p.13 (probes are never visible), p.14 (fairness), p.25 (attacker pages live on a separate origin).
 
 ## The rules on one screen

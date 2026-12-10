@@ -311,3 +311,16 @@ Template:
 - **Judge question → answer:**
   - *"What stops a hijacked agent from simply not sending its mandate?"*
   - Nothing stops it, but it gains nothing. A registered agent signs every request (Web Bot Auth), so the bank knows an agent is acting. With no mandate, the "agent acting with no mandate" rule gives at least a step-up (design p.15), and the customer confirms on their own phone. If it also stops signing, it's an unsigned agent, and catching it falls to the actor lane's behavioural models. That's why we report that case as a measured rate, not as part of the 100% claim (PLAN, additions, item 3). A forged or altered mandate is a block, because its signature no longer verifies with the customer's device key.
+
+## Bank front-end upgrade: review, merge and freeze (2026-12-10)
+- **Built (by Teammate 1, Jatin):** the mock bank restyled as a modern retail bank (`step-bank-ui-upgrade`, `4c181c6`): IBM Plex Sans, Phosphor icons, offline photos, a dark header with the "Sandbox" badge, and `bank/tests/test_ui_contract.py` locking ids, forms and traceable fields. Merged as `2c07529` with review fixes (`82a2591`).
+- **Decided by the lead** (`docs/decisions/bank-ui.md`): keep what's built and add no work. The name stays "KYA Synthetic Bank"; amounts stay `₹84500.00` (no Indian grouping); `autocomplete` and the dashboard security notice stay; **the design is frozen on 2026-12-10**.
+- **Why:** the bank is a measuring instrument. Bots, agents and telemetry read its pages, so it must look real without changing anything they depend on, and it must not change once sessions are recorded.
+- **Key idea in one line:** freeze the design before recording anything, so the model learns who is driving, not which design they saw.
+- **Things worth remembering:**
+  - **What the review found:** a "Step 1 of 2" label on a form that pays at once; the logo and footer links had no ids, so their clicks were logged without a target; pages wider than the screen on phones (`1fr` grid columns can't shrink below a table, `minmax(0, 1fr)` can). The new contract test missed duplicate ids and checked traceable fields on 3 pages of 13.
+  - **A branch's own tests aren't enough for a UI change.** The real-browser bot tests are skipped by default, and only a live check at every window size found the phone overflow.
+  - `git merge` can't read its message from standard input (`-F -`); write it to a file.
+- **Judge question → answer:**
+  - *"Your bank's design changed mid-project. Couldn't the model learn 'which design' instead of 'who is driving'?"*
+  - It would if sessions were recorded on two designs. That's why the design was frozen before the first recorded session: humans, bots and agents all use the same pages, and the contract test and bot tests keep them from drifting.
