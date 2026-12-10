@@ -16,6 +16,9 @@ node_modules/
 
 # Generated data too big or too personal for git (shared separately, see PLAN 2.15)
 data/raw/
+# The test-only attack cards, sealed unread; committed by SHA-256 in
+# docs/decisions/attack-authorship.md, opened only by the run orchestrator
+actors/attacks/sealed.zip
 # Human run sheets: they map sessions to cards (the answer) and to pseudonyms
 data/labels/humans/
 outbox/

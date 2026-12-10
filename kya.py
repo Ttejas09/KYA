@@ -12,6 +12,8 @@ Usage:
                             mandate check m.json
     python kya.py registry  show the agent registry, or save it as a seed file:
                             registry list | registry card A0008 | registry write --out r.json
+    python kya.py attacks   the blind attack author's tools (lock, pages, author, check,
+                            seal, import): see actors/attacks/blind_author/__main__.py
 
 Why a Python script and not a Makefile: Windows has no `make`, and teammates who
 don't code should only ever need to type `python kya.py <command>`.
@@ -146,6 +148,12 @@ def cmd_registry(args: argparse.Namespace) -> int:
     return run([venv_python(), "-m", "simulation.registry", *args.passthrough])
 
 
+def cmd_attacks(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "actors.attacks.blind_author", *args.passthrough])
+
+
 def cmd_bank(args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
@@ -196,6 +204,9 @@ def main() -> int:
     commands.add_parser(
         "registry", help="show the agent registry or save it: list | card <agent> | write --out <f>"
     ).set_defaults(func=cmd_registry, passes_through=True)
+    commands.add_parser(
+        "attacks", help="blind attack author: lock | pages | author | check | seal | import"
+    ).set_defaults(func=cmd_attacks, passes_through=True)
     bank = commands.add_parser("bank", help="start the mock bank server")
     bank.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")
     bank.add_argument("--port", type=int, default=8000, help="bind port (default: 8000)")
