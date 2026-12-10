@@ -72,6 +72,10 @@ def test_defence_sessions_may_not_read_the_author_side() -> None:
         "Read(//c/kya-redteam/sealed.zip)",
         "Read(//c/kya-redteam-runs/**)",
         "Read(/actors/attacks/sealed.zip)",
+        # The open cards too: 2.15 puts each card in one split, so some of them will be test
+        # cards, and the test split is touched once, after the freeze (invariant 6).
+        "Read(/actors/attacks/cards/**)",
+        "Read(/actors/attacks/SKIPPED.md)",
     ):
         assert rule in deny, rule
 

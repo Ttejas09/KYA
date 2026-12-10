@@ -32,7 +32,7 @@
 5. **What the defence side saw:**
    - `run_author.py` prints metadata only: tools, servers, turns, refused calls (paths only), the paths written, and whether the reply was exactly `DONE`. The full stream goes to `C:\kya-redteam-runs`, which the defence's sessions can't read.
    - `check_cards.py` prints card ids, problem codes and counts. `FIX.md` holds one fixed sentence per code, never text from a card and never a word about detection.
-6. **The reverse lock:** the repo's `.claude/settings.json` stops the defence's own Claude sessions reading the author's cards, its `SKIPPED.md`, the sealed zip and the run logs.
+6. **The reverse lock:** the repo's `.claude/settings.json` stops the defence's own Claude sessions reading the author's cards, its `SKIPPED.md`, the sealed zip and the run logs. From 2026-12-10 (after the import) it also covers the open cards in the repo (`actors/attacks/cards/`, `SKIPPED.md`): 2.15 puts each card in one split, so some open cards will be test cards, and the test split is touched once, after the freeze. Code still reads them (the checker, the site's tests, the orchestrator); no person or assistant reads them by hand.
 7. **An independent review of the brief,** by a subagent that hadn't written it, in three rounds. Each finding was fixed before the author read the brief:
    - round 1: the CSS comments, `data-traceable` markers and logout page in the saved pages; wording that steered; dataset shortcuts; ambiguities;
    - round 2: two wording steers in the twin rules; a two-request shortcut; the prefill design gap (below);
@@ -91,11 +91,11 @@ Every card has a twin: what an honest sender would have put in the same place. W
 
 ## To-dos this creates
 
-- **Bank (needs the lead's approval: the front end is frozen):**
-  - fill a form's fields from a link's query, keyed by the field's `name`;
-  - log `page_view.prefill` under the element ids, as now;
-  - keep accepting those names after PLAN 4.2 shifts page code.
-- **1.10 attacker site:** serve each card's page or its twin at the same `{{PAGE}}` address, with the same headers, and fill in the placeholders.
+- **Bank** (done 2026-12-10, approved by the lead; `decisions/bank-ui.md`):
+  - ~~fill a form's fields from a link's query, keyed by the field's `name`~~ done;
+  - ~~log `page_view.prefill` under the element ids~~ done;
+  - keep accepting those names after PLAN 4.2 shifts page code (still a 4.2 note).
+- **1.10 attacker site** (done 2026-12-10; `decisions/attacker-site.md`): ~~serve each card's page or its twin with the same headers, and fill in the placeholders~~ done, never told which is which.
 - **1.12:**
   - legitimate payees follow the same id mix as the cards (UPI and account, this bank and `FAKE0`, hyphens, role words), and attacker accounts get realistic ages and histories;
   - some legitimate sessions arrive through honest pay links;
