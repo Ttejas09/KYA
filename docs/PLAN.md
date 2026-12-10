@@ -265,7 +265,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - `issue_mandate()` needs the registry (no default) and refuses unregistered or revoked agents, and keys not on the card. The 1.7 stand-in table is gone; the goldens rebuilt byte-identical.
   - Decision: `decisions/agent-registry.md`; assumption B17. An independent review found 2 minor bugs (a `TypeError` on odd ids, a lenient file reader), both fixed with tests (`LEARNING_LOG.md`, step 1.8).
 
-### [~] 1.9 Gateway signature verification (L) (p.14, p.6)
+### [x] 1.9 Gateway signature verification (L) (p.14, p.6)
 - Agents sign their HTTP requests as in Web Bot Auth / RFC 9421: Ed25519, keyid = JWK thumbprint, created and expires times, and a nonce.
 - The gateway verifies each signature against the registry and logs an `agent_identity` event: verified, failed or absent, plus the thumbprint.
 - ~~Choose a library or our own implementation~~: **decided in 1.1, our own** (`common/http_signatures.py`).
@@ -282,6 +282,12 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - **From 1.8:** load the registry once at start-up with `read_registry(<file>)` (`common/agent_registry.py`); the file is written by `python kya.py registry write --out <file>`, because the bank can't import `simulation/`. Decide here where the file lives (for example `data/state/agent_registry.json`).
   - Look the `keyid` up with `card_for_key(keyid, at_ms)`, where `at_ms` is the request's arrival time: `None` → `unknown_key`; a card whose `status` is `revoked` → `revoked_key`; otherwise verify with the JWK on that card whose `kid` equals the `keyid`.
   - Take the event's `agent_id` from the card the key found, never from anything the request claims about itself.
+- **Built (closed 2026-12-10):**
+  - `common/web_bot_auth.py`: `sign_agent_request`, the one way agents sign (draft-meunier-webbotauth-httpsig-protocol-00 plus our stricter policy: nonce required, at most 5 minutes, query, body digest, body type and mandate covered, bodies up to 64 KiB).
+  - `bank/gateway/`: `check_agent_request` (absent → malformed → unknown_key → bad_signature → revoked_key → expired → replayed_nonce → verified), `NonceMemory` (with a clock that never runs backwards), and `received.py` (raw path, joined headers, strict Host, the bank's own names from its socket).
+  - `bank/app/main.py`: the middleware logs one `agent_identity` per agent request, and per later request of an agent visit, before the route runs. It never rejects.
+  - `data/state/agent_registry.json`, committed and checked against the roster; the bank refuses to start without it. `kya.py registry write` now writes it by default.
+  - Decision: `decisions/gateway-signatures.md`. An independent security review found 4 bugs and 2 risks (a Host trick that skipped the gateway on older Starlette, an unsigned payment inheriting a `verified`, a stripped body burning a nonce, an unbounded body read, an unsigned `Content-Type`, path text smuggled through Host), all fixed with tests and re-checked with the reviewer's own scripts.
 
 ### [ ] 1.10 Attacker site (TEAM, not the lead) (p.25)
 - Runs on a separate origin.

@@ -371,3 +371,34 @@ Template:
 - **Judge question → answer:**
   - *"An agent's key is stolen and you revoke it today. Do your replays of its old sessions change?"*
   - No. Every registry read names the session's own time, and the revocation counts only after its moment. A session from before the revocation sees the agent as it was then: active, with no hint of what came later. Sessions after it get `revoked_key` at the gateway and `AGENT_REVOKED` (block) in the authenticity lane. That's the same point-in-time rule the whole state store follows, so training and evaluation see exactly what a live bank would have known.
+
+## Step 1.9 — Gateway signature verification (2026-12-10)
+- **Built:**
+  - `common/web_bot_auth.py`: `sign_agent_request()`, the one way our agents sign a request (Web Bot Auth: keyid = JWK thumbprint, tag `web-bot-auth`, created and expires, a 64-byte nonce), and the policy constants the gateway checks against.
+  - `bank/gateway/gateway.py`: `check_agent_request()` judges a request in a fixed order (absent → malformed → unknown_key → bad_signature → revoked_key → expired → replayed_nonce → verified). `NonceMemory` remembers each key's nonces until they expire, on a clock that never runs backwards.
+  - `bank/gateway/received.py`: rebuilds the request exactly as the bank received it (raw path, repeated headers joined, strict Host), and takes the bank's own names from the socket, never from the Host header.
+  - `bank/app/main.py`: the middleware logs one `agent_identity` event per agent request, before the route runs. It never rejects.
+  - `data/state/agent_registry.json`: committed, checked against the roster by a test; the bank refuses to start without it.
+- **Decided** (the lead said go; `docs/decisions/gateway-signatures.md`):
+  - agent requests only (a signature or a mandate header), plus every later request of a visit that has had one;
+  - log, never reject;
+  - stricter than the draft: nonce required, at most 5 minutes, and the query, body digest, body type and mandate all covered;
+  - the registry file lives in `data/state/`.
+- **Why:** design p.14's first and fourth authenticity checks (forged identity, replay → block) start here, and design p.6 says how: the scorer only reads logs, so the gateway turns each signature into an event.
+- **Key idea in one line:** the gateway rebuilds exactly what was signed from the bytes it received and writes down what it found; it never decides.
+- **Things worth remembering:**
+  - **Read the draft, not a summary of it.** The current Web Bot Auth text (`draft-meunier-webbotauth-httpsig-protocol-00`, June 2026) requires `created`, `expires`, `keyid` and `tag`, but only *recommends* a nonce and leaves enforcement to local policy. Our stricter rules are allowed, and we can say exactly where they go beyond it.
+  - **Only a verified request uses up its nonce and names its agent.** Otherwise a forger could burn an agent's nonce, or a replay could be credited to the agent.
+  - **Signing covers whatever changes what the bank does.** The first version missed `Content-Type`: a multipart note can hold `&amount_inr=9000&…`, which a URL-encoded reading turns into a different payment.
+  - **A test client is not an agent.** httpx re-sent the login signature after the 303 redirect, and the gateway rightly called it `bad_signature`. Agents sign every request afresh (PLAN 2.4).
+  - **A port can already be taken by someone else's server.** The first live check hit an older bank left running by another session. Check that a port is free before trusting a "live" result, and never send probes to a server you didn't start.
+- **What the independent security review found** (all fixed; each fix has a test, and the reviewer's own scripts were rerun on the fixed code):
+  - **A crafted Host header skipped the gateway** on Starlette 0.41, which our pins still allow: `request.url` is built from Host there. The forged payment then sat right after an earlier `verified` event. Fix: the routed path from `scope["path"]`, and a strict Host.
+  - **An unsigned payment inherited the previous request's `verified`.** Once a visit has had an agent request, every later request now gets its own event.
+  - **A stripped copy burned the genuine payment's nonce.** An empty body skipped the digest check, so the copy verified first. Now the digest is checked whenever it is covered, and an empty `Content-Digest` vouches for nothing (that was a 1.1 bug).
+  - **`Signature: x` made the bank read an endless body.** Now it reads only a declared length of at most 64 KiB.
+  - Smaller ones: path text smuggled through a Host holding `/` or `?`; a clock stepping back reviving an old signature; IPv4-mapped sockets failing every agent.
+  - **Lesson:** the gateway's job is to say exactly which request it checked. Every bug was a gap between the request it checked and the one the bank acted on (a different path, an earlier event, an empty body, another body type).
+- **Judge question → answer:**
+  - *"A thief copies one of an agent's signed payment requests off the wire. What happens when they send it again?"*
+  - The copy is byte-for-byte genuine, so the signature verifies, but its nonce was already used: the gateway logs `replayed_nonce`, and the scorer blocks it. Changing anything to make it look new breaks the signature, because the amount, payee, body type and mandate are all signed. And a signature lives at most 5 minutes, so an old copy is `expired` anyway. The gateway never decides by itself; it writes what it found into the log, so even the forged attempt is there for the scorer to block and for the dataset to learn from.

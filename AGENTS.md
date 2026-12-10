@@ -140,7 +140,7 @@ setup:       python kya.py setup                 # makes .venv with Python 3.13;
 smoke test:  (todo) python kya.py smoke-test
 run a batch: (todo) python kya.py run --plan <file>
 merge data:  (todo) python kya.py merge
-bank:        python kya.py bank [--port 8000]    # record mode (allow all) unless KYA_SCORER_URL is set
+bank:        python kya.py bank [--port 8000]    # record mode (allow all) unless KYA_SCORER_URL is set; checks agent signatures (1.9)
 browser tests: KYA_BROWSER_TESTS=1 python kya.py test   # needs pip install -e .[dev,actors] and playwright install chromium
 service:     (todo) python kya.py service           # the scorer + state store process
 tests:       python kya.py test                  # extra pytest options go after: python kya.py test -k mandate
@@ -150,7 +150,7 @@ golden:      python kya.py golden               # rebuild contracts/golden/ from
 mandate:     python kya.py mandate issue --principal C0101 --agent A0008 ... --out m.json   # signed by the customer's device key
              python kya.py mandate check m.json # well formed? signature genuine?
 registry:    python kya.py registry list        # every agent: operator, declared framework, keys, registered/revoked
-             python kya.py registry write --out r.json   # the seed file the gateway (1.9) and state store (2.6) load
+             python kya.py registry write       # rebuild data/state/agent_registry.json, the seed the bank loads (1.9); --out elsewhere
              python kya.py registry check r.json # would the bank accept this file?
 train:       (todo) python kya.py train
 evaluate:    (todo) python kya.py eval            # rebuilds every reported table and figure

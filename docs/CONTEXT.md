@@ -1,6 +1,6 @@
 # Project context: read this first in every new session
 
-> **Last updated:** 2026-12-10, after **step 1.8** (the agent registry). Before it the same day: step 1.7, the bank front-end merge and the lead's redesign of the bank. **Next: step 1.9 (gateway signature verification), in a new chat.**
+> **Last updated:** 2026-12-10, after **step 1.9** (gateway signature verification). Earlier the same day: 1.8 (agent registry), 1.7, the bank front-end merge and the lead's redesign of the bank. **Next for the lead: step 1.11 (rule-based baseline), in a new chat.** 1.10 (attacker site) is Teammate 2's.
 > **Keep it current:** `/done` updates this file at the end of every step.
 > This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
 
@@ -25,15 +25,22 @@
     - `simulation/registry/`: agents' keys (`agent_keys.py`), the roster (`roster.py`: A0007–A0010, A0666, and A0011 revoked on 1 Nov 2026), and `python kya.py registry list | card | write | check`;
     - `issue_mandate()` needs the registry and refuses unregistered or revoked agents, and keys not on the card. The 1.7 stand-in table is gone; the goldens are byte-identical;
     - an independent review found 2 minor bugs (a `TypeError` on odd ids, a lenient file reader), both fixed with tests (LEARNING_LOG, step 1.8).
+  - **Step 1.9** (gateway signature verification), closed 2026-12-10:
+    - `common/web_bot_auth.py`: `sign_agent_request()`, the one way agents sign, with the shared policy;
+    - `bank/gateway/`: `check_agent_request()` (absent → malformed → unknown_key → bad_signature → revoked_key → expired → replayed_nonce → verified), `NonceMemory`, and `received.py`;
+    - the bank's middleware logs one `agent_identity` per agent request (and per later request of an agent visit) before the route runs, and **never rejects**;
+    - `data/state/agent_registry.json` is committed; the bank refuses to start without it;
+    - an independent security review found 4 bugs and 2 risks, all fixed with tests and re-checked with the reviewer's own scripts (LEARNING_LOG, step 1.9).
   - **The bank front end** (Teammate 1's `step-bank-ui-upgrade`) was reviewed, fixed and merged (`2c07529`), then **redesigned the same day at the lead's request** (jade and brass, IBM Plex Serif/Sans/Mono, an engraved account panel, Indian digit grouping), before any recording. **The design is frozen as of that commit** (`docs/decisions/bank-ui.md`). Template, CSS, image or `bank.js` changes now need the lead's approval and a re-record plan.
-  - **Tests:** 879 pass and 16 browser tests are skipped (`python kya.py test`); with `KYA_BROWSER_TESTS=1`, `actors/` and `bank/` give 89 passed. Lint is clean.
+  - **Tests:** 956 pass and 16 browser tests are skipped (`python kya.py test`); with `KYA_BROWSER_TESTS=1`, `actors/` and `bank/` give 145 passed. Lint is clean.
   - **After pulling,** rerun `python kya.py setup`: 1.1 added `cryptography` (51.0.1 installed).
 - **Actions for a human, from 0.11:**
   1. Request access to **Llama Prompt Guard 2** on Hugging Face (gated, manual approval; needed by 3.6).
   2. Open **Lok Sabha Unstarred Q. 2481** (15 Dec 2025) in a browser once, to confirm the 12.64 lakh / ₹981 crore UPI-fraud row. eparlib.sansad.in doesn't respond from our network.
   3. **From 0.12:** fill in the organiser's name and the **withdrawal deadline** (the day the dataset is frozen) on `actors/humans/CONSENT_FORM.md`, then make the Google Form copy. Start booking volunteers: 2–3 cards each, so 20–25 people for 50 sessions.
-- **Next: step 1.9** (gateway signature verification). PLAN 1.9 lists what 1.1, 1.7 and 1.8 left for it. From 1.8: load the registry with `read_registry()` from the file `kya.py registry write` makes, look keys up with `card_for_key(keyid, arrival time)`, and **decide where the seed file lives** (e.g. `data/state/agent_registry.json`).
-- **Everything is pushed** to `origin/main` (2026-12-10, after step 1.8).
+- **Next for the lead: step 1.11** (the rule-based baseline: block on a mandate amount, payee or category breach; step-up on automation flags or a new payee above a fixed amount; frozen before any results). Then 1.12 (synthetic principals; the PaySim profile part is TEAM-ready). **1.10 (attacker site) is Teammate 2's and must not be built by the lead.**
+- **Everything is pushed** to `origin/main` (2026-12-10, after step 1.9).
+- **Decided in 1.9** (the lead said go; `decisions/gateway-signatures.md`): an `agent_identity` event for every agent request (a signature or a `KYA-Mandate` header) and every later request of a visit that has had one, none for plain human or bot requests; the gateway logs and never rejects; our policy is stricter than the Web Bot Auth draft (nonce required, at most 5 minutes, the query, body digest, `Content-Type` and mandate covered, bodies up to 64 KiB); the registry seed lives at `data/state/agent_registry.json`, committed.
 - **Decided in 1.8** (the lead asked for the recommended options; `decisions/agent-registry.md`): the registry check sits inside `issue_mandate()` (no default registry); A0011 is a revoked test agent; a card with several keys makes the customer choose (`--agent-key`); only `simulation/` derives agents' private keys, and the orchestrator hands them over in 2.4. Keys carry no times of their own: a key added or retired part-way is a timed card update in the 2.6 store.
 - **Decided by the lead in 1.7:** agents present the mandate in the **`KYA-Mandate` request header** (`decisions/mandate-header.md`); several device keys per customer (`decisions/signatures-and-keys.md` §4).
 - **Decided by the lead for the bank front end** (`decisions/bank-ui.md`): the name stays "KYA Synthetic Bank"; `autocomplete` and the dashboard security notice stay; one-step transfers. **Then the redesign:** Indian digit grouping (`₹84,500.00`), day-first dates, "Log out" (the task cards' word), no new scam advice on any page (it would prime volunteers). Design frozen 2026-12-10 at the redesign commit.
@@ -51,16 +58,17 @@
   - the bank: `python kya.py bank` (port 8000). Record mode, which allows everything, is on while `KYA_SCORER_URL` is unset; logs go to `data/raw/`, one `.jsonl` per visit;
   - one bot: `python -m actors.bots --framework httpx --task balance_scraping --seed 7`. To **watch** a browser bot, add `--show --pause 1` (Playwright or Selenium). Watched runs change the timing, so start that bank with `KYA_LOG_DIR` pointing outside `data/raw/`;
   - browser bot tests: `KYA_BROWSER_TESTS=1` (needs the `actors` extra; Playwright also needs `playwright install chromium`);
-  - a mandate: `python kya.py mandate issue --principal C0101 --agent A0008 … --out m.json`, then `python kya.py mandate check m.json`.
+  - a mandate: `python kya.py mandate issue --principal C0101 --agent A0008 … --out m.json`, then `python kya.py mandate check m.json`;
+  - the registry: `python kya.py registry list`; after changing `simulation/registry/roster.py`, run `python kya.py registry write` and commit `data/state/agent_registry.json` (a test fails if it's stale). The bank loads it at start-up.
 - **Finals:** 15–18 Dec 2026 at IIT Bombay, with a live demo plus judge Q&A. What we must submit and demo is in `docs/brief.pdf` p.11–12.
 
 ## 2. Team: who is doing what
 
 | Who | Task | Status |
 |---|---|---|
-| **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.12, then the scoring core. Builds most of the system and must defend every line. | Stage 0, 1.1, 1.7 and 1.8 done |
+| **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.12, then the scoring core. Builds most of the system and must defend every line. | Stage 0, 1.1, 1.7, 1.8 and 1.9 done |
 | **Teammate 1** (Jatin; built the bank, the bots and the bank front end) | Mock bank (1.2–1.6), scripted bots (2.3), front-end upgrade | Bank and bots merged (`31f0b68`); **front end merged (`2c07529`) and frozen**. **Next for them:** the bank bug fixes in §6 (server logic only, which the freeze allows), then the bank side of 4.2 probes or 3.11 step-up UI, or bot batches once 2.1 exists. The branches `step-1.2-mock-bank`, `step-2.3-bots` and `step-bank-ui-upgrade` can be deleted on GitHub. |
-| **Teammate 2** | Attack library (2.5) and the attacker site (1.10, now unlocked). Must not be the lead, and must not read `engine/` | Message drafted; **not confirmed** as assigned |
+| **Teammate 2** | Attack library (2.5) and the attacker site (1.10, now unlocked). Must not be the lead, and must not read `engine/`. The attacker site runs on its own origin (another port): a signature made for it fails at the bank as `bad_signature` (1.9) | Message drafted; **not confirmed** as assigned |
 | ~~Teammate 3~~ | ~~Licence checks (0.11), consent form and task cards (0.12)~~ | **Taken over by the lead**; both done |
 | **Everyone** | Laptop setup, Steps 1–4 of `docs/guides/RUN_AGENTS_LOCALLY.md` | Requested |
 | **Lead** | Arranges the human volunteers personally | The consent form is still required (brief p.7: "informed written consent") |
@@ -94,6 +102,7 @@
 10. **Agents present their mandate in the `KYA-Mandate` request header** (1.7), sent only to the bank's own host. The bank logs it untouched, even when unreadable, so the authority lane can block it (`decisions/mandate-header.md`).
 11. **The bank front end is frozen as of 2026-12-10**, at the lead's redesign (`decisions/bank-ui.md`). It looks like an Indian net-banking site in its own colours, never a real bank's.
 12. **Every agent-registry read is as of a moment** (1.8), with the state store's rule: what happens at T is visible only after T. A key names exactly one agent; a mandate is issued only to an agent registered and active at its issue time (`decisions/agent-registry.md`, assumption B17).
+13. **The gateway logs, it never rejects** (1.9), like the mandate courier: every agent request's signature check becomes an `agent_identity` event before the request's own events, and the scorer decides (`decisions/gateway-signatures.md`).
 
 ## 4. Environment facts (the lead's machine)
 
@@ -107,6 +116,14 @@
 ## 5. Contract decisions to remember
 
 The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md`, `STATE_STORE.md` and `CHANGELOG.md`. The contract is at **v1.10.0**; the catalogue is at 1.1.0.
+
+**The gateway (step 1.9)** (no contract change; `agent_identity` was already in the extended schema)
+- **The draft we follow:** `draft-meunier-webbotauth-httpsig-protocol-00` (June 2026), read 2026-12-10. It requires `created`, `expires`, `keyid`, `tag="web-bot-auth"`; nonce only recommended; expiry recommended ≤ 24 h; enforcement is local policy.
+- **Our policy** (`common/web_bot_auth.py`): nonce of 22–128 base64url characters (agents send 64 random bytes); validity 1–300 s (agents use 60); 5 s clock skew; covered: method, host, path; plus `@query` with a query, `content-digest` and `content-type` with a body, `kya-mandate` with a mandate; bodies at most 64 KiB with a declared `Content-Length`.
+- **Order:** absent → malformed (incl. policy) → unknown_key (registry as of now) → bad_signature (incl. another host, or a digest mismatch even for an empty body) → revoked_key → expired → replayed_nonce → verified. Only `verified` uses up the nonce (keyed on key + nonce) and carries `agent_id`; failures carry only a thumbprint-shaped keyid.
+- **The request as received:** raw path, raw query, repeated headers joined with `", "`, Host must be plain `host[:port]` and the path must start with `/`; the bank's own names come from the socket (`scope["server"]`), with all loopback spellings and IPv4-mapped addresses; the middleware uses `scope["path"]`, never `request.url`.
+- **Which requests:** agent requests, and every later request of a visit that has had one (`app.state.agent_visits`, cleared when the visit ends). So the last `agent_identity` before a `transaction` is always that payment's own check (PLAN 2.11).
+- **The clock** never runs backwards (`NonceMemory.clock`).
 
 **The agent registry (step 1.8)** (no contract change; the card format is still 0.4's)
 - **`AgentRegistry(cards)`**: `card(agent_id, at_ms)` and `card_for_key(kid, at_ms)` return the card as known **just before** `at_ms`, or `None`. An id that isn't text is unknown; a moment that isn't whole milliseconds is a `ValueError`. There is no read of every card, so nothing can hand a scorer the future.
@@ -287,7 +304,10 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
   5. **The plain-HTTP bot misreads the balance in credential stuffing** (`actors/bots/http_bot.py`, `details["balance"] = parse_balance_inr(resp.text)`): it takes the first number in the *whole page*, not in `#account-balance`, so the detail is wrong (the label isn't affected). Fix: read it with `_BALANCE_RE` first, as the other two tasks do. Found during the redesign; owner Teammate 1.
 - **2.6:** freeze the `/score` and `/observe` request body (the bank sends `{"events": [...]}`).
 - **2.6 (from 1.8):** seed the agent registry (item 5) as **timed writes**: a registration at `registered_at` and, for a revoked card, a revocation at `revoked_at`. A single record holding a future revocation would make the store refuse earlier views. A key added or retired part-way is a new card version, also a timed write.
-- **1.9 (from 1.8):** decide where the registry seed file lives, and take the event's `agent_id` from the card the key found, never from the request.
+- **2.4 (from 1.9):** agents sign every request afresh with `sign_agent_request` (redirects and retries included), present the mandate before signing, and send both only to the bank's host.
+- **2.11 (from 1.9):** pair each `transaction` with the last `agent_identity` before it; decide whether to close the race between two concurrent requests of one visit with a contract field linking a request's events.
+- **Known limits of the gateway** (documented, not to fix now): plain HTTP on loopback (the draft says a real bank should use TLS); the nonce memory is lost on restart.
+- **Another session's bank server** was running on port 8765 (PID 43956, started 16:29 on 2026-12-10, code from before 1.9), logging to that session's scratchpad (`…\claude\s\772289353550\scratchpad\kya-logs\`). A 1.9 probe accidentally added two visits there (`S-9f5d6e3dd881`, `S-d3cc507af2dd`); they were left untouched. Stop that server or delete those logs if they get in the way.
 - **1.12 (from 1.8):** add the generated agents (several per customer) to `simulation/registry/roster.py`, registered before their first mandate; revoke a few part-way so `AGENT_REVOKED` cases exist.
 - **Before data collection:**
   - set `KYA_HASH_SALT` in `.env`;
@@ -326,6 +346,9 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 - **Python's `$` also matches just before a final newline,** and `jsonschema` runs patterns with Python's `re`. Use `fullmatch` in Python. Schema patterns go through `ContractValidator`, which gives `$` its JSON Schema meaning.
 - **Write generated files with `newline="\n"`.** On Windows, `Path.write_text` writes `\r\n` otherwise, and the same seed file differs byte by byte between laptops (the goldens and task cards already did this; `registry write` missed it at first).
 - **Working files may show CRLF on this machine** (`core.autocrlf=true`, e.g. after `git stash pop`). `.gitattributes` (`eol=lf`) normalises them on commit, so they never reach the repo; don't "fix" them by hand.
+- **Check a port is free before a live test, and never probe a server you didn't start.** The first 1.9 live check hit an older bank another session had left on port 8765.
+- **A test client is not an agent.** httpx re-sends custom headers on a redirect, so a signed POST's signature reached the redirected GET and was (rightly) `bad_signature`. Signed test requests don't follow redirects.
+- **The gateway must check exactly the request the bank acts on.** Every 1.9 review bug was a gap between them: a path built from Host, an earlier request's event, an empty body, an unsigned body type.
 - **Check a file the way its consumer loads it.** `validate --card` checks each card alone, so it called a registry with one key on two agents valid; `registry check` loads the whole file as the bank will (found by the 1.8 review).
 - **When a teammate's test fails after your change, read its intent before touching it.** `bad id@okfake` must be refused: it showed that joining the pieces of a UPI id can turn it into a different payee.
 
@@ -379,7 +402,13 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `62f40d5` | Step 1.8 (c): mandates only for registered, active agents |
 | `8f86563` | Step 1.8 docs (lead's commit "New"): decision record, B17, area briefs, PLAN notes |
 | `79649e0` | Step 1.8 (d): fixes from the independent review |
-| (this commit) | Step 1.8 closed: seed file in LF on every laptop; LEARNING_LOG, CONTEXT, PLAN, AGENTS.md commands |
+| `3606758` | Step 1.8 closed: seed file in LF on every laptop; LEARNING_LOG, CONTEXT, PLAN, AGENTS.md commands |
+| `89782d9` | Step 1.9 (a): how agents sign their requests (`common/web_bot_auth.py`) |
+| `a7d9b32` | Step 1.9 (b): the gateway's signature check (`bank/gateway/`) |
+| `6889cb3` | Step 1.9 (c): the gateway runs inside the bank; `data/state/agent_registry.json` |
+| `3c2b8ae` | Step 1.9 (d): fixes from the independent security review |
+| `eb1b1a4` | Step 1.9 (e): gateway decision record, area briefs, PLAN notes |
+| (this commit) | Step 1.9 closed: LEARNING_LOG, CONTEXT, PLAN, AGENTS.md commands |
 
 ## 9. Where everything lives
 
@@ -394,6 +423,7 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | Contracts | `contracts/` (start with `EVENTS.md` and `MANDATE.md`) |
 | Mock bank | `bank/` (`app/routes.py`, `app/logger.py`, `app/seed.json`, `stepup/stepup.py`, `telemetry/telemetry.js`); front-end brief `FRONTEND_UPGRADE.md`; look `app/static/styles.css` (tokens and reasons in its comments); display filters `app/display.py`; shared icon and seal macros `app/templates/macros.html` |
 | Mandates | `simulation/mandates/` (issuer and `kya.py mandate`), `simulation/principals/device_keys.py`, `common/mandate_header.py` |
-| Agent registry | `common/agent_registry.py` (lookups); `simulation/registry/` (`agent_keys.py`, `roster.py`, `kya.py registry`) |
+| Agent registry | `common/agent_registry.py` (lookups); `simulation/registry/` (`agent_keys.py`, `roster.py`, `kya.py registry`); seed `data/state/agent_registry.json` |
+| Request signatures | `common/web_bot_auth.py` (agents sign); `bank/gateway/` (the check); the middleware in `bank/app/main.py` |
 | Scripted bots | `actors/bots/` (`tasks.py` has the task → typology map) |
 | Human sessions | `actors/humans/` (consent form, protocol, task cards) |
