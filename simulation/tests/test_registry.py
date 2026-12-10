@@ -11,6 +11,7 @@ import pytest
 from common.agent_registry import read_registry
 from common.contracts import CONTRACTS_DIR, SCHEMA_FILES, card_problems, load_schema
 from common.ed25519 import public_jwk, synthetic_key
+from simulation.registry import __main__ as registry_cli
 from simulation.registry import agent_keys
 from simulation.registry.__main__ import main
 from simulation.registry.agent_keys import agent_key, agent_key_id
@@ -151,3 +152,78 @@ def test_list_shows_every_agent_and_the_revocation(capsys: pytest.CaptureFixture
         assert entry.agent_id in out
     assert "A0011  revoked" in out
     assert "Revoked      2026-11-01 10:00 India time" in out
+
+
+# --- Found by the 1.8 review -------------------------------------------------------------------
+
+
+def test_the_example_events_name_a_registered_agent() -> None:
+    events = json.loads((CONTRACTS_DIR / "examples" / "all_event_types.json").read_text("utf-8"))
+    registry = seed_registry()
+    identities = [e for e in events if e["event_type"] == "agent_identity"]
+    assert identities
+    for event in identities:
+        card = registry.card_for_key(
+            event["agent_identity"]["key_thumbprint"], event["timestamp_ms"]
+        )
+        assert card is not None and card["agent_id"] == event["agent_id"]
+        assert card["status"] == "active"
+
+
+def test_the_goldens_store_facts_agree_with_the_registry() -> None:
+    # Each golden lists the state it assumes (store_facts), to become seed files in PLAN 2.6.
+    # Its agents must be the registry's, or item 5 would have two sources of truth.
+    registry = seed_registry()
+    roster_ids = {entry.agent_id for entry in ROSTER}
+    checked = 0
+    for folder in sorted(GOLDEN.glob("G*")):
+        facts = json.loads((folder / "expected.json").read_text("utf-8"))["store_facts"]
+        session_time = json.loads((folder / "log.json").read_text("utf-8"))[0]["timestamp_ms"]
+        for name, fact in facts.items():
+            if "key" not in fact:
+                continue  # a customer, not an agent
+            assert name in roster_ids, f"{folder.name}: {name} isn't in the roster"
+            card = registry.card(name, session_time)
+            assert card is not None, f"{folder.name}: {name} not registered yet"
+            assert fact["key"] in [key["kid"] for key in card["keys"]]
+            assert fact.get("status", card["status"]) == card["status"]
+            assert fact.get("operator", card["operator_id"]) == card["operator_id"]
+            checked += 1
+    assert checked >= 4  # A0007, A0008, A0010 and A0666 at least
+
+
+def test_check_accepts_the_written_seed_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "agent_registry.json"
+    assert main(["write", "--out", str(out)]) == 0
+    capsys.readouterr()
+    assert main(["check", str(out)]) == 0
+    assert "OK" in capsys.readouterr().out
+
+
+def test_check_catches_what_the_contract_check_cannot(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Two agents sharing one key: each card alone keeps the contract, the file as a whole doesn't.
+    cards = roster_cards()
+    cards[1]["keys"] = [dict(cards[0]["keys"][0])]
+    assert all(card_problems(card) == [] for card in cards)
+    path = tmp_path / "agent_registry.json"
+    path.write_text(json.dumps(cards), encoding="utf-8")
+    assert main(["check", str(path)]) == 1
+    assert "names exactly one agent" in capsys.readouterr().out
+    assert main(["check", str(tmp_path / "missing.json")]) == 1
+    assert "NOT USABLE" in capsys.readouterr().out
+
+
+def test_a_broken_roster_is_reported_by_every_command(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    card = roster_cards()[0]
+    monkeypatch.setattr(registry_cli, "roster_cards", lambda: [card, card])  # one agent twice
+    out = tmp_path / "agent_registry.json"
+    for args in (["list"], ["card", "A0007"], ["write", "--out", str(out)]):
+        assert main(args) == 1
+        assert "roster is broken" in capsys.readouterr().out
+    assert not out.exists()

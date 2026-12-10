@@ -46,7 +46,10 @@ class AgentEntry:
     registered: str
     why: str  # why this agent exists in the simulation; shown by `kya.py registry list`
     revoked: str | None = None
-    key_numbers: tuple[int, ...] = (1,)  # which of its keys are on its card (agent_keys.py)
+    # Which of its keys (agent_keys.py) are on its card. Every key listed counts for the agent's
+    # whole registration; a key added or retired part-way would be a timed card update in the
+    # state store (PLAN 2.6), not an entry here. The roster has none today.
+    key_numbers: tuple[int, ...] = (1,)
 
 
 ROSTER: tuple[AgentEntry, ...] = (

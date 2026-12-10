@@ -3,14 +3,18 @@
     python kya.py registry list               every agent, in words
     python kya.py registry card A0008         one agent's card, exactly as the bank stores it
     python kya.py registry write --out FILE   every card as one JSON list: the seed file
+    python kya.py registry check FILE         would the bank accept this seed file?
 
 `list` is for people: who runs each agent, what it says it runs on, its key ids, and when it
 was registered and revoked. `card` prints the JSON the gateway reads. `write` saves the seed
-file that the bank's gateway (PLAN 1.9) and the state store (PLAN 2.6, item 5) load; check it
-with `python kya.py validate --card FILE`.
+file that the bank's gateway (PLAN 1.9) and the state store (PLAN 2.6, item 5) load. `check`
+loads a file exactly as the bank will (common/agent_registry.read_registry), so it also
+catches what the contract check (`kya.py validate --card`) can't see one card at a time: a
+weak key, two cards for one agent, one key on two agents.
 
 The registry is built from simulation/registry/roster.py each time, so it can never drift from
-the roster. No command ends in a Python traceback: problems are reported in words, exit code 1.
+the roster, and every command first checks the roster the way the bank would. No command ends
+in a Python traceback: problems are reported in words, with exit code 1.
 """
 
 from __future__ import annotations
@@ -21,7 +25,7 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from common.agent_registry import AgentRegistry
+from common.agent_registry import AgentRegistry, read_registry
 from simulation.registry.roster import IST, ROSTER, TIME_FORMAT, agent_card, roster_cards
 
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
@@ -32,7 +36,19 @@ def india_time_text(ms: int) -> str:
     return (EPOCH + timedelta(milliseconds=ms)).astimezone(IST).strftime(TIME_FORMAT)
 
 
+def roster_problem() -> str | None:
+    """Why the bank would refuse the roster's cards, or None if it would accept them."""
+    try:
+        AgentRegistry(roster_cards())
+    except ValueError as error:
+        return str(error)
+    return None
+
+
 def cmd_list(_args: argparse.Namespace) -> int:
+    if (problem := roster_problem()) is not None:
+        print(f"The roster is broken: {problem}")
+        return 1
     for entry in ROSTER:
         card = agent_card(entry)
         lines = [
@@ -51,6 +67,9 @@ def cmd_list(_args: argparse.Namespace) -> int:
 
 
 def cmd_card(args: argparse.Namespace) -> int:
+    if (problem := roster_problem()) is not None:
+        print(f"The roster is broken: {problem}")
+        return 1
     for card in roster_cards():
         if card["agent_id"] == args.agent:
             print(json.dumps(card, indent=2))
@@ -60,19 +79,27 @@ def cmd_card(args: argparse.Namespace) -> int:
 
 
 def cmd_write(args: argparse.Namespace) -> int:
-    cards = roster_cards()
     # The same checks the bank makes when it loads the file, so a broken seed is never written.
-    try:
-        AgentRegistry(cards)
-    except ValueError as error:
-        print(f"Not written: {error}")
+    if (problem := roster_problem()) is not None:
+        print(f"Not written: the roster is broken: {problem}")
         return 1
+    cards = roster_cards()
     try:
         args.out.write_text(json.dumps(cards, indent=2) + "\n", encoding="utf-8")
     except OSError as error:
         print(f"Not written: could not write {args.out}: {error}")
         return 1
     print(f"Wrote {len(cards)} agent cards to {args.out}")
+    return 0
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    try:
+        read_registry(args.file)
+    except (OSError, ValueError) as error:
+        print(f"NOT USABLE: the bank would refuse {args.file}: {error}")
+        return 1
+    print(f"OK: {args.file} is a registry the bank would load.")
     return 0
 
 
@@ -88,6 +115,9 @@ def build_parser() -> argparse.ArgumentParser:
     write = commands.add_parser("write", help="save every card as the registry's seed file")
     write.add_argument("--out", type=Path, required=True, help="the file to write")
     write.set_defaults(func=cmd_write)
+    check = commands.add_parser("check", help="would the bank accept this registry file?")
+    check.add_argument("file", type=Path, help="the registry file")
+    check.set_defaults(func=cmd_check)
     return parser
 
 

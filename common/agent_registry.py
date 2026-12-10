@@ -17,6 +17,11 @@ only to decisions after T (AGENTS.md invariant 8). So:
 - before that, the card reads active with revoked_at null. A replay of an older session sees
   no hint of a revocation still to come.
 
+Several keys on one card all count for the card's whole life: an operator running two signing
+servers, or the overlap while it moves to a new key. A card can't say "this key was added in
+March" or "retired in June". A key added or retired part-way is a new version of the card, a
+timed write in the state store (PLAN 2.6), so a replay still sees the keys of its own moment.
+
 What the registry refuses to hold (ValueError when it's built):
 - a card that breaks the contract (common/contracts.card_problems: a missing field, a kid that
   isn't the key's own thumbprint, a private key);
@@ -38,8 +43,17 @@ from common.contracts import card_problems
 from common.ed25519 import public_key_from_jwk
 
 
+def _check_moment(at_ms: int) -> None:
+    # A moment is whole milliseconds since 1970, like every event time. Anything else (text, a
+    # float, True, which Python counts as the int 1) is a caller's mistake, refused as ValueError
+    # so it can never be mistaken for an answer about some other moment.
+    if isinstance(at_ms, bool) or not isinstance(at_ms, int):
+        raise ValueError(f"a moment is whole milliseconds since 1970, not {at_ms!r}")
+
+
 def card_as_of(card: dict[str, Any], at_ms: int) -> dict[str, Any] | None:
     """The card as the bank knew it just before at_ms, or None if not registered by then."""
+    _check_moment(at_ms)
     if card["registered_at"] >= at_ms:
         return None
     seen = copy.deepcopy(card)  # the caller may change its copy; the registry's own never changes
@@ -87,20 +101,45 @@ class AgentRegistry:
             # A copy, so changing the caller's card later can't change the registry.
             self._cards[agent_id] = copy.deepcopy(card)
 
+    # Ids come from outside (a mandate, a request's keyid). One that isn't text can't name any
+    # agent or key, so it is simply unknown: None, never a crash (found by the 1.8 review).
+
     def card(self, agent_id: str, at_ms: int) -> dict[str, Any] | None:
         """This agent's card as the bank knew it just before at_ms; None if unknown then."""
-        card = self._cards.get(agent_id)
+        _check_moment(at_ms)
+        card = self._cards.get(agent_id) if isinstance(agent_id, str) else None
         return None if card is None else card_as_of(card, at_ms)
 
     def card_for_key(self, key_id: str, at_ms: int) -> dict[str, Any] | None:
         """The card of the agent that owns this key (a thumbprint), as known just before at_ms."""
-        agent_id = self._owners.get(key_id)
+        _check_moment(at_ms)
+        agent_id = self._owners.get(key_id) if isinstance(key_id, str) else None
         return None if agent_id is None else self.card(agent_id, at_ms)
 
 
 def read_registry(path: Path) -> AgentRegistry:
-    """Load a registry file: a JSON list of agent cards (`python kya.py registry write`)."""
-    cards = json.loads(Path(path).read_text(encoding="utf-8"))
+    """Load a registry file: a JSON list of agent cards (`python kya.py registry write`).
+
+    Raises ValueError for any file that isn't a usable registry (OSError if it can't be read).
+    The JSON must be strict, as for the mandate header (common/mandate_header.py): no name used
+    twice in one object (which copy counts would depend on the reader), no NaN or Infinity, no
+    half a UTF-16 pair, and no nesting so deep that Python's reader gives up.
+    """
+    try:
+        cards = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=_unique_names)
+    except RecursionError:
+        raise ValueError(f"{path}: nested too deep to be a registry file") from None
+    try:
+        json.dumps(cards, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except ValueError:  # NaN or Infinity; a lone surrogate gives UnicodeEncodeError, a ValueError
+        raise ValueError(f"{path}: not strict JSON (NaN, Infinity or a lone surrogate)") from None
     if not isinstance(cards, list):
         raise ValueError(f"{path}: a registry file is a JSON list of agent cards")
     return AgentRegistry(cards)
+
+
+def _unique_names(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    names = [name for name, _ in pairs]
+    if len(set(names)) != len(names):
+        raise ValueError("a name is used twice in one JSON object")
+    return dict(pairs)

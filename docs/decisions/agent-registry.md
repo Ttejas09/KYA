@@ -16,7 +16,7 @@
 | The index and its rules | `common/agent_registry.py` (`AgentRegistry`, `card_as_of`, `read_registry`) | The bank may import only `common/` (AGENTS.md §5), and the gateway needs it in 1.9. |
 | Who is in it | `simulation/registry/roster.py` (`ROSTER`, `agent_card`, `seed_registry`) | The roster is synthetic data, like the customers. |
 | Agents' keys | `simulation/registry/agent_keys.py` (`agent_key`, `agent_key_id`) | Only the simulated operator derives private keys (§4). |
-| The seed file | `python kya.py registry write --out <file>` | The bank's gateway and the state store (2.6, item 5) load the cards from a file, not from simulation code. |
+| The seed file | `python kya.py registry write --out <file>`; `registry check <file>` loads it exactly as the bank will | The bank's gateway and the state store (2.6, item 5) load the cards from a file, not from simulation code. The file is read as strict JSON: no name used twice, no NaN, no lone surrogates. |
 
 The registry indexes cards **by agent id** (the mandate tool and the authenticity lane) and **by key thumbprint** (the gateway: a request names its key by thumbprint).
 
@@ -52,7 +52,8 @@ This is what the customer's phone does. The real protection is still at payment 
 
 - **Key 1** keeps the 1.1 label, `agent A0008`, so every golden kept its thumbprints. A0007's key 1 is still the RFC 8037 published key.
 - **Key n ≥ 2** (after a rotation) is `agent A0008 key n`. Agent ids can't contain spaces (checked against the contract's `id` rule), so labels never collide.
-- **Rotation:** a card may list several keys. `kya.py mandate issue` then refuses to guess and asks for `--agent-key`. A mandate binds one key, so a guess could bind the key the agent no longer signs with.
+- **Several keys on one card** (the contract allows up to 5) all count for the card's **whole life**: an operator with two signing servers, or the overlap while it moves to a new key. `kya.py mandate issue` then refuses to guess and asks for `--agent-key`. A mandate binds one key, so a guess could bind the key the agent is retiring.
+- **A key added or retired part-way** can't be written on one card: keys carry no times of their own. It becomes a new version of the card, a timed write in the state store (PLAN 2.6), so a replay sees the keys of its own moment. The roster has no such change today. This was raised by the 1.8 review. The alternative, giving each key its own `added_at` and `retired_at`, is a contract change, kept for when a step really needs it.
 - **Handing keys over:** only simulation code derives private keys. In 2.4 the orchestrator gives each agent run its private key, as an operator provisions its agent, so `actors/` never derives keys.
 
 ## 5. Who is in it now

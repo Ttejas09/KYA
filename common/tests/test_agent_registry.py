@@ -164,3 +164,54 @@ def test_a_registry_file_must_be_a_list_of_cards(tmp_path: Path) -> None:
     path.write_text(json.dumps(make_card("A0900")), encoding="utf-8")  # one card, not a list
     with pytest.raises(ValueError, match="list of agent cards"):
         read_registry(path)
+
+
+# --- Found by the 1.8 review: odd input is refused in words, never a crash ----------------------
+
+
+@pytest.mark.parametrize("bad_id", [["A0900"], None, 900, {"agent_id": "A0900"}])
+def test_an_id_that_is_not_text_is_unknown_not_a_crash(bad_id: Any) -> None:
+    # A keyid comes from a request header (PLAN 1.9); an agent id from a mandate.
+    registry = AgentRegistry([make_card("A0900")])
+    assert registry.card(bad_id, REVOKED) is None
+    assert registry.card_for_key(bad_id, REVOKED) is None
+
+
+@pytest.mark.parametrize("bad_moment", [str(REVOKED), float(REVOKED), True, None])
+def test_a_moment_is_whole_milliseconds(bad_moment: Any) -> None:
+    registry = AgentRegistry([make_card("A0900")])
+    with pytest.raises(ValueError, match="whole milliseconds"):
+        registry.card("A0900", bad_moment)
+    with pytest.raises(ValueError, match="whole milliseconds"):
+        registry.card_for_key("anything", bad_moment)
+    with pytest.raises(ValueError, match="whole milliseconds"):
+        card_as_of(make_card("A0900"), bad_moment)
+
+
+def spoil_file(text: str, how: str) -> bytes:
+    """A registry file that is fine except for one thing."""
+    if how == "too deep":
+        return b"[" * 100_000 + b"]" * 100_000
+    if how == "name used twice":
+        # Read leniently, the second agent_id would win and the card would load as A0099.
+        return text.replace(
+            '"agent_id": "A0900"', '"agent_id": "A0900", "agent_id": "A0099"'
+        ).encode()
+    if how == "lone surrogate":
+        return text.replace('"Synthetic Test Operator"', '"Synthetic \\ud800 Operator"').encode()
+    if how == "NaN":
+        return text.replace(str(REGISTERED), "NaN").encode()
+    if how == "not UTF-8":
+        return b"\xff\xfe" + text.encode()
+    return text[:-5].encode()  # cut short: not JSON at all
+
+
+@pytest.mark.parametrize(
+    "how", ["too deep", "name used twice", "lone surrogate", "NaN", "not UTF-8", "cut short"]
+)
+def test_a_registry_file_must_be_strict_json(tmp_path: Path, how: str) -> None:
+    text = json.dumps([make_card("A0900")])
+    path = tmp_path / "registry.json"
+    path.write_bytes(spoil_file(text, how))
+    with pytest.raises(ValueError):
+        read_registry(path)

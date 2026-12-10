@@ -123,6 +123,9 @@ def issue_mandate(
     golden sessions give both, so their committed files never change.
     """
     # Step 1: the agent and its key, as the bank's registry knew them at the issue time.
+    if not isinstance(registry, AgentRegistry):
+        # A programming mistake, not bad terms: no registry was asked, so nothing is issued.
+        raise TypeError(f"issue_mandate needs the AgentRegistry it asked, not {registry!r}")
     card = agent_card_for_mandate(registry, terms.agent_id, issued_at)
     if terms.agent_key_thumbprint not in [key["kid"] for key in card["keys"]]:
         # Binding a key the agent doesn't sign with would make every one of its payments fail

@@ -264,3 +264,26 @@ def test_the_key_bound_must_be_on_the_agents_card(wrong_key: str) -> None:
             issued_at=ISSUED_AT,
             registry=REGISTRY,
         )
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"agent_id": ["A0007"]},  # found by the 1.8 review: was a TypeError (unhashable list)
+        {"agent_id": None},
+        {"agent_key_thumbprint": None},
+    ],
+)
+def test_odd_agent_terms_are_refused_as_bad_terms(changes: dict[str, Any]) -> None:
+    with pytest.raises(ValueError):
+        issue_mandate("C0101", bill_terms(**changes), issued_at=ISSUED_AT, registry=REGISTRY)
+
+
+def test_an_issue_time_that_is_not_milliseconds_is_refused() -> None:
+    with pytest.raises(ValueError, match="whole milliseconds"):
+        issue_mandate("C0101", bill_terms(), issued_at=str(ISSUED_AT), registry=REGISTRY)  # type: ignore[arg-type]
+
+
+def test_no_registry_is_not_a_registry() -> None:
+    with pytest.raises(TypeError, match="AgentRegistry"):
+        issue_mandate("C0101", bill_terms(), issued_at=ISSUED_AT, registry=None)  # type: ignore[arg-type]
