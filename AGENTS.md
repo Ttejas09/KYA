@@ -141,6 +141,7 @@ smoke test:  (todo) python kya.py smoke-test
 run a batch: (todo) python kya.py run --plan <file>
 merge data:  (todo) python kya.py merge
 bank:        python kya.py bank [--port 8000]    # record mode (allow all) unless KYA_SCORER_URL is set; checks agent signatures (1.9)
+attacker site: python kya.py attacker-site [--port 8100]   # outside pages at http://localhost:8100; control token in KYA_SITE_CONTROL_TOKEN (1.10)
 browser tests: KYA_BROWSER_TESTS=1 python kya.py test   # needs pip install -e .[dev,actors] and playwright install chromium
 service:     (todo) python kya.py service           # the scorer + state store process
 tests:       python kya.py test                  # extra pytest options go after: python kya.py test -k mandate

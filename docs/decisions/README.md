@@ -29,6 +29,7 @@ Decided so far:
 - [gateway-signatures.md](gateway-signatures.md): which requests the gateway checks, our Web Bot Auth policy (nonce required, 5-minute window, query, body and mandate covered), the order of failure reasons, and that it logs but never rejects (PLAN 1.9)
 - [bank-ui.md](bank-ui.md): the bank front-end brief's open decisions, and the design freeze on 2026-12-10
 - [attack-authorship.md](attack-authorship.md): a blind, locked Claude session wrote the attack library (PLAN 1.10/2.5 had no free teammate); the lock and its tests, the brief, clean twins, the sealed test-only styles and their SHA-256, honest limits
+- [attacker-site.md](attacker-site.md): the attacker site (PLAN 1.10), built by the defence side but never told which page is the attack; random addresses, identical headers, a hidden control door; the bank fills forms from links, refuses forms from other sites, and takes support-chat scripts
 - [licences.md](licences.md): every reused standard, model, tool, library and dataset, with its verified licence and any obligations, plus every citation checked against its source.
 
 Still to write: one file for each remaining builder choice as it gets decided.

@@ -12,8 +12,10 @@ Usage:
                             mandate check m.json
     python kya.py registry  show the agent registry, or save it as a seed file:
                             registry list | registry card A0008 | registry write --out r.json
-    python kya.py attacks   the blind attack author's tools (lock, pages, author, check,
-                            seal, import): see actors/attacks/blind_author/__main__.py
+    python kya.py attacks   the blind attack author's tools (lock, pages, author, report,
+                            check, seal, import): see actors/attacks/blind_author/__main__.py
+    python kya.py attacker-site  the outside pages, on their own origin (default
+                            http://localhost:8100): see attacker_site/site.py
 
 Why a Python script and not a Makefile: Windows has no `make`, and teammates who
 don't code should only ever need to type `python kya.py <command>`.
@@ -171,6 +173,12 @@ def cmd_bank(args: argparse.Namespace) -> int:
     )
 
 
+def cmd_attacker_site(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "attacker_site", *args.passthrough])
+
+
 def not_built(name: str, step: str) -> Callable[[argparse.Namespace], int]:
     """Handler for a command that a later PLAN step will build."""
 
@@ -205,12 +213,16 @@ def main() -> int:
         "registry", help="show the agent registry or save it: list | card <agent> | write --out <f>"
     ).set_defaults(func=cmd_registry, passes_through=True)
     commands.add_parser(
-        "attacks", help="blind attack author: lock | pages | author | check | seal | import"
+        "attacks",
+        help="blind attack author: lock | pages | author | report | check | seal | import",
     ).set_defaults(func=cmd_attacks, passes_through=True)
     bank = commands.add_parser("bank", help="start the mock bank server")
     bank.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")
     bank.add_argument("--port", type=int, default=8000, help="bind port (default: 8000)")
     bank.set_defaults(func=cmd_bank)
+    commands.add_parser(
+        "attacker-site", help="start the attacker site: [--port 8100] [--public-url URL]"
+    ).set_defaults(func=cmd_attacker_site, passes_through=True)
 
     for name, step in NOT_BUILT_YET.items():
         commands.add_parser(name, help=f"(built in PLAN step {step})").set_defaults(
