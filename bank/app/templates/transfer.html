@@ -2,7 +2,8 @@
 {% block title %}Transfer - KYA Synthetic Bank{% endblock %}
 {% block content %}
 <div class="card form-narrow">
-  <div class="step-indicator">Step 1 of 2 · Transfer details</div>
+  {# No "Step 1 of 2" label: this form posts to /transfer, which pays at once. A label
+     promising a review step would let a volunteer send money expecting to check it first. #}
   <h1>Fund transfer</h1>
   <p class="muted">Available balance: <strong id="transfer-balance">₹{{ "%.2f"|format(customer.balance_inr) }}</strong></p>
 
