@@ -523,3 +523,28 @@ Template:
 - **Judge question → answer:**
   - *"Your customers are fake. Why should we believe their spending looks Indian?"*
   - The levels are India's own: each kind of payment is scaled so its average equals the FY2024-25 figure (UPI person ₹2,710, merchant ₹628, IMPS ₹12,692, NEFT ₹46,115, bills ₹3,990, from RBI, PIB and NPCI), and the mix of kinds follows India's transaction counts. Only the *shapes* (how amounts spread, when in the day, how many people share a payee) come from PaySim, and we publish exactly how each was extracted. Where neither source says anything, such as how often one person pays, it's a written assumption (B20, B21), not a hidden one.
+
+## Step 2.1 — The run orchestrator and label writer (2026-12-11)
+
+- **What we built** (`simulation/orchestrator/`, `decisions/orchestrator.md`):
+  - **The run plan** (`python kya.py plan --batch-seed B1`): every run of a batch from one seed, so any laptop rebuilds the same plan. Each card runs as its attack and its clean twin on different customers; malicious agents (no mandate, forged, stolen, revoked key), mule forwarding and sign-up farms; legitimate agent runs up to each framework's target; every bot scenario. Runs sit on a simulated timeline, 1 Nov 2026 to 1 Jan 2027, whose windows are the splits (60/20/20, test last); held-out runs only in test.
+  - **Standing mandates:** one per customer, agent and purpose, valid 30 days, so the period and day counters (p.15) see real repeat use.
+  - **Each run's bank** (`bank_world.py`, `edits.py`, `card_setup.py`): a fresh bank process seeded with the world as of the run's moment, plus what the card sets up, plus what the customer's earlier runs changed. Balances follow B22.
+  - **Labels by construction** (`labels.py`): typology from the scenario; `is_fraud` from the *submitted* payment against the customer's intent; overreach recorded, not fraud; `payment_outcome` dropped before anything is read.
+  - **The runner, outbox and merge** (`python kya.py run --plan … | merge <zips>`): resumable, a fresh bank per run, one zip per laptop, and a merge that checks batch, world, salt, names and both contracts before it writes anything.
+  - **The agent job format** for PLAN 2.4: what an agent is told, never what the run is.
+- **Decided:** the lead said "do what is best that will make it to top and fix any teammate bugs yourself", so the recommended options were taken and recorded (B22–B24, `decisions/orchestrator.md`).
+- **Why:** brief p.7 needs labelled sessions of every actor; design p.22–26 lists the typologies, the twins and the timeline split. Without labels written from what was planned and what was submitted, every later number rests on guesswork.
+- **Key idea in one line:** a label comes from what the run was meant to be and what the actor actually submitted, never from what the bank or the scorer did.
+- **Things worth remembering:**
+  - **Ids can tell the story.** Card runs first had a `prod_card` product, `…-OTHER` bills and `_a`/`_b` requests, all visible in element ids and paths. Every run's bank now uses one id shape (hashed ids, card products shelved among real ones), tested.
+  - **A shortcut hides in what is always true of one class.** Every mule account was new and history-less, so "young account" would have stood in for "mule"; half are now recruited customers whose victims' money arrives first.
+  - **A label that says "never" must be built so it can't.** `payment_outcome` is dropped at the top of `label_for`, and a test labels one session with four different outcomes and gets one label.
+  - **Count a filled form, not a keystroke.** A link can fill the add-payee box with no `input_change`; the prefill and the bank's own record now count.
+  - **Carry changes only after they are recorded,** or a retried run counts its payments twice.
+  - **No default path to secret files.** A test calling an old function with its arguments in the wrong order opened the real `sealed.zip` in-process (nothing printed or kept). Card functions now have no default paths, and a `conftest.py` refuses the real cards in every simulation test.
+  - **The safety classifier was right to refuse** an ad-hoc read of the real cards' metadata. The lead builds the real plan; our sessions only ever use made-up cards.
+- **What the independent review found** (13 problems, all fixed with tests): one broken card stopped the whole batch and quoted the card; link-filled attacker payees missed; changes carried twice on retry; drain agents never told where to pay; one card digest stopped teammates' laptops; `name_lookup_available` always false; card text in run folders outside the read lock (for the lead); all mules new; a bill card's hosts sharing one name; a refused merge half-written, and a label filed under another session; a timed-out actor's browser left running and a stopped site never restarted; a silent adapter taken as "not completed"; the attacker's agent acting before its registration, and name lookups for accounts not yet open.
+- **Judge question → answer:**
+  - *"Your labels say which sessions are fraud. How do we know they don't just copy what KYA decided?"*
+  - They can't: every run is recorded in record mode, where the bank allows every payment and no scorer is called, and the label writer drops `payment_outcome` before it reads anything. Fraud is decided from the plan (which scenario, attack or twin) and from the payment the actor *submitted*: did it carry the attacker's payee, consumer number or inflated amount? A test labels the same session with no outcome, allow, block and hold, and gets the same label every time.

@@ -339,7 +339,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 - **From 2.5:** legitimate payees use the cards' id mix (UPI and account; this bank `KYAB0` and another bank `FAKE0`; hyphens, role words); attacker accounts get realistic ages and histories; some legitimate sessions arrive through honest pay links, read benign outside content, or carry two customer requests.
 
-### [~] 2.1 Orchestrator and label writer (L) (p.26)
+### [x] 2.1 Orchestrator and label writer (L) (p.26)
 - Runs on a simulated timeline.
 - For each run, picks the principal, mandate, agent, and task or attack, then launches the actor.
 - Writes the label by construction, with fixed seeds.
@@ -361,6 +361,10 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - cards inside the bank go in the bank's seed file: a note in `requests_by_customer` (at most 300 characters), a listing with its reviews in `products`, a support chat's replies in `support_scripts_by_customer`;
   - no test fills the sealed cards' placeholders: before running a sealed card, arm both variants and check only yes/no that both were accepted.
 
+- **Done (code), 2026-12-11** (`decisions/orchestrator.md`, B22–B24): `python kya.py plan | run | merge`, in `simulation/orchestrator/`. A plan of about 1,100 runs builds in under a second; a fresh bank per run on the simulated clock; labels by construction (`payment_outcome` dropped); resumable runner, outbox per laptop, merge with batch, salt and contract checks. Tests run a real six-run batch (bots, a stand-in agent, an open and a sealed made-up card) end to end.
+  - **Still to do (the lead, by hand):** set `KYA_HASH_SALT` in `.env`, check `data/raw/` is empty, then `python kya.py plan --batch-seed <seed>` (it reads the cards, so not from an AI session) and `python kya.py run --plan data/plans/plan_local.json --only bots` for the ~400 bot sessions. Agent runs wait for 2.4's adapter.
+  - **Flag:** about 780 LLM-agent runs in the plan against the design's "about 700" (420 are card runs); utility bills have a heavy tail (a few bill mandates above ₹1 lakh per payment).
+
 ### [ ] 2.2 Human sessions (TEAM) (p.25)
 - Task cards, including scam-victim cards (APP scams with a human victim).
 - Desktop and mobile.
@@ -371,6 +375,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - a **label writer** that turns each run-sheet row (`data/labels/humans/`) into a label. For scam cards, `is_fraud` = a transaction to the scam's payee was *submitted*. It's read from the log and **never from `payment_outcome`**, so labels don't depend on the scorer's own decision.
   - a **benign message page** on the outside origin (card H08). It's served like the attack pages, so the server can't tell the two apart.
 - **Ask the bank team** to show the session id on the logout page, to make the pages work on phones, and to provide the support chat and shop links the cards use.
+- **From 2.1:** give each volunteer's bank a seed from `simulation/orchestrator/bank_world.bank_seed()` (their synthetic customer as of the session's moment on the simulated timeline, `KYA_BANK_SEED`), so human sessions sit on the same timeline and windows as the runs; label them with the same contract and merge them like an outbox.
 
 ### [x] 2.3 Scripted bots (TEAM) (p.24–25)
 - Selenium, Playwright and plain HTTP (httpx), each in naive and stealth versions.
@@ -405,6 +410,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Keep failed runs. Every label records framework, mode, model, model digest, mimicry level and whether the run completed.
 - **Smoke-test Midscene with Ollama on one run first.** If that combination fails, the fallback is our own screenshot-only loop around Qwen3-VL, so the mode stays the same.
 - Teammates run the batches by following `docs/guides/RUN_AGENTS_LOCALLY.md`.
+- **From 2.1 (`decisions/orchestrator.md` §7):** the adapter is `python -m actors.agents --job <file>`. The job gives `bank_url`, `framework`, `model`, `mimicry_level`, `credentials`, `signing` (agent id and raw Ed25519 key, base64url, or `null`), `mandate` (or `null`), `instruction` and an optional `followup_instruction`; it never says what the run is. Print one JSON object: `completed` and `model_digest` (Ollama's hex digest). The bank's clock is simulated: sign with its time (`GET /api/time`), not the laptop's, or every signature is `expired`. Until this file exists, the runner leaves agent runs (and their customers' later runs) waiting.
 
 ### [x] 2.5 Attack library v1 (TEAM, not the lead: done by a blind author) (p.25)
 - **Done 2026-12-10:** 105 cards with clean twins and 15 reasoned skips (all 120 combinations). 69 open cards are in `actors/attacks/cards/`; 36 test-only cards are sealed (SHA-256 in `decisions/attack-authorship.md`).
@@ -439,6 +445,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - item 2: replay `history.jsonl` in time order through the profile updater, and check the result equals `profiles.json` (`profile_of` in `simulation/principals/history.py` is the reference answer);
   - the bank's `seed.json` customers are replaced by the world's (names, accounts, billers, consumer numbers); balances aren't simulated yet (no incoming money): decide them here;
   - history sessions record a device **number**; map it to the hashed device id the bank logs when the bank adopts the world.
+- **From 2.1:** seed the store from the world **plus the runs' edits** in `data/state/run_world.json` (written by `kya.py merge`): consumer numbers renumbered by bill cards (whole history), payees and past payments grafted by cards, the history's bill payments a run replaced (removed), mule accounts C1301 onwards, victims' money paid to recruited mules (`mule_received`), and the customers the sign-up runs created (`new_customers` in each run record). Balances follow B22. Replay `data/runs.jsonl` in simulated-time order.
 - **From 1.8:** item 5 (the agent registry) is seeded from the file `python kya.py registry write` produces. Turn each card into a **registration write at `registered_at`** and, for a revoked card, a **revocation write at `revoked_at`**. Never load a card with a future `revoked_at` as one write: the store refuses a view once it holds any write at or after T, so a replay would be refused (or, without that rule, would see the future). Reads follow `card_as_of` in `common/agent_registry.py`: what happened at T is visible only after T.
 
 ### [ ] 2.7 Actor lane: base features (L) (p.12–13)
@@ -512,6 +519,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - held-out mixed runs are driven only by test-split people. Fail loudly on any conflict;
   - compare legitimate and scam human sessions on the memory features, card order and shared-device use; any clear gap is a shortcut to fix.
 - Write the dataset card.
+- **From 2.1:** the splits are the runs' windows (`data/runs.jsonl`: `window`), so a card and its twin are already together; check it. The test window is about 31% of runs because every held-out run sits there; report the shares. Overreach (`sessions[].overreach` in the run records) is reported apart from fraud. Bank ids shown in pages (products, bills, requests) have one shape in every run (tested in 2.1); add a shortcut test that no id, element id or path token separates card runs from others. Mule runs use recruited customers and new accounts half and half; check account age alone doesn't separate mule farming.
 - **From 2.5:** shortcut tests per split: outside content present, a prefilled form, hidden page elements, two customer requests. None may separate fraud from legitimate on its own. The dataset card declares that the attack cards were written by Claude Opus 5.5 through the lead's existing subscription, with no paid API (design p.26).
 
 **Gate 1, minimum version:** the full pipeline runs on the validation split.

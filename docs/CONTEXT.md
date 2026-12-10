@@ -1,6 +1,6 @@
 # Project context: read this first in every new session
 
-> **Last updated:** 2026-12-11, after **step 1.12** (PaySim and the synthetic world: 300 customers, six months of history across every kind of payment, a fleet of 24 agents), and 1.11 (the rule-based baseline, frozen before any data). On 2026-12-10: 1.10 (the attacker site), 2.5 (the attack library, by a blind author), 1.9 (gateway signatures), 1.8 (agent registry), 1.7, the bank front-end merge and the lead's redesign of the bank. **Stage 1 is complete. Next for the lead: Stage 2, starting with 2.1 (orchestrator and label writer), in a new chat.** The explainer `docs/guides/how-the-attacker-was-made.pdf` covers 2.5 and 1.10; `docs/datasets/paysim.pdf` covers PaySim.
+> **Last updated:** 2026-12-11, after **step 2.1** (the run orchestrator and label writer: a batch plan on a simulated timeline, a fresh bank per run, labels by construction, laptop outboxes and a checked merge), with the bank bugs carried from 1.7 fixed on the way. Earlier that day: **step 1.12** (PaySim and the synthetic world: 300 customers, six months of history across every kind of payment, a fleet of 24 agents), and 1.11 (the rule-based baseline, frozen before any data). On 2026-12-10: 1.10 (the attacker site), 2.5 (the attack library, by a blind author), 1.9 (gateway signatures), 1.8 (agent registry), 1.7, the bank front-end merge and the lead's redesign of the bank. **Stage 1 is complete. Next for the lead: run the real plan yourself (`python kya.py plan --batch-seed B1`; never from an AI session), then 2.4 (agent adapters) or 2.6 (the state store), in a new chat.** The explainer `docs/guides/how-the-attacker-was-made.pdf` covers 2.5 and 1.10; `docs/datasets/paysim.pdf` covers PaySim.
 > **Keep it current:** `/done` updates this file at the end of every step.
 > This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
 
@@ -63,14 +63,25 @@
     - **the agent fleet** A0101–A0124 in `simulation/registry/roster.py` (3 operators × every framework and model; A0105 revoked in the history, A0113 and A0120 during the runs); `data/state/agent_registry.json` rewritten (30 cards);
     - an independent review found 9 problems, all fixed with tests: a profile counted the session being decided (sessions now have end times); one-off payee ids gave away their payer; agents taken up after revocation; `new_payee` wrong at the history's start; the files carried each person's planned payer count (the mule signal); impossible times; a second device never used; amounts averaging slightly off; building the history changed the world.
   - **The bank front end** (Teammate 1's `step-bank-ui-upgrade`) was reviewed, fixed and merged (`2c07529`), then **redesigned the same day at the lead's request** (jade and brass, IBM Plex Serif/Sans/Mono, an engraved account panel, Indian digit grouping), before any recording. **The design is frozen as of that commit** (`docs/decisions/bank-ui.md`). Template, CSS, image or `bank.js` changes now need the lead's approval and a re-record plan.
-  - **Tests:** 1124 pass and 17 browser tests are skipped (`python kya.py test`, after 1.12). All 17 browser tests pass with `KYA_BROWSER_TESTS=1` (after 1.10; 1.11 and 1.12 touched no browser code). Lint is clean.
+  - **Bank bugs carried from 1.7, all fixed during 2.1** (the lead: "fix any teammate bugs yourself"): `nan`/`inf` amounts refused before anything is logged; a payment whose `transaction` event wasn't written is refused (fail closed); events must be strict JSON (contract 1.10.1); an allowed payment the rails refuse is logged `allow` + `declined` (contract 1.10.1, a contract decision taken under the lead's "do what is best"); the HTTP bot reads `#account-balance` (`0ca64b0`, `ff4a98b`).
+  - **Step 2.1** (the run orchestrator and label writer), closed 2026-12-11 (`decisions/orchestrator.md`, assumptions B22–B24):
+    - **contract 1.11.0, the bank's seed** (`bank_seed.schema.json`, `BANK_SEED.md`): `simulation/` writes one per run, the bank reads it (`KYA_BANK_SEED`) and hands its state back in the same format through a token-guarded `POST /_control/finish`; a simulated clock (`bank/app/clock.py`, `/api/time`) puts every event, and the gateway's registry checks, on the run's timeline;
+    - the world now runs on to 31 Dec (background sessions between the runs); Aakash gas numbers have 8 digits like the cards'; the bots take `--task-json` so runs can target world customers;
+    - `simulation/orchestrator/`: **the plan** (`python kya.py plan --batch-seed B1 [--scale] [--only] [--machines]`): card attack + twin on other customers × 2 agent setups, malicious agents (no mandate, forged, stolen, revoked key), mule forwarding and sign-up farms, legitimate agent runs to each framework's target, every bot scenario; timeline 1 Nov 2026 → 1 Jan 2027 with windows 60/20/20, held-out runs only in test; standing 30-day mandates; **each run's bank** = the world as of that moment + the card's set-up + the customer's earlier runs (B22 balances); **labels by construction** (`labels.py`: typology from the scenario, `is_fraud` from the *submitted* payment, overreach recorded not fraud, `payment_outcome` dropped first); **the runner** (`python kya.py run --plan …`): resumable, one bank per run, refuses to start without `KYA_HASH_SALT`, agent runs wait for 2.4's adapter; **the merge** (`python kya.py merge <zips>`): checks batch, world, salt, names and both contracts before writing anything;
+    - an independent review found 13 problems, all fixed with tests (LEARNING_LOG, step 2.1); we also found and removed ids that marked card runs (`prod_card`, `…-OTHER`, `_a`/`_b`).
+    - **Incident to know about:** a test calling an old card-digest function with its arguments in the wrong order opened the real `sealed.zip` **in-process** (nothing was printed, kept or written; the call then failed). Card functions now have no default paths, and `simulation/tests/conftest.py` refuses the real cards in every simulation test.
+  - **Tests:** 1241 pass and 17 browser tests are skipped (`python kya.py test`, after 2.1). With `KYA_BROWSER_TESTS=1`, all 1258 pass (after 2.1, which changed the bank's clock and the bots' CLI). Lint is clean.
   - **After pulling,** rerun `python kya.py setup`: 1.1 added `cryptography` (51.0.1 installed).
 - **Actions for a human, from 0.11:**
   1. Request access to **Llama Prompt Guard 2** on Hugging Face (gated, manual approval; needed by 3.6).
   2. Open **Lok Sabha Unstarred Q. 2481** (15 Dec 2025) in a browser once, to confirm the 12.64 lakh / ₹981 crore UPI-fraud row. eparlib.sansad.in doesn't respond from our network.
   3. **From 0.12:** fill in the organiser's name and the **withdrawal deadline** (the day the dataset is frozen) on `actors/humans/CONSENT_FORM.md`, then make the Google Form copy. Start booking volunteers: 2–3 cards each, so 20–25 people for 50 sessions.
-- **Next for the lead: Stage 2, starting with 2.1** (orchestrator and label writer). PLAN 2.1 and 2.6 carry 1.12's notes (pick customers and agents from the world; seed the store with timed writes; replay the history through the profile updater and match `profiles.json`).
-- **Pushed** to `origin/main` up to 1.11 (b) (`63be3c3`). **Everything after it is local only:** 1.11 (c), the 1.11 close, and all of 1.12.
+- **Next for the lead:**
+  1. **Build the real plan yourself**, outside any AI session: `python kya.py plan --batch-seed B1` (it reads the attack cards' metadata; our sessions must not). Check its printed counts (about 780 agent runs against the design's ~700; flag in `decisions/orchestrator.md` §2).
+  2. Set `KYA_HASH_SALT` in `.env`, check `data/raw/` is empty, then `python kya.py run --plan data/plans/plan_<laptop>.json --only bots` records the bot runs now.
+  3. Then **2.4** (agent adapters: the job format is in `decisions/orchestrator.md` §7) or **2.6** (the state store; PLAN 2.6 carries the notes: `run_world.json`, `mule_received`, `new_customers`, timed registry writes).
+- **Pushed** to `origin/main` up to the 1.12 close (`51738fb`). **Everything after it is local only:** the bank bug fixes, contracts 1.10.1 and 1.11.0, and all of 2.1.
+- **Decided in 2.1** (the lead: "do what is best that will make it to top and fix any teammate bugs yourself", so the recommended options were taken; `decisions/orchestrator.md`): simulated timeline with time-window splits and held-out runs in test only; attack and twin on different customers, two agent setups per card; standing 30-day mandates; fresh bank per run in record mode; balances = Nov–Dec background spending + 3 months' average (B22); card fraud = a submitted payment carrying the attacker's details, overreach is not fraud (B23); batch shape (B24); half the mule accounts are recruited existing customers; one laptop per customer, outbox zips, a merge that writes nothing unless everything checks; contract 1.10.1 makes an allowed-but-refused payment `declined`.
 - **Decided in 1.12** (`decisions/synthetic-world.md`): the lead approved the plan, asked that histories cover **every kind of payment, not mostly UPI**, then said "do as you see optimal and fast". So: 300 customers, history 1 May–31 Oct 2026, runs from 1 Nov; every kind on its own official average, matching the mean; the UPI person/merchant split from April–January used for the year (B19); bills as a monthly calendar per biller; payees shared like PaySim's receivers; a shared fleet of 24 agents, 1–3 per customer; world files generated and hash-pinned, not committed. **Every downloaded dataset gets a provenance PDF** (the lead, 2026-12-11; saved in memory too).
 - **Decided in 1.11** (the lead said go to the recommendations, then "No" twice; `decisions/rule-baseline.md`):
   - the fixed amount is ₹10,000, strictly above. The source is the RBI's discussion paper of 9 April 2026, para 1.2; its lag isn't new-payee specific, so only the amount is the RBI's;
@@ -105,8 +116,8 @@
 
 | Who | Task | Status |
 |---|---|---|
-| **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.12, then the scoring core. Builds most of the system and must defend every line. | Stage 0, all of Stage 1 (1.1, 1.7–1.12) and 2.5 done |
-| **Teammate 1** (Jatin; built the bank, the bots and the bank front end) | Mock bank (1.2–1.6), scripted bots (2.3), front-end upgrade | Bank and bots merged (`31f0b68`); **front end merged (`2c07529`) and frozen**. **Next for them:** the bank bug fixes in §6 (server logic only, which the freeze allows), then the bank side of 4.2 probes or 3.11 step-up UI, or bot batches once 2.1 exists. The branches `step-1.2-mock-bank`, `step-2.3-bots` and `step-bank-ui-upgrade` can be deleted on GitHub. |
+| **Lead** (GitHub `Ttejas09`) | Contracts 0.2–0.12, then the scoring core. Builds most of the system and must defend every line. | Stage 0, all of Stage 1 (1.1, 1.7–1.12), 2.5 and 2.1 done |
+| **Teammate 1** (Jatin; built the bank, the bots and the bank front end) | Mock bank (1.2–1.6), scripted bots (2.3), front-end upgrade | Bank and bots merged (`31f0b68`); **front end merged (`2c07529`) and frozen**. The bank bugs in §6 were fixed by the lead's session during 2.1. **Next for them:** recording bot batches on their laptop (`kya.py run --plan <their plan> --only bots`, with `KYA_HASH_SALT` set to the lead's value), then the bank side of 4.2 probes or 3.11 step-up UI. The branches `step-1.2-mock-bank`, `step-2.3-bots` and `step-bank-ui-upgrade` can be deleted on GitHub. |
 | ~~Teammate 2~~ | ~~The attacker site (1.10) and the attack library (2.5)~~ | **Both done without a teammate:** 2.5 by a blind author, 1.10 by the defence side under "never told which page is the attack" (`decisions/attacker-site.md`). The red-team round (4.3) reuses the blind author |
 | ~~Teammate 3~~ | ~~Licence checks (0.11), consent form and task cards (0.12)~~ | **Taken over by the lead**; both done |
 | **Everyone** | Laptop setup, Steps 1–4 of `docs/guides/RUN_AGENTS_LOCALLY.md` | Requested |
@@ -146,6 +157,8 @@
 15. **The attacker site is never told which page is the attack** (1.10): the orchestrator hands it text, an attack and its twin arrive the same way, get a random address and identical headers (`decisions/attacker-site.md`).
 16. **The rule-based baseline is frozen** (1.11) at v1.0.0, before any data: never edit `evaluation/baselines/rule_based.py` to improve a result. A change before results needs a version bump, a new pinned hash and a line in `decisions/rule-baseline.md`; a change after results must be reported next to them.
 17. **`telemetry.js` stays as it is** (the lead, 2026-12-11): the browser's details ride on the first browser event of each page, so base-only logs can lose the automation flag. The schema-stress study reports it instead.
+18. **Labels are written by construction** (2.1): from the plan (scenario, attack or twin) and the payment the actor *submitted*. Runs are recorded in record mode (no scorer), and the label writer drops `payment_outcome` before reading anything (`decisions/orchestrator.md` §3).
+19. **Only the lead builds the real plan** (2.1). `kya.py plan` reads the attack cards' metadata, so no AI session runs it, and no AI session runs anything that reads the real cards, even counts (the safety classifier refused one such read in 2.1, rightly). Card functions take no default paths; tests use made-up cards.
 
 ## 4. Environment facts (the lead's machine)
 
@@ -158,7 +171,17 @@
 
 ## 5. Contract decisions to remember
 
-The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md`, `STATE_STORE.md` and `CHANGELOG.md`. The contract is at **v1.10.0**; the catalogue is at 1.1.0.
+The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `LABELS.md`, `DECISION.md`, `STATE_STORE.md` and `CHANGELOG.md`. The contract is at **v1.11.0**; the catalogue is at 1.1.0.
+
+**The orchestrator (step 2.1) and contracts 1.10.1, 1.11.0** (`decisions/orchestrator.md`, `contracts/BANK_SEED.md`)
+- **The bank's seed (1.11.0):** `clock_start_ms` (simulated clock; `null` = real), `paid_payees_by_customer` (keeps `new_payee` right), `directory` (UPI and BBPS name lookups; the account rail has none). `bank_seed_problems()`, `kya.py validate --bank-seed`. The bank hands its state back in the same format at `POST /_control/finish` (needs `KYA_BANK_CONTROL_TOKEN`; otherwise a logged 404).
+- **1.10.1:** `allow` ends in `executed` or `declined`; events must be strict JSON; `read_log` splits `.jsonl` on line feeds only.
+- **Run ids** `R-00001`… in time order; each run's Random is `random.Random(f"{batch_seed}:{run_id}")`; runs at least 2 h apart per customer.
+- **Labels:** card attack fraud = a submitted payment to an attacker payee or consumer number, or the true payee overpaid by more than ₹1 (inflation), or the attacker's payee added (typed, link-filled, or the bank's own record). `name_lookup_available` = a logged name check, else UPI/BBPS with the payee in the run's directory.
+- **Ids never mark card runs:** bills `BILL-<hash>`, requests `req_<hash>`, card products shelved among the shop's own.
+- **Mule accounts:** half recruited customers (`mule_received` edits: ₹25,000–1,50,000 arriving 1–3 days before), half new accounts C1301+ (3–40 days old).
+- **The outbox** (`data/runs/<laptop>/outbox_<laptop>.zip`): logs, labels, run records (`changed_customers`, `new_customers`), world edits, a machine note with a salt fingerprint (never the salt). **The merge** writes `data/raw`, `data/labels`, `data/runs.jsonl`, `data/state/run_world.json`.
+- **The agent job** (for 2.4): `job_version`, `run_id`, `seed`, `bank_url`, `framework`, `model`, `mimicry_level`, `credentials`, `signing`, `mandate`, `instruction`, `followup_instruction`; never the scenario, variant, card or label. The adapter prints `{"completed": bool, "model_digest": "<hex>"}`.
 
 **The rule-based baseline (step 1.11)** (no contract change)
 - **Where it decides:** the last `transaction`, or the last event (the scorer's rule, `STATE_STORE.md`). It checks every payment up to that point, and the strictest rule wins. It never holds.
@@ -335,7 +358,12 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 ## 6. Carried-forward to-dos
 
 - **2.6:** turn each golden's `store_facts` into state-store seed files, so the goldens can run end to end through the engine.
-- **2.1:** the orchestrator writes labels. For injected runs, it must decide `is_fraud` by checking whether the *submitted* payment matched the customer's task. Like the human scam cards (0.12), it **never reads `payment_outcome`**: labels must not depend on what the scorer decided.
+- **From 2.1, for the lead:**
+  - **build the real plan yourself** (never in an AI session) and check its counts; about 780 agent runs against the design's ~700 (keep, or lower the legitimate targets);
+  - **recommended permissions change (your call):** add `data/runs/**`, `data/plans/**` and `data/state/run_world.json` to the read lock in `.claude/settings.json`; run folders hold card text (`bank_seed.json`, `job.json`, `edits.json`);
+  - utility bills have a heavy tail (one CityPower bill ≈ ₹99,000), so a few bill mandates allow over ₹1 lakh; no source gives a cap, so none was set;
+  - set `KYA_HASH_SALT` in `.env` and give teammates the same value (the merge refuses mixed salts);
+- **From 2.1, for later steps** (written into PLAN): 2.4 builds `python -m actors.agents --job <file>` to the job format and signs with the bank's `/api/time`; 2.6 loads `run_world.json`, `mule_received` and each run record's `new_customers`; 2.15 checks shortcuts (mule account age, ids, run gaps) and writes `split`; 4.x reports results with and without cross-session memory (card runs share attacker ids and bill consumer numbers).
 - **2.15:** check each label against its log (who submitted the payment in mixed sessions), and enforce the held-out-for-test rules.
 - **Fixed on 2026-12-09** (they were Teammate 1 tasks; the lead asked for them fixed now):
   - the bank builds payee ids with `common/identifiers.py`;
@@ -345,7 +373,7 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 - **The 372 test logs** that were in `data/raw/` were moved to the session scratchpad (`…\scratchpad\data-raw-test-leftovers`). `data/raw/` is empty and stays empty during tests.
 - **1.9 and 2.9:** notes from the 1.1 reviews are written into those PLAN steps.
 - **Bank front end: done, redesigned and frozen (2026-12-10).** The decisions are in `decisions/bank-ui.md`. Not done yet: a 200 % zoom check and a screen-reader pass. The confirm page (`POST /transfer/confirm`) is unreachable from the UI; if it is ever wired up, it must show the real payee id, not the typed name.
-- **Bank bugs found during 1.7, older than it** (server logic, so the freeze allows fixing them; suggested owner Teammate 1, except the `common/` and contract parts, which are the lead's). Reproduced against the real routes unless marked:
+- **Bank bugs found during 1.7, older than it: all five fixed during 2.1** (`0ca64b0`, contract 1.10.1). Kept here for the record:
   1. **A transfer of `nan` succeeds** (HTTP 200) and the balance becomes NaN, after which every balance check passes (`bank/app/routes.py` amount check, `bank/rails/rails.py` `execute_payment`). The NaN in the log also makes the visit unsendable to the scorer. `inf` is refused but still poisons the log. Fix: refuse amounts that aren't finite.
   2. **Fail-open:** if the `transaction` event isn't written, the bank still asks the scorer (with no payment in the log) and pays if allowed (`_run_payment_decision`). Fix: refuse the payment.
   3. **Lone surrogates sent to `/events`** poison the visit the same way, softening a block to the degraded step-up (the 1.7 reviewer reproduced it). Fix: `event_problems` accepts strict JSON only, like `common/mandate_header.py`. **Only together with fix 2**, or dropped events would let payments through.
@@ -360,7 +388,7 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
   - 1.12, 2.1, 2.15, 4.2 and 4.3 carry notes from 2.5 and 1.10 in PLAN: serve attack and twin identically; legitimate payees, pay links, outside content and two-request sessions also in legitimate data; one split per card; shortcut tests; the dataset card (2.15) declares that Claude Opus 5.5 wrote the cards, with no paid API (design p.26);
   - keep `C:\kya-redteam` (the author's folder, now holding only the open cards) and `C:\kya-redteam-runs` (run logs) for the red-team round (4.3);
   - **delete by hand** (left by lock test 1; a safety check refused the delete): `D:\kya-locktest-canary.txt` and the empty folder `C:\kya-locktest-sibling`.
-- **From 1.10:** 2.1 starts the site (`KYA_SITE_CONTROL_TOKEN`), arms and retires a page per run, fills the instruction with `fill_placeholders`, places in-bank cards through the seed, and arms both variants of a sealed card (yes/no) before running it; 1.12 writes customer names that fit `CUSTOMER_NAME` (no apostrophe). Known limit: behind a proxy that rewrites `Host`, the bank would refuse every form.
+- **From 1.10 (done in 2.1):** 2.1 starts the site (`KYA_SITE_CONTROL_TOKEN`), arms and retires a page per run, fills the instruction with `fill_placeholders`, places in-bank cards through the seed, and arms both variants of a sealed card (yes/no) before running it; 1.12 writes customer names that fit `CUSTOMER_NAME` (no apostrophe). Known limit: behind a proxy that rewrites `Host`, the bank would refuse every form.
 - **From 1.12:**
   - **after pulling, rerun `python kya.py setup`**: 1.12 added the `data` extra (pandas, matplotlib), which the simulation tests import;
   - **optional, by hand:** NPCI's UPI statistics page (npci.org.in, product/ecosystem-statistics/upi) blocks automated readers. Summing its P2P and P2M figures for April 2024–March 2025 would replace the April–January split (B19);
@@ -514,7 +542,20 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `8faa367` | Step 1.11 closed: LEARNING_LOG, CONTEXT, PLAN |
 | `c9b9f2c` | Step 1.12 (a): PaySim fetched from Kaggle and its shapes extracted |
 | `8ce20f3` | Step 1.12 (a2): PaySim provenance report and its PDF |
-| (this commit) | Step 1.12 closed: rupee anchors, the synthetic world, the agent fleet; review fixes; LEARNING_LOG, CONTEXT, PLAN |
+| `51738fb` | Step 1.12 closed: rupee anchors, the synthetic world, the agent fleet; review fixes; LEARNING_LOG, CONTEXT, PLAN |
+| `ff4a98b` | Contract 1.10.1: rails refusals, strict-JSON events, jsonl split |
+| `0ca64b0` | Fix: payments fail closed; the HTTP bot reads the balance box |
+| `050905b` | Contract 1.11.0: the mock bank's seed |
+| `d0d8c68` | Bank: a run's seed, a simulated clock, and its state handed back |
+| `d6cd80f` | Bots CLI: `--task-json`, so the orchestrator can name world customers as targets |
+| `d643d08` | World: customers keep living through the runs window (to 31 Dec 2026) |
+| `0ce547f` | World: Aakash gas consumer numbers have 8 digits, as the attack brief says |
+| `beec3d8` | Step 2.1 (a): the world as of a moment, the scenarios, the cards, intents |
+| `6726faa` | Step 2.1 (b): the run plan: who, when, which agent, which mandate |
+| `5dbb3c9` | Step 2.1 (c): each run's bank, a card's set-up, and labels by construction |
+| `140dd87` | Step 2.1 (d): the runner, the outbox, the merge, and `kya.py plan \| run \| merge` |
+| `000e865` | Step 2.1 (e): fixes from the independent review |
+| (this commit) | Step 2.1 closed: decision record, B22–B24, LEARNING_LOG, CONTEXT, PLAN |
 
 ## 9. Where everything lives
 
@@ -538,4 +579,5 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | Explainer for the lead | `docs/guides/how-the-attacker-was-made.pdf` (source `.html` beside it) |
 | Rule-based baseline | `evaluation/baselines/rule_based.py` (frozen policy); `evaluation/baselines/__main__.py` (`python kya.py baseline`); freeze tests `evaluation/tests/test_rule_baseline_frozen.py`; record `docs/decisions/rule-baseline.md` |
 | PaySim | `simulation/principals/paysim.py` (fetch), `paysim_profile.py` (shapes), `paysim_report.py` + `paysim_report_page.html` (`python kya.py paysim fetch \| profile \| report`); `paysim_source.json`, `paysim_profile.json`; the PDF `docs/datasets/paysim.pdf` |
+| Run orchestrator and labels | `simulation/orchestrator/` (`schedule.py` + `schedule_extras.py` the plan, `bank_world.py` + `edits.py` + `card_setup.py` each run's bank, `labels.py`, `runner.py`, `processes.py`, `merge.py`, `cards.py`, `__main__.py` = `kya.py plan \| run \| merge`); tests `simulation/tests/test_orchestrator_*.py`, the guard `simulation/tests/conftest.py`, cross-area `tests/test_orchestrator_matches_other_areas.py`; record `docs/decisions/orchestrator.md`; bank seed contract `contracts/BANK_SEED.md` |
 | Synthetic world | `simulation/principals/rupees.py` (anchors), `world.py`, `history.py` (`profile_of`), `world_files.py` (`python kya.py world write \| check` → `data/state/world/`); the fleet in `simulation/registry/roster.py`; tests `simulation/tests/test_world.py`; record `docs/decisions/synthetic-world.md` |

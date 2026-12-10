@@ -138,9 +138,13 @@ All commands go through one cross-platform script, `kya.py`. Teammates use Windo
 ```
 setup:       python kya.py setup                 # makes .venv with Python 3.13; see docs/guides/RUN_AGENTS_LOCALLY.md
 smoke test:  (todo) python kya.py smoke-test
-run a batch: (todo) python kya.py run --plan <file>
-merge data:  (todo) python kya.py merge
-bank:        python kya.py bank [--port 8000]    # record mode (allow all) unless KYA_SCORER_URL is set; checks agent signatures (1.9)
+plan a batch: python kya.py plan --batch-seed B1 [--scale 0.1] [--only bots] [--machines m.json]
+             # -> data/plans/plan_<laptop>.json; reads the attack cards, so only the lead runs it, never an AI session (2.1)
+run a batch: python kya.py run --plan data/plans/plan_<laptop>.json [--only bots|agents]   # needs KYA_HASH_SALT;
+             # resumable; a fresh bank per run on the simulated clock; packs data/runs/<laptop>/outbox_<laptop>.zip
+merge data:  python kya.py merge <outbox zips>   # checks every log and label, then writes data/raw, data/labels, data/runs.jsonl
+bank:        python kya.py bank [--port 8000]    # record mode (allow all) unless KYA_SCORER_URL is set; checks agent signatures (1.9);
+             # KYA_BANK_SEED=<file> starts it from a run's seed (contract 1.11.0) with its clock at the seed's moment
 attacker site: python kya.py attacker-site [--port 8100]   # outside pages at http://localhost:8100; control token in KYA_SITE_CONTROL_TOKEN (1.10)
 browser tests: KYA_BROWSER_TESTS=1 python kya.py test   # needs pip install -e .[dev,actors] and playwright install chromium
 service:     (todo) python kya.py service           # the scorer + state store process

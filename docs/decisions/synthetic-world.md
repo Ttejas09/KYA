@@ -11,7 +11,7 @@
 |---|---|---|
 | `customers.json` | 300 customers C1001–C1300: names, account and UPI id at our bank, device keys (public halves), usual payees with the time each was saved, billers with consumer numbers and due days, regular shops, agents, habits | 1, 3 |
 | `payees.json` | the people, shops and billers they pay | 4, 7 |
-| `history.jsonl` | every session from 1 May to 31 Oct 2026, in time order | replayed for 2 |
+| `history.jsonl` | every session from 1 May to 31 Dec 2026, in time order (from 1 Nov, the background around the runs; changed in 2.1) | replayed for 2 |
 | `profiles.json` | each customer's profile as of 1 Nov 2026 (`profile_of`) | 2 |
 | `manifest.json` | the seed, counts and each file's SHA-256 | |
 
@@ -57,10 +57,16 @@ From `python kya.py world write` (digest `694b0beb…`), read back from the file
 - **Realised means wobble around the anchors.** Six months of 300 customers is a few thousand draws per transfer kind from a heavy tail, so the realised mean differs from the official one (table above) while the expected value is exact.
 - **No per-rail transaction limits:** the bank has none yet, and the largest draws are larger than real rails allow (the biggest UPI person payment is ₹6,69,011).
 - **We haven't compared the small-payment share with an official ticket-size table.** RBI's Payment System Report gives UPI counts by ticket size; worth a check before the dataset card (2.15).
-- **No money comes in** (salaries, refunds), so balances aren't simulated; 2.6 decides them when the bank adopts the world.
+- **No money comes in** (salaries, refunds), so balances aren't simulated. 2.1 decided them (B22): three months of the customer's average spending in hand on 1 Nov, plus their background spending to 31 Dec.
 - **Bills don't follow the seasons;** each customer's usual bill is one draw, varied ±15% a month.
 - **History sessions record a device number,** not the hashed device id the bank logs; 2.6 maps them.
-- **Attacker accounts and the mule watchlist** come from the attack cards, which only code may read: 2.1, not here.
+- **Attacker accounts and the mule watchlist** come from the attack cards, which only code may read: 2.1 adds them at run time, and makes the mule accounts (C1301 onwards) in the plan (`decisions/orchestrator.md`).
+
+## Changed in 2.1 (2026-12-11)
+
+- **Customers keep living through the runs window** (`d643d08`): their ordinary sessions continue as background from 1 Nov to 31 Dec 2026, December bills included, so the orchestrator's runs fall between them and a run is never a customer's first activity in weeks. 82,151 sessions, 58,715 payments in all. `profiles.json` is still as of 1 Nov.
+- **Aakash Gas consumer numbers have 8 digits** (`0ce547f`), as the attack brief says; `tests/test_world_matches_attack_brief.py` keeps the two in step.
+- Both changed the world's digest, which `simulation/tests/test_world.py` pins.
 
 ## What the independent review found (all fixed, each with a test)
 
