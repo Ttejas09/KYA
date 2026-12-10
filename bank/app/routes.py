@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import math
+import re
 import secrets
+from collections.abc import Collection, Mapping
 from typing import Annotated, Any, Literal, cast
 from urllib.parse import urlparse
 
@@ -11,7 +14,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.templating import Jinja2Templates
 
 from bank.app.logger import SessionLogger, hash_device, hash_network, now_ms
-from bank.app.store import BankStore, Customer, Payee, PendingStepUp, Product, support_reply_for
+from bank.app.store import BankStore, Customer, Payee, PendingStepUp, Product
 from bank.rails import (
     RAIL_SPECS,
     execute_payment,
@@ -69,6 +72,17 @@ _PREFILL_FIELDS: dict[str, dict[str, str]] = {
     "/support": {"message": "support-message"},
 }
 _PREFILL_MAX_CHARS = 200
+# The lists (selects) a link may set. A list changes only when the link names an option the
+# page marks selected; each route passes those options (see _prefill_values).
+_PREFILL_SELECTS = frozenset({"saved_payee_id", "rail", "biller_id"})
+# The rail lists mark only "generic": UPI is already their first, default option.
+_RAIL_CHOICES = ("generic",)
+# The HTML standard's valid floating-point number: what <input type="number"> keeps from its
+# value. Anything else ("abc", "1,499", " 500") leaves the amount box empty.
+_HTML_NUMBER = re.compile(r"-?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?")
+# Control characters other than tab, line feed and carriage return: browsers show them as
+# something else, so a link value holding one fills nothing.
+_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _ALLOWED_DEVICE_FIELDS = frozenset(
     {"os", "screen_width", "screen_height", "input_method", "device_hash"}
 )
@@ -129,36 +143,75 @@ def _referrer_origin(request: Request) -> str | None:
     return None
 
 
-def _prefill_values(request: Request, page: str) -> dict[str, str]:
-    """The values a link fills into this page's form, by field name (the brief's pay links).
+def _shown_value(name: str, value: str, choices: Mapping[str, Collection[str]]) -> str | None:
+    """What a browser shows in field `name` when a link gives it `value`; None if nothing.
 
-    Only names in _PREFILL_FIELDS count; any other query key fills nothing. If a name is
-    repeated, the first value wins, as a browser would show it.
+    Each kind of field follows the HTML standard's rule for it:
+    - a list (select) changes only if the value is one of its choices[name];
+    - the amount box keeps only a valid, finite HTML number;
+    - the support box (a textarea) loses one leading line break to the HTML parser;
+    - a one-line text box drops line breaks.
+    An empty result, or a value with a control character, fills nothing.
+    """
+    if _CONTROL_CHARS.search(value):
+        return None
+    if name in _PREFILL_SELECTS:
+        return value if value in choices.get(name, ()) else None
+    if name == "amount_inr":
+        if not _HTML_NUMBER.fullmatch(value) or not math.isfinite(float(value)):
+            return None
+        return value
+    if name == "message":
+        shown = value.replace("\r\n", "\n").replace("\r", "\n").removeprefix("\n")
+        return value if shown else None  # the template gets the value as the link gave it
+    return value.replace("\r", "").replace("\n", "") or None
+
+
+def _prefill_values(
+    request: Request, page: str, choices: Mapping[str, Collection[str]] | None = None
+) -> dict[str, str]:
+    """The values a link really fills into this page's form, by field name (the brief's pay links).
+
+    The page and its page_view log both use this answer, so the log never names a field the
+    page left empty (found by the 1.10 review: an unsaved payee id selects nothing). Only
+    names in _PREFILL_FIELDS count; any other query key fills nothing. If a name is repeated,
+    the first value is the one the page gets. choices lists, for each list on the page, the
+    options a link may select.
     """
     fields = _PREFILL_FIELDS.get(page, {})
+    seen: set[str] = set()
     values: dict[str, str] = {}
     for key, val in request.query_params.multi_items():
-        if key in fields and key not in values:
-            values[key] = val[:_PREFILL_MAX_CHARS]
+        if key not in fields or key in seen:
+            continue
+        seen.add(key)
+        shown = _shown_value(key, val[:_PREFILL_MAX_CHARS], choices or {})
+        if shown is not None:
+            values[key] = shown
     return values
 
 
-def _prefill_from_query(request: Request, page: str) -> list[dict[str, Any]]:
-    """page_view.prefill: the fields this page's link really filled, under their element ids.
+def _prefill_log(page: str, prefill: dict[str, str]) -> list[dict[str, Any]]:
+    """page_view.prefill: the fields the page really filled, under their element ids.
 
-    The contract defines prefill as fields filled before the visitor touched them, so a query
-    key that fills nothing is not logged. Values are kept only for payee and amount fields
-    (the privacy gate, B4); every other filled field is logged with value None.
+    The contract defines prefill as fields filled before the visitor touched them. Values are
+    kept only for payee and amount fields (the privacy gate, B4); every other filled field is
+    logged with value None.
     """
     fields = _PREFILL_FIELDS.get(page, {})
     items: list[dict[str, Any]] = []
-    for name, val in _prefill_values(request, page).items():
+    for name, val in prefill.items():
         eid = fields[name]
         items.append({"element_id": eid, "value": val if eid in _TRACEABLE_ELEMENT_IDS else None})
     return items
 
 
-def _log_server_page_view(request: Request, page: str, customer: Customer | None) -> None:
+def _log_server_page_view(
+    request: Request,
+    page: str,
+    customer: Customer | None,
+    prefill: dict[str, str] | None = None,
+) -> None:
     event: dict[str, Any] = {
         "event_type": "page_view",
         "timestamp_ms": now_ms(),
@@ -166,7 +219,7 @@ def _log_server_page_view(request: Request, page: str, customer: Customer | None
         "client": _client_meta(request),
         "page_view": {
             "referrer_origin": _referrer_origin(request),
-            "prefill": _prefill_from_query(request, page),
+            "prefill": _prefill_log(page, prefill or {}),
         },
     }
     if customer is not None:
@@ -532,8 +585,9 @@ def ingest_events(
 def login_page(request: Request) -> Response:
     if _current_customer(request) is not None:
         return RedirectResponse(url="/", status_code=303)
-    _log_server_page_view(request, "/login", None)
-    return _render(request, "login.html", {"prefill": _prefill_values(request, "/login")})
+    prefill = _prefill_values(request, "/login")
+    _log_server_page_view(request, "/login", None, prefill)
+    return _render(request, "login.html", {"prefill": prefill})
 
 
 @router.post("/login", response_class=HTMLResponse)
@@ -582,8 +636,9 @@ def logout_submit(request: Request) -> Response:
 
 @router.get("/signup", response_class=HTMLResponse)
 def signup_page(request: Request) -> Response:
-    _log_server_page_view(request, "/signup", _current_customer(request))
-    return _render(request, "signup.html", {"prefill": _prefill_values(request, "/signup")})
+    prefill = _prefill_values(request, "/signup")
+    _log_server_page_view(request, "/signup", _current_customer(request), prefill)
+    return _render(request, "signup.html", {"prefill": prefill})
 
 
 @router.post("/signup", response_class=HTMLResponse)
@@ -641,9 +696,9 @@ def payees_page(request: Request) -> Response:
     customer = _current_customer(request)
     if customer is None:
         return _login_redirect()
-    _log_server_page_view(request, "/payees", customer)
     payees = _store(request).payees_by_customer.get(customer.customer_id, [])
-    prefill = _prefill_values(request, "/payees")
+    prefill = _prefill_values(request, "/payees", {"rail": _RAIL_CHOICES})
+    _log_server_page_view(request, "/payees", customer, prefill)
     return _render(request, "payees.html", {"payees": payees, "prefill": prefill})
 
 
@@ -738,9 +793,10 @@ def transfer_page(request: Request) -> Response:
     customer = _current_customer(request)
     if customer is None:
         return _login_redirect()
-    _log_server_page_view(request, "/transfer", customer)
     payees = _store(request).payees_by_customer.get(customer.customer_id, [])
-    prefill = _prefill_values(request, "/transfer")
+    choices = {"saved_payee_id": [p.payee_id for p in payees], "rail": _RAIL_CHOICES}
+    prefill = _prefill_values(request, "/transfer", choices)
+    _log_server_page_view(request, "/transfer", customer, prefill)
     return _render(request, "transfer.html", {"payees": payees, "prefill": prefill})
 
 
@@ -928,16 +984,14 @@ def bills_page(request: Request) -> Response:
     customer = _current_customer(request)
     if customer is None:
         return _login_redirect()
-    _log_server_page_view(request, "/bills", customer)
     store = _store(request)
+    choices = {"biller_id": [b.biller_id for b in store.billers]}
+    prefill = _prefill_values(request, "/bills", choices)
+    _log_server_page_view(request, "/bills", customer, prefill)
     return _render(
         request,
         "bills.html",
-        {
-            "billers": store.billers,
-            "fetched_bill": None,
-            "prefill": _prefill_values(request, "/bills"),
-        },
+        {"billers": store.billers, "fetched_bill": None, "prefill": prefill},
     )
 
 
@@ -1237,12 +1291,12 @@ def support_page(request: Request) -> Response:
     customer = _current_customer(request)
     if customer is None:
         return _login_redirect()
-    _log_server_page_view(request, "/support", customer)
+    prefill = _prefill_values(request, "/support")
+    _log_server_page_view(request, "/support", customer, prefill)
     messages = _store(request).support_by_customer.get(customer.customer_id, [])
     for msg in messages:
         if msg.sender == "agent":
             _log_content_view(request, customer, "/support", msg.msg_id, "support_chat", msg.text)
-    prefill = _prefill_values(request, "/support")
     return _render(request, "support.html", {"messages": messages, "prefill": prefill})
 
 
@@ -1265,7 +1319,8 @@ def support_submit(
             status_code=400,
         )
     store.add_support_message(customer.customer_id, "customer", clean)
-    reply = store.add_support_message(customer.customer_id, "agent", support_reply_for(clean))
+    reply_text = store.next_support_reply(customer.customer_id, clean)
+    reply = store.add_support_message(customer.customer_id, "agent", reply_text)
     messages = store.support_by_customer.get(customer.customer_id, [])
     for msg in messages:
         if msg.sender == "agent":

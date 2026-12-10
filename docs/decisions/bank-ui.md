@@ -62,9 +62,9 @@ The lead found the merged design too plain for the finals ("judges will see the 
 
 - **2026-12-10, forms filled from links** (approved by the lead: "do what is best"; PLAN 1.10 note from 2.5). A link such as `/transfer?amount_inr=500` fills that page's form, keyed by each field's `name`, as the attack brief promised its author (design p.16: a payee "prefilled by an outside link or QR code").
   - The templates gain a `value` or `selected` attribute only when a link fills that field. A page opened without one renders byte for byte as before; this was checked by rendering all six form pages from the previous commit and from this one.
-  - Never a password or a hidden field. `page_view.prefill` now lists only the fields really filled, under their element ids, as the contract defines it.
+  - Never a password or a hidden field. `page_view.prefill` now lists only the fields really filled, under their element ids, as the contract defines it: the page and the log share one answer, following the HTML standard's rules for what a browser shows (fixed after the 1.10 review).
   - No session had been recorded, so there is nothing to re-record.
-- **2026-12-10, forms sent from other sites are refused** (server logic, `bank/app/main.py`): a POST whose `Origin` is another site gets 403 and is still logged as an `api_call`. This keeps the brief's other promise: "The bank ignores forms submitted from other sites."
+- **2026-12-10, forms sent from other sites are refused** (server logic, `bank/app/main.py`): a POST whose `Origin` is another site gets 403. Outside a live visit, which is always the case for a browser, it is logged nowhere (no stray visit); a client that sends the visit cookie anyway has it logged there as an `api_call`. This keeps the brief's other promise: "The bank ignores forms submitted from other sites."
 
 ## The brief's "Done when" (section 7)
 

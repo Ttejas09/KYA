@@ -1,12 +1,15 @@
 """FastAPI application factory for the KYA mock bank (B1, B5, B11).
 
 One middleware sees every request. For each one, in order:
+0. a form posted from a page on another site, outside any live visit, is refused (403) and
+   logged nowhere: a browser never sends the visit cookie with it, so it belongs to no visit;
 1. it finds the visit (the kya_session cookie) the request belongs to;
 2. if the request is an agent's (it carries a signature or a KYA-Mandate header), or the visit
    has already had one, the gateway checks its signature against the agent registry and logs an
    agent_identity event (PLAN 1.9, bank/gateway/). This happens before the route runs, so the
    event comes before the events the request itself causes, such as its page view or payment;
 3. the route runs, unless a page on another site sent the form (then 403; see from_another_site);
+   that only happens to a client that sends the visit cookie anyway, such as a script;
 4. it logs the request as an api_call event, and ends the visit at logout.
 """
 
@@ -189,6 +192,21 @@ def create_app(
         existing_sid = request.cookies.get(LOG_COOKIE)
         logger_inst: SessionLogger = app.state.logger
 
+        # The attack brief tells its author "the bank ignores forms submitted from other sites",
+        # so a form posted from an outside page never reaches a route.
+        refused = request.method not in ("GET", "HEAD", "OPTIONS") and from_another_site(request)
+        live_visit = (
+            existing_sid is not None
+            and existing_sid in logger_inst.active_sessions()
+            and not logger_inst.is_expired(existing_sid)
+        )
+        if refused and not live_visit:
+            # A browser never sends the visit cookie (SameSite=Lax) with a form from another
+            # site, so this attempt belongs to no visit. Logging it would open a stray visit of
+            # one event with no customer, and attack pages post forms more often than their
+            # twins, so stray visits would follow the label (1.10 review). Log nothing.
+            return PlainTextResponse("Forms sent from other sites are ignored.", 403)
+
         set_cookie = False
         if not existing_sid or logger_inst.is_expired(existing_sid):
             if existing_sid and existing_sid in logger_inst.active_sessions():
@@ -209,10 +227,9 @@ def create_app(
             await log_agent_identity(request, sid, customer_id)
 
         t0 = time.perf_counter()
-        if request.method not in ("GET", "HEAD", "OPTIONS") and from_another_site(request):
-            # The attack brief tells its author "the bank ignores forms submitted from other
-            # sites", so a form posted from an outside page never reaches a route. It is still
-            # logged below as an api_call with status 403, so the attempt stays visible.
+        if refused:
+            # Only a client that sends the visit cookie anyway (a script, a test client) gets
+            # here: the attempt is logged into that visit as an api_call with status 403.
             response = PlainTextResponse("Forms sent from other sites are ignored.", 403)
         else:
             response = await call_next(request)

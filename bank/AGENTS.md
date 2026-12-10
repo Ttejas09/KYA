@@ -26,8 +26,9 @@ bank/
 
 - **Before changing how any page looks, read [FRONTEND_UPGRADE.md](FRONTEND_UPGRADE.md).** It lists everything bots, telemetry, the privacy filter, tests and task cards depend on.
 - **The design is frozen (2026-12-10).** Templates, CSS, images and `bank.js` change only with the lead's approval and a plan to re-record ([decisions/bank-ui.md](../docs/decisions/bank-ui.md)). Server logic fixes are still fine.
-- **Links fill forms** by field `name` (`/transfer?amount_inr=500`), through `_PREFILL_FIELDS` in `app/routes.py`; never a password or hidden field. A test keeps that table equal to the templates' fields. `page_view.prefill` lists only the fields really filled, under their element ids. If PLAN 4.2 changes ids, the table follows them; the names never change.
-- **Forms sent from other sites are refused** (403, still logged): `from_another_site` in `app/main.py`. The attack brief promises this.
+- **Links fill forms** by field `name` (`/transfer?amount_inr=500`), through `_PREFILL_FIELDS` in `app/routes.py`; never a password or hidden field. A test keeps that table equal to the templates' fields. A link fills only what a browser would show (`_shown_value`: an option of the list, a valid number, no empty value), and the page and `page_view.prefill` share that one answer, under element ids. If PLAN 4.2 changes ids, the table follows them; the names never change.
+- **Forms sent from other sites are refused** (403, no cookie change): `from_another_site` in `app/main.py`. The attack brief promises this. Outside a live visit (a browser never sends the visit cookie with one) the attempt is logged nowhere, so it can't open a stray visit.
+- **Support-chat scripts:** a seed file may give `support_scripts_by_customer`; those replies come first, in order, then the usual ones (`BankStore.next_support_reply`). That is how the orchestrator places a support-chat card or its twin (PLAN 1.10, 2.1).
 
 - **Output contract:** every session log validates against `contracts/` schemas, and the tests check this.
 - The server logs page_view, form_submit, api_call and transaction events itself, so plain-HTTP bots that run no JS still produce logs.
