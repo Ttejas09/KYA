@@ -271,6 +271,9 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - build the URL from Starlette's **raw** path (`request.scope["raw_path"]`): `request.url` decodes `%2F`, which breaks signatures that cover `@path`;
   - key the replay check on the nonce or the signature bytes, never the header text, because the label (`sig1=`) isn't signed.
 - **From 1.7:** when a request carries a `KYA-Mandate` header, require the agent's signature to cover `kya-mandate`, so the mandate can't be swapped in transit. Read it only with `read_mandate_headers` (`common/mandate_header.py`), the same function the payment log uses, so the gateway and the log can never see different mandates.
+- **From 1.8:** load the registry once at start-up with `read_registry(<file>)` (`common/agent_registry.py`); the file is written by `python kya.py registry write --out <file>`, because the bank can't import `simulation/`. Decide here where the file lives (for example `data/state/agent_registry.json`).
+  - Look the `keyid` up with `card_for_key(keyid, at_ms)`, where `at_ms` is the request's arrival time: `None` → `unknown_key`; a card whose `status` is `revoked` → `revoked_key`; otherwise verify with the JWK on that card whose `kid` equals the `keyid`.
+  - Take the event's `agent_id` from the card the key found, never from anything the request claims about itself.
 
 ### [ ] 1.10 Attacker site (TEAM, not the lead) (p.25)
 - Runs on a separate origin.
@@ -298,6 +301,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - usual session rhythm;
   - the agents they use.
 - The agent registry gets several agents per customer, across frameworks and models.
+  - **From 1.8:** add them to `simulation/registry/roster.py`, so `seed_registry()` and `kya.py registry write` include them. Keys come from `simulation/registry/agent_keys.py`. Register each agent before its first mandate (`issue_mandate` refuses otherwise). Operator names start with "Synthetic" (tested). Revoke a few part-way through the timeline, so `AGENT_REVOKED` cases exist.
 
 ---
 
@@ -311,6 +315,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Every runner can resume after a crash, and packs its results into an outbox zip.
 - A merge command combines the uploaded zips into `data/`, ordered by simulated time.
 - **From 1.7:** issue each run's mandate with `issue_mandate(..., rng=<the run's seeded Random>)`, so the signed bytes reproduce on every laptop; the agent sends it with `encode_mandate_header`. Give every run its **own** seeded Random, derived from the run (for example `random.Random(f"{batch_seed}:{run_id}")`), never one shared seed: runs sharing a seed would get the same mandate id and nonce, and counters kept per mandate would add different customers together (the CLI mixes its `--seed` with the customer, device and agent for this reason).
+- **From 1.8:** `issue_mandate` takes `registry=` with no default; pass the seed registry (`simulation/registry/roster.seed_registry()`). Pick each run's agent from those active at the run's issue time.
 
 ### [ ] 2.2 Human sessions (TEAM) (p.25)
 - Task cards, including scam-victim cards (APP scams with a human victim).
@@ -350,6 +355,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - injected;
   - malicious: no mandate, a forged one, or a stolen one.
 - Registered agents sign their requests (step 1.9).
+- **From 1.8:** the orchestrator hands each agent run its private key (`agent_key(agent_id, n)` in `simulation/registry/agent_keys.py`), as an operator provisions its agent; `actors/` never derives keys (`decisions/agent-registry.md` §4). Sign with the key on the agent's card that its mandate binds.
 - **From 1.7:** an agent with a mandate sends it in the `KYA-Mandate` header on every request **to the bank's own host only** (Playwright `extra_http_headers`, Puppeteer `setExtraHTTPHeaders`, httpx headers). The header shows the customer's payees and limits, and these agents also visit the attacker site (1.10), so a header set for the whole browser context would leak them there. Use a per-host setting, or add the header in a request handler that checks the host. Each adapter must confirm its framework really passes the header through, and that a request to another host goes without it (`decisions/mandate-header.md`).
 - Keep failed runs. Every label records framework, mode, model, model digest, mimicry level and whether the run completed.
 - **Smoke-test Midscene with Ollama on one run first.** If that combination fails, the fallback is our own screenshot-only loop around Qwen3-VL, so the mode stays the same.
@@ -373,6 +379,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - `POST /score` measures latency from the moment the body arrives to the moment the response is ready.
 - Load everything once, at start-up.
 - **From 1.7:** the seed records for item 1 (principal keys) come from `device_key_record()` in `simulation/principals/device_keys.py`: principal id, device, public JWK, `added_at`, `revoked_at`.
+- **From 1.8:** item 5 (the agent registry) is seeded from the file `python kya.py registry write` produces. Turn each card into a **registration write at `registered_at`** and, for a revoked card, a **revocation write at `revoked_at`**. Never load a card with a future `revoked_at` as one write: the store refuses a view once it holds any write at or after T, so a replay would be refused (or, without that rule, would see the future). Reads follow `card_as_of` in `common/agent_registry.py`: what happened at T is visible only after T.
 
 ### [ ] 2.7 Actor lane: base features (L) (p.12–13)
 - **Timing:** spread and entropy of the gaps between events, and the burst-then-pause rhythm.
@@ -411,6 +418,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 | Mandate signature verifies with the principal's key | Block |
 | Timestamps fresh and never reused | Block (a replay) |
 | Agent is unsigned | No credit; with no mandate, a step-up minimum |
+
+- **From 1.8:** read cards only through `card(agent_id, at)` / `card_for_key(kid, at)` at the decision time (or the 2.6 store view built the same way), so a later revocation never shows. Unknown key → `AGENT_KEY_UNKNOWN` (block); revoked → `AGENT_REVOKED` (block).
 
 ### [ ] 2.12 Evidence ledger and fusion v1 (L) (p.19)
 - Ledger items from every lane built so far.

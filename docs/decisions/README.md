@@ -19,12 +19,13 @@ Decided so far:
 - [fraud-prevalence.md](fraud-prevalence.md): the real-world fraud rate used for re-weighting
 - [agents-bots-and-models.md](agents-bots-and-models.md): bots, AI agents, models, the held-out framework, and a ₹0 budget
 - [state-store.md](state-store.md): in-memory store with a write journal, owned by `service/` (not Redis)
-- [assumptions.md](assumptions.md): **every assumption**. The design's eleven, the sixteen we added, and the status of the open questions and builder choices, each pointing to the file or test that enforces it.
+- [assumptions.md](assumptions.md): **every assumption**. The design's eleven, the seventeen we added, and the status of the open questions and builder choices, each pointing to the file or test that enforces it.
 
 - [bank-framework.md](bank-framework.md): the mock bank uses FastAPI + Jinja2 + plain JS, with telemetry injected from one template block
 - [signatures-and-keys.md](signatures-and-keys.md): the `cryptography` library for Ed25519, our own RFC 9421 code, and synthetic test keys derived from a public label
 - [payee-identifiers.md](payee-identifiers.md): one spelling per payee id; IFSC in upper case, checked against the RBI format
 - [mandate-header.md](mandate-header.md): an agent presents its mandate in the `KYA-Mandate` request header; the bank attaches it to the payment untouched (PLAN 1.7)
+- [agent-registry.md](agent-registry.md): the agent registry in `common/`, read as of a moment; mandates only for registered, active agents; agents' keys and rotation (PLAN 1.8)
 - [bank-ui.md](bank-ui.md): the bank front-end brief's open decisions, and the design freeze on 2026-12-10
 - [licences.md](licences.md): every reused standard, model, tool, library and dataset, with its verified licence and any obligations, plus every citation checked against its source.
 

@@ -13,7 +13,10 @@ simulation/
                  (median + spread), usual days/hours, devices, session rhythm, agents used
   mandates/      issue.py (PLAN 1.7): issue_mandate(), what the customer's phone does when it grants an agent
                  a mandate; `python kya.py mandate issue | check` runs it from the command line
-  registry/      agents across frameworks and models, several per customer; keys and agent cards
+  registry/      agent_keys.py (PLAN 1.8): each agent's signing keys (key 1 = the 1.1 label; A0007 = the
+                 RFC 8037 key). roster.py: the named agents and their cards; seed_registry().
+                 `python kya.py registry list | card | write`. Later (1.12): several agents per customer,
+                 across frameworks and models
   orchestrator/  simulated timeline; picks principal, mandate, agent, task/attack; launches the actor; writes the label
   population/    population scenarios: thousands of cheap scripted sessions for mule farming and sign-up farms
   generator/     fitted generator; adds sessions to the TRAIN split only
