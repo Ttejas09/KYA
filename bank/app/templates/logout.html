@@ -1,11 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Signed Out - KYA Synthetic Bank{% endblock %}
 {% block content %}
-<div class="card" style="max-width:480px;margin:2rem auto;">
-  <h1>Signed out</h1>
-  <p>Your banking visit has ended.</p>
-  <p><strong>Session ID:</strong> <code id="logout-session-id">{{ session_id }}</code></p>
-  <p class="muted">Note this session ID on your run sheet if you are a human volunteer.</p>
-  <a id="logout-to-login" class="btn" href="/login">Sign in again</a>
+<div class="card form-narrow" style="margin:24px auto;">
+  <h1>You've signed out</h1>
+  <p class="muted">Your banking visit has ended and your session log is saved.</p>
+  <div>
+    <div class="balance-label">Session ID (note this on your run sheet)</div>
+    <div class="session-box mono" id="logout-session-id">{{ session_id }}</div>
+  </div>
+  <a id="logout-to-login" class="btn" href="/login">Log in again</a>
 </div>
 {% endblock %}

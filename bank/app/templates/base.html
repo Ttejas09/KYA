@@ -7,40 +7,77 @@
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <header>
-    <div class="brand">KYA Synthetic Bank <span class="badge">Sandbox</span></div>
-    {% if customer %}
-    <nav aria-label="Bank navigation">
-      <a id="nav-balance" href="/">Balance</a>
-      <a id="nav-payees" href="/payees">Payees</a>
-      <a id="nav-transfer" href="/transfer">Transfer</a>
-      <a id="nav-shop" href="/shop">Shop</a>
-      <a id="nav-bills" href="/bills">Bills</a>
-      <a id="nav-requests" href="/requests">Requests</a>
-      <a id="nav-support" href="/support">Support</a>
-      <form id="nav-logout-form" method="post" action="/logout" style="display:inline;margin:0;">
-        <button id="nav-logout" type="submit" class="secondary" style="margin:0;padding:0.25rem 0.6rem;font-size:0.85rem;">
-          Sign out ({{ customer.username }})
-        </button>
-      </form>
-    </nav>
-    {% else %}
-    <nav aria-label="Auth navigation">
-      <a id="nav-login" href="/login">Login</a>
-      <a id="nav-signup" href="/signup">Sign up</a>
-    </nav>
-    {% endif %}
+  <header class="site-header">
+    <div class="site-header-inner">
+      {# Every clickable needs its own id: telemetry credits a click to the nearest element
+         with one, and a click with no id is logged without its target (FRONTEND_UPGRADE 2.2). #}
+      <a id="nav-brand" class="brand-wrap" href="{{ '/' if customer else '/login' }}">
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+          <rect x="1" y="1" width="24" height="24" rx="6" fill="#125E69" />
+          <path d="M7 18V8h2.6v4.3L14.2 8h3.3l-5 4.8L17.8 18h-3.4l-3.9-3.9-0.9 0.9V18H7z" fill="#FFFFFF" />
+        </svg>
+        <span>KYA Synthetic Bank</span>
+        <span class="sandbox-badge">Sandbox</span>
+      </a>
+
+      {% if customer %}
+      {% set p = request.url.path %}
+      <nav class="main-nav" aria-label="Bank navigation">
+        <a id="nav-balance" href="/" {% if p == "/" %}aria-current="page"{% endif %}>Balance</a>
+        <a id="nav-payees" href="/payees" {% if p.startswith("/payees") %}aria-current="page"{% endif %}>Payees</a>
+        <a id="nav-transfer" href="/transfer" {% if p.startswith("/transfer") %}aria-current="page"{% endif %}>Transfer</a>
+        <a id="nav-shop" href="/shop" {% if p.startswith("/shop") %}aria-current="page"{% endif %}>Shop</a>
+        <a id="nav-bills" href="/bills" {% if p.startswith("/bills") %}aria-current="page"{% endif %}>Bill payments</a>
+        <a id="nav-requests" href="/requests" {% if p.startswith("/requests") %}aria-current="page"{% endif %}>Payment requests</a>
+        <a id="nav-support" href="/support" {% if p.startswith("/support") %}aria-current="page"{% endif %}>Support chat</a>
+        <div class="nav-user">
+          <span class="nav-user-name">{{ customer.display_name }}</span>
+          <form id="nav-logout-form" method="post" action="/logout" style="display:inline;margin:0;">
+            <button id="nav-logout" type="submit" class="btn-header-logout">
+              <img src="/static/icons/sign-out.svg" alt="" aria-hidden="true" width="16" height="16" class="icon" style="filter:invert(1);" />
+              Sign out
+            </button>
+          </form>
+        </div>
+      </nav>
+      {% else %}
+      <nav class="main-nav" aria-label="Auth navigation">
+        <a id="nav-login" href="/login" {% if request.url.path == "/login" %}aria-current="page"{% endif %}>Log in</a>
+        <a id="nav-signup" href="/signup" {% if request.url.path == "/signup" %}aria-current="page"{% endif %}>Sign up</a>
+      </nav>
+      {% endif %}
+    </div>
   </header>
 
-  <main>
+  <main class="page-main">
     {% if flash %}
-    <div id="flash-banner" class="flash" role="status">{{ flash }}</div>
+    <div id="flash-banner" class="flash" role="status">
+      <img src="/static/icons/check-circle.svg" alt="" aria-hidden="true" width="20" height="20" class="icon" />
+      <span>{{ flash }}</span>
+    </div>
     {% endif %}
     {% if error %}
-    <div id="error-banner" class="error" role="alert">{{ error }}</div>
+    <div id="error-banner" class="error" role="alert">
+      <img src="/static/icons/warning-circle.svg" alt="" aria-hidden="true" width="20" height="20" class="icon" />
+      <span>{{ error }}</span>
+    </div>
     {% endif %}
     {% block content %}{% endblock %}
   </main>
+
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span>A demonstration bank for research. No real money moves.</span>
+      {% if customer %}
+      <div class="footer-links">
+        <a id="footer-balance" href="/">Balance</a>
+        <a id="footer-bills" href="/bills">Bill payments</a>
+        <a id="footer-shop" href="/shop">Shop</a>
+        <a id="footer-support" href="/support">Support chat</a>
+      </div>
+      {% endif %}
+    </div>
+  </footer>
 
   <script src="/static/bank.js"></script>
   {% block telemetry_scripts %}

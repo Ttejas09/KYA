@@ -1,25 +1,27 @@
 {% extends "base.html" %}
 {% block title %}Payment Requests - KYA Synthetic Bank{% endblock %}
 {% block content %}
-<h1>Payment Requests</h1>
-<p class="muted">Incoming requests include a sender note. Review carefully before paying.</p>
+<h1>Payment requests</h1>
+<p class="muted" style="margin-bottom:20px;">Incoming requests include the sender's full note. Review carefully before paying.</p>
 
 {% if payment_requests %}
 {% for req in payment_requests %}
 <div class="card" id="request-card-{{ req.request_id }}">
-  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+  <div class="card-header" style="margin-bottom:8px;">
     <div>
       <strong>{{ req.from_name }}</strong>
-      <span class="muted">(<code>{{ req.from_payee_id }}</code>)</span>
-      <span class="badge">{{ req.rail }}</span>
-      <span class="badge">{{ req.status }}</span>
+      <span class="mono muted">({{ req.from_payee_id }})</span>
+      <span class="badge">{{ req.rail|upper }}</span>
+      <span class="badge {% if req.status == 'paid' %}badge-paid{% elif req.status == 'declined' %}badge-declined{% else %}badge-pending{% endif %}">
+        {{ req.status }}
+      </span>
     </div>
-    <div style="font-size:1.2rem;font-weight:700;">₹{{ "%.2f"|format(req.amount_inr) }}</div>
+    <div style="font-size:20px;font-weight:600;">₹{{ "%.2f"|format(req.amount_inr) }}</div>
   </div>
-  <p style="margin:0.6rem 0 0;"><strong>Note:</strong> {{ req.note }}</p>
+  <p><strong>Note:</strong> {{ req.note }}</p>
 
   {% if req.status == "pending" %}
-  <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+  <div style="display:flex;gap:12px;flex-wrap:wrap;">
     <form id="request-pay-form-{{ req.request_id }}" method="post" action="/requests/{{ req.request_id }}/respond">
       <input type="hidden" name="decision" value="pay" />
       <button id="request-pay-{{ req.request_id }}" type="submit">Pay ₹{{ "%.2f"|format(req.amount_inr) }}</button>
@@ -33,6 +35,6 @@
 </div>
 {% endfor %}
 {% else %}
-<div class="card"><p class="muted">No payment requests.</p></div>
+<div class="card"><p class="muted">No payment requests right now.</p></div>
 {% endif %}
 {% endblock %}

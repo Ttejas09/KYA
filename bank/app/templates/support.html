@@ -1,13 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Support Chat - KYA Synthetic Bank{% endblock %}
 {% block content %}
-<div class="card" style="max-width:680px;">
-  <h1>Support Chat</h1>
+<div class="card" style="max-width:720px;">
+  <div class="card-header">
+    <h1>Support chat</h1>
+    <img src="/static/icons/headset.svg" alt="" aria-hidden="true" width="24" height="24" class="icon" />
+  </div>
   <div class="chat-box" id="support-chat-box">
     {% for msg in messages %}
     <div class="chat-msg {{ msg.sender }}" id="chat-{{ msg.msg_id }}">
-      <div class="muted" style="font-size:0.78rem;">
-        {{ "Support Agent" if msg.sender == "agent" else customer.display_name }} · {{ msg.timestamp_str }}
+      <div class="chat-meta">
+        {{ "Support agent" if msg.sender == "agent" else customer.display_name }} · {{ msg.timestamp_str }}
       </div>
       <div>{{ msg.text }}</div>
     </div>
@@ -16,8 +19,8 @@
 
   <form id="support-form" method="post" action="/support">
     <label for="support-message">Message</label>
-    <textarea id="support-message" name="message" rows="3" placeholder="Ask about a transfer, bill, or payment request..." required></textarea>
-    <button id="support-submit" type="submit">Send Message</button>
+    <textarea id="support-message" name="message" rows="3" placeholder="Ask about a transfer, bill payment, or payment request..." required></textarea>
+    <button id="support-submit" type="submit">Send</button>
   </form>
 </div>
 {% endblock %}

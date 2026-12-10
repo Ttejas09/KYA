@@ -1,51 +1,57 @@
 {% extends "base.html" %}
 {% block title %}Payees - KYA Synthetic Bank{% endblock %}
 {% block content %}
-<div class="grid">
+<h1>Payees</h1>
+<div class="grid-2">
   <div class="card">
-    <h2>Add Payee</h2>
+    <h2>Add a payee</h2>
     <form id="add-payee-form" method="post" action="/payees">
-      <label for="payee-display-name">Payee Name</label>
+      <label for="payee-display-name">Payee name</label>
       <input id="payee-display-name" name="display_name" type="text" placeholder="e.g. Rohan Verma" required />
 
-      <label for="payee-rail">Payment Rail</label>
+      <label for="payee-rail">Payment rail</label>
       <select id="payee-rail" name="rail">
         <option value="upi">UPI-style (name lookup)</option>
         <option value="generic">Generic (Account + IFSC, no name lookup)</option>
       </select>
-      <p id="payee-rail-hint" class="muted"></p>
+      <p id="payee-rail-hint" class="field-hint"></p>
 
-      <label for="payee-identifier">UPI ID or Account Number</label>
-      <input id="payee-identifier" name="identifier" type="text" data-traceable="1" placeholder="e.g. rohan.verma@okbank or 400120009911" required />
+      <label for="payee-identifier">UPI ID or account number</label>
+      <input id="payee-identifier" name="identifier" type="text" data-traceable="1" placeholder="e.g. rohan.verma@okfake or 400120009911" required />
 
       <div id="payee-ifsc-wrap" style="display:none;">
-        <label for="payee-ifsc">IFSC Code</label>
+        <label for="payee-ifsc">IFSC code</label>
         <input id="payee-ifsc" name="ifsc" type="text" data-traceable="1" placeholder="e.g. KYAB0000202" />
       </div>
 
-      <button id="payee-submit" type="submit">Add Payee</button>
+      <button id="payee-submit" type="submit">
+        <img src="/static/icons/plus.svg" alt="" aria-hidden="true" width="18" height="18" class="icon" style="filter:invert(1);" />
+        Add payee
+      </button>
     </form>
   </div>
 
   <div class="card">
-    <h2>Saved Payees</h2>
+    <h2>Saved payees</h2>
     {% if payees %}
-    <table id="payees-table">
-      <thead>
-        <tr><th>Name</th><th>Rail</th><th>Identifier</th></tr>
-      </thead>
-      <tbody>
-        {% for p in payees %}
-        <tr>
-          <td>{{ p.display_name }}</td>
-          <td><span class="badge">{{ p.rail }}</span></td>
-          <td><code>{{ p.payee_id }}</code></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="table-wrap">
+      <table id="payees-table">
+        <thead>
+          <tr><th>Name</th><th>Rail</th><th>Identifier</th></tr>
+        </thead>
+        <tbody>
+          {% for p in payees %}
+          <tr>
+            <td>{{ p.display_name }}</td>
+            <td><span class="badge">{{ p.rail|upper }}</span></td>
+            <td class="mono">{{ p.payee_id }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
     {% else %}
-    <p class="muted">No saved payees yet.</p>
+    <p class="muted">No saved payees yet. Add one on the left to speed up future transfers.</p>
     {% endif %}
   </div>
 </div>
