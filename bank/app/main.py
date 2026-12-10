@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from bank.app import display
 from bank.app.logger import SessionLogger, hash_network, new_session_id, now_ms
 from bank.app.routes import LOG_COOKIE, SESSION_COOKIE, router
 from bank.app.store import BankStore, seed_store
@@ -41,6 +42,8 @@ def create_app(
     app.state.logger = SessionLogger(log_dir=log_dir)
     app.state.scorer_url = scorer_url
     app.state.templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
+    # Filters for how money, dates and ids look on screen (display only; see display.py).
+    display.register(app.state.templates.env)
     app.mount("/static", StaticFiles(directory=str(APP_DIR / "static")), name="static")
     app.mount("/telemetry", StaticFiles(directory=str(TELEMETRY_DIR)), name="telemetry")
 

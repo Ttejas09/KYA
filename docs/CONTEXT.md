@@ -1,6 +1,6 @@
 # Project context: read this first in every new session
 
-> **Last updated:** 2026-12-10, after **step 1.7** (keys and mandate issuance) and the **bank front-end merge and freeze**. **Next: step 1.8 (agent registry), in a new chat.**
+> **Last updated:** 2026-12-10, after **step 1.7** (keys and mandate issuance), the **bank front-end merge**, and the **lead's redesign of the bank** (jade and brass). **Next: step 1.8 (agent registry), in a new chat.**
 > **Keep it current:** `/done` updates this file at the end of every step.
 > This file holds what was decided *in conversation*. Details that already live in other files are linked, not copied.
 
@@ -20,8 +20,8 @@
     - `issue_mandate()` and `python kya.py mandate issue | check` (`simulation/mandates/`);
     - contract 1.10.0: agents present the mandate in the `KYA-Mandate` request header, and the bank attaches it to every payment's `transaction` event, untouched (`common/mandate_header.py`);
     - an independent review found 4 bugs, all fixed with tests (LEARNING_LOG, step 1.7).
-  - **The bank front end** (Teammate 1's `step-bank-ui-upgrade`) was reviewed, fixed and merged (`2c07529`), and **the design is frozen as of 2026-12-10** (`docs/decisions/bank-ui.md`). Template, CSS, image or `bank.js` changes now need the lead's approval and a re-record plan.
-  - **Tests:** 788 pass and 16 browser tests are skipped (`python kya.py test`); with `KYA_BROWSER_TESTS=1`, all 28 bot tests pass. Lint is clean.
+  - **The bank front end** (Teammate 1's `step-bank-ui-upgrade`) was reviewed, fixed and merged (`2c07529`), then **redesigned the same day at the lead's request** (jade and brass, IBM Plex Serif/Sans/Mono, an engraved account panel, Indian digit grouping), before any recording. **The design is frozen as of that commit** (`docs/decisions/bank-ui.md`). Template, CSS, image or `bank.js` changes now need the lead's approval and a re-record plan.
+  - **Tests:** 802 pass and 16 browser tests are skipped (`python kya.py test`); with `KYA_BROWSER_TESTS=1`, all 28 bot tests pass. Lint is clean.
   - **After pulling,** rerun `python kya.py setup`: 1.1 added `cryptography` (51.0.1 installed).
 - **Actions for a human, from 0.11:**
   1. Request access to **Llama Prompt Guard 2** on Hugging Face (gated, manual approval; needed by 3.6).
@@ -30,7 +30,7 @@
 - **Next: step 1.8** (agent registry: agent cards, keys, active or revoked). PLAN 1.8 says what 1.7 left for it: the mandate command must look agent keys up in the registry. Then 1.9 (the gateway; PLAN 1.9 lists what 1.1 and 1.7 left for it).
 - **Everything is pushed** to `origin/main` (2026-12-10).
 - **Decided by the lead in 1.7:** agents present the mandate in the **`KYA-Mandate` request header** (`decisions/mandate-header.md`); several device keys per customer (`decisions/signatures-and-keys.md` §4).
-- **Decided by the lead for the bank front end** (`decisions/bank-ui.md`; the rule was "keep what's built and add no work"): the name stays "KYA Synthetic Bank"; amounts stay `₹84500.00` (no Indian grouping); `autocomplete` and the dashboard security notice stay; one-step transfers; design frozen 2026-12-10.
+- **Decided by the lead for the bank front end** (`decisions/bank-ui.md`): the name stays "KYA Synthetic Bank"; `autocomplete` and the dashboard security notice stay; one-step transfers. **Then the redesign:** Indian digit grouping (`₹84,500.00`), day-first dates, "Log out" (the task cards' word), no new scam advice on any page (it would prime volunteers). Design frozen 2026-12-10 at the redesign commit.
 - **Decided by the lead in 1.1:**
   - the `cryptography` library;
   - our own RFC 9421 code;
@@ -86,7 +86,7 @@
 8. **The repo stays private** until submission.
 9. **Additions on top of the design** are listed in `docs/PLAN.md`. Examples: the actor model never sees identity fields; authority evidence also enters the ledger; precise wording for the "100%" claim; a "block every agent" baseline.
 10. **Agents present their mandate in the `KYA-Mandate` request header** (1.7), sent only to the bank's own host. The bank logs it untouched, even when unreadable, so the authority lane can block it (`decisions/mandate-header.md`).
-11. **The bank front end is frozen as of 2026-12-10** (`decisions/bank-ui.md`). The lead's rule for its open choices: keep what's built and add no work.
+11. **The bank front end is frozen as of 2026-12-10**, at the lead's redesign (`decisions/bank-ui.md`). It looks like an Indian net-banking site in its own colours, never a real bank's.
 
 ## 4. Environment facts (the lead's machine)
 
@@ -264,12 +264,13 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
   - The bots decision defines stealth as "hide the automation flag and use a real browser identity", so the old `null` was a bug, not a 4.1 choice.
 - **The 372 test logs** that were in `data/raw/` were moved to the session scratchpad (`…\scratchpad\data-raw-test-leftovers`). `data/raw/` is empty and stays empty during tests.
 - **1.9 and 2.9:** notes from the 1.1 reviews are written into those PLAN steps.
-- **Bank front end: done and frozen (2026-12-10, `2c07529`).** The brief's section 8 decisions are in `decisions/bank-ui.md`. Not done, by the lead's no-extra-work rule: a zoom check and a screen-reader pass. The confirm page (`POST /transfer/confirm`) is unreachable from the UI; if it is ever wired up, it must show the real payee id, not the typed name.
+- **Bank front end: done, redesigned and frozen (2026-12-10).** The decisions are in `decisions/bank-ui.md`. Not done yet: a 200 % zoom check and a screen-reader pass. The confirm page (`POST /transfer/confirm`) is unreachable from the UI; if it is ever wired up, it must show the real payee id, not the typed name.
 - **Bank bugs found during 1.7, older than it** (server logic, so the freeze allows fixing them; suggested owner Teammate 1, except the `common/` and contract parts, which are the lead's). Reproduced against the real routes unless marked:
   1. **A transfer of `nan` succeeds** (HTTP 200) and the balance becomes NaN, after which every balance check passes (`bank/app/routes.py` amount check, `bank/rails/rails.py` `execute_payment`). The NaN in the log also makes the visit unsendable to the scorer. `inf` is refused but still poisons the log. Fix: refuse amounts that aren't finite.
   2. **Fail-open:** if the `transaction` event isn't written, the bank still asks the scorer (with no payment in the log) and pays if allowed (`_run_payment_decision`). Fix: refuse the payment.
   3. **Lone surrogates sent to `/events`** poison the visit the same way, softening a block to the degraded step-up (the 1.7 reviewer reproduced it). Fix: `event_problems` accepts strict JSON only, like `common/mandate_header.py`. **Only together with fix 2**, or dropped events would let payments through.
   4. **An allowed payment the rails refuse** (e.g. too little balance) loses its `payment_outcome` event, because the contract says allow always executes. Needs a contract decision (lead).
+  5. **The plain-HTTP bot misreads the balance in credential stuffing** (`actors/bots/http_bot.py`, `details["balance"] = parse_balance_inr(resp.text)`): it takes the first number in the *whole page*, not in `#account-balance`, so the detail is wrong (the label isn't affected). Fix: read it with `_BALANCE_RE` first, as the other two tasks do. Found during the redesign; owner Teammate 1.
 - **2.6:** freeze the `/score` and `/observe` request body (the bank sends `{"events": [...]}`).
 - **Before data collection:**
   - set `KYA_HASH_SALT` in `.env`;
@@ -298,6 +299,8 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 - **RFC vectors:** `curl` the `.txt` from rfc-editor.org into the scratchpad and copy the vectors from there.
 - **Check claims about other people's code on the real thing.** In 1.7 the belief that uvicorn refuses any header block over 16 KiB was wrong: a 17,000-character header got through. Our own cap is the real bound.
 - **Test the whole path a value travels,** not each piece. In 1.7 every piece passed its tests, but a mandate holding `1e400` was logged fine and then couldn't be sent to the scorer. Python's `json` accepts NaN, `1e400` and lone surrogates; httpx and canonical JSON don't.
+- **Check what a page logs before hiding anything on it.** Transaction notes on the Balance page are logged as seen (`content_view`), so on phones they had to be re-stacked, not hidden or scrolled away.
+- **Copy on study pages is part of the experiment.** A scam tip added for polish would prime volunteers before the scam cards; restyle those pages, don't reword them.
 - **A UI branch needs the browser bot tests and a live check at every window size.** The default test run skips real browsers; only the live check found the phone overflow in the front-end branch.
 - **`kya.py` needs a `.venv` inside the project,** so in a review worktree run `python -m pytest` and `ruff` directly. **`git merge -F -` doesn't read standard input**; write the message to a file.
 - **`python -I` ignores `PYTHONIOENCODING`.** A script that prints ₹ must call `sys.stdout.reconfigure` itself.
@@ -349,7 +352,8 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `2c07529` | Merge `step-bank-ui-upgrade`: bank front-end upgrade, after review |
 | `4a8bfbd` | Contract 1.10.0: agents present their mandate in the `KYA-Mandate` header |
 | `e6e26f9` | Step 1.7: device keys, mandate issuer and `kya.py mandate` |
-| (this commit) | Bank front end frozen with the lead's brief decisions; CONTEXT after 1.7 |
+| `a9bea04` | Bank front end frozen with the lead's brief decisions; CONTEXT after 1.7 |
+| (this commit) | Bank redesign: jade and brass, Plex Serif/Mono, engraved account panel, Indian digit grouping; freeze moved to it |
 
 ## 9. Where everything lives
 
@@ -362,7 +366,7 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | Teammate setup guide | `docs/guides/RUN_AGENTS_LOCALLY.md` |
 | Rules for agents | `AGENTS.md`, plus one `AGENTS.md` per area folder |
 | Contracts | `contracts/` (start with `EVENTS.md` and `MANDATE.md`) |
-| Mock bank | `bank/` (`app/routes.py`, `app/logger.py`, `app/seed.json`, `stepup/stepup.py`, `telemetry/telemetry.js`); front-end brief `FRONTEND_UPGRADE.md` (frozen) |
+| Mock bank | `bank/` (`app/routes.py`, `app/logger.py`, `app/seed.json`, `stepup/stepup.py`, `telemetry/telemetry.js`); front-end brief `FRONTEND_UPGRADE.md`; look `app/static/styles.css` (tokens and reasons in its comments); display filters `app/display.py`; shared icon and seal macros `app/templates/macros.html` |
 | Mandates | `simulation/mandates/` (issuer and `kya.py mandate`), `simulation/principals/device_keys.py`, `common/mandate_header.py` |
 | Scripted bots | `actors/bots/` (`tasks.py` has the task → typology map) |
 | Human sessions | `actors/humans/` (consent form, protocol, task cards) |

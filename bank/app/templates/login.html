@@ -1,33 +1,42 @@
 {% extends "base.html" %}
+{% from "macros.html" import icon %}
 {% block title %}Log in - KYA Synthetic Bank{% endblock %}
 {% block content %}
-<div class="auth-split">
-  <div class="auth-brand-panel">
-    <img src="/static/img/login-mumbai-dusk.jpg" alt="Evening city skyline" width="640" height="480" />
-    <div class="auth-brand-scrim">
-      <h2>Calm, transparent net banking</h2>
-      <p>KYA Synthetic Bank will never ask for your password, PIN or OTP — not by phone, chat or email.</p>
+<div class="auth">
+  {# The photo panel shows only from 1024 px; below that the page is the sign-in card alone. #}
+  <div class="auth-visual">
+    <img src="/static/img/login-mumbai-dusk.jpg" alt="" width="1000" height="1500" />
+    <div class="auth-copy">
+      <h2>Every rupee, accounted for.</h2>
+      <p>Your balance, payees, bills and payments in one place.</p>
+      <div class="auth-safe">
+        {{ icon("shield-check", 20) }}
+        <span>KYA Synthetic Bank will never ask for your password, PIN or OTP — not by phone, chat or email.</span>
+      </div>
     </div>
   </div>
 
-  <div class="card" style="margin-bottom:0;">
-    <h1>Log in to your account</h1>
-    <div class="demo-note">
-      <strong>Demo access:</strong> <code>aarav / demo123</code> or <code>priya / demo123</code> (all accounts and money are synthetic).
-    </div>
+  <div class="auth-card">
+    <h1>Log in to net banking</h1>
+    <p class="lede">Use your username and password.</p>
     <form id="login-form" method="post" action="/login">
-      <label for="login-username">Username</label>
-      <input id="login-username" name="username" type="text" autocomplete="username" value="{{ username_value or '' }}" required />
-
-      <label for="login-password">Password</label>
-      <input id="login-password" name="password" type="password" autocomplete="current-password" required />
-
+      <div class="field">
+        <label for="login-username">Username</label>
+        <input id="login-username" name="username" type="text" autocomplete="username" value="{{ username_value or '' }}" required />
+      </div>
+      <div class="field">
+        <label for="login-password">Password</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required />
+      </div>
       <button id="login-submit" type="submit">
-        <img src="/static/icons/lock-simple.svg" alt="" aria-hidden="true" width="18" height="18" class="icon" style="filter:invert(1);" />
+        {{ icon("lock-simple", 18) }}
         Log in
       </button>
     </form>
-    <p class="muted" style="margin-top:16px;">
+    <div class="demo-note">
+      <strong>Demo access:</strong> <code>aarav / demo123</code> or <code>priya / demo123</code>. All accounts and money are synthetic.
+    </div>
+    <p class="auth-alt">
       New customer? <a id="login-to-signup" href="/signup">Open a synthetic account</a>
     </p>
   </div>

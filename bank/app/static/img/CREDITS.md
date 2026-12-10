@@ -14,3 +14,7 @@ Each photo was checked by eye: no brand names or logos, and no identifiable face
 | `product-kettle.jpg` | A glass electric kettle, a mug and a tea bag | engin akyurt (@enginakyurt) | https://unsplash.com/photos/a-black-and-white-photo-of-a-kettle-and-a-cup-J4Poo0r0qEk | square crop, 800 × 800 |
 
 The product photos are named after the shop's product ids (`prod_earbuds` → `product-earbuds.jpg`), so a template can find each one without any change to the data.
+
+## Our own artwork
+
+`guilloche.svg` (the rosette on the Balance page's account panel) is original work, drawn by our own script on 2026-12-10, so no licence applies. Each ring is one closed curve, r(t) = R + a·sin(n·t), repeated by rotation (a copy turned by d degrees is the same curve with its phase shifted, so the copies weave into a band): rings (R, a, n, copies) = (188, 5, 60, 3), (150, 26, 12, 12), (98, 17, 9, 9), (62, 9, 7, 7), plus an epitrochoid at the centre and two plain circles. Stroke `#D4A85A` at 42 % opacity, 0.6 px wide, on a 400 × 400 view box. The seal in the header is inline SVG in `templates/macros.html`, also our own.

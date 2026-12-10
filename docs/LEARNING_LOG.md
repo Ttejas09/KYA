@@ -324,3 +324,23 @@ Template:
 - **Judge question → answer:**
   - *"Your bank's design changed mid-project. Couldn't the model learn 'which design' instead of 'who is driving'?"*
   - It would if sessions were recorded on two designs. That's why the design was frozen before the first recorded session: humans, bots and agents all use the same pages, and the contract test and bot tests keep them from drifting.
+
+## Bank redesign: jade and brass (2026-12-10)
+- **Built:** a new look for every bank page, at the lead's request ("judges will see the website"), before any session was recorded:
+  - jade and brass on a cool white, with IBM Plex Serif for titles and money, Plex Sans for controls and Plex Mono for ids;
+  - an engraved account panel (a guilloche rosette drawn by our own script);
+  - the three-row header of an Indian net-banking site;
+  - a fetched bill laid out like a printed bill; initials badges; a chat with bubbles; a fuller footer;
+  - `bank/app/display.py`: display-only filters for Indian digit grouping, day-first dates, rail names and initials, with their own tests.
+- **Why:** the bank is the stage of the live demo and the place volunteers bank; a page that looks like a toy makes people behave unlike they would at their real bank, and makes judges take the demo less seriously.
+- **Key idea:** restyle the measuring instrument without moving any of its dials: every id, form, traceable field and study sentence stays; only how it looks changes, and the freeze moves because nothing had been recorded yet.
+- **Things worth remembering:**
+  - Real banks were *pattern* references (thin top strip, masthead, quick actions, a strong account panel); their colours (orange/maroon, purple/orange) and assets stay off-limits. Green is open ground among large Indian banks.
+  - The task cards say "Log out"; the old button said "Sign out". Cards and screen must match (brief §2.9).
+  - Transaction notes are logged as seen, so on phones they're re-stacked under each payment rather than scrolled out of view.
+  - Scam tips would have been easy polish, but they'd prime volunteers before the scam cards; the study pages keep their wording.
+  - Icons are CSS masks, so they take the text colour; an `<img>` of the same SVG is always black.
+  - Found on the way: the plain-HTTP bot's credential-stuffing task reads the first number in the whole page as the balance (CONTEXT §6, for Teammate 1).
+- **Judge question → answer:**
+  - *"You redesigned the bank. Couldn't that break the bots or bias the data?"*
+  - It can't break the bots without a test failing: a contract test pins every id, form, field name and traceable field, and all 28 real-browser bot tests pass on the new pages. It can't bias the data because no session had been recorded yet. Every human, bot and agent session uses this one frozen design, and the wording on the pages the study measures (step-up, payment requests, chat) didn't change.

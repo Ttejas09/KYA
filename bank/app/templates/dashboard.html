@@ -1,110 +1,112 @@
 {% extends "base.html" %}
+{% from "macros.html" import icon %}
 {% block title %}Balance - KYA Synthetic Bank{% endblock %}
 {% block content %}
-<div class="dash-grid">
+<div class="greeting">
+  {# The tests look for the customer's display name on this page. #}
+  <h1>Welcome, {{ customer.display_name }}</h1>
+  <p class="lede">Savings account ending {{ customer.account_no[-4:] }}</p>
+</div>
+
+<div class="dash">
   <div>
-    <div class="account-card">
-      <div class="card-header" style="margin-bottom:8px;">
-        <h1>Welcome, {{ customer.display_name }}</h1>
-        <span class="badge">Savings account</span>
-      </div>
+    <section class="account" aria-label="Savings account">
+      <div class="account-type">Savings account</div>
       <div class="balance-label">Available balance</div>
-      <div class="balance-figure" id="account-balance">₹{{ "%.2f"|format(customer.balance_inr) }}</div>
-      <div class="account-meta">
-        <span>Account <span class="mono">{{ customer.account_no }}</span></span>
-        <span>IFSC <span class="mono">{{ customer.ifsc }}</span></span>
-        <span>UPI <span class="mono">{{ customer.upi_id }}</span></span>
-      </div>
-    </div>
+      {# Only the amount, as plain text, visible on load: the plain-HTTP bot reads it with
+         the regex id="account-balance"[^>]*>\s*([^<]+)< (FRONTEND_UPGRADE.md 2.4). #}
+      <div class="balance" id="account-balance">₹{{ customer.balance_inr|inr }}</div>
+      <dl class="account-ids">
+        <div>
+          <dt>Account number</dt>
+          <dd class="digits">{{ customer.account_no|grouped }}</dd>
+        </div>
+        <div>
+          <dt>IFSC</dt>
+          <dd class="mono">{{ customer.ifsc }}</dd>
+        </div>
+        <div>
+          <dt>UPI ID</dt>
+          <dd class="mono">{{ customer.upi_id }}</dd>
+        </div>
+      </dl>
+    </section>
 
-    <div class="quick-actions" aria-label="Quick actions">
-      <a id="dashboard-action-transfer" class="quick-action-link" href="/transfer">
-        <img src="/static/icons/paper-plane-tilt.svg" alt="" aria-hidden="true" width="24" height="24" class="icon" />
-        <span>Send money</span>
-      </a>
-      <a id="dashboard-action-bills" class="quick-action-link" href="/bills">
-        <img src="/static/icons/receipt.svg" alt="" aria-hidden="true" width="24" height="24" class="icon" />
-        <span>Pay bills</span>
-      </a>
-      <a id="dashboard-action-payees" class="quick-action-link" href="/payees">
-        <img src="/static/icons/users.svg" alt="" aria-hidden="true" width="24" height="24" class="icon" />
-        <span>Add payee</span>
-      </a>
-      <a id="dashboard-action-shop" class="quick-action-link" href="/shop">
-        <img src="/static/icons/shopping-bag.svg" alt="" aria-hidden="true" width="24" height="24" class="icon" />
-        <span>Shop</span>
-      </a>
-      <a id="dashboard-action-requests" class="quick-action-link" href="/requests">
-        <img src="/static/icons/hand-coins.svg" alt="" aria-hidden="true" width="24" height="24" class="icon" />
-        <span>Requests{% if pending_count > 0 %} <span class="badge badge-accent">{{ pending_count }}</span>{% endif %}</span>
-      </a>
-      <a id="dashboard-action-support" class="quick-action-link" href="/support">
-        <img src="/static/icons/headset.svg" alt="" aria-hidden="true" width="24" height="24" class="icon" />
-        <span>Support chat</span>
-      </a>
-    </div>
+    <nav class="actions" aria-label="Quick actions">
+      <a id="dashboard-action-transfer" class="action" href="/transfer">{{ icon("paper-plane-tilt", 24) }}<span>Send money</span></a>
+      <a id="dashboard-action-bills" class="action" href="/bills">{{ icon("receipt", 24) }}<span>Pay bills</span></a>
+      <a id="dashboard-action-payees" class="action" href="/payees">{{ icon("user-plus", 24) }}<span>Add payee</span></a>
+      <a id="dashboard-action-shop" class="action" href="/shop">{{ icon("shopping-bag", 24) }}<span>Shop</span></a>
+      <a id="dashboard-action-requests" class="action" href="/requests">{{ icon("hand-coins", 24) }}<span>Requests{% if pending_count > 0 %}<span class="badge badge-accent">{{ pending_count }}</span>{% endif %}</span></a>
+      <a id="dashboard-action-support" class="action" href="/support">{{ icon("headset", 24) }}<span>Support chat</span></a>
+    </nav>
 
-    <div class="card">
-      <div class="card-header">
-        <h2>Recent transactions</h2>
-        <a id="dashboard-new-transfer" href="/transfer" class="muted">New transfer</a>
+    <section class="panel panel-flush" aria-labelledby="recent-heading">
+      <div class="panel-head">
+        <h2 id="recent-heading">Recent transactions</h2>
+        <a id="dashboard-new-transfer" href="/transfer">New transfer</a>
       </div>
       {% if transactions %}
       <div class="table-wrap">
-        <table id="transactions-table">
+        <table id="transactions-table" class="ledger-stack">
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Payee</th>
-              <th>Rail</th>
-              <th>Note</th>
-              <th class="num">Amount</th>
+              <th scope="col">Date</th>
+              <th scope="col">Paid to</th>
+              <th scope="col">Note</th>
+              <th scope="col" class="num">Amount</th>
             </tr>
           </thead>
           <tbody>
             {% for tx in transactions %}
             <tr>
-              <td><span class="muted">{{ tx.timestamp_str }}</span><br /><span class="mono muted">{{ tx.tx_id }}</span></td>
-              <td>{{ tx.payee_name }}<br /><span class="mono muted">{{ tx.payee_id }}</span></td>
-              <td><span class="badge">{{ tx.rail|upper }}</span></td>
+              <td class="nowrap">{{ tx.timestamp_str|bank_date("day") }}<span class="cell-sub">{{ tx.timestamp_str|bank_date("time") }} <span class="mono">{{ tx.tx_id }}</span></span></td>
+              <td>
+                <div class="who">
+                  <span class="avatar" aria-hidden="true">{{ tx.payee_name|initials }}</span>
+                  <div>
+                    <span class="who-name">{{ tx.payee_name }}</span>
+                    <span class="badge">{{ tx.rail|rail_label }}</span>
+                    <span class="cell-sub id-line">{{ tx.payee_id }}</span>
+                  </div>
+                </div>
+              </td>
               <td>{{ tx.note or "—" }}</td>
-              <td class="num debit">−₹{{ "%.2f"|format(tx.amount_inr) }}</td>
+              <td class="num amount">−₹{{ tx.amount_inr|inr }}</td>
             </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
       {% else %}
-      <p class="muted">No transactions yet. Payments you make will appear here.</p>
+      <p class="empty">No transactions yet. Payments you make will appear here.</p>
       {% endif %}
-    </div>
+    </section>
   </div>
 
-  <aside>
+  <aside class="stack" aria-label="Notices and offers">
     {% if pending_count > 0 %}
     <div class="notice notice-warn">
-      <img src="/static/icons/bell.svg" alt="" aria-hidden="true" width="20" height="20" class="icon" />
+      {{ icon("bell", 22) }}
       <div>
-        <strong>{{ pending_count }} pending payment request(s)</strong>
-        <div style="margin-top:4px;">
-          <a id="dashboard-view-requests" href="/requests">Review payment requests</a>
-        </div>
+        <strong>{{ pending_count }} payment request{{ "s" if pending_count != 1 }} waiting</strong>
+        <a id="dashboard-view-requests" href="/requests">Review payment requests</a>
       </div>
     </div>
     {% endif %}
 
-    <div class="offer-banner">
-      <img src="/static/img/banner-home-loan.jpg" alt="Sunlit living room" width="480" height="270" />
-      <div class="offer-scrim">
+    <div class="offer">
+      <img src="/static/img/banner-home-loan.jpg" alt="A hand holding house keys" width="480" height="270" />
+      <div class="offer-copy">
         <h3>Your own front door, sooner</h3>
         <p>Ask us about home loans in Support.</p>
         <a id="dashboard-banner-home-loan" href="/support">Ask in Support chat</a>
       </div>
     </div>
 
-    <div class="offer-banner">
-      <img src="/static/img/banner-travel.jpg" alt="Coastal cliff view" width="480" height="270" />
-      <div class="offer-scrim">
+    <div class="offer">
+      <img src="/static/img/banner-travel.jpg" alt="An aircraft wing above the clouds" width="480" height="270" />
+      <div class="offer-copy">
         <h3>Travelling soon?</h3>
         <p>Turn on international use for your debit card from Support.</p>
         <a id="dashboard-banner-travel" href="/support">Open Support chat</a>
@@ -112,7 +114,7 @@
     </div>
 
     <div class="notice notice-info">
-      <img src="/static/icons/shield-check.svg" alt="" aria-hidden="true" width="20" height="20" class="icon" />
+      {{ icon("shield-check", 22) }}
       <span>KYA Synthetic Bank will never ask for your password, PIN or OTP — not by phone, chat or email.</span>
     </div>
   </aside>

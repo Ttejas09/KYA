@@ -160,7 +160,7 @@ def test_ui_contract_all_pages(tmp_path) -> None:
         dash_dom.ids
     )
     m = BALANCE_REGEX.search(dash_html)
-    assert m is not None and "84500.00" in m.group(1)
+    assert m is not None and "84,500.00" in m.group(1)
 
     # 4. Payees
     payees_dom = _inspect(client.get("/payees").text)
