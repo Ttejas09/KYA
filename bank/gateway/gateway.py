@@ -79,16 +79,29 @@ class NonceMemory:
 
     A heap ordered by expiry makes forgetting cheap: each check drops only what has expired.
     Kept in memory, so a restart forgets it (a known limit, docs/decisions/gateway-signatures.md).
+
+    It also keeps the gateway's clock: the latest time it has seen. That clock never runs
+    backwards. If the computer's clock is stepped back (a time-sync correction), a signature
+    that had already expired, and whose nonce was forgotten, must not become fresh again
+    (found by the 1.9 review).
     """
 
     def __init__(self) -> None:
         self._expires: dict[tuple[str, str], int] = {}
         self._by_expiry: list[tuple[int, tuple[str, str]]] = []
+        self._latest_s = 0
         self._lock = threading.Lock()
+
+    def clock(self, now_s: int) -> int:
+        """The gateway's time: the latest of now and every time seen before."""
+        with self._lock:
+            self._latest_s = max(self._latest_s, now_s)
+            return self._latest_s
 
     def use(self, key_id: str, nonce: str, expires_s: int, now_s: int) -> bool:
         """True the first time this key uses this nonce; False when it's a replay."""
         with self._lock:
+            now_s = self._latest_s = max(self._latest_s, now_s)
             # Forget nonces whose signatures can no longer pass the freshness check anyway.
             while self._by_expiry and self._by_expiry[0][0] + CLOCK_SKEW_S < now_s:
                 _, old = heapq.heappop(self._by_expiry)
@@ -134,7 +147,8 @@ def check_agent_request(
     own_authorities are the bank's own host names ("127.0.0.1:8000"): a signature made for any
     other host is bad_signature, so a genuine signature for another site can't be replayed here.
     """
-    now_s = now_ms // 1000
+    now_s = nonces.clock(now_ms // 1000)  # never earlier than a time already seen
+    now_ms = max(now_ms, now_s * 1000)  # the registry is read at that same time
 
     # 1. absent: the request carries no signature at all.
     try:
@@ -181,7 +195,12 @@ def check_agent_request(
         return IdentityResult("failed", "malformed", thumbprint)
     if check.signature != "verified":
         return IdentityResult("failed", check.failure_reason, thumbprint)
-    if body and not content_digest_matches(request.header(DIGEST_COMPONENT) or "", body):
+    # The body must match its signed digest whenever the digest is covered, even when the body
+    # arrived empty: otherwise a genuine signed payment, resent with its body stripped, would
+    # pass and use up the nonce, and the real payment would then look like the replay (review).
+    if DIGEST_COMPONENT in check.covered and not content_digest_matches(
+        request.header(DIGEST_COMPONENT) or "", body
+    ):
         return IdentityResult("failed", "bad_signature", thumbprint)  # the body was changed
 
     # 5. revoked_key: genuine, but the bank stopped trusting this agent before now.

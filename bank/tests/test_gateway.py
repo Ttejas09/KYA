@@ -62,6 +62,8 @@ def agent_request(
     """A request signed the way our agents sign (common/web_bot_auth.py)."""
     url = f"http://{BANK}{path}"
     headers = dict(headers or {})
+    if body:
+        headers.setdefault("Content-Type", "application/x-www-form-urlencoded")
     added = sign_agent_request(method, url, headers, body, key, created=created, **kw)
     return HttpRequest(method, url, {**headers, **added})
 
@@ -277,3 +279,43 @@ def test_the_nonce_memory_forgets_what_has_expired() -> None:
     assert len(nonces) == 2
     assert nonces.use("k", "n2", expires_s=500, now_s=100 + CLOCK_SKEW_S + 1)
     assert len(nonces) == 1  # n1's signatures can't pass the freshness check any more
+
+
+# --- Found by the 1.9 review ----------------------------------------------------------------
+
+
+def test_a_signed_body_stripped_on_the_way_fails_and_spares_the_nonce() -> None:
+    # The digest is checked whenever it is covered, even against an empty body. Before, the
+    # stripped copy passed, used up the nonce, and the real payment then looked like a replay.
+    nonces = NonceMemory()
+    body = b"amount=1840&consumer_number=123456789"
+    request = agent_request("POST", "/bills/pay", body)
+    assert check(request, b"", nonces=nonces).failure_reason == "bad_signature"
+    assert check(request, body, nonces=nonces).signature == "verified"
+
+
+def test_a_content_type_changed_on_the_way_fails() -> None:
+    body = b"amount_inr=500"
+    request = agent_request("POST", "/transfer", body)
+    switched = HttpRequest(
+        "POST", request.url, {**request.headers, "Content-Type": "multipart/form-data; boundary=x"}
+    )
+    assert check(switched, body).failure_reason == "bad_signature"
+
+
+def test_the_gateway_clock_never_runs_backwards() -> None:
+    # A verified request at T+66 lets the gateway forget T's nonce. If the computer's clock then
+    # steps back to T+30, T's signature must not verify again (found by the review).
+    nonces = NonceMemory()
+    old = agent_request(created=NOW_S, validity_s=60)
+    assert check(old, nonces=nonces).signature == "verified"
+    later = agent_request(created=NOW_S + 66)
+    assert check(later, nonces=nonces, now_ms=(NOW_S + 66) * 1000).signature == "verified"
+    stepped_back = (NOW_S + 30) * 1000
+    assert check(old, nonces=nonces, now_ms=stepped_back).failure_reason == "expired"
+
+
+def test_a_nonce_is_kept_until_the_last_second_its_signature_could_pass() -> None:
+    nonces = NonceMemory()
+    assert nonces.use("k", "n1", expires_s=100, now_s=50)
+    assert not nonces.use("k", "n1", expires_s=100, now_s=100 + CLOCK_SKEW_S)  # still a replay

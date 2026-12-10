@@ -2,10 +2,10 @@
 
 One middleware sees every request. For each one, in order:
 1. it finds the visit (the kya_session cookie) the request belongs to;
-2. if the request is an agent's (it carries a signature or a KYA-Mandate header), the gateway
-   checks its signature against the agent registry and logs an agent_identity event (PLAN 1.9,
-   bank/gateway/). This happens before the route runs, so the event comes before the events the
-   request itself causes, such as its page view or payment;
+2. if the request is an agent's (it carries a signature or a KYA-Mandate header), or the visit
+   has already had one, the gateway checks its signature against the agent registry and logs an
+   agent_identity event (PLAN 1.9, bank/gateway/). This happens before the route runs, so the
+   event comes before the events the request itself causes, such as its page view or payment;
 3. the route runs;
 4. it logs the request as an api_call event, and ends the visit at logout.
 """
@@ -35,6 +35,7 @@ from bank.gateway import (
 )
 from bank.stepup import post_observe
 from common.agent_registry import REGISTRY_FILE, AgentRegistry, read_registry
+from common.web_bot_auth import MAX_BODY_BYTES
 
 APP_DIR = Path(__file__).resolve().parent
 TELEMETRY_DIR = APP_DIR.parent / "telemetry"
@@ -54,6 +55,24 @@ def load_agent_registry(path: Path = REGISTRY_FILE) -> AgentRegistry:
             f"cannot load the agent registry {path}: {error}."
             " Run `python kya.py registry write` to rebuild it."
         ) from error
+
+
+async def read_body_within_cap(request: Request) -> bytes | None:
+    """The request's body, if the gateway may read it; None if it won't (PLAN 1.9 review).
+
+    The gateway reads a body only when the request declares its length (Content-Length) and that
+    length is at most MAX_BODY_BYTES. Otherwise anyone could make the bank hold an endless body
+    in memory just by adding a Signature header (AGENTS.md invariant 11). No Content-Length and
+    no Transfer-Encoding means no body (HTTP/1.1 framing, which uvicorn enforces).
+    """
+    if "transfer-encoding" in request.headers:
+        return None  # chunked: no declared length to bound the read
+    declared = request.headers.get("content-length")
+    if declared is None:
+        return b""
+    if not declared.isdigit() or int(declared) > MAX_BODY_BYTES:
+        return None
+    return await request.body()  # Starlette keeps it, so the route can still read it
 
 
 def create_app(
@@ -84,6 +103,11 @@ def create_app(
     app.state.registry = registry if registry is not None else load_agent_registry()
     app.state.nonces = NonceMemory()  # nonces of verified signatures, until they expire
     app.state.authorities = authorities
+    # Visits that have made an agent request. From then on every request in the visit gets an
+    # agent_identity event, "absent" if unsigned, so the last check before a payment is always
+    # the payment's own (found by the 1.9 review: an unsigned payment used to sit right after an
+    # earlier request's "verified" and look covered by it).
+    app.state.agent_visits = set()
     app.state.templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
     # Filters for how money, dates and ids look on screen (display only; see display.py).
     display.register(app.state.templates.env)
@@ -92,31 +116,38 @@ def create_app(
 
     async def log_agent_identity(request: Request, sid: str, customer_id: str | None) -> None:
         """PLAN 1.9: check an agent request's signature and log what the gateway found."""
+        # The scheme and path come from the request itself (the ASGI scope), never from the Host
+        # header, which older Starlette versions build request.url from (found by the review).
+        scheme = request.scope.get("scheme", "http")
+        path = request.scope["path"]
         received = received_request(
             request.method,
-            request.url.scheme,
+            scheme,
             request.headers.raw,
-            request.scope.get("raw_path") or request.scope["path"].encode("utf-8"),
+            request.scope.get("raw_path") or path.encode("utf-8"),
             request.scope.get("query_string", b""),
         )
-        if not is_agent_request(received):
+        if not is_agent_request(received) and sid not in app.state.agent_visits:
             return  # a person's browser or a plain script: nothing to check, no event
-        body = await request.body()  # Starlette keeps it, so the route can still read it
-        own = app.state.authorities or bank_authorities(
-            request.scope.get("server"), request.url.scheme
-        )
-        try:
-            result = check_agent_request(
-                received,
-                body,
-                registry=app.state.registry,
-                nonces=app.state.nonces,
-                now_ms=now_ms(),
-                own_authorities=own,
-            )
-        except Exception:  # fail safe (AGENTS.md invariant 4): an error is never "verified"
-            result = IdentityResult("failed", "malformed")
-        path = request.url.path
+        app.state.agent_visits.add(sid)
+
+        signed = "signature" in received.headers or "signature-input" in received.headers
+        body = await read_body_within_cap(request) if signed else b""
+        own = app.state.authorities or bank_authorities(request.scope.get("server"), scheme)
+        if body is None:
+            result = IdentityResult("failed", "malformed")  # a body the gateway won't read
+        else:
+            try:
+                result = check_agent_request(
+                    received,
+                    body,
+                    registry=app.state.registry,
+                    nonces=app.state.nonces,
+                    now_ms=now_ms(),
+                    own_authorities=own,
+                )
+            except Exception:  # fail safe (invariant 4): an error is never "verified"
+                result = IdentityResult("failed", "malformed")
         event: dict[str, object] = {
             "event_type": "agent_identity",
             "timestamp_ms": now_ms(),
@@ -138,7 +169,7 @@ def create_app(
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
-        path = request.url.path
+        path = request.scope["path"]  # the path that is routed, never one built from Host
         existing_sid = request.cookies.get(LOG_COOKIE)
         logger_inst: SessionLogger = app.state.logger
 
@@ -146,6 +177,7 @@ def create_app(
         if not existing_sid or logger_inst.is_expired(existing_sid):
             if existing_sid and existing_sid in logger_inst.active_sessions():
                 finished = logger_inst.finalize(existing_sid)
+                app.state.agent_visits.discard(existing_sid)
                 post_observe(finished, scorer_url=app.state.scorer_url)
             sid = new_session_id()
             set_cookie = True
@@ -189,6 +221,7 @@ def create_app(
 
         if getattr(request.state, "end_visit", False):
             finished = logger_inst.finalize(sid)
+            app.state.agent_visits.discard(sid)
             post_observe(finished, scorer_url=app.state.scorer_url)
             response.delete_cookie(LOG_COOKIE)
         elif set_cookie and not path.startswith(_SKIP_API_LOG_PREFIXES):

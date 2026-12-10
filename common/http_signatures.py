@@ -264,6 +264,8 @@ def content_digest_matches(header_value: str, body: bytes) -> bool:
         digests = parse_dictionary(header_value)
     except ValueError:
         return False
+    if not digests:
+        return False  # an empty header checks nothing, so it can't vouch for any body
     return all(
         name in _DIGESTS and digest == _DIGESTS[name](body).digest()
         for name, digest in digests.items()

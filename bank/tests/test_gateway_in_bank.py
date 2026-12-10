@@ -18,12 +18,12 @@ from fastapi.testclient import TestClient
 from bank.app.main import create_app, load_agent_registry
 from bank.app.routes import LOG_COOKIE
 from bank.app.store import seed_store
-from bank.gateway import bank_authorities
+from bank.gateway import bank_authorities, received_request
 from common.agent_registry import AgentRegistry
 from common.contracts import read_log, session_problems, to_base
 from common.ed25519 import public_jwk, synthetic_key
 from common.mandate_header import MANDATE_HEADER
-from common.web_bot_auth import sign_agent_request
+from common.web_bot_auth import MAX_BODY_BYTES, sign_agent_request
 
 AGENT = synthetic_key("bank gateway test agent A0900")
 REVOKED = synthetic_key("bank gateway test agent A0902")
@@ -228,6 +228,8 @@ def test_a_bank_without_its_registry_refuses_to_start(tmp_path: Path) -> None:
         (("::1", 8000), "http", {"127.0.0.1:8000", "localhost:8000", "[::1]:8000"}),
         (("192.168.1.5", 8000), "http", {"192.168.1.5:8000"}),
         (("testserver", 80), "http", {"testserver"}),  # the default port is left out
+        # An IPv4 client on a dual-stack socket (found by the review)
+        (("::ffff:127.0.0.1", 8000), "http", {"127.0.0.1:8000", "localhost:8000", "[::1]:8000"}),
         (("bank.example", 443), "https", {"bank.example"}),
         (None, "http", set()),
     ],
@@ -236,3 +238,56 @@ def test_the_banks_own_names_come_from_its_socket(
     server: Any, scheme: str, expected: set[str]
 ) -> None:
     assert bank_authorities(server, scheme) == expected
+
+
+# --- Found by the 1.9 review -------------------------------------------------------------------
+
+
+def test_an_unsigned_payment_after_signed_requests_gets_its_own_absent_check(
+    tmp_path: Path,
+) -> None:
+    # Before, a plain payment sat right after the previous request's "verified" event, and the
+    # rule "the last check before a payment is its own" would have credited it.
+    client = bank(tmp_path)
+    send(client, "POST", "/login", {"username": "aarav", "password": "demo123"})
+    send(client, "GET", "/bills")
+    client.post("/bills/pay", data=BILL)  # no signature, no mandate
+    events = visit(tmp_path, client)
+    types = [e["event_type"] for e in events]
+    paid = types.index("transaction")
+    own = max(i for i, kind in enumerate(types[:paid]) if kind == "agent_identity")
+    assert events[own]["page"] == "/bills/pay"
+    assert events[own]["agent_identity"]["signature"] == "absent"
+    assert "agent_id" not in events[own]
+
+
+@pytest.mark.parametrize("host", ["testserver/static/?", "testserver/a", "testserver#x", "a b"])
+def test_a_host_that_is_not_a_plain_name_is_malformed(tmp_path: Path, host: str) -> None:
+    # Found by the review: the URL is scheme://Host + path, so "/", "?" or "#" in Host would move
+    # part of it into the path the signature sees. Signed for /a/login, sent as GET /login with
+    # Host "testserver/a", it used to verify.
+    client = bank(tmp_path)
+    added = sign_agent_request(
+        "GET", "http://testserver/a/login", {}, b"", AGENT, created=int(time.time())
+    )
+    client.get("/login", headers={**added, "Host": host}, follow_redirects=False)
+    [check] = identities(visit(tmp_path, client))
+    assert check["agent_identity"]["failure_reason"] == "malformed"
+
+
+def test_the_request_rebuilt_from_a_bad_host_has_no_host() -> None:
+    request = received_request("GET", "http", [(b"host", b"testserver/a")], b"/login", b"")
+    assert request.url == "http:///login"
+    request = received_request("GET", "http", [(b"host", b"testserver")], b"login", b"")
+    assert request.url == "http://login"  # a path not starting with "/" is refused the same way
+
+
+def test_a_body_too_big_to_read_is_malformed_and_never_read(tmp_path: Path) -> None:
+    client = bank(tmp_path)
+    junk = {"Signature-Input": 'sig1=("@method");keyid="k"', "Signature": "sig1=:AAAA:"}
+    big = b"amount_inr=1&note=" + b"x" * MAX_BODY_BYTES
+    client.post("/transfer", content=big, headers={**junk, "Content-Type": FORM})
+    chunked = iter([b"amount_inr=1", b"&note=x"])  # no declared length: Transfer-Encoding chunked
+    client.post("/transfer", content=chunked, headers={**junk, "Content-Type": FORM})
+    reasons = [e["agent_identity"]["failure_reason"] for e in identities(visit(tmp_path, client))]
+    assert reasons == ["malformed", "malformed"]
