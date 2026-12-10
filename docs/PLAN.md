@@ -253,7 +253,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - Contract 1.10.0: the `KYA-Mandate` request header, chosen by the lead (`decisions/mandate-header.md`). `common/mandate_header.py` writes and reads it (strict JSON only); the bank attaches it to every payment's `transaction` event, untouched, and logs an unreadable one as `{"unreadable_mandate": "<reason>"}`.
   - An independent review found 4 bugs, all fixed with tests (`LEARNING_LOG.md`, step 1.7).
 
-### [ ] 1.8 Agent registry (L) (p.14)
+### [~] 1.8 Agent registry (L) (p.14)
 - Agent cards, agent keys, and an active or revoked status.
 - **From 1.7:** `python kya.py mandate issue` takes the agent's key from the synthetic-key rule plus a one-line table (`NON_SYNTHETIC_AGENT_KEYS`: A0007 = the RFC 8037 key) in `simulation/mandates/__main__.py`. Replace both with a registry lookup, and refuse to issue a mandate to an agent that isn't registered or is revoked.
 
