@@ -16,6 +16,11 @@ shapes PLAN 1.12 asks for:
    so their count is always 1 and says nothing.
 4. Fraud: how large fraud transfers are, and how soon the matching cash-out follows.
 
+Plus observations that explain what PaySim *can't* give us (they're the evidence for the
+caveats in docs/datasets/paysim.pdf): how rarely a sender appears twice, how uneven the
+days are, how merchants nearly always have one sender, and the transfers of exactly
+10,000,000.
+
 What we never read: the four balance columns (the dataset's author says they "must not be
 used": fraud is cancelled, so balances don't add up) and isFlaggedFraud. isFraud is read only
 to keep fraud rows out of the legitimate shapes and to describe fraud's own shape; nothing is
@@ -76,18 +81,19 @@ def fraud_cash_out(df: pd.DataFrame) -> dict[str, Any]:
     """Pair each fraud TRANSFER with the first later fraud CASH_OUT of the same amount.
 
     PaySim's fraudster empties an account with a transfer, then cashes the same amount out.
-    The cash-out's sender is never the transfer's receiver in this dataset, so the pairing
-    goes by amount and row order. The gap is measured in steps (hours).
+    The pairing goes by amount and row order, because the dataset doesn't link the two
+    accounts: we count how often the cash-out's sender is the transfer's receiver (in
+    PaySim, never). The gap is measured in steps (hours).
     """
     fraud = df[df["isFraud"] == 1]
     # Every fraud cash-out's row position, grouped by amount, in file order.
-    cash_outs: dict[float, list[tuple[int, int]]] = {}
+    cash_outs: dict[float, list[tuple[int, int, str]]] = {}
     for position, row in zip(fraud.index, fraud.itertuples(index=False), strict=True):
         if row.type == "CASH_OUT":
-            cash_outs.setdefault(row.amount, []).append((position, row.step))
+            cash_outs.setdefault(row.amount, []).append((position, row.step, row.nameOrig))
 
     gaps: dict[int, int] = {}
-    next_row = unmatched = 0
+    next_row = unmatched = linked = 0
     for position, row in zip(fraud.index, fraud.itertuples(index=False), strict=True):
         if row.type != "TRANSFER":
             continue
@@ -95,17 +101,46 @@ def fraud_cash_out(df: pd.DataFrame) -> dict[str, Any]:
         if not later:
             unmatched += 1
             continue
-        cash_out_position, cash_out_step = later[0]
+        cash_out_position, cash_out_step, cash_out_sender = later[0]
         gap = int(cash_out_step - row.step)
         gaps[gap] = gaps.get(gap, 0) + 1
         if cash_out_position == position + 1:  # the very next row of the file
             next_row += 1
+        if cash_out_sender == row.nameDest:  # the money visibly moved through one account
+            linked += 1
     return {
         "transfers": int((fraud["type"] == "TRANSFER").sum()),
         "paired": sum(gaps.values()),
         "unmatched": unmatched,
         "cash_out_in_the_next_row": int(next_row),
+        "cash_out_sender_is_transfer_receiver": int(linked),
         "gap_in_steps": {str(gap): n for gap, n in sorted(gaps.items())},
+    }
+
+
+def observations(df: pd.DataFrame) -> dict[str, Any]:
+    """Facts about the data that decide what it can't be used for."""
+    per_sender = df["nameOrig"].value_counts()
+    merchants = df[df["nameDest"].str.startswith("M")]
+    merchant_senders = merchants.groupby("nameDest")["nameOrig"].nunique()
+    transfers = df[df["type"] == "TRANSFER"]
+    at_ten_million = transfers[transfers["amount"] == 10_000_000]
+    days = (df["step"] - 1) // 24
+    return {
+        # Senders almost never repeat, so PaySim has no per-customer history or rhythm.
+        "distinct_senders": int(per_sender.size),
+        "senders_seen_more_than_once": int((per_sender > 1).sum()),
+        "most_rows_for_one_sender": int(per_sender.max()),
+        # Day-to-day volume is very uneven, so only the hour of day is used, never the day.
+        "rows_per_day": [int(n) for n in days.value_counts().sort_index()],
+        # Merchant ids are nearly unique per payment, so their sender counts mean nothing.
+        "merchant_receivers": int(merchant_senders.size),
+        "merchant_receivers_with_one_sender": int((merchant_senders == 1).sum()),
+        # Large transfers pile up at exactly 10,000,000; no fraud transfer is larger.
+        "transfers_of_exactly_10_million": {
+            "legitimate": int((at_ten_million["isFraud"] == 0).sum()),
+            "fraud": int((at_ten_million["isFraud"] == 1).sum()),
+        },
     }
 
 
@@ -152,6 +187,7 @@ def extract_profile(df: pd.DataFrame, source: dict[str, Any]) -> dict[str, Any]:
             "transfer_amounts": amount_shape(fraud.loc[fraud["type"] == "TRANSFER", "amount"]),
             "cash_out": fraud_cash_out(df),
         },
+        "observations": observations(df),
     }
 
 

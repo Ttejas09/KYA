@@ -472,11 +472,56 @@
    "paired": 4078,
    "unmatched": 19,
    "cash_out_in_the_next_row": 4075,
+   "cash_out_sender_is_transfer_receiver": 0,
    "gap_in_steps": {
     "0": 4075,
     "4": 1,
     "15": 2
    }
+  }
+ },
+ "observations": {
+  "distinct_senders": 6353307,
+  "senders_seen_more_than_once": 9298,
+  "most_rows_for_one_sender": 3,
+  "rows_per_day": [
+   574255,
+   455238,
+   1070,
+   28240,
+   9789,
+   441005,
+   420583,
+   449637,
+   417919,
+   392945,
+   417859,
+   349776,
+   428583,
+   397876,
+   401282,
+   375594,
+   425766,
+   20999,
+   11300,
+   19727,
+   24593,
+   53437,
+   51012,
+   32709,
+   57853,
+   13885,
+   8578,
+   14661,
+   54890,
+   11287,
+   272
+  ],
+  "merchant_receivers": 2150401,
+  "merchant_receivers_with_one_sender": 2149308,
+  "transfers_of_exactly_10_million": {
+   "legitimate": 2920,
+   "fraud": 145
   }
  }
 }

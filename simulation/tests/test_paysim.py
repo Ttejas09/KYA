@@ -10,7 +10,7 @@ The extractor is checked on a 10-row CSV whose answers were worked out by hand:
      4     9   TRANSFER   3000    C5    C9     0      8    C9 has two senders
      5    10   TRANSFER   2000    C4    C8     0      9
      6    10   TRANSFER    500    C6    C7     1      9    fraud, cashed out in the next row
-     7    10   CASH_OUT    500    C10   C11    1      9
+     7    10   CASH_OUT    500    C7    C11    1      9    sent by the transfer's receiver
      8    12   TRANSFER    700    C12   C13    1      11   fraud, never cashed out
      9    13   CASH_OUT    999    C14   C15    1      12
 
@@ -20,8 +20,10 @@ Its balance columns hold text that isn't a number, so reading them would fail lo
 from __future__ import annotations
 
 import hashlib
+import html
 import io
 import json
+import re
 import zipfile
 
 import httpx
@@ -37,6 +39,7 @@ from simulation.principals.paysim import (
     unpack_csv,
 )
 from simulation.principals.paysim_profile import PROFILE_FILE, extract_profile, read_paysim
+from simulation.principals.paysim_report import REPORT_FILE, build_report, write_report
 
 HEADER = (
     "step,type,amount,nameOrig,oldbalanceOrg,newbalanceOrig,nameDest,oldbalanceDest,"
@@ -50,7 +53,7 @@ ROWS = [
     (9, "TRANSFER", 3000, "C5", "C9", 0),
     (10, "TRANSFER", 2000, "C4", "C8", 0),
     (10, "TRANSFER", 500, "C6", "C7", 1),
-    (10, "CASH_OUT", 500, "C10", "C11", 1),
+    (10, "CASH_OUT", 500, "C7", "C11", 1),
     (12, "TRANSFER", 700, "C12", "C13", 1),
     (13, "CASH_OUT", 999, "C14", "C15", 1),
 ]
@@ -108,9 +111,19 @@ def test_the_shapes_match_the_hand_worked_answers(tiny_csv):
         "paired": 1,
         "unmatched": 1,
         "cash_out_in_the_next_row": 1,
+        "cash_out_sender_is_transfer_receiver": 1,
         "gap_in_steps": {"0": 1},
     }
     assert profile["fraud"]["transfer_amounts"]["count"] == 2
+    assert profile["observations"] == {
+        "distinct_senders": 9,  # C4 sent twice; C7 receives, then sends
+        "senders_seen_more_than_once": 1,
+        "most_rows_for_one_sender": 2,
+        "rows_per_day": [9, 1],  # step 25 is the first hour of day 2
+        "merchant_receivers": 3,
+        "merchant_receivers_with_one_sender": 3,
+        "transfers_of_exactly_10_million": {"legitimate": 0, "fraud": 0},
+    }
 
 
 def test_the_balance_columns_are_never_read(tiny_csv):
@@ -207,3 +220,45 @@ def test_sha256_of_reads_in_chunks(tmp_path):
     path = tmp_path / "big.bin"
     path.write_bytes(data)
     assert sha256_of(path) == hashlib.sha256(data).hexdigest()
+
+
+# --- the provenance report (docs/datasets/paysim.html, printed to the PDF beside it) -----
+
+
+def committed_source() -> dict:
+    return json.loads(paysim_cli.SOURCE_FILE.read_text(encoding="utf-8"))
+
+
+def words_of(page: str) -> str:
+    """The page without its charts: the SVG depends on matplotlib's version, the words don't."""
+    return re.sub(r"<svg.*?</svg>", "<svg/>", page, flags=re.DOTALL)
+
+
+def test_the_report_repeats_exactly_and_names_its_source():
+    source, profile = committed_source(), committed_profile()
+    page = build_report(source, profile)
+    assert page == build_report(source, profile)
+    for must_show in (
+        source["csv"]["sha256"],
+        source["zip"]["sha256"],
+        html.escape(source["citation"]),
+        EXPECTED_LICENCE,
+        METADATA_URL,
+    ):
+        assert must_show in page
+    assert page.count("<svg") == 4  # amounts, hours, senders, fraud
+    assert "$" not in words_of(page)  # every placeholder was filled
+
+
+def test_the_committed_report_is_current():
+    """Like the goldens: after the profile or the template changes, rerun the report."""
+    committed = REPORT_FILE.read_text(encoding="utf-8")
+    fresh = build_report(committed_source(), committed_profile())
+    assert words_of(committed) == words_of(fresh), "run: python kya.py paysim report"
+
+
+def test_the_report_command_writes_the_page(tmp_path, monkeypatch):
+    target = tmp_path / "docs" / "datasets" / "paysim.html"
+    monkeypatch.setattr(paysim_cli, "write_report", lambda: write_report(target))
+    assert paysim_cli.main(["report"]) == 0
+    assert target.read_bytes() == build_report(committed_source(), committed_profile()).encode()

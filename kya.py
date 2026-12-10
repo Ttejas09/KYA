@@ -18,7 +18,8 @@ Usage:
                             http://localhost:8100): see attacker_site/site.py
     python kya.py baseline  what the frozen rule-based baseline decides for session logs:
                             baseline <log files>
-    python kya.py paysim    fetch PaySim from Kaggle (fetch), or extract its shapes (profile)
+    python kya.py paysim    fetch PaySim from Kaggle (fetch), extract its shapes (profile),
+                            or write its provenance report (report)
 
 Why a Python script and not a Makefile: Windows has no `make`, and teammates who
 don't code should only ever need to type `python kya.py <command>`.
@@ -236,7 +237,8 @@ def main() -> int:
         "baseline", help="decide session logs with the frozen rule-based baseline: <log files>"
     ).set_defaults(func=cmd_baseline, passes_through=True)
     commands.add_parser(
-        "paysim", help="PaySim: fetch (download from Kaggle) | profile (extract its shapes)"
+        "paysim",
+        help="PaySim: fetch (from Kaggle) | profile (its shapes) | report (provenance page)",
     ).set_defaults(func=cmd_paysim, passes_through=True)
     bank = commands.add_parser("bank", help="start the mock bank server")
     bank.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")
