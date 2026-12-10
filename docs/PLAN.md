@@ -265,7 +265,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - `issue_mandate()` needs the registry (no default) and refuses unregistered or revoked agents, and keys not on the card. The 1.7 stand-in table is gone; the goldens rebuilt byte-identical.
   - Decision: `decisions/agent-registry.md`; assumption B17. An independent review found 2 minor bugs (a `TypeError` on odd ids, a lenient file reader), both fixed with tests (`LEARNING_LOG.md`, step 1.8).
 
-### [ ] 1.9 Gateway signature verification (L) (p.14, p.6)
+### [~] 1.9 Gateway signature verification (L) (p.14, p.6)
 - Agents sign their HTTP requests as in Web Bot Auth / RFC 9421: Ed25519, keyid = JWK thumbprint, created and expires times, and a nonce.
 - The gateway verifies each signature against the registry and logs an `agent_identity` event: verified, failed or absent, plus the thumbprint.
 - ~~Choose a library or our own implementation~~: **decided in 1.1, our own** (`common/http_signatures.py`).
