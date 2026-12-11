@@ -2,8 +2,9 @@
 
 Store item 2 (contracts/STATE_STORE.md; design p.18). How it works:
 1. A session is first put in one plain shape, a "visit": who, when it started and ended, on which
-   device, through which agent, and the payments it made. `visit_of_bank_log` builds one from a
-   bank log; the synthetic world's history lines (data/state/world/history.jsonl) already have it.
+   device, through which agent, and the payments it made. `visits_of_bank_log` builds one from a
+   bank log for each customer signed in during it, with the payments made as that customer; the
+   synthetic world's history lines (data/state/world/history.jsonl) already have the shape.
 2. `profile_writes(visit)` turns the visit into counts and amounts, every write stamped with the
    moment the session ended. A session never sees itself: its own updates arrive after it.
 3. The view adds them back up into the profile (`common/state_items.profile`), which equals
@@ -73,29 +74,19 @@ def payment_writes(principal_id: str, p: dict[str, Any], at_ms: int, source: str
     return out
 
 
-def visit_of_bank_log(log: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """A finished bank visit in the updater's shape; None if no customer was signed in."""
+def visits_of_bank_log(log: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A finished bank visit in the updater's shape, once per customer signed in during it (a
+    sign-up or a second login can sign in another), each with only the payments made as that
+    customer: the `principal_id` on the `transaction` event itself. Empty if nobody signed in."""
     events = sorted(log, key=lambda e: e["timestamp_ms"])
-    principal = next((e["principal_id"] for e in reversed(events) if e.get("principal_id")), None)
-    if principal is None or not events:
-        return None
+    customers = list(dict.fromkeys(e["principal_id"] for e in events if e.get("principal_id")))
+    if not customers:
+        return []
     outcomes = {
         e["payment_outcome"]["transaction_event_id"]: e["payment_outcome"]["status"]
         for e in events
         if e["event_type"] == "payment_outcome"
     }
-    payments = []
-    for e in events:
-        if e["event_type"] == "transaction" and outcomes.get(e["event_id"]) in COUNTED:
-            pay = e["transaction"]
-            payments.append(
-                {
-                    "payee_id": _normalised(pay["payee_id"]),
-                    "category": pay.get("merchant_category"),
-                    "amount_inr": float(pay["amount"]),
-                    "action": pay["action"],
-                }
-            )
     device = next((e["device"]["device_hash"] for e in events if _device_hash(e)), None)
     agent = next(  # `agent_id` sits on the event itself, beside a verified check's details
         (
@@ -106,16 +97,42 @@ def visit_of_bank_log(log: list[dict[str, Any]]) -> dict[str, Any] | None:
         ),
         None,
     )
-    return {
-        "session_id": events[0]["session_id"],
-        "principal_id": principal,
-        "start_ms": events[0]["timestamp_ms"],
-        "end_ms": events[-1]["timestamp_ms"],
-        "device": None,  # the history's device numbers; a bank visit has a hashed id instead
-        "device_hash": device,
-        "agent_id": agent,
-        "payments": payments,
-    }
+    visits = []
+    for customer in customers:
+        payments = []
+        for e in events:
+            if e["event_type"] != "transaction" or e.get("principal_id") != customer:
+                continue
+            if outcomes.get(e["event_id"]) in COUNTED:
+                pay = e["transaction"]
+                payments.append(
+                    {
+                        "payee_id": _normalised(pay["payee_id"]),
+                        "category": pay.get("merchant_category"),
+                        "amount_inr": float(pay["amount"]),
+                        "action": pay["action"],
+                    }
+                )
+        visits.append(
+            {
+                "session_id": events[0]["session_id"],
+                "principal_id": customer,
+                "start_ms": events[0]["timestamp_ms"],
+                "end_ms": events[-1]["timestamp_ms"],
+                "device": None,  # the history's device numbers; a bank visit has a hashed id
+                "device_hash": device,
+                "agent_id": agent,
+                "payments": payments,
+            }
+        )
+    return visits
+
+
+def visit_of_bank_log(log: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The visit of the last customer signed in, with only their own payments; None if nobody
+    signed in. (The service uses `visits_of_bank_log`, which gives every customer theirs.)"""
+    visits = visits_of_bank_log(log)
+    return visits[-1] if visits else None
 
 
 def _device_hash(event: dict[str, Any]) -> bool:

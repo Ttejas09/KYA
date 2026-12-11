@@ -658,6 +658,13 @@ Template:
   - *"An agent splits a ₹20,000 payment into ten of ₹2,000 to stay under the per-payment limit. Does KYA notice?"*
   - Yes, if the mandate's daily count or period total is passed. Every payment that moved, or may still move, money under that exact signed mandate is counted per India-time day and calendar period, including earlier payments in the same visit. The payment that crosses either limit is held (the rule's minimum), and the reason says which limit and by how much.
 
+- **The independent review of 2.9** (added after it reported) confirmed 3 bugs, all fixed with tests that fail on the old code (contract 1.14.0; `decisions/mandate-counters.md` §6):
+  - a payment counted for the visit's *last* customer, so a sign-up later in the same visit made it count for nobody;
+  - counted only when a visit was observed, so an agent that never logged out, or dropped its visit cookie, was scored against empty counters every time. Now the service counts each payment it doesn't block at the decision moment, and the visit's end corrects it;
+  - `/observe` answered 500 to an overflowing amount.
+  - **Lesson:** a limit that only updates when the client says "I'm done" is a limit the client controls. Count at the moment you decide, then correct.
+  - **Lesson:** "the visit's customer" is not "the payment's customer". Read the fact from the event it belongs to.
+
 ## Step 2.7 — The actor lane's base features (2026-12-11)
 
 - **What we built:** `engine/actor_features.py`, 31 behavioural features from the brief's six event types: timing (how gaps spread, pausing before clicks), forms (time per keystroke, forms sent with no typing), navigation (pages reached with no click, retries, API rate), environment (automation flag, headless user agent, default window sizes, timezone) and stake-blindness (time on the payment page against the amount). They feed model A in 2.8.

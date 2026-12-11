@@ -151,16 +151,19 @@ PERIOD_WORDS = {"day": "daily", "week": "weekly", "month": "monthly"}
 def counter_limits(s: Session, view: StateView, m: dict[str, Any], ids: list[str]) -> list[dict]:
     """The mandate's period total and daily count, with this payment included (p.15).
 
-    The store's counters (item 6) hold the payments of visits that had ended before this one,
-    counted on this exact signed mandate (`mandate_key`, never its id alone). Earlier payments of
-    this same visit aren't there yet, and the scorer never reads their outcomes, so each counts
-    as if it went through: the stricter reading (a retried duplicate is the case the daily count
-    exists for).
+    The store's counters (item 6) hold every payment decided before this moment and not blocked,
+    on this exact signed mandate (`mandate_key`, never its id alone), corrected to its outcome
+    once its visit ended (contract 1.14.0). An earlier payment of this same visit the store
+    doesn't hold yet (blocked, or the scorer was unreachable) counts as if it went through: the
+    scorer never reads outcomes, and a retried duplicate is the case the daily count exists for.
     """
     count, total = si.mandate_counts(view, m, s.at_ms)
     today, period = si.india_day(s.at_ms), si.period_id(m["period"], s.at_ms)
+    already = si.counted_in_visit(view, m, s.tx["session_id"])
     for e in s.events[:-1]:
-        if e["event_type"] == "transaction" and e.get("agent_mandate") == m:
+        if e["event_type"] != "transaction" or e["event_id"] in already:
+            continue
+        if e.get("agent_mandate") == m:
             count += si.india_day(e["timestamp_ms"]) == today
             if si.period_id(m["period"], e["timestamp_ms"]) == period:
                 total += si.paise(e["transaction"]["amount"])

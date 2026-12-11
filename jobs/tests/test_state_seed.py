@@ -241,3 +241,23 @@ def test_an_observed_agent_visit_records_the_agent():
     assert visit["agent_id"] == "A0007"
     fields = {w.field for w in profile_writes(visit)}
     assert {"agent_sessions/A0007", "agent_first/A0007", "agent_last/A0007"} <= fields
+
+
+def test_each_customer_signed_in_during_a_visit_gets_their_own_payments():
+    # The 2.9 review: a sign-up (or a second login) in the same visit made the last customer's
+    # profile receive the first customer's payment.
+    from jobs.profile_update import visits_of_bank_log
+
+    paid = {"payee_id": "upi:asha@okfake", "amount": 500.0, "action": "transfer",
+            "merchant_category": None}  # fmt: skip
+    done = {"transaction_event_id": "e0002", "decided_action": "allow", "status": "executed"}
+    log = [
+        _event(1, 1000, "page_view", page="/dashboard"),
+        _event(2, 2000, "transaction", transaction=paid),
+        _event(3, 2001, "payment_outcome", payment_outcome=done),
+        {**_event(4, 3000, "page_view", page="/dashboard"), "principal_id": "C1002"},
+    ]
+    visits = {v["principal_id"]: v for v in visits_of_bank_log(log)}
+    assert [p["payee_id"] for p in visits["C1001"]["payments"]] == ["upi:asha@okfake"]
+    assert visits["C1002"]["payments"] == []
+    assert visits_of_bank_log([{**log[0], "principal_id": None}]) == []

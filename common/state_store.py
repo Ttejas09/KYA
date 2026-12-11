@@ -207,6 +207,13 @@ class StateStore:
             self.latest_ms = w.effective_ms
         self._generation += 1
 
+    def written(self, item: str, key: str, field: str, default: Any = None) -> Any:
+        """What the store holds now in one field, whatever its moment: only for the service's
+        own updaters, to know what they already wrote (has this payment been counted?). Never
+        handed to the engine, which reads only through a view as of its moment."""
+        found = self._records[item].get(key)
+        return default if found is None or field not in found else _frozen(found[field])
+
     # --- reading ----------------------------------------------------------------------------
     def view(self, as_of_ms: int) -> StateView:
         """A read-only view as of `as_of_ms`: exactly the writes from before that moment.
@@ -296,6 +303,17 @@ def read_journal(path: Path) -> list[Write]:
             journal.truncate(len(whole))
     lines = whole.decode("utf-8").split("\n")
     return [Write.from_json(json.loads(line)) for line in lines if line]
+
+
+def replay_store(seed: Iterable[Write], journal: Path) -> StateStore:
+    """A store to replay any past decision from: the seed and the journal queued, nothing let in
+    yet. Its view as of T holds exactly the writes from before T, which is what the live store
+    held when it decided T (it refuses a view once it holds anything from T on, and a late write
+    is stamped no earlier than the last moment decided). Nothing is journalled again."""
+    store = StateStore()
+    store.schedule(seed)
+    store.schedule(read_journal(journal))
+    return store
 
 
 def rebuild(seed: Iterable[Write], journal: Path | None, as_of_ms: int | None = None) -> StateStore:

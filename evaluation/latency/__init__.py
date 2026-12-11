@@ -43,6 +43,7 @@ from engine.actor_features import base_features
 from engine.lanes import customer_facts
 from engine.runtime import bounded, log_problem
 from engine.score import decision_point, score_with_timings, session_of
+from jobs.mandate_counters import decided_writes
 from jobs.state_seed import world_writes
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -155,6 +156,7 @@ def time_one(store: StateStore, visit: Visit) -> dict[str, float]:
     view = store.view(at_ms)
     t2 = time.perf_counter()
     decision, lane_ms, _ = score_with_timings(events, view)
+    decided_writes(events, decision["action"], at_ms)  # the service counts it before answering
     t3 = time.perf_counter()
     # Timed again on their own, outside the answer's time, so the engine's total can be split:
     # its own second check of the log, the bounding and session set-up, the customer's facts it
@@ -182,7 +184,7 @@ def time_one(store: StateStore, visit: Visit) -> dict[str, float]:
         "payee": lane_ms.get("allegiance", 0.0) + lane_ms.get("context", 0.0),
         "setup": max(setup_ms - facts_ms, 0.0),  # bounding the input, finding the payment
         "input_hash": hash_ms,
-        # What is left of the engine's time: the ledger, costs, floors and reason text.
+        # What is left: the ledger, costs, floors and reason text, and the mandate count.
         "decision": max((t3 - t2) * 1000 - lanes - recheck_ms - setup_ms - hash_ms, 0.0),
         "features": (t7 - t6) * 1000,
         "action": decision["action"],

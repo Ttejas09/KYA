@@ -53,6 +53,7 @@ CATEGORY = "category"
 # Item 6, mandate_counters (key: `mandate_key`, never the mandate's id alone; PLAN 2.9)
 MANDATE_DAY = "day"  # "day/<YYYY-MM-DD>": add 1 per counted payment that India-time day
 MANDATE_TOTAL = "total"  # "total/<period id>": add the payment's amount in paise (whole numbers)
+MANDATE_COUNTED = "counted"  # "counted/<session id>": the event ids of its payments now counted
 
 # Item 7, payee_history (key: payee id)
 ACCOUNT_OPENED = "account_opened_ms"  # set, at the opening itself
@@ -224,7 +225,8 @@ def paise(amount: float) -> int:
 
 def mandate_counts(view: StateView, mandate: dict[str, Any], at_ms: int) -> tuple[int, int]:
     """(payments already counted on this mandate's day, paise already counted in its period),
-    as of the view: payments that executed or were pending in sessions that had ended."""
+    as of the view: every payment decided before this moment and not blocked, corrected to its
+    outcome once its visit had ended (contract 1.14.0)."""
     key = mandate_key(mandate)
     if key is None:
         return 0, 0
@@ -234,17 +236,42 @@ def mandate_counts(view: StateView, mandate: dict[str, Any], at_ms: int) -> tupl
     return today, total
 
 
+def counted_in_visit(view: StateView, mandate: dict[str, Any], session_id: str) -> frozenset:
+    """The event ids of this visit's payments the view already counts on this mandate."""
+    key = mandate_key(mandate)
+    if key is None:
+        return frozenset()
+    return view.field("mandate_counters", key, f"{MANDATE_COUNTED}/{session_id}", frozenset())
+
+
 def mandate_counter_writes(
-    mandate: dict[str, Any], amount: float, paid_ms: int, at_ms: int, source: str
+    mandate: dict[str, Any],
+    amount: float,
+    paid_ms: int,
+    at_ms: int,
+    session_id: str,
+    tx_event_id: str,
+    sign: int = 1,
 ) -> list[Write]:
-    """One counted payment: one more on its day, its amount on its period. The day and period are
-    the payment's own; the writes take effect at `at_ms`, when its session ended."""
+    """One payment counted (sign 1) or taken back off (sign -1): one more or one fewer on its
+    day, its amount on or off its period, and its event id in or out of its visit's record.
+    The day and period are the payment's own; the writes take effect at `at_ms`."""
     key = mandate_key(mandate)
     if key is None:
         return []
     day_field = f"{MANDATE_DAY}/{india_day(paid_ms)}"
     total_field = f"{MANDATE_TOTAL}/{period_id(mandate['period'], paid_ms)}"
+    visit_field = f"{MANDATE_COUNTED}/{session_id}"
     return [
-        Write(at_ms, "mandate_counters", key, day_field, "add", 1, source),
-        Write(at_ms, "mandate_counters", key, total_field, "add", paise(amount), source),
+        Write(at_ms, "mandate_counters", key, day_field, "add", sign, session_id),
+        Write(at_ms, "mandate_counters", key, total_field, "add", sign * paise(amount), session_id),
+        Write(
+            at_ms,
+            "mandate_counters",
+            key,
+            visit_field,
+            "include" if sign > 0 else "exclude",
+            tx_event_id,
+            session_id,
+        ),
     ]

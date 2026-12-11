@@ -161,4 +161,5 @@ def test_observe_counts_the_payment_on_its_mandate(seed, tmp_path):
             e["payment_outcome"].update(decided_action="allow", status="executed")
     assert app.post("/observe", json={"events": visit}).status_code == 200
     items = [json.loads(line)["item"] for line in journal.read_text("utf-8").split("\n") if line]
-    assert items.count("mandate_counters") == 2  # one more payment today, ₹1,840 this month
+    # One more payment today, ₹1,840 this month, and the payment noted as counted (1.14.0).
+    assert items.count("mandate_counters") == 3

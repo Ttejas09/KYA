@@ -1,7 +1,8 @@
 """The mandate counter updater (jobs/mandate_counters) and the key and period helpers it uses.
 
-What counts: executed and pending payments, under a well-formed mandate issued to the visit's own
-customer, on that exact signed document, on the payment's own India-time day and period.
+What counts: executed and pending payments, under a well-formed mandate issued to the payment's
+own customer, on that exact signed document, on the payment's own India-time day and period;
+counted when decided, then corrected to the outcome when the visit ends (contract 1.14.0).
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from pathlib import Path
 
 from common import state_items as si
 from common.state_store import StateStore
-from jobs.mandate_counters import counter_writes
+from jobs.mandate_counters import counter_writes, decided_writes, nothing_counted
 
 ROOT = Path(__file__).resolve().parents[2]
 G02 = next((ROOT / "contracts" / "golden").glob("G02*"))
@@ -109,3 +110,44 @@ def test_a_payment_counts_on_its_own_day_even_if_its_visit_ends_the_next():
     late_end = {**log[-1], "event_id": "e900", "timestamp_ms": pay["timestamp_ms"] + 86_400_000}
     writes = counter_writes([*log, late_end])
     assert f"{si.MANDATE_DAY}/{si.india_day(pay['timestamp_ms'])}" in {w.field for w in writes}
+
+
+# --- the 2.9 review: whose payment, and counting when decided (contract 1.14.0) ---------------
+def test_a_payment_counts_for_its_own_customer_even_if_another_signs_in_later():
+    log = visit("executed")
+    signup = {**log[-1], "event_id": "e900", "event_type": "page_view", "page": "/dashboard",
+              "timestamp_ms": log[-1]["timestamp_ms"] + 1_000, "principal_id": "C0104"}  # fmt: skip
+    signup.pop("payment_outcome")
+    assert counts_after([*log, signup]) == (1, 184_000)
+
+
+def decided(log: list[dict], action: str, counted=nothing_counted) -> list:
+    """What the service writes right after deciding the visit's last payment."""
+    sent = [e for e in log if e["event_type"] != "payment_outcome"]
+    at = [e for e in sent if e["event_type"] == "transaction"][-1]["timestamp_ms"]
+    return decided_writes(sent, action, at, counted)
+
+
+def test_a_decided_payment_counts_at_its_decision_unless_blocked():
+    log = visit("executed")
+    pay = [e for e in log if e["event_type"] == "transaction"][-1]
+    writes = decided(log, "hold")
+    assert {w.effective_ms for w in writes} == {pay["timestamp_ms"]}
+    assert {(w.field, w.op, w.value) for w in writes} >= {
+        (f"{si.MANDATE_COUNTED}/{pay['session_id']}", "include", pay["event_id"])
+    }
+    assert decided(log, "block") == []
+    assert decided(log, "allow", counted=lambda key, sid: {pay["event_id"]}) == []  # once only
+
+
+def test_the_visits_end_corrects_the_count_to_the_outcome():
+    log = visit("declined")
+    pay = [e for e in log if e["event_type"] == "transaction"][-1]
+    already = lambda key, sid: {pay["event_id"]}  # noqa: E731 - counted when it was decided
+    store = StateStore()
+    store.apply(decided(log, "allow"))
+    store.apply(counter_writes(log, already))
+    view = store.view(max(e["timestamp_ms"] for e in log) + 1)
+    assert si.mandate_counts(view, MANDATE, pay["timestamp_ms"]) == (0, 0)
+    assert si.counted_in_visit(view, MANDATE, pay["session_id"]) == frozenset()
+    assert counter_writes(visit("executed"), already) == []  # moved, and already counted

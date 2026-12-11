@@ -17,9 +17,13 @@ How it works:
    Each decision then gets one line in the audit log (data/state/audit.jsonl): the input's
    hash, the versions, each lane's time and any overrun, and the answer, so it can be replayed
    (`engine.score.replay_problems`), written before the answer leaves, so a crash can't lose it.
+   A payment the scorer didn't block is then counted on its mandate at once, at the decision
+   moment (store item 6, jobs/mandate_counters `decided_writes`; contract 1.14.0): the next
+   decision sees it even if this visit is never observed.
 3. **POST /observe**: the bank sends each finished visit. The profile updater
-   (jobs/profile_update) and the mandate counter updater (jobs/mandate_counters) turn it into
-   writes at the visit's end, which are journalled and then
+   (jobs/profile_update, once for each customer signed in during the visit) and the mandate
+   counter updater (which corrects each count to the payment's outcome, and counts nothing
+   twice) turn it into writes at the visit's end, which are journalled and then
    applied, so the next decision knows about it. A visit that finished after later payments
    were decided takes effect from the latest decided moment instead (the store's rule), so
    those decisions replay as they were made. Not in the scoring path.
@@ -44,8 +48,8 @@ from common.state_store import FutureWriteError, StateStore, Write, rebuild
 from engine import decision_time
 from engine.runtime import audit_record, log_problem
 from engine.score import score_with_timings
-from jobs.mandate_counters import counter_writes
-from jobs.profile_update import profile_writes, visit_of_bank_log
+from jobs.mandate_counters import counter_writes, decided_writes
+from jobs.profile_update import profile_writes, visits_of_bank_log
 from jobs.state_seed import runs_start_ms, world_writes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -134,6 +138,11 @@ def create_app(
     app = FastAPI(title="KYA scorer", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
 
+    def counted(key: str, session_id: str) -> frozenset:
+        """The payments of this visit already counted on this mandate, whatever their moment:
+        the updaters' own bookkeeping, never handed to the engine."""
+        return store.written("mandate_counters", key, f"counted/{session_id}", frozenset())
+
     @app.post("/score")
     async def score_visit(request: Request):
         body = await request.body()
@@ -155,11 +164,15 @@ def create_app(
             return JSONResponse({"error": "timestamp_ms must be whole milliseconds"}, 400)
         try:
             decision, lane_ms, overruns = score_with_timings(events, view)
+            # Item 6, at the decision moment: a payment not blocked counts on its mandate now,
+            # so the next decision sees it even if this visit is never observed (1.14.0).
+            counts = decided_writes(events, decision["action"], at_ms, counted)
         except Exception as exc:  # fail safe: an error is never a decision (invariant 4)
             return JSONResponse({"error": f"scoring failed: {type(exc).__name__}"}, 503)
         decision["scoring_latency_ms"] = round((time.perf_counter() - started) * 1000, 3)
         record = {"session_id": events[0].get("session_id"), "decided_at_ms": at_ms}
         append_audit(audit, {**record, **audit_record(decision, lane_ms, overruns)})
+        store.apply(counts)  # journalled first, like every write
         return decision
 
     @app.post("/observe")
@@ -171,10 +184,9 @@ def create_app(
             events = read_events(body)
             if (problem := log_problem(events)) is not None:  # e.g. a far-future time
                 raise ValueError(problem)
-            visit = visit_of_bank_log(events)
-            writes = profile_writes(visit) if visit is not None else []
-            writes += counter_writes(events)  # item 6: the mandates this visit paid under
-        except (ValueError, KeyError, TypeError) as exc:
+            writes = [w for visit in visits_of_bank_log(events) for w in profile_writes(visit)]
+            writes += counter_writes(events, counted)  # item 6, corrected to each outcome
+        except (ValueError, KeyError, TypeError, ArithmeticError) as exc:  # 1e307 overflows
             return JSONResponse({"error": f"unreadable visit: {type(exc).__name__}"}, 400)
         applied = store.apply(writes)
         return {"observed": True, "writes": len(applied)}
