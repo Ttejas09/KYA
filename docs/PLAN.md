@@ -424,7 +424,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - **Built by a blind author** (2026-12-10, `decisions/attack-authorship.md`): a separate, locked Claude Code session that never saw the defence. Tools in `actors/attacks/blind_author/` (`python kya.py attacks …`); the brief and the pages it was given are in `actors/attacks/`.
 - **Never edit a card by hand:** a change goes back through the author (`FIX.md`) and the checker, or the library is no longer blind.
 
-### [ ] 2.6 Engine runtime, state store and service (L) (p.21–22, p.5)
+### [~] 2.6 Engine runtime, state store and service (L) (p.21–22, p.5)
+- **Interim, 2026-12-11** (`decisions/scorer-before-training.md`): `POST /score` built and wired to the bank (`python kya.py service`), on a snapshot of the world as of 1 Nov (sessions at or before it refused, 409). Still to do: the store, views, journal, `/observe`, log validation.
 - `common/state_store.py`: the store, read-only views and the write journal, exactly as `contracts/STATE_STORE.md` specifies, with its five listed tests.
 - `service/`:
   - `POST /score`, which takes a view as of the decision time, calls the engine and measures latency;
@@ -461,7 +462,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 ### [ ] 2.8 Actor model A: LightGBM on base features only (L) (p.13)
 - Train on the train split; calibrate on the validation split.
 
-### [ ] 2.9 Authority lane (L) (p.15–16)
+### [~] 2.9 Authority lane (L) (p.15–16)
+- **Interim, 2026-12-11** (`decisions/scorer-before-training.md`): every per-payment check is built in plain Python (`engine/lanes.py` `authority`), the signature checked with the session's own customer's keys. **Proposed, for the lead to confirm:** plain Python, not Cedar (one less dependency; the checks are a dozen comparisons). Still to do: period and daily counters (need the store), compile-and-cache per mandate.
 - Each mandate is compiled into rule functions when it's issued, cached by `mandate_id`, and run on every transaction event.
 - Every check in the table on p.15–16, each with its minimum action.
 - Per-mandate period and daily counters, read from the state store as of the session's time.
@@ -479,7 +481,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Hypothesis property tests: for any generated mandate and any transaction that breaks it, the action is at least that rule's minimum.
 - This suite is the evidence behind the 100% claim.
 
-### [ ] 2.11 Authenticity lane checks (L) (p.14)
+### [~] 2.11 Authenticity lane checks (L) (p.14)
+- **Interim, 2026-12-11** (`decisions/scorer-before-training.md`): the gateway result, key/agent match with the mandate, revocation date, reputation when the state has it (`engine/lanes.py` `authenticity`). Still to do: behavioural continuity, reputation counts from the store.
 
 | Check | If it fails |
 |---|---|
@@ -497,7 +500,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Logistic regression, with monotone constraints where the direction is known.
 - Isotonic calibration on the validation split produces `p_fraud`.
 
-### [ ] 2.13 Decision layer (L) (p.19–21)
+### [~] 2.13 Decision layer (L) (p.19–21)
+- **Interim, 2026-12-11** (`decisions/scorer-before-training.md`): wired (`engine/score.py`); all 9 goldens with a payment pass `decision_problems()`. Still to do: the agent class and mixed sessions (actor lane), real p_fraud (fusion).
 - **Already built in 0.6** (`common/decision_math.py`, tested against the p.20 threshold table and score examples): the expected cost of each action, the strictest-of-four rule and the trust score formula. What's left here is wiring them into the engine.
 - Every engine output must pass `decision_problems()`. Run it on every golden and validation session.
 - The agent class, with the mixed-session rule.

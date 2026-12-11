@@ -562,3 +562,19 @@ Template:
 - **Judge question → answer:**
   - *"Your human data: how do you know the labels match what the volunteers did?"*
   - Each session runs its own bank, so every log it writes belongs to that card and that pseudonymous volunteer; nobody copies a session id by hand. The label comes from the card and the volunteer's own answers, the card never appears in the log, and the label writer drops the payment outcome before reading anything.
+
+## Scoring core, before training (2026-12-11)
+
+- **What we built:** the four rule lanes (authority, authenticity, allegiance, context), the evidence ledger, the decision (costs, four floors, trust score, reasons, decision line, counterfactual) in `engine/`, and `python kya.py service`, whose `POST /score` the bank now calls when `KYA_SCORER_URL` is set. The actor lane and fusion need recorded sessions, so they are reported as degraded: p_fraud = 0.5, at least step-up.
+- **Decided:** the lead asked for every part that needs no session data, as fast as possible, with unbuilt parts marked "not built" (`decisions/scorer-before-training.md`).
+- **Why:** brief p.4 asks for a score, an action and reasons per session within a latency budget; design p.12–21 says how. The rule lanes don't need data, so they can be exact now.
+- **Key idea in one line:** an unbuilt part is a degraded part: it lowers confidence and raises the floor, and it never lets a payment through.
+- **Things worth remembering:**
+  - **A snapshot is point-in-time only for what comes after it.** The service's state is the world as of 1 Nov, so it refuses any session at or before that moment (409) instead of showing it the future.
+  - **Leave out what you can't know.** The snapshot can't map the bank's hashed device ids, so it gives no device evidence at all, rather than calling every device new or known.
+  - **An age is a fact about a moment.** Payee account age is computed from the opening date as of each session, not stored as a number of days.
+  - **A test folder not in `testpaths` never runs.** `service/` was missing from `pyproject.toml`, so its tests were silently skipped by `python kya.py test`.
+  - **Check that the reason makes sense, not just that it's valid.** `AGENT_UNSIGNED` ("the agent did not sign") is cited on plain human and bot visits; it is info (0 points), so it changes nothing, but the wording assumes an agent.
+- **Judge question → answer:**
+  - *"Your models aren't trained. What does KYA do today if I send it a payment?"*
+  - It runs every rule lane exactly: a payment outside the mandate or signed by the wrong key is blocked for that reason, whatever the score. For the rest, the decision says that the actor lane and fusion are degraded, so the probability is 0.5 and the action is at least step-up; it never allows on missing evidence. Scoring takes about 0.2 ms.
