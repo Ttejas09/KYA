@@ -2,19 +2,19 @@
 
 How it works: `Session` is the log cut at the decision point (the last payment), plus what the
 state store knows about this customer as of that moment. Each lane is a plain function
-(session, state) -> evidence items. Lanes never call each other, and none reads
+(session, view) -> evidence items. Lanes never call each other, and none reads
 `payment_outcome`: it is written after the decision.
 
-State, until the store of PLAN 2.6 exists, is a plain dict:
-    {"registry": AgentRegistry,
-     "agents": {agent_id: {"sessions": n, "incidents": n}},
-     "customers": {principal_id: {"device_keys": [x, ...], "devices": set of device hashes,
-                                  "saved_payees": set, "paid_payees": set, "billers": set,
-                                  "median_inr": {category or "transfer": rupees},
-                                  "received_recent_inr", "payers_recent", "recent_minutes"}},
-     "payees": {payee_id: {"distinct_payers_24h": n, "account_age_days" or "account_opened_ms"}},
-     "devices": {device_hash: {"signups_last_3h": n, "near_identical_sessions": n}}}
-The last three are cross-session memory reads (sketches kept by the after-session jobs).
+State is a read-only view of the state store as of the decision's moment (common/state_store.py,
+contracts/STATE_STORE.md): the engine can read it, never write it, and it holds nothing from that
+moment on. `customer_facts` gathers what the lanes need about the customer in one place:
+    {"device_keys": [x, ...], "devices": known device hashes or None, "saved_payees",
+     "paid_payees" (None if the bank keeps no record of habits), "billers",
+     "median_inr": {category or "transfer": rupees}, and cross-session memory:
+     "received_recent_inr", "payers_recent", "recent_minutes"}
+Other reads go straight to the view: agent cards (item 5), reputation (item 9), payee facts
+(items 7 and 8) and device memory (item 8). A fact the store doesn't hold is unavailable, never
+safe (invariant 3): it produces no evidence.
 """
 
 from __future__ import annotations
@@ -24,10 +24,12 @@ from datetime import datetime, timedelta, timezone
 from functools import cached_property
 from typing import Any
 
+from common import state_items as si
 from common.contracts import mandate_problems
 from common.ed25519 import mandate_signature_valid
 from common.identifiers import normalise_payee_id
 from common.reason_codes import format_inr
+from common.state_store import StateView
 from engine.evidence import item
 
 IST = timezone(timedelta(hours=5, minutes=30))  # dates read as Indian customers see them
@@ -85,6 +87,22 @@ class Session:
         return [{"kty": "OKP", "crv": "Ed25519", "x": x} for x in keys]
 
 
+def customer_facts(view: StateView, principal_id: str | None) -> dict[str, Any]:
+    """What the store knew about this customer at the decision's moment, in one place."""
+    if principal_id is None:
+        return {}
+    memory = view.record("memory", f"principal:{principal_id}") or {}
+    return {
+        "device_keys": si.device_keys(view, principal_id),
+        "devices": si.known_devices(view, principal_id),
+        "saved_payees": si.saved_payees(view, principal_id),
+        "paid_payees": si.paid_payees(view, principal_id),
+        "billers": si.billers(view, principal_id),
+        "median_inr": si.median_inr(view, principal_id),
+        **memory,
+    }
+
+
 def norm(payee_id: str) -> str:
     try:
         return normalise_payee_id(payee_id)
@@ -112,7 +130,7 @@ def words(code: object) -> str:
 
 
 # --- authority: is this payment inside the signed mandate? (p.14-15) --------------------------
-def authority(s: Session, state: dict) -> list[dict]:
+def authority(s: Session, view: StateView) -> list[dict]:
     if s.tx is None:
         return []
     ids, m = [s.tx["event_id"]], s.mandate
@@ -174,7 +192,7 @@ def authority(s: Session, state: dict) -> list[dict]:
 
 
 # --- authenticity: is this the agent the mandate names? (p.15-16) ----------------------------
-def authenticity(s: Session, state: dict) -> list[dict]:
+def authenticity(s: Session, view: StateView) -> list[dict]:
     if s.identity is None:
         return [item("AGENT_UNSIGNED", [])]
     check, ids = s.identity["agent_identity"], [s.identity["event_id"]]
@@ -184,7 +202,7 @@ def authenticity(s: Session, state: dict) -> list[dict]:
         code = GATEWAY_FAILURES.get(check["failure_reason"], "AGENT_SIGNATURE_INVALID")
         if code != "AGENT_REVOKED":
             return [item(code, ids)]
-        card = state["registry"].card_for_key(check["key_thumbprint"], s.at_ms + 1)
+        card = view.agent_card_for_key(check["key_thumbprint"])
         revoked = day(card["revoked_at"]) if card and card.get("revoked_at") else "an earlier date"
         return [item(code, ids, revoked_on=revoked)]
     out = [item("AGENT_SIGNATURE_VERIFIED", ids)]
@@ -192,7 +210,7 @@ def authenticity(s: Session, state: dict) -> list[dict]:
     agent_id = s.identity.get("agent_id")
     if m and (m["agent_key_thumbprint"] != check["key_thumbprint"] or m["agent_id"] != agent_id):
         out.append(item("AGENT_KEY_MISMATCH", ids))
-    record = state.get("agents", {}).get(agent_id)
+    record = view.record("reputation", agent_id)  # item 9: sessions seen, incidents
     if record and record["sessions"] == 0:
         out.append(item("AGENT_NEW", ids))
     elif record and record.get("incidents", 0) > 0:
@@ -210,17 +228,18 @@ def authenticity(s: Session, state: dict) -> list[dict]:
 
 
 # --- allegiance: whose instructions is the agent following? (p.16-17) -------------------------
-def allegiance(s: Session, state: dict) -> list[dict]:
+def allegiance(s: Session, view: StateView) -> list[dict]:
     if s.tx is None:
         return []
     tx_id, payee, cust, out = s.tx["event_id"], s.payee, s.customer, []
     m = s.signed_mandate
-    known = s.payee in cust.get("saved_payees", ()) or s.payee in cust.get("paid_payees", ())
+    paid = cust.get("paid_payees") or ()  # None = no record of habits: nothing is "paid before"
+    known = s.payee in cust.get("saved_payees", ()) or s.payee in paid
     if m and payee in {norm(p) for p in m["allowed_payees"]}:
         out.append(item("PAYEE_FROM_MANDATE", [tx_id]))
     if payee in cust.get("saved_payees", ()):
         out.append(item("PAYEE_SAVED_BENEFICIARY", [tx_id]))
-    elif payee in cust.get("paid_payees", ()):
+    elif payee in paid:
         out.append(item("PAYEE_PAID_BEFORE", [tx_id]))
     if payee in cust.get("billers", ()):
         out.append(item("PAYEE_REGISTERED_BILLER", [tx_id]))
@@ -272,7 +291,7 @@ def allegiance(s: Session, state: dict) -> list[dict]:
 
 
 # --- context: how much is at stake, and is it normal for this customer? (p.17-18) -----------
-def context(s: Session, state: dict) -> list[dict]:
+def context(s: Session, view: StateView) -> list[dict]:
     cust, out = s.customer, []
     device = next((e["device"] for e in s.events if e.get("device", {}).get("device_hash")), None)
     if device is not None:
@@ -281,7 +300,7 @@ def context(s: Session, state: dict) -> list[dict]:
             out.append(
                 item("KNOWN_DEVICE" if device["device_hash"] in known else "NEW_DEVICE", ids)
             )
-        memory = state.get("devices", {}).get(device["device_hash"], {})
+        memory = view.record("memory", f"device:{device['device_hash']}") or {}
         if memory.get("signups_last_3h", 0) >= MEMORY_COUNT:
             out.append(item("DEVICE_REUSED_ACROSS_SIGNUPS", ids, count=memory["signups_last_3h"]))
         if memory.get("near_identical_sessions", 0) >= MEMORY_COUNT:
@@ -290,7 +309,7 @@ def context(s: Session, state: dict) -> list[dict]:
     if s.tx is None:
         return out
     pay, tx_id = s.tx["transaction"], s.tx["event_id"]
-    payee_memory = state.get("payees", {}).get(s.payee, {})
+    payee_memory = si.payee_facts(view, s.payee)
     if "account_opened_ms" in payee_memory:  # the world records the opening; age as of now
         age = (s.at_ms - payee_memory["account_opened_ms"]) // 86_400_000
         payee_memory = {**payee_memory, "account_age_days": age}

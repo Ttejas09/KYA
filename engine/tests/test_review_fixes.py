@@ -11,16 +11,22 @@ import json
 import pytest
 
 from common.contracts import decision_problems
-from engine import score
+from engine import score as score_with_view
 from engine.lanes import LANES
-from engine.tests.test_goldens import GOLDEN, golden_state
+from engine.tests.golden_store import golden_view
+from engine.tests.test_goldens import GOLDEN
 
 
 def golden(prefix: str) -> tuple[list[dict], dict]:
     folder = next(f for f in GOLDEN if f.name.startswith(prefix))
     expected = json.loads((folder / "expected.json").read_text("utf-8"))
     log = json.loads((folder / "log.json").read_text("utf-8"))
-    return log, golden_state(expected["store_facts"])
+    return log, expected["store_facts"]
+
+
+def score(log: list[dict], facts: dict) -> dict:
+    """Score with a fresh store holding the golden's facts, viewed at the log's own moment."""
+    return score_with_view(log, golden_view(facts, log))
 
 
 def payment(log: list[dict]) -> dict:

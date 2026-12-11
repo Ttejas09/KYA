@@ -16,7 +16,8 @@ import statistics
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from common.state_store import StateView
+from common.agent_registry import card_as_of
+from common.state_store import StateView, Write
 
 IST = timezone(timedelta(hours=5, minutes=30))
 WEEK_MS = 7 * 86_400_000
@@ -49,6 +50,24 @@ CATEGORY = "category"
 
 # Item 7, payee_history (key: payee id)
 ACCOUNT_OPENED = "account_opened_ms"  # set, at the opening itself
+
+
+# Item 5, agent_registry (key: agent id): field "card", set to the card as known from then on
+CARD = "card"
+
+
+def card_writes(cards: list[dict[str, Any]], source: str) -> list[Write]:
+    """Item 5: each card as it read once registered, and again once revoked (if it was), so a
+    view before the revocation sees no hint of it. Cards must already be checked
+    (`common/agent_registry.read_registry` refuses weak keys, one key on two agents ...)."""
+    out = []
+    for card in cards:
+        aid, registered = card["agent_id"], card["registered_at"]
+        active = card_as_of(card, registered + 1)  # the card as it read then: no revocation yet
+        out.append(Write(registered, "agent_registry", aid, CARD, "set", active, source))
+        if card["revoked_at"] is not None:
+            out.append(Write(card["revoked_at"], "agent_registry", aid, CARD, "set", card, source))
+    return out
 
 
 # --- reads the engine makes -------------------------------------------------------------------

@@ -24,3 +24,19 @@ def bank_logs_go_to_a_temporary_folder(tmp_path_factory: pytest.TempPathFactory)
         os.environ.pop("KYA_LOG_DIR", None)
     else:
         os.environ["KYA_LOG_DIR"] = previous
+
+
+@pytest.fixture(scope="session", autouse=True)
+def the_scorer_journals_to_a_temporary_file(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Iterator[Path]:
+    """Likewise the scorer's journal (data/state/journal.jsonl): a test's /observe must never
+    become part of the real store's memory."""
+    journal = tmp_path_factory.mktemp("scorer") / "journal.jsonl"
+    previous = os.environ.get("KYA_JOURNAL")
+    os.environ["KYA_JOURNAL"] = str(journal)
+    yield journal
+    if previous is None:
+        os.environ.pop("KYA_JOURNAL", None)
+    else:
+        os.environ["KYA_JOURNAL"] = previous

@@ -1,5 +1,7 @@
-"""The scoring path: a pure library, score(log, state) -> decision (engine/AGENTS.md)."""
+"""The scoring path: a pure library, score(log, view) -> decision (engine/AGENTS.md).
 
-from engine.score import score
+`view` is a read-only state-store view as of `decision_time(log)` (common/state_store.py)."""
 
-__all__ = ["score"]
+from engine.score import decision_time, score
+
+__all__ = ["decision_time", "score"]

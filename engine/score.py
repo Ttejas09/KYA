@@ -2,7 +2,8 @@
 
 How it works:
 1. Cut the log at the decision point, the last payment (or the last event), dropping
-   `payment_outcome`, which is written after the decision.
+   `payment_outcome`, which is written after the decision. What the bank knew before then comes
+   from a read-only state-store view as of that moment (`decision_time`).
 2. Run each lane. A lane that raises is marked degraded; it never lets a payment through.
 3. Rank the evidence by size. Lanes not built yet (the actor models, fusion) are listed as
    degraded, so fusion's probability is 0.5 (contracts/DECISION.md) and the action is at least
@@ -21,8 +22,9 @@ from typing import Any
 
 from common.decision_math import cost_optimal_action, expected_costs, strictest, trust_score
 from common.reason_codes import format_inr, render
+from common.state_store import StateView
 from engine.evidence import CATALOGUE, item
-from engine.lanes import LANES, Session, norm
+from engine.lanes import LANES, Session, customer_facts, norm
 
 ENGINE_VERSION = "0.1.0"
 NOT_BUILT = ["actor", "fusion"]  # PLAN 2.7-2.8: they need recorded sessions to train
@@ -36,11 +38,25 @@ PHRASES = {"block": "a block", "hold": "a hold", "step_up": "a step-up"}
 FLOOR_LANES = {"authority": "mandate", "authenticity": "agent identity"}
 
 
-def session_of(log: list[dict[str, Any]], state: dict) -> Session:
+def decision_point(log: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The log as the scorer may read it: up to and including the payment being decided (the
+    last one), or the last event if there is none. `payment_outcome` is dropped: it is written
+    after the decision, so reading it would be reading the future."""
     events = [e for e in log if e["event_type"] != "payment_outcome"]
     payments = [n for n, e in enumerate(events) if e["event_type"] == "transaction"]
     end = payments[-1] if payments else len(events) - 1
-    events = events[: end + 1]
+    return events[: end + 1]
+
+
+def decision_time(log: list[dict[str, Any]]) -> int:
+    """The moment being decided, T: the store view must be as of exactly this moment."""
+    return decision_point(log)[-1]["timestamp_ms"]
+
+
+def session_of(log: list[dict[str, Any]], view: StateView) -> Session:
+    events = decision_point(log)
+    end = len(events) - 1
+    payments = [n for n, e in enumerate(events) if e["event_type"] == "transaction"]
     tx = events[end] if payments else None
     identities = [e for e in events if e["event_type"] == "agent_identity"]
     principal = next(
@@ -53,7 +69,7 @@ def session_of(log: list[dict[str, Any]], state: dict) -> Session:
         principal_id=principal,
         mandate=tx.get("agent_mandate") if tx else None,
         identity=identities[-1] if identities else None,
-        customer=state.get("customers", {}).get(principal, {}),
+        customer=customer_facts(view, principal),
     )
 
 
@@ -117,13 +133,15 @@ def counterfactual(s: Session, ledger: list[dict]) -> str | None:
     return render(template, {"conditions": " and ".join(conditions)})
 
 
-def score(log: list[dict[str, Any]], state: dict) -> dict[str, Any]:
+def score(log: list[dict[str, Any]], view: StateView) -> dict[str, Any]:
     started = time.perf_counter()
-    s = session_of(log, state)
+    if view.as_of_ms > decision_time(log):  # a view from after the decision holds its future
+        raise ValueError("the state view is from after the moment being decided")
+    s = session_of(log, view)
     ledger, degraded = [], []
     for lane, check in LANES.items():
         try:
-            ledger += check(s, state)
+            ledger += check(s, view)
         except Exception:  # fail safe: a broken lane forces a step-up, never an allow
             degraded.append(lane)
             if lane == "authority" and s.mandate is not None:

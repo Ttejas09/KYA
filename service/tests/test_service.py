@@ -1,17 +1,29 @@
-"""The scorer service over HTTP, on the goldens and the real world files (data/state/)."""
+"""The scorer service over HTTP, on the goldens and the real world files (data/state/).
+
+How these tests work: the half-million seed writes are made once per module, and each test
+starts its own service from them with a fresh journal in a temporary folder, so tests never
+depend on each other's order (a store only moves forward in time) and never touch
+data/state/journal.jsonl.
+"""
 
 from __future__ import annotations
 
+import copy
 import json
 
 import pytest
 from fastapi.testclient import TestClient
 
 from common.contracts import decision_problems
-from service.app import ROOT, world_state
+from jobs.state_seed import world_writes
+from service.app import ROOT, create_app
 
 GOLDEN = ROOT / "contracts" / "golden"
 STATE_DIR = ROOT / "data" / "state"
+HOUR_MS = 3_600_000
+needs_world = pytest.mark.skipif(
+    not (STATE_DIR / "world" / "history.jsonl").exists(), reason="python kya.py world write"
+)
 
 
 def golden_log(prefix: str) -> list[dict]:
@@ -19,13 +31,34 @@ def golden_log(prefix: str) -> list[dict]:
     return json.loads((folder / "log.json").read_text("utf-8"))
 
 
+def shifted(log: list[dict], ms: int, principal: str | None = None) -> list[dict]:
+    """The same visit `ms` later, optionally for another customer."""
+    out = copy.deepcopy(log)
+    for e in out:
+        e["timestamp_ms"] += ms
+        if principal and e.get("principal_id"):
+            e["principal_id"] = principal
+    return out
+
+
+def codes(decision: dict) -> set[str]:
+    return {i["code"] for i in decision["details"]["evidence"]}
+
+
 @pytest.fixture(scope="module")
-def client():
-    from service.app import create_app
-
-    return TestClient(create_app(STATE_DIR), raise_server_exceptions=False)
+def seed():
+    return world_writes(STATE_DIR)
 
 
+@pytest.fixture
+def client(seed, tmp_path):
+    return TestClient(
+        create_app(STATE_DIR, journal=tmp_path / "journal.jsonl", seed=seed),
+        raise_server_exceptions=False,
+    )
+
+
+@needs_world
 def test_a_payment_outside_the_mandate_is_blocked_and_the_decision_keeps_the_contract(client):
     response = client.post("/score", json={"events": golden_log("G04")})
     assert response.status_code == 200
@@ -34,48 +67,72 @@ def test_a_payment_outside_the_mandate_is_blocked_and_the_decision_keeps_the_con
     assert decision["action"] == "block"
 
 
-def test_a_session_older_than_the_state_is_refused_so_it_never_sees_its_future(client):
-    log = golden_log("G04")
-    _, as_of = world_state(STATE_DIR)
-    shift = max(e["timestamp_ms"] for e in log) - as_of
-    old = [{**e, "timestamp_ms": e["timestamp_ms"] - shift} for e in log]  # decided at as_of
-    assert client.post("/score", json={"events": old}).status_code == 409
+@needs_world
+def test_once_the_store_has_moved_past_a_moment_that_moment_is_refused(client):
+    later = golden_log("G05")
+    earlier = golden_log("G04")  # decided three days before G05
+    assert client.post("/score", json={"events": later}).status_code == 200
+    # Deciding G05 let in the world's history up to its moment, so G04's moment is past.
+    assert client.post("/score", json={"events": earlier}).status_code == 409
 
 
+@needs_world
+def test_a_late_event_does_not_move_an_old_payment_past_the_refusal(client):
+    assert client.post("/score", json={"events": golden_log("G05")}).status_code == 200
+    old = golden_log("G04")
+    late = {**old[0], "event_id": "e999", "timestamp_ms": 1_794_721_900_000}  # after G05
+    assert client.post("/score", json={"events": [*old, late]}).status_code == 409
+
+
+@needs_world
 def test_errors_are_http_errors_never_decisions(client):
     assert client.post("/score", content=b"not json").status_code == 400
     assert client.post("/score", json={"log": []}).status_code == 400
+    assert client.post("/score", json={"events": []}).status_code == 400
     assert client.post("/score", content=b"x" * (3 * 1024 * 1024)).status_code == 413
     # a bot-only visit has fewer than 3 honest reasons until the actor lane exists
     assert client.post("/score", json={"events": golden_log("G08")}).status_code == 503
 
 
-def test_observe_says_the_store_is_not_built(client):
-    assert client.post("/observe", json={"events": []}).json()["observed"] is False
+@needs_world
+def test_an_observed_visit_is_known_to_the_next_decision_and_survives_a_restart(seed, tmp_path):
+    journal = tmp_path / "journal.jsonl"
+    app = TestClient(create_app(STATE_DIR, journal=journal, seed=seed))
+    # G05's transfer, made by world customer C1001 instead: a payee C1001 never paid.
+    visit = shifted(golden_log("G05"), 0, principal="C1001")
+    first = app.post("/score", json={"events": visit}).json()
+    assert "FIRST_TIME_PAYEE" in codes(first)
+
+    # The bank lets it through and sends the finished visit to /observe.
+    pay = [e for e in visit if e["event_type"] == "transaction"][-1]
+    outcome = {
+        **{k: pay[k] for k in ("session_id", "principal_id")},
+        "event_id": "e900",
+        "timestamp_ms": pay["timestamp_ms"] + 10,
+        "event_type": "payment_outcome",
+        "payment_outcome": {
+            "transaction_event_id": pay["event_id"],
+            "decided_action": "allow",
+            "status": "executed",
+        },
+    }
+    observed = app.post("/observe", json={"events": [*visit, outcome]}).json()
+    assert observed["observed"] is True and observed["writes"] > 0
+    assert journal.read_text("utf-8").count("\n") == observed["writes"]
+
+    # Two hours later, paying the same payee again: it is now a payee paid before.
+    again = shifted(visit, 2 * HOUR_MS)
+    second = app.post("/score", json={"events": again}).json()
+    assert "FIRST_TIME_PAYEE" not in codes(second) and "PAYEE_PAID_BEFORE" in codes(second)
+
+    # A restart replays the journal: the same knowledge, and the past stays closed.
+    restarted = TestClient(create_app(STATE_DIR, journal=journal, seed=seed))
+    assert restarted.post("/score", json={"events": visit}).status_code == 409
+    assert "PAYEE_PAID_BEFORE" in codes(restarted.post("/score", json={"events": again}).json())
 
 
-def test_the_state_holds_only_what_was_true_before_its_own_moment():
-    state, as_of = world_state(STATE_DIR)
-    world = json.loads((STATE_DIR / "world" / "customers.json").read_text("utf-8"))
-    assert len(state["customers"]) == len(world) == 300
-    assert all(p["account_opened_ms"] < as_of for p in state["payees"].values())
-    for c in world:
-        mine = state["customers"][c["principal_id"]]
-        late = {p["payee_id"] for p in c["payees"] if p["added_at"] >= as_of}
-        assert not late & mine["saved_payees"]
-        live = [
-            d["key"]["x"]
-            for d in c["devices"]
-            if d["added_at"] < as_of and not (d["revoked_at"] and d["revoked_at"] < as_of)
-        ]
-        assert mine["device_keys"] == live  # a phone retired before the moment signs nothing
-    assert "devices" not in next(iter(state["customers"].values()))  # unknown, never "new"
-
-
-def test_a_late_event_cannot_lift_an_older_payment_past_the_snapshot(client):
-    log = golden_log("G04")
-    _, as_of = world_state(STATE_DIR)
-    shift = max(e["timestamp_ms"] for e in log) - (as_of - 3_600_000)  # paid an hour before
-    old = [{**e, "timestamp_ms": e["timestamp_ms"] - shift} for e in log]
-    late = {**old[-1], "event_id": "e999", "timestamp_ms": as_of + 1}
-    assert client.post("/score", json={"events": [*old, late]}).status_code == 409
+@needs_world
+def test_a_visit_with_no_customer_signed_in_changes_nothing(client):
+    login = [{**golden_log("G08")[0], "principal_id": None}]
+    assert client.post("/observe", json={"events": login}).json() == {"observed": True, "writes": 0}
+    assert client.post("/observe", content=b"[]").status_code == 400

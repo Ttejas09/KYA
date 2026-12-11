@@ -1,4 +1,5 @@
-"""The 11 golden sessions through the scorer, with the state each one declares (store_facts).
+"""The 11 golden sessions through the scorer, with the state each one declares (store_facts),
+read through a real state store as of each golden's decision moment (golden_store.py).
 
 What is checked now, before the actor models and fusion are trained: every decision passes the
 decision contract; nothing in must_not_cite is ever cited; every must_cite code from a lane that
@@ -12,17 +13,14 @@ from pathlib import Path
 
 import pytest
 
-from common.agent_registry import read_registry
 from common.contracts import decision_problems
 from common.decision_math import STRICTNESS
-from common.ed25519 import public_jwk, synthetic_key
-from common.jwk import jwk_thumbprint
 from engine import score
 from engine.evidence import CATALOGUE
+from engine.tests.golden_store import golden_view
 
 ROOT = Path(__file__).resolve().parents[2]
 GOLDEN = sorted((ROOT / "contracts" / "golden").glob("G*"))
-REGISTRY = read_registry(ROOT / "data" / "state" / "agent_registry.json")
 BUILT_LANES = {"authority", "authenticity", "allegiance", "context", "runtime"}
 NOT_BUILT_CODES = {
     "GOAL_DRIFT",  # trained Markov and change-point models (PLAN 3.7-3.8)
@@ -32,44 +30,10 @@ NOT_BUILT_CODES = {
 }
 
 
-def golden_state(facts: dict) -> dict:
-    """The state each golden declares, in the shape engine/lanes.py reads."""
-    state = {"registry": REGISTRY, "customers": {}, "agents": {}, "payees": {}, "devices": {}}
-    for key, fact in facts.items():
-        if key.startswith("C"):
-            jwk = public_jwk(synthetic_key(f"principal {key}"))
-            if "device_key" in fact:  # the goldens record the key's thumbprint
-                assert jwk_thumbprint(jwk) == fact["device_key"]
-            median = {
-                "utilities": fact.get("median_bill_inr"),
-                "transfer": fact.get("median_transfer_inr"),
-            }
-            state["customers"][key] = {
-                "device_keys": [jwk["x"]] if "device_key" in fact else [],
-                "devices": set(fact["known_devices"]) if "known_devices" in fact else None,
-                "billers": set(fact.get("registered_billers", [])),
-                "median_inr": {k: v for k, v in median.items() if v},
-                "balance_inr": fact.get("balance_inr", 93_629),
-                "received_recent_inr": fact.get("received_last_50_min_inr", 0),
-                "payers_recent": fact.get("distinct_payers_last_50_min", 0),
-                "recent_minutes": 50,
-            }
-        elif key.startswith("A"):
-            state["agents"][key] = {
-                "sessions": fact.get("sessions", 1),
-                "incidents": fact.get("incidents", 0),
-            }
-        elif key.startswith("dh_"):
-            state["devices"][key] = fact
-        else:
-            state["payees"][key] = fact
-    return state
-
-
 def case(folder: Path):
     expected = json.loads((folder / "expected.json").read_text("utf-8"))
     log = json.loads((folder / "log.json").read_text("utf-8"))
-    return expected, score(log, golden_state(expected.get("store_facts", {})))
+    return expected, score(log, golden_view(expected.get("store_facts", {}), log))
 
 
 # Bot-only sessions with no payment: every reason they need comes from the actor lane

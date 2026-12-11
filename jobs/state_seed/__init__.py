@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from common import state_items as si
-from common.agent_registry import card_as_of, read_registry
+from common.agent_registry import read_registry
 from common.identifiers import account_payee, normalise_payee_id, upi_payee
 from common.state_store import Write
 from jobs.profile_update import payment_writes, profile_writes
@@ -145,14 +145,7 @@ def directory_writes(payees: dict[str, Any], edits: Edits) -> list[Write]:
 def registry_writes(path: Path) -> list[Write]:
     """Item 5: each card as known after registration, and again after any revocation."""
     read_registry(path)  # refuses a broken file (weak keys, one key on two agents ...)
-    src, out = "agent_registry.json", []
-    for card in json.loads(Path(path).read_text("utf-8")):
-        aid, registered = card["agent_id"], card["registered_at"]
-        active = card_as_of(card, registered + 1)  # the card as it read then: no revocation yet
-        out.append(Write(registered, "agent_registry", aid, "card", "set", active, src))
-        if card["revoked_at"] is not None:
-            out.append(Write(card["revoked_at"], "agent_registry", aid, "card", "set", card, src))
-    return out
+    return si.card_writes(json.loads(Path(path).read_text("utf-8")), "agent_registry.json")
 
 
 def history_writes(world: Path, edits: Edits) -> list[Write]:
