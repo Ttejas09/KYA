@@ -22,6 +22,8 @@ Usage:
                             or write its provenance report (report)
     python kya.py world     write the synthetic customers and their history, or check them
     python kya.py human     record one volunteer session: human --person P-001 --card H02
+    python kya.py latency   time the scorer on this machine, step by step (design p.21):
+                            latency [log files] [--repeat 50] -> results/latency/latency.json
 
 Why a Python script and not a Makefile: Windows has no `make`, and teammates who
 don't code should only ever need to type `python kya.py <command>`.
@@ -46,7 +48,6 @@ PYTHON_VERSION = "3.13"  # must match requires-python in pyproject.toml
 NOT_BUILT_YET = {
     "train": "2.8",
     "eval": "4.6",
-    "latency": "2.14",
     "demo": "5.2",
 }
 
@@ -221,6 +222,12 @@ def cmd_baseline(args: argparse.Namespace) -> int:
     return run([venv_python(), "-m", "evaluation.baselines", *args.passthrough])
 
 
+def cmd_latency(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "evaluation.latency", *args.passthrough])
+
+
 def cmd_paysim(args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
@@ -325,6 +332,9 @@ def main() -> int:
     commands.add_parser(
         "baseline", help="decide session logs with the frozen rule-based baseline: <log files>"
     ).set_defaults(func=cmd_baseline, passes_through=True)
+    commands.add_parser(
+        "latency", help="time the scorer step by step: [log files] [--repeat 50] [--out DIR]"
+    ).set_defaults(func=cmd_latency, passes_through=True)
     commands.add_parser(
         "paysim",
         help="PaySim: fetch (from Kaggle) | profile (its shapes) | report (provenance page)",
