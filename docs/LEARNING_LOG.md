@@ -778,3 +778,21 @@ Template:
 - **Judge question → answer:**
   - *"A mule just sent its whole balance away, and an hour later the account is full again?"*
   - Yes, by design. Balances aren't something KYA reads; they only decide whether a run can do what it's asked. Our world has no income, so each customer keeps a standing cushion of three months' spending, topped up from outside. Without it, one forwarding run would have frozen that customer for the rest of the batch.
+
+## Merging the first batch: every sign-up run had opened "the same" customers (contract 1.15.0, 2026-12-11)
+
+- **What:**
+  - the bank seed's optional `new_customer_numbers_from` says where a bank's sign-up numbering starts;
+  - `bank_seed()` gives each run 100 numbers from C100000 + 100 × its run number, and each volunteer session one number from C900000;
+  - `/signup` sends a signed-in customer to the dashboard, as `/login` does;
+  - all 44 sign-up runs were recorded again.
+- **Why:** the first `kya.py merge` refused one log. Agent run R-00364 had opened three accounts in one visit, which breaks the event contract's "one session, one customer". Looking at why the ids were C0101–C0103 turned up a bigger problem. The bank numbered new accounts from its own count of customers, and a sign-up run's bank starts empty. So 129 sign-up-farm sessions in 43 runs acted for just four ids, and shared four account numbers. Merged as they were, the state store would have seen four customers with long histories, every one of them fraud, which is a shortcut a model could learn.
+- **Why re-record rather than rename:** a sign-up run has no customer, so nothing else depends on it, and a bot run takes about a minute. Rewriting ids inside logs after the fact would have made the logs differ from what the bank wrote.
+- **Screenshot runs stopped:** Ollama's plain `qwen3-vl` tags are Qwen's Thinking release. They think even with `think: false`, and when the thinking uses up the answer, Midscene gets no action. The Instruct tag couldn't be downloaded because drive D: was full. The lead chose to stop and removed the local models. Only one screenshot run completed (list in `decisions/orchestrator.md` §8).
+- **Lessons:**
+  - a counter that is "unique" inside one process isn't unique across runs: ids that outlive a run need a range handed in from outside;
+  - a merge that refuses everything over one bad file is worth having: the one refusal led to the 129;
+  - check a model's capabilities (`/api/show`) before a batch: "thinking" in the list means it may not obey "think off".
+- **Judge question → answer:**
+  - *"Could your model just learn that customer C0101 is a fraudster?"*
+  - It could have, and that's why we fixed it before merging. Each run's bank now numbers new accounts from its own block, so no two runs share a customer. The actor model never sees ids anyway (invariant 7). The fix protects the profile and memory features, which do key on the customer.
