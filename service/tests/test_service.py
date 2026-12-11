@@ -1,9 +1,9 @@
 """The scorer service over HTTP, on the goldens and the real world files (data/state/).
 
-How these tests work: the half-million seed writes are made once per module, and each test
-starts its own service from them with a fresh journal in a temporary folder, so tests never
-depend on each other's order (a store only moves forward in time) and never touch
-data/state/journal.jsonl.
+How these tests work: the half-million seed writes are made once (the `seed` fixture in
+conftest.py), and each test starts its own service from them with a fresh journal and audit log in
+a temporary folder, so tests never depend on each other's order (a store only moves forward in
+time) and never touch data/state/.
 """
 
 from __future__ import annotations
@@ -15,7 +15,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from common.contracts import decision_problems
-from jobs.state_seed import world_writes
 from service.app import ROOT, create_app
 
 GOLDEN = ROOT / "contracts" / "golden"
@@ -43,19 +42,6 @@ def shifted(log: list[dict], ms: int, principal: str | None = None) -> list[dict
 
 def codes(decision: dict) -> set[str]:
     return {i["code"] for i in decision["details"]["evidence"]}
-
-
-@pytest.fixture(scope="module")
-def seed():
-    return world_writes(STATE_DIR)
-
-
-@pytest.fixture
-def client(seed, tmp_path):
-    return TestClient(
-        create_app(STATE_DIR, journal=tmp_path / "journal.jsonl", seed=seed),
-        raise_server_exceptions=False,
-    )
 
 
 @needs_world
@@ -96,10 +82,12 @@ def test_errors_are_http_errors_never_decisions(client):
 
 @needs_world
 def test_an_observed_visit_is_known_to_the_next_decision_and_survives_a_restart(seed, tmp_path):
-    journal = tmp_path / "journal.jsonl"
-    app = TestClient(create_app(STATE_DIR, journal=journal, seed=seed))
+    journal, audit = tmp_path / "journal.jsonl", tmp_path / "audit.jsonl"
+    app = TestClient(create_app(STATE_DIR, journal=journal, seed=seed, audit=audit))
     # G05's transfer, made by world customer C1001 instead: a payee C1001 never paid.
     visit = shifted(golden_log("G05"), 0, principal="C1001")
+    # The golden ends with its own step-up outcome (pending); here the bank lets it through.
+    visit = [e for e in visit if e["event_type"] != "payment_outcome"]
     first = app.post("/score", json={"events": visit}).json()
     assert "FIRST_TIME_PAYEE" in codes(first)
 
@@ -126,7 +114,7 @@ def test_an_observed_visit_is_known_to_the_next_decision_and_survives_a_restart(
     assert "FIRST_TIME_PAYEE" not in codes(second) and "PAYEE_PAID_BEFORE" in codes(second)
 
     # A restart replays the journal: the same knowledge, and the past stays closed.
-    restarted = TestClient(create_app(STATE_DIR, journal=journal, seed=seed))
+    restarted = TestClient(create_app(STATE_DIR, journal=journal, seed=seed, audit=audit))
     assert restarted.post("/score", json={"events": visit}).status_code == 409
     assert "PAYEE_PAID_BEFORE" in codes(restarted.post("/score", json={"events": again}).json())
 

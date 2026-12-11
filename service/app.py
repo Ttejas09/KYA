@@ -4,7 +4,10 @@ How it works:
 1. **Start-up** (`build_store`): the seed writes of the whole timeline are made once, from the
    world, the registry and the runs' edits (jobs/state_seed), and queued in a state store
    (common/state_store.py). Then the journal of earlier `/observe` writes is replayed, so a
-   restart is back exactly where it stopped. Nothing is read from disk after this.
+   restart is back exactly where it stopped, and the seed is let in up to the earliest moment
+   the service will be asked about: the runs' first day, or KYA_STATE_AS_OF (a date, a time in
+   ms, or "now" for a demo on the real clock). Nothing is read from disk after this, and no
+   request pays for loading the seed.
 2. **POST /score**: the moment being decided, T, is the visit's last payment
    (`engine.decision_time`). The store lets in every seed write from before T and hands out a
    read-only view as of T. If the store already holds anything from T on (a later visit has been
@@ -13,10 +16,12 @@ How it works:
    fails safe to step-up.
    Each decision then gets one line in the audit log (data/state/audit.jsonl): the input's
    hash, the versions, each lane's time and any overrun, and the answer, so it can be replayed
-   (`engine.score.replay_problems`). The line is written after the response is sent.
+   (`engine.score.replay_problems`), written before the answer leaves, so a crash can't lose it.
 3. **POST /observe**: the bank sends each finished visit. The profile updater
    (jobs/profile_update) turns it into writes at the visit's end, which are journalled and then
-   applied, so the next decision knows about it. Not in the scoring path.
+   applied, so the next decision knows about it. A visit that finished after later payments
+   were decided takes effect from the latest decided moment instead (the store's rule), so
+   those decisions replay as they were made. Not in the scoring path.
 
 Any error is an HTTP error, never a decision: the bank's client turns it into step-up
 (invariant 4). Handlers are `async` and never wait between taking a view and scoring, so on the
@@ -28,9 +33,10 @@ from __future__ import annotations
 import json
 import os
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from fastapi import BackgroundTasks, FastAPI, Request
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from common.state_store import FutureWriteError, StateStore, Write, rebuild
@@ -38,18 +44,56 @@ from engine import decision_time
 from engine.runtime import audit_record, log_problem
 from engine.score import score_with_timings
 from jobs.profile_update import profile_writes, visit_of_bank_log
-from jobs.state_seed import world_writes
+from jobs.state_seed import runs_start_ms, world_writes
 
 ROOT = Path(__file__).resolve().parents[1]
+IST = timezone(timedelta(hours=5, minutes=30))
 MAX_BODY_BYTES = 2 * 1024 * 1024  # a visit log is a few hundred KB at most (invariant 11)
 
 
 def build_store(
-    state_dir: Path, journal: Path | None, seed: list[Write] | None = None
+    state_dir: Path,
+    journal: Path | None,
+    seed: list[Write] | None = None,
+    as_of_ms: int | None = None,
 ) -> StateStore:
-    """The store as of start-up: the whole timeline's seed queued, the journal replayed.
-    `seed` lets tests make the half-million seed writes once and start many stores from them."""
-    return rebuild(world_writes(state_dir) if seed is None else seed, journal)
+    """The store as of start-up: the whole timeline's seed queued, the journal replayed, the seed
+    let in up to `as_of_ms`. `seed` lets tests make the half-million seed writes once and start
+    many stores from them."""
+    return rebuild(world_writes(state_dir) if seed is None else seed, journal, as_of_ms)
+
+
+def start_moment(state_dir: Path, seed: list[Write] | None) -> int | None:
+    """The earliest moment the service will be asked about: KYA_STATE_AS_OF if set (an ISO date
+    or time in India time, whole ms, or "now"), else the runs' first day. A store a test seeded
+    itself starts at the beginning."""
+    wanted = os.environ.get("KYA_STATE_AS_OF", "").strip()
+    if wanted == "now":
+        return int(time.time() * 1000)
+    if wanted.isdigit():
+        return int(wanted)
+    if wanted:
+        moment = datetime.fromisoformat(wanted)
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=IST)
+        return int(moment.timestamp() * 1000)
+    return runs_start_ms(state_dir / "world") if seed is None else None
+
+
+def served_before(audit: Path) -> int | None:
+    """The latest moment decided before a restart, from the audit log, so an observation that
+    arrives late after the restart still can't reach back before those decisions."""
+    if not audit.is_file():
+        return None
+    latest = None
+    for line in audit.read_text("utf-8").split("\n"):
+        if line.strip():
+            try:
+                moment = json.loads(line)["decided_at_ms"]
+            except (ValueError, KeyError, TypeError):
+                continue  # a line cut short by a crash
+            latest = moment if latest is None else max(latest, moment)
+    return latest
 
 
 def read_events(body: bytes) -> list[dict]:
@@ -64,7 +108,7 @@ def read_events(body: bytes) -> list[dict]:
 
 
 def append_audit(audit: Path, record: dict) -> None:
-    """One line per decision (design p.21). Runs after the response is sent, off the timed path."""
+    """One line per decision (design p.21), after the latency is measured, before the answer."""
     with open(audit, "a", encoding="utf-8", newline="\n") as out:
         out.write(json.dumps(record, sort_keys=True) + "\n")
 
@@ -74,18 +118,22 @@ def create_app(
     journal: Path | None = None,
     seed: list[Write] | None = None,
     audit: Path | None = None,
+    as_of_ms: int | None = None,
 ) -> FastAPI:
     state_dir = state_dir or Path(os.environ.get("KYA_STATE_DIR", ROOT / "data" / "state"))
     if journal is None:
         journal = Path(os.environ.get("KYA_JOURNAL", state_dir / "journal.jsonl"))
     if audit is None:
         audit = Path(os.environ.get("KYA_AUDIT", state_dir / "audit.jsonl"))
-    store = build_store(state_dir, journal, seed)
+    if as_of_ms is None:
+        as_of_ms = start_moment(state_dir, seed)
+    store = build_store(state_dir, journal, seed, as_of_ms)
+    store.served_ms = served_before(audit)
     app = FastAPI(title="KYA scorer", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
 
     @app.post("/score")
-    async def score_visit(request: Request, background: BackgroundTasks):
+    async def score_visit(request: Request):
         body = await request.body()
         started = time.perf_counter()  # design p.22: from "request body received"
         if len(body) > MAX_BODY_BYTES:
@@ -109,9 +157,7 @@ def create_app(
             return JSONResponse({"error": f"scoring failed: {type(exc).__name__}"}, 503)
         decision["scoring_latency_ms"] = round((time.perf_counter() - started) * 1000, 3)
         record = {"session_id": events[0].get("session_id"), "decided_at_ms": at_ms}
-        background.add_task(
-            append_audit, audit, {**record, **audit_record(decision, lane_ms, overruns)}
-        )
+        append_audit(audit, {**record, **audit_record(decision, lane_ms, overruns)})
         return decision
 
     @app.post("/observe")
@@ -120,11 +166,14 @@ def create_app(
         if len(body) > MAX_BODY_BYTES:
             return JSONResponse({"error": "log too large"}, status_code=413)
         try:
-            visit = visit_of_bank_log(read_events(body))
+            events = read_events(body)
+            if (problem := log_problem(events)) is not None:  # e.g. a far-future time
+                raise ValueError(problem)
+            visit = visit_of_bank_log(events)
             writes = profile_writes(visit) if visit is not None else []
         except (ValueError, KeyError, TypeError) as exc:
             return JSONResponse({"error": f"unreadable visit: {type(exc).__name__}"}, 400)
-        store.apply(writes)
-        return {"observed": True, "writes": len(writes)}
+        applied = store.apply(writes)
+        return {"observed": True, "writes": len(applied)}
 
     return app

@@ -8,7 +8,11 @@ The contract is contracts/STATE_STORE.md. How it works:
    ordered by time and enter the store only when time reaches them (`advance_to`). So a store
    seeded with the whole of November still knows nothing of 20 November on 10 November.
 3. After-session updates (`POST /observe`) are *applied* at once, and appended to the journal
-   (data/state/journal.jsonl), so a restart rebuilds the same store (`rebuild`).
+   (data/state/journal.jsonl), so a restart rebuilds the same store (`rebuild`). A write never
+   reaches back before a view already handed out: one that arrives late (a visit finished only
+   after later payments were decided) takes effect from the latest moment decided, when the
+   store actually learned it. Otherwise a replay would show those decisions a fact the live
+   scorer didn't have (invariant 9).
 4. `view(T)` hands the engine a read-only window on the store as of T. It is **refused** if the
    store already holds any write at or after T: the store can't answer for a moment it has
    already moved past, so a decision never sees its own future (invariant 8).
@@ -19,9 +23,11 @@ Layout: item -> key -> record, where a record is a flat dict of fields. A field 
 sub-key after "/" (for example "paid/upi:asha@okfake" in a profile), so one record can hold a
 whole map without nesting. The fields each item uses are listed in contracts/STATE_STORE.md.
 
-Every operation gives the same result whatever order writes arrive in, except `set` (the last
-one wins): `add` takes whole numbers only (float sums change in their last digit with order),
-and `append` keeps its list sorted. That is what lets a replay rebuild the store exactly.
+Writes enter in time order, and writes at the same moment in the order they were scheduled or
+applied; the journal keeps that order, so a replay rebuilds the store exactly. Within that,
+`add`, `min`, `max` and `append` give the same result in any order (`add` takes whole numbers
+only, since float sums change in their last digit with order; `append` keeps its list sorted).
+`set`, and an `include` and `exclude` of the same value, depend on order.
 """
 
 from __future__ import annotations
@@ -31,7 +37,7 @@ import heapq
 import json
 import math
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -135,6 +141,7 @@ class StateStore:
         self._arrival = 0  # ties in time keep the order writes were scheduled in
         self._generation = 0  # bumps on every write in; a view remembers the one it saw
         self.latest_ms: int | None = None  # the newest write in the store
+        self.served_ms: int | None = None  # the latest moment a view was handed out for
         self.journal = journal
 
     # --- writing ----------------------------------------------------------------------------
@@ -149,14 +156,17 @@ class StateStore:
         while self._pending and self._pending[0][0] < ms:
             self._put(heapq.heappop(self._pending)[2])
 
-    def apply(self, writes: Iterable[Write]) -> None:
-        """Apply after-session writes now, and append them to the journal first.
+    def apply(self, writes: Iterable[Write]) -> list[Write]:
+        """Apply after-session writes now, and append them to the journal first; returns them as
+        applied.
 
-        Scheduled writes up to each write's moment go in before it, so the store still fills in
-        time order. The journal is written before memory changes: if the disk refuses, the
-        store is left as it was.
+        A write from before a moment already decided takes effect from that moment instead (the
+        store learned it then), so no decision already made would replay differently. Scheduled
+        writes up to each write's moment go in before it, so the store still fills in time
+        order. The journal is written before memory changes: if the disk refuses, the store is
+        left as it was.
         """
-        writes = list(writes)
+        writes = [self._not_before_served(w) for w in writes]
         if self.journal is not None and writes:
             with open(self.journal, "a", encoding="utf-8", newline="\n") as journal:
                 for write in writes:
@@ -165,6 +175,12 @@ class StateStore:
         for write in writes:
             self.advance_to(write.effective_ms + 1)
             self._put(write)
+        return writes
+
+    def _not_before_served(self, w: Write) -> Write:
+        if self.served_ms is None or w.effective_ms >= self.served_ms:
+            return w
+        return replace(w, effective_ms=self.served_ms)
 
     def _put(self, w: Write) -> None:
         record = self._records[w.item].setdefault(w.key, {})
@@ -206,6 +222,8 @@ class StateStore:
                 f"the store already holds a write at {self.latest_ms}, "
                 f"not before {as_of_ms}: it can't answer for an earlier moment"
             )
+        if self.served_ms is None or as_of_ms > self.served_ms:
+            self.served_ms = as_of_ms
         return StateView(self, as_of_ms)
 
     def snapshot(self) -> dict[str, Any]:
@@ -261,19 +279,33 @@ class StateView:
 
 # --- the journal ------------------------------------------------------------------------------
 def read_journal(path: Path) -> list[Write]:
-    """Every write in a journal file, in the order it was applied."""
-    if not Path(path).exists():
+    """Every write in a journal file, in the order it was applied.
+
+    A last line with no line feed is a write the process was stopped in the middle of. It never
+    reached memory (the journal is written first), so it is cut off the file and ignored; the
+    next append then starts on a line of its own. A broken line anywhere else is an error.
+    """
+    path = Path(path)
+    if not path.exists():
         return []
-    with open(path, encoding="utf-8", newline="") as journal:
-        return [Write.from_json(json.loads(line)) for line in journal.read().split("\n") if line]
+    with open(path, "rb") as journal:
+        data = journal.read()
+    whole = data[: data.rfind(b"\n") + 1]
+    if len(whole) < len(data):
+        with open(path, "r+b") as journal:
+            journal.truncate(len(whole))
+    lines = whole.decode("utf-8").split("\n")
+    return [Write.from_json(json.loads(line)) for line in lines if line]
 
 
-def rebuild(seed: Iterable[Write], journal: Path | None) -> StateStore:
+def rebuild(seed: Iterable[Write], journal: Path | None, as_of_ms: int | None = None) -> StateStore:
     """The store after a restart: the seed, plus every journalled write, in time order.
 
     The journalled writes are already on disk, so they are scheduled (not re-journalled), then
     let in up to the newest of them: the store is back where it stopped, and a decision older
-    than any observed session is refused, as before the restart.
+    than any observed session is refused, as before the restart. `as_of_ms` lets the seed in up
+    to the earliest moment the store will be asked about, so the first decision doesn't pay for
+    loading half a million writes (design p.21: nothing loads per request).
     """
     store = StateStore(journal=journal)
     store.schedule(seed)
@@ -281,4 +313,6 @@ def rebuild(seed: Iterable[Write], journal: Path | None) -> StateStore:
     store.schedule(past)
     if past:
         store.advance_to(max(w.effective_ms for w in past) + 1)
+    if as_of_ms is not None:
+        store.advance_to(as_of_ms)
     return store

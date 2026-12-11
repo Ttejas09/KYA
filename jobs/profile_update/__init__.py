@@ -9,9 +9,11 @@ Store item 2 (contracts/STATE_STORE.md; design p.18). How it works:
 3. The view adds them back up into the profile (`common/state_items.profile`), which equals
    `profile_of` in simulation/principals/history.py, the reference answer (tested).
 
-Only payments that moved or may still move money count: `payment_outcome` executed or pending.
-A declined or blocked payment isn't part of the customer's habits. (Updaters may read
-`payment_outcome`; the scorer never does.)
+Only payments that moved money count: `payment_outcome` executed. A pending (held or stepped-up)
+payment hasn't happened yet, and if it were counted, a payee KYA held once would be "paid
+before" the next time; a declined or blocked one isn't part of the customer's habits either.
+(The mandate counters count pending too: a spending limit covers money that may still move.
+Updaters may read `payment_outcome`; the scorer never does.)
 """
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ from common import state_items as si
 from common.identifiers import normalise_payee_id
 from common.state_store import Write
 
-COUNTED = {"executed", "pending"}
+COUNTED = {"executed"}
 PERSON_TO_PERSON = {"transfer", "request_payment"}
 
 
@@ -95,9 +97,9 @@ def visit_of_bank_log(log: list[dict[str, Any]]) -> dict[str, Any] | None:
                 }
             )
     device = next((e["device"]["device_hash"] for e in events if _device_hash(e)), None)
-    agent = next(
+    agent = next(  # `agent_id` sits on the event itself, beside a verified check's details
         (
-            e["agent_identity"].get("agent_id")
+            e.get("agent_id")
             for e in events
             if e["event_type"] == "agent_identity"
             and e["agent_identity"].get("signature") == "verified"

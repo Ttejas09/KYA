@@ -80,11 +80,15 @@ def golden_writes(facts: dict[str, Any], at_ms: int) -> list[Write]:
     return out
 
 
-def golden_view(facts: dict[str, Any], log: list[dict[str, Any]]) -> StateView:
-    """A fresh store with the golden's facts and the registry, viewed at its decision moment."""
+def golden_view(
+    facts: dict[str, Any], log: list[dict[str, Any]], extra: list[Write] = ()
+) -> StateView:
+    """A fresh store with the golden's facts and the registry, viewed at its decision moment.
+    `extra` adds writes of a test's own (a counter, a broken record) before that moment."""
     at_ms = decision_time(log)
     read_registry(REGISTRY_FILE)  # the same checks the bank and the service make
     store = StateStore()
     store.schedule(si.card_writes(json.loads(REGISTRY_FILE.read_text("utf-8")), "registry"))
     store.schedule(golden_writes(facts, at_ms))
+    store.schedule(extra)
     return store.view(at_ms)

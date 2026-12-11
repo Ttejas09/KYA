@@ -193,3 +193,40 @@ def test_a_malformed_write_is_refused(bad):
 def test_a_write_survives_the_journal_round_trip():
     original = w(T, field="card", op="set", value={"keys": [{"kid": "k"}], "n": 1})
     assert Write.from_json(original.to_json()) == original
+
+
+# --- from the independent review (2026-12-11) -------------------------------------------------
+def test_a_late_write_takes_effect_from_the_latest_moment_decided(tmp_path):
+    # A visit observed only after a later payment was decided must not reach back before that
+    # decision, or a replay of it would see a fact the live scorer didn't have (invariant 9).
+    journal = tmp_path / "journal.jsonl"
+    store = StateStore(journal=journal)
+    store.view(5_000)  # a payment decided at 5 s
+    applied = store.apply([w(2_000)])  # a visit that ended at 2 s, observed now
+    assert [x.effective_ms for x in applied] == [5_000]
+    assert [x.effective_ms for x in read_journal(journal)] == [5_000]
+    assert store.view(5_001).field("beneficiaries", "C1001", "saved") == {"upi:asha@okfake"}
+    # A replay from seed and journal gives the decision at 5 s the store it had: no payee.
+    replay = StateStore()
+    replay.schedule(read_journal(journal))
+    assert replay.view(5_000).field("beneficiaries", "C1001", "saved") is None
+    # A write from after every decision keeps its own time.
+    assert [x.effective_ms for x in store.apply([w(9_000)])] == [9_000]
+
+
+def test_a_torn_last_journal_line_is_cut_off_and_a_broken_middle_line_is_an_error(tmp_path):
+    journal = tmp_path / "journal.jsonl"
+    StateStore(journal=journal).apply([w(1_000), w(2_000)])
+    whole = journal.read_bytes()
+    journal.write_bytes(whole + b'{"effective_ms": 3000, "it')  # stopped mid-write
+    assert [x.effective_ms for x in read_journal(journal)] == [1_000, 2_000]
+    assert journal.read_bytes() == whole
+    journal.write_bytes(b"not json\n" + whole)
+    with pytest.raises(ValueError):
+        read_journal(journal)
+
+
+def test_rebuild_can_let_the_seed_in_up_to_a_start_moment():
+    store = rebuild([w(1_000), w(9_000, value="upi:ravi@okfake")], None, as_of_ms=5_000)
+    assert [at for at, _, _ in store._pending] == [9_000]  # only the future still waits
+    assert store.view(5_000).field("beneficiaries", "C1001", "saved") == {"upi:asha@okfake"}

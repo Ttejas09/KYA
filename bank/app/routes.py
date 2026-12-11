@@ -26,6 +26,7 @@ from bank.rails import (
 from bank.rails.rails import ActionType, PayeeType, RailName
 from bank.stepup import ask_scorer
 from common.mandate_header import MANDATE_HEADER, read_mandate_headers
+from common.scoring_input import scorer_input
 
 router = APIRouter()
 SESSION_COOKIE = "kya_bank_session"
@@ -407,7 +408,10 @@ def _run_payment_decision(
         # The payment's own event wasn't written, so the scorer would judge a log without it and
         # the payment would go through unscored. Fail closed instead (bug found in 1.7).
         return "error", "This payment could not be recorded, so it was not sent.", None
-    visit_events = _logger(request).events_for(sid)
+    # Exactly the events numbered up to this payment's own, bounded (common/scoring_input.py): a
+    # telemetry batch landing in between isn't sent, and a padded visit can't grow too large to
+    # score. A replay builds the same list from the finished log, so it carries the same hash.
+    visit_events = scorer_input(_logger(request).events_for(sid), tx_event_id)
     decision = ask_scorer(visit_events, scorer_url=request.app.state.scorer_url)
     decided_action = str(decision.get("action", "step_up"))
 

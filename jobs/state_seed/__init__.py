@@ -91,8 +91,17 @@ def read_edits(data_dir: Path) -> Edits:
 
 def first_day_ms(world: Path) -> int:
     """Midnight India time on the history's first day (simulation's HISTORY_START)."""
+    return _manifest_day_ms(world, "first_day")
+
+
+def runs_start_ms(world: Path) -> int:
+    """Midnight India time on the runs' first day: the earliest moment the scorer serves."""
+    return _manifest_day_ms(world, "runs_start")
+
+
+def _manifest_day_ms(world: Path, name: str) -> int:
     manifest = json.loads((world / "manifest.json").read_text("utf-8"))
-    day = datetime.fromisoformat(manifest["first_day"]).replace(tzinfo=si.IST)
+    day = datetime.fromisoformat(manifest[name]).replace(tzinfo=si.IST)
     return int(day.timestamp() * 1000)
 
 

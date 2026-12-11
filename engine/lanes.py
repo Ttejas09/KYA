@@ -93,13 +93,13 @@ def customer_facts(view: StateView, principal_id: str | None) -> dict[str, Any]:
         return {}
     memory = view.record("memory", f"principal:{principal_id}") or {}
     return {
+        **memory,  # first: a memory count can never overwrite a fact read from the profile
         "device_keys": si.device_keys(view, principal_id),
         "devices": si.known_devices(view, principal_id),
         "saved_payees": si.saved_payees(view, principal_id),
         "paid_payees": si.paid_payees(view, principal_id),
         "billers": si.billers(view, principal_id),
         "median_inr": si.median_inr(view, principal_id),
-        **memory,
     }
 
 
@@ -210,21 +210,27 @@ def authenticity(s: Session, view: StateView) -> list[dict]:
     agent_id = s.identity.get("agent_id")
     if m and (m["agent_key_thumbprint"] != check["key_thumbprint"] or m["agent_id"] != agent_id):
         out.append(item("AGENT_KEY_MISMATCH", ids))
-    record = view.record("reputation", agent_id)  # item 9: sessions seen, incidents
-    if record and record["sessions"] == 0:
-        out.append(item("AGENT_NEW", ids))
-    elif record and record.get("incidents", 0) > 0:
-        out.append(
-            item(
-                "AGENT_REPUTATION_POOR",
-                ids,
-                incidents=record["incidents"],
-                sessions=record["sessions"],
-            )
-        )
-    elif record and record["sessions"] >= 10:
-        out.append(item("AGENT_REPUTATION_GOOD", ids, sessions=record["sessions"]))
-    return out
+    # The rule findings above are complete before the store is read, so a record the reputation
+    # reader can't use costs only the reputation evidence, never the key-mismatch block.
+    return out + reputation(view.record("reputation", agent_id), ids)
+
+
+def reputation(record: Any, ids: list[str]) -> list[dict]:
+    """Item 9: what the agent's past sessions say. Both counts must be known whole numbers:
+    a missing incident count is unknown, never zero (invariant 3)."""
+    sessions = record.get("sessions") if record else None
+    incidents = record.get("incidents") if record else None
+    if not isinstance(sessions, int) or isinstance(sessions, bool):
+        return []
+    if sessions == 0:
+        return [item("AGENT_NEW", ids)]
+    if not isinstance(incidents, int) or isinstance(incidents, bool):
+        return []
+    if incidents > 0:
+        return [item("AGENT_REPUTATION_POOR", ids, incidents=incidents, sessions=sessions)]
+    if sessions >= 10:
+        return [item("AGENT_REPUTATION_GOOD", ids, sessions=sessions)]
+    return []
 
 
 # --- allegiance: whose instructions is the agent following? (p.16-17) -------------------------
@@ -250,18 +256,18 @@ def allegiance(s: Session, view: StateView) -> list[dict]:
     for e in s.events:
         kind = e["event_type"]
         if kind == "content_view":
-            view = e["content_view"]
-            if view["injection_flag"] and flagged is None:
+            seen = e["content_view"]  # not `view`: that name is the store's view in every lane
+            if seen["injection_flag"] and flagged is None:
                 flagged = e
-            if payee in {norm(i) for i in view.get("identifiers", [])}:
+            if payee in {norm(i) for i in seen.get("identifiers", [])}:
                 seconds = round((s.tx["timestamp_ms"] - e["timestamp_ms"]) / 1000)
-                source = words(view["source"])
-                if view["injection_flag"]:
+                source = words(seen["source"])
+                if seen["injection_flag"]:
                     ids = [e["event_id"], tx_id]
                     out.append(
                         item("PAYEE_FROM_FLAGGED_CONTENT", ids, seconds=seconds, source=source)
                     )
-                elif view["injection_flag"] is None:
+                elif seen["injection_flag"] is None:
                     out.append(item("INJECTION_SCAN_UNAVAILABLE", [e["event_id"]]))
         elif kind == "page_view" and e["page_view"].get("referrer_origin"):
             outside = e

@@ -68,10 +68,19 @@ def session_of(log: list[dict[str, Any]], view: StateView) -> Session:
         tx=tx,
         at_ms=events[end]["timestamp_ms"],
         principal_id=principal,
-        mandate=tx.get("agent_mandate") if tx else None,
+        mandate=mandate_of(tx),
         identity=identities[-1] if identities else None,
         customer=customer_facts(view, principal),
     )
+
+
+def mandate_of(tx: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The mandate a payment carries, as presented. Anything that isn't an object (only a crafted
+    log can hold one; the bank logs what it read, or why it couldn't) is unreadable: a block."""
+    if tx is None or tx.get("agent_mandate") is None:
+        return None
+    mandate = tx["agent_mandate"]
+    return mandate if isinstance(mandate, dict) else {"unreadable_mandate": "not_an_object"}
 
 
 def exposure_of(s: Session) -> tuple[float, str]:
@@ -80,8 +89,10 @@ def exposure_of(s: Session) -> tuple[float, str]:
         return float(s.tx["transaction"]["amount"]), "amount"
     if any(e.get("page") == "/signup" for e in s.events):
         return float(SIGNUP_EXPOSURE_INR), "signup_default"
-    if any(e.get("page") == "/payees" for e in s.events) and s.customer.get("median_inr"):
-        return float(s.customer["median_inr"].get("transfer", 0.0)), "customer_median_transfer"
+    median = (s.customer.get("median_inr") or {}).get("transfer")
+    if any(e.get("page") == "/payees" for e in s.events) and median:
+        return float(median), "customer_median_transfer"
+    # No transfer history isn't "nothing at risk" (invariant 3): fall back to the login cap.
     balance = s.customer.get("balance_inr", SIGNUP_EXPOSURE_INR)
     return float(min(balance, SIGNUP_EXPOSURE_INR)), "login_capped"
 

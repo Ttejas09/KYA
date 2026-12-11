@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from bank.app.logger import SessionLogger
+from bank.app.logger import SessionLogger, now_ms
 from bank.app.main import create_app
 from bank.app.routes import LOG_COOKIE
 from bank.app.store import BankStore, seed_store
@@ -99,3 +99,32 @@ def test_an_allowed_payment_the_rails_refuse_keeps_its_outcome(tmp_path: Path) -
     [outcome] = [e for e in events_of(tmp_path, sid) if e["event_type"] == "payment_outcome"]
     assert outcome["payment_outcome"]["decided_action"] == "allow"
     assert outcome["payment_outcome"]["status"] == "declined"
+
+
+def test_the_scorer_is_sent_the_events_up_to_the_payment_bounded(tmp_path: Path, monkeypatch):
+    # The 2.6 review: a visit padded with telemetry grew too large to score (413 -> step-up), and
+    # a batch landing between the payment's event and the read was sent but not replayed. The
+    # bank now sends common.scoring_input.scorer_input: arrived by the payment, then bounded.
+    sent: list[list[dict[str, Any]]] = []
+
+    def scorer(events, **_kw):
+        sent.append(events)
+        return {"action": "block"}
+
+    monkeypatch.setattr("bank.app.routes.ask_scorer", scorer)
+    client = TestClient(create_app(store=seed_store(), log_dir=tmp_path))
+    client.post("/login", data={"username": "aarav", "password": "demo123"})
+    for _ in range(6):  # 30 batches, 6,000 pointer samples
+        batch = [
+            {"event_type": "mouse_move", "page": "/transfer", "timestamp_ms": now_ms(),
+             "mouse_move": {"points": [{"dt_ms": 16, "x": 1.0, "y": 2.0}] * 200}}
+        ] * 5  # fmt: skip
+        assert client.post("/events", json={"events": batch}).status_code == 200
+    client.post(
+        "/transfer",
+        data={"rail": "upi", "manual_identifier": "rohan.verma@okfake", "amount_inr": "200"},
+    )
+    events = sent[-1]
+    assert any(e["event_type"] == "transaction" for e in events)
+    samples = sum(len(e.get("mouse_move", {}).get("points", [])) for e in events)
+    assert 0 < samples <= 1_000

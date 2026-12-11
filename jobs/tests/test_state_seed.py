@@ -136,7 +136,9 @@ def test_a_bank_visit_counts_only_payments_that_moved_money():
         outcome(7, 4001, "e0006", "pending"),
     ]
     visit = visit_of_bank_log(log)
-    assert [p["payee_id"] for p in visit["payments"]] == ["upi:asha@okfake", "upi:ravi@okfake"]
+    # Only the executed one: a held (pending) payment hasn't happened, and counting it would make
+    # a payee KYA held "paid before" next time (the 2.6 review).
+    assert [p["payee_id"] for p in visit["payments"]] == ["upi:asha@okfake"]
     assert (visit["start_ms"], visit["end_ms"], visit["device_hash"]) == (1000, 4001, "dh_1")
     writes = profile_writes(visit)
     assert {w.effective_ms for w in writes} == {4001}  # all at the session's end
@@ -144,7 +146,7 @@ def test_a_bank_visit_counts_only_payments_that_moved_money():
     store.apply(writes)
     view = store.view(4002)
     assert si.known_devices(view, "C1001") == {"dh_1"}
-    assert si.median_inr(view, "C1001") == {"transfer": 375.0}
+    assert si.median_inr(view, "C1001") == {"transfer": 500.0}
     assert si.paid_payees(view, "C1001") is None  # no record of habits started for C1001 here
 
 
@@ -228,3 +230,14 @@ def test_with_nothing_merged_the_world_is_seeded_as_generated(tmp_path):
     view = store.view(MAY_1 + 61 * DAY)
     assert si.billers(view, "C1001") == {"bbps:citypower/111111111"}
     assert view.field("profile", "C1001", "paid/bbps:citypower/111111111") == 2
+
+
+def test_an_observed_agent_visit_records_the_agent():
+    # The 2.6 review: the updater read `agent_id` inside the signature check's details, where it
+    # never is (it sits on the event itself), so "agents used" never grew from observed visits.
+    folder = next((ROOT / "contracts" / "golden").glob("G02*"))
+    log = json.loads((folder / "log.json").read_text("utf-8"))
+    visit = visit_of_bank_log(log)
+    assert visit["agent_id"] == "A0007"
+    fields = {w.field for w in profile_writes(visit)}
+    assert {"agent_sessions/A0007", "agent_first/A0007", "agent_last/A0007"} <= fields
