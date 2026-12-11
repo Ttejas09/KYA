@@ -53,9 +53,8 @@ Install these in order. **Restart the laptop when you've finished.**
 ## Step 3: Set up Ollama, the program that runs the AI models (agent runners only)
 
 1. **Set the context length** (how much of a web page the AI can read at once):
-   - Open the Ollama app → **Settings** → move the **Context length** slider to **32k**.
-   - If your graphics card has 8 GB or less, or you're a light agent runner, choose **16k** instead.
-   - **Never lower it below 16k:** the screenshot agent needs it.
+   - Open the Ollama app → **Settings** → move the **Context length** slider to **16k**.
+   - **Every laptop uses exactly 16k**, so all laptops' agents behave the same. Never lower it: the screenshot agent needs it.
    - Can't find the slider? Tell the lead, who can set it another way.
 2. **Open a command window:**
    - Windows: Start menu → type **PowerShell** → press Enter.
@@ -135,14 +134,14 @@ This runs one bot and, for agent runners, one session of each AI agent. Then it 
 
 ## Step 6: Run your batch
 
-1. **Get your run plan.** The lead gives you a file such as `plan_priya.json`. Save it in the folder `data\plans` inside KYA (make the folder if it isn't there). Don't open it.
+1. **Get your run plan.** Download your file (`plan_laptop2.json` or `plan_laptop3.json`, the name the lead gave you) from the lead's shared folder. Save it in the folder `data\plans` inside KYA (make the folder if it isn't there). Don't open it: it contains the answers.
 2. **Prepare the laptop:**
    - Plug in the charger.
    - Windows: Settings → System → Power → set **"When plugged in, put my device to sleep after"** to **Never**. Mac: System Settings → Battery/Energy → prevent sleeping when the display is off.
    - Close games, video calls and other heavy apps.
 3. **Start the batch:**
    ```
-   python kya.py run --plan data\plans\plan_priya.json
+   python kya.py run --plan data\plans\plan_laptop2.json
    ```
    It starts the fake bank, then runs the sessions one by one and prints a line after each, such as `37 of 360 runs done (R-00412, agent: done)`. `timed_out` is normal, and `error, tried again on the next start` means that run is retried when you next start the command. You can leave it overnight.
 4. **Don't click or type in any browser window that opens.** The agents and bots are using those windows, and your clicks would ruin the data.
