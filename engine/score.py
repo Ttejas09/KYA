@@ -6,7 +6,8 @@ How it works:
    from a read-only state-store view as of that moment (`decision_time`).
 2. Run each lane. A lane that raises is marked degraded; it never lets a payment through.
    The actor lane runs first (engine/actor_model.py, model A): its class probabilities give
-   `agent_class` and the segment; its findings are info, never points (p.12).
+   `agent_class` and the segment; its findings are info, never points (p.12). Its class also
+   reaches the rule lanes, so software paying with no mandate gets a step-up (p.14-15).
 3. Rank the evidence by size. Components not built yet (fusion) are listed as degraded, so
    fusion's probability is 0.5 (contracts/DECISION.md) and the action is at least a step-up.
    Novelty is unknown until the conformal score exists, so it counts as novel.
@@ -27,7 +28,7 @@ from common.reason_codes import format_inr, render
 from common.state_store import StateView
 from engine.actor_model import ACTOR_MODEL, actor_estimate
 from engine.evidence import CATALOGUE, item
-from engine.lanes import LANES, Session, customer_facts, norm
+from engine.lanes import LANES, Session, customer_facts, norm, payment_check
 from engine.runtime import LANE_BUDGET_MS, bounded, log_problem, over_budget
 
 ENGINE_VERSION = "0.1.0"
@@ -73,7 +74,7 @@ def session_of(log: list[dict[str, Any]], view: StateView) -> Session:
         at_ms=events[end]["timestamp_ms"],
         principal_id=principal,
         mandate=mandate_of(tx),
-        identity=identities[-1] if identities else None,
+        identity=payment_check(identities),
         customer=customer_facts(view, principal),
     )
 
@@ -187,6 +188,10 @@ def score_with_timings(
             degraded.append("actor")
             overruns.append("actor")
         ledger += actor.evidence
+    if actor is not None and "actor" not in degraded:
+        # The one documented input from the actor lane to the rule lanes: who is driving, so an
+        # unsigned agent paying with no mandate still gets the step-up (p.14 last row).
+        s.actor_class = actor.agent_class
     for lane, check in LANES.items():
         lane_started = time.perf_counter()
         try:

@@ -55,6 +55,11 @@ NAME_RESULTS = {
     "no_match": "NAME_MISMATCH",
     "unavailable": "NAME_LOOKUP_UNAVAILABLE",
 }
+# Drivers that may act for a customer only under a mandate (p.14 last row, p.15 first row). Which
+# class is driving comes from the actor lane (model A): an agent in the customer's own browser
+# neither signs nor presents a mandate, so only its behaviour shows it is there. A step-up is the
+# most this can set, so the class alone never blocks (fairness, p.14).
+AUTOMATED = {"llm_agent", "scripted_bot"}
 PURPOSE_PAYEES = {  # which payee types fit a mandate's purpose (p.17, purpose fit)
     "utility_bill": {"biller"},
     "merchant_purchase": {"merchant"},
@@ -70,8 +75,9 @@ class Session:
     at_ms: int
     principal_id: str | None
     mandate: dict[str, Any] | None  # as presented, unreadable or not
-    identity: dict[str, Any] | None  # the gateway's last signature check before the payment
+    identity: dict[str, Any] | None  # the signature check that speaks for it: payment_check()
     customer: dict[str, Any] = field(default_factory=dict)
+    actor_class: str | None = None  # the actor lane's answer; None until it ran, or if degraded
 
     @property
     def payee(self) -> str:
@@ -90,6 +96,22 @@ class Session:
     def device_jwks(self) -> list[dict[str, str]]:
         keys = self.customer.get("device_keys", [])
         return [{"kty": "OKP", "crv": "Ed25519", "x": x} for x in keys]
+
+
+def payment_check(identities: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The gateway's signature check that speaks for the payment (p.14; PLAN 2.11).
+
+    The gateway logs a request's check just before that request's own events, so a payment's
+    own check is the last one before it. Two requests of one visit sent at once could
+    interleave, and a forged request's payment would then sit behind a genuine request's check.
+    So a failed check anywhere earlier in the visit speaks for the payment instead: everything in
+    a visit shares its cookie, and a forged, stale or replayed request in it means someone else
+    may be in it. No recorded visit mixes verdicts, so this costs no genuine agent anything.
+    """
+    failed = [e for e in identities if e["agent_identity"]["signature"] == "failed"]
+    if failed:
+        return failed[-1]
+    return identities[-1] if identities else None
 
 
 def customer_facts(view: StateView, principal_id: str | None) -> dict[str, Any]:
@@ -137,7 +159,10 @@ def authority(s: Session, view: StateView) -> list[dict]:
         return []
     ids, m = [s.tx["event_id"]], s.mandate
     if m is None:
-        return [item("MANDATE_ABSENT", ids)] if s.identity else []
+        # An agent request (the gateway checked it), or behaviour the actor lane reads as a bot
+        # or an AI agent: either way, software is paying with no mandate (p.15 first row).
+        agent = s.identity is not None or s.actor_class in AUTOMATED
+        return [item("MANDATE_ABSENT", ids)] if agent else []
     if "unreadable_mandate" in m:
         return [item("MANDATE_MALFORMED", ids, problem=words(m["unreadable_mandate"]))]
     if problems := mandate_problems(m):
@@ -209,18 +234,20 @@ def counter_limits(s: Session, view: StateView, m: dict[str, Any], ids: list[str
 
 # --- authenticity: is this the agent the mandate names? (p.15-16) ----------------------------
 def authenticity(s: Session, view: StateView) -> list[dict]:
-    if s.identity is None:
-        return [item("AGENT_UNSIGNED", [])]
-    check, ids = s.identity["agent_identity"], [s.identity["event_id"]]
-    if check["signature"] == "absent":
-        return [item("AGENT_UNSIGNED", ids)]
-    if check["signature"] != "verified":
+    """The p.14 table, row by row, on the check that speaks for the payment (payment_check)."""
+    check = s.identity["agent_identity"] if s.identity else None
+    ids = [s.identity["event_id"]] if s.identity else []
+    if check is None or check["signature"] == "absent":
+        return unsigned(s, ids)
+    if check["signature"] != "verified":  # rows 1 and 4: forged, unknown, revoked, stale, replayed
         code = GATEWAY_FAILURES.get(check["failure_reason"], "AGENT_SIGNATURE_INVALID")
         if code != "AGENT_REVOKED":
             return [item(code, ids)]
         card = view.agent_card_for_key(check["key_thumbprint"])
         revoked = day(card["revoked_at"]) if card and card.get("revoked_at") else "an earlier date"
         return [item(code, ids, revoked_on=revoked)]
+    if (problem := registry_problem(view, s.identity)) is not None:
+        return [problem]
     out = [item("AGENT_SIGNATURE_VERIFIED", ids)]
     m = s.signed_mandate
     agent_id = s.identity.get("agent_id")
@@ -229,6 +256,35 @@ def authenticity(s: Session, view: StateView) -> list[dict]:
     # The rule findings above are complete before the store is read, so a record the reputation
     # reader can't use costs only the reputation evidence, never the key-mismatch block.
     return out + reputation(view.record("reputation", agent_id), ids)
+
+
+def unsigned(s: Session, ids: list[str]) -> list[dict]:
+    """No signature (p.14 last row): no credit, so nothing here can support the payment. Said of
+    every unsigned visit, a person's own included (its sentence is true of both, and it is info:
+    0 points). A genuine mandate presented on an unsigned request was not presented by the agent
+    it names, whose key must sign (row 2: a stolen mandate). A forged one is already the
+    authority lane's block."""
+    out = [item("AGENT_UNSIGNED", ids)]
+    if s.signed_mandate is not None:
+        out.append(item("AGENT_KEY_MISMATCH", [*ids, s.tx["event_id"]]))
+    return out
+
+
+def registry_problem(view: StateView, identity: dict[str, Any]) -> dict | None:
+    """The gateway checked the key against the bank's copy of the registry when the request came
+    in. The scorer checks it again against its own store as of the decision (item 5, PLAN 2.11
+    from 1.8), so a revocation the bank had not loaded, or a key KYA doesn't know as this
+    agent's, still blocks. Cards are read as of the moment: a later revocation never shows."""
+    check, ids = identity["agent_identity"], [identity["event_id"]]
+    card = view.agent_card_for_key(check["key_thumbprint"])
+    kids = {k.get("kid") for k in card.get("keys", ())} if card else set()
+    if card is None or card.get("agent_id") != identity.get("agent_id"):
+        return item("AGENT_KEY_UNKNOWN", ids)
+    if check["key_thumbprint"] not in kids:
+        return item("AGENT_KEY_UNKNOWN", ids)
+    if card.get("revoked_at") is not None:
+        return item("AGENT_REVOKED", ids, revoked_on=day(card["revoked_at"]))
+    return None
 
 
 def reputation(record: Any, ids: list[str]) -> list[dict]:
