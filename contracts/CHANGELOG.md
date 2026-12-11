@@ -2,6 +2,12 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.15.0 (2026-12-11, merging the first batch)
+
+- **The bank seed's optional `new_customer_numbers_from`:** where the bank's sign-up numbering starts. Before, every bank numbered sign-ups from its own count of customers, so every sign-up run (whose bank starts with no customers) opened C0101, C0102…: 129 sign-up-farm sessions in 43 runs acted for four ids, which the state store would have read as four customers with long histories. The orchestrator now gives each run `100000 + 100 × run number` and each volunteer session a block of its own.
+- **No session acts for two customers through a sign-up:** the bank sends a signed-in customer from `/signup` to their dashboard, as `/login` already did (one agent opened three accounts in one visit, which the event contract refuses). Bank behaviour only; no event rule changed.
+- The version moves in every schema.
+
 ## 1.14.0 (2026-12-11, the 2.9 review)
 
 - **Mandate counters (item 6) are written when a payment is decided,** not only when its visit ends: the service counts each payment it doesn't block, at the decision moment, and records it under the new field `counted/<session_id>`; the counter updater corrects the count to the payment's outcome when the visit ends, and applying a visit twice changes nothing. Before, an agent that never logged out, or dropped its visit cookie, was scored against empty counters every time.

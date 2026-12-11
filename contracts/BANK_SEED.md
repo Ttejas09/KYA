@@ -29,5 +29,6 @@ The run orchestrator (`simulation/`) builds a seed for every run from the synthe
 | `requests_by_customer` | Payment requests waiting, with their notes (a note card or its twin) |
 | `support_by_customer`, `support_scripts_by_customer` | The chat so far, and the replies the support agent gives next (a chat card or its twin) |
 | `transactions` | Recent transactions, oldest first; `timestamp_ms` is optional |
+| `new_customer_numbers_from` | Where this bank's sign-up numbering starts (optional, 100000–999999): the first account opened is `C<number>`. Every run and volunteer session gets its own block, so two runs never open "the same" customer (1.15.0) |
 
 Checked beyond the schema (`bank_seed_problems`): one customer per id and per username; every per-customer list names a known customer; one bill per biller and consumer number; strict JSON.
