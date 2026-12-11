@@ -50,15 +50,24 @@ def profile_writes(visit: dict[str, Any]) -> list[Write]:
             write(f"{si.AGENT_FIRST}/{agent}", "min", start),
             write(f"{si.AGENT_LAST}/{agent}", "max", start),
         ]
-    # Each payment: who was paid, and how much for its kind (merchant category, or transfer).
     for p in visit["payments"]:
-        out += [
-            write(si.PAYMENTS, "add", 1),
-            write(f"{si.PAID}/{p['payee_id']}", "add", 1),
-            write(f"{si.AMOUNTS}/{p['category'] or 'transfer'}", "append", p["amount_inr"]),
-        ]
-        if p["action"] in PERSON_TO_PERSON:
-            out.append(write(si.TRANSFERS, "append", p["amount_inr"]))
+        out += payment_writes(pid, p, end, src)
+    return out
+
+
+def payment_writes(principal_id: str, p: dict[str, Any], at_ms: int, source: str) -> list[Write]:
+    """One payment: who was paid, and how much for its kind (merchant category, or transfer)."""
+
+    def write(field: str, op: str, value: Any) -> Write:
+        return Write(at_ms, "profile", principal_id, field, op, value, source)
+
+    out = [
+        write(si.PAYMENTS, "add", 1),
+        write(f"{si.PAID}/{p['payee_id']}", "add", 1),
+        write(f"{si.AMOUNTS}/{p['category'] or 'transfer'}", "append", p["amount_inr"]),
+    ]
+    if p["action"] in PERSON_TO_PERSON:
+        out.append(write(si.TRANSFERS, "append", p["amount_inr"]))
     return out
 
 

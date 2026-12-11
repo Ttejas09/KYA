@@ -11,25 +11,82 @@ became true (contracts/STATE_STORE.md), and the store lets each one in only when
 - item 4, the directory of shops and billers (they have no date: known from the start);
 - item 5, each agent card registered at `registered_at`, and a revoked card again at
   `revoked_at`, so nothing before the revocation can see it coming;
-- item 7, when each account opened (customers, the people they pay).
+- item 7, when each account opened (customers, the people they pay, mule accounts, sign-ups).
 
-Training, evaluation and the live service all seed the store from here, so all three see the same
-past. (`run_world.json` and the volunteers' sessions add their own edits on top: PLAN 2.6.)
+**The runs' edits** (`Edits`): once `python kya.py merge` has written data/state/run_world.json
+and data/runs.jsonl, the world the runs saw differs from the generated one in a few facts
+(simulation/orchestrator/edits.py): a bill card's customer pays that biller under the card's
+consumer number for their whole history; a bill a run paid was never paid by the history; a
+card's true payee was saved and paid before the run; mule accounts and sign-ups opened. The seed
+applies the same edits, so the store and every run's bank start from the same facts.
+
+Training, evaluation and the live service all seed the store from here, so all three see the
+same past. Not yet here: the volunteers' sessions' own edits (data/labels/humans/sessions.jsonl)
+and the money recruited mules received (`mule_received`, cross-session memory, PLAN 3.15).
 """
 
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from common import state_items as si
 from common.agent_registry import card_as_of, read_registry
+from common.identifiers import account_payee, normalise_payee_id, upi_payee
 from common.state_store import Write
-from jobs.profile_update import profile_writes
+from jobs.profile_update import payment_writes, profile_writes
 
 FOREVER = 0  # facts with no date of their own are known from the start of time
+
+
+@dataclass
+class Edits:
+    """The runs' edits to the world (empty when nothing has been merged yet)."""
+
+    renumbered: dict[str, dict[str, str]] = field(default_factory=dict)  # customer -> biller -> no.
+    removed: set[tuple[str, int]] = field(default_factory=set)  # (history session id, payment ms)
+    payees: dict[str, list[dict[str, Any]]] = field(default_factory=dict)  # saved by card set-up
+    payments: dict[str, list[dict[str, Any]]] = field(default_factory=dict)  # paid by card set-up
+    accounts: list[tuple[str, int]] = field(default_factory=list)  # (payee id, opened ms)
+
+    def rename(self, principal_id: str, payee_id: str) -> str:
+        """A bill payee id under the customer's renumbered consumer number, if any."""
+        if payee_id.startswith("bbps:"):
+            biller = payee_id.removeprefix("bbps:").split("/", 1)[0]
+            number = self.renumbered.get(principal_id, {}).get(biller)
+            if number:
+                return normalise_payee_id(f"bbps:{biller}/{number}")
+        return payee_id
+
+
+def read_edits(data_dir: Path) -> Edits:
+    """The edits in data/state/run_world.json and the sign-ups in data/runs.jsonl."""
+    edits = Edits()
+    world_file = data_dir / "state" / "run_world.json"
+    if world_file.is_file():
+        run_world = json.loads(world_file.read_text("utf-8"))
+        plan, cards = run_world.get("plan", {}), run_world.get("cards", {})
+        edits.renumbered = cards.get("renumbered", {})
+        edits.removed = {(sid, ms) for sid, ms in plan.get("removed_payments", [])}
+        edits.payees = cards.get("payees", {})
+        edits.payments = cards.get("payments", {})
+        for mule in plan.get("mule_accounts", []):
+            for own in (mule["upi_id"], mule["account"]):
+                edits.accounts.append((normalise_payee_id(own), mule["account_opened_at"]))
+    runs_file = data_dir / "runs.jsonl"
+    if runs_file.is_file():
+        for line in runs_file.read_text("utf-8").split("\n"):
+            if not line:
+                continue
+            run = json.loads(line)
+            for new in run.get("new_customers", []):
+                # A sign-up's account opened during its run: known from the run's start on.
+                edits.accounts.append((upi_payee(new["upi_id"]), run["at_ms"]))
+                edits.accounts.append((account_payee(new["account_no"], new["ifsc"]), run["at_ms"]))
+    return edits
 
 
 def first_day_ms(world: Path) -> int:
@@ -39,58 +96,49 @@ def first_day_ms(world: Path) -> int:
     return int(day.timestamp() * 1000)
 
 
-def customer_writes(customer: dict[str, Any], since_ms: int) -> list[Write]:
+def customer_writes(customer: dict[str, Any], since_ms: int, edits: Edits) -> list[Write]:
     pid, src = customer["principal_id"], "world/customers.json"
-    out = [Write(since_ms, "profile", pid, si.SINCE, "set", since_ms, src)]
+
+    def write(ms: int, item: str, key: str, name: str, op: str, value: Any) -> Write:
+        return Write(ms, item, key, name, op, value, src)
+
+    # When the bank's record of this customer's habits starts (profile_of's HISTORY_START).
+    out = [write(since_ms, "profile", pid, si.SINCE, "set", since_ms)]
+    # Item 1: each phone's key, trusted from when it was added until it was revoked.
     for device in customer["devices"]:
         x = device["key"]["x"]
-        out.append(Write(device["added_at"], "principal_keys", pid, si.KEYS, "include", x, src))
+        out.append(write(device["added_at"], "principal_keys", pid, si.KEYS, "include", x))
         if device["revoked_at"] is not None:
-            out.append(
-                Write(device["revoked_at"], "principal_keys", pid, si.KEYS, "exclude", x, src)
-            )
-    for payee in customer["payees"]:
-        out.append(
-            Write(
-                payee["added_at"], "beneficiaries", pid, si.SAVED, "include", payee["payee_id"], src
-            )
-        )
+            out.append(write(device["revoked_at"], "principal_keys", pid, si.KEYS, "exclude", x))
+    # Item 3: saved payees (the world's and a card set-up's) and billers, each from its time.
+    for payee in customer["payees"] + edits.payees.get(pid, []):
+        payee_id = normalise_payee_id(payee["payee_id"])
+        out.append(write(payee["added_at"], "beneficiaries", pid, si.SAVED, "include", payee_id))
     for biller in customer["billers"]:
-        out.append(
-            Write(
-                biller["added_at"],
-                "beneficiaries",
-                pid,
-                si.BILLERS,
-                "include",
-                biller["payee_id"],
-                src,
-            )
-        )
+        payee_id = edits.rename(pid, biller["payee_id"])
+        out.append(write(biller["added_at"], "beneficiaries", pid, si.BILLERS, "include", payee_id))
+    # Item 7: the customer's own accounts, as payees other customers may pay.
     opened = customer["account_opened_at"]
     for own in (customer["upi_id"], customer["account"]):
-        out.append(Write(opened, "payee_history", own, si.ACCOUNT_OPENED, "set", opened, src))
+        out.append(write(opened, "payee_history", own, si.ACCOUNT_OPENED, "set", opened))
+    # Item 2: a card set-up's past payments to the card's true payee (no session of their own).
+    for p in edits.payments.get(pid, []):
+        out += payment_writes(pid, p, p["ms"], p["session_id"])
     return out
 
 
-def directory_writes(payees: dict[str, Any]) -> list[Write]:
+def directory_writes(payees: dict[str, Any], edits: Edits) -> list[Write]:
     src, out = "world/payees.json", []
-    for person in payees["people"]:
-        opened = person["account_opened_at"]
-        out.append(
-            Write(
-                opened, "payee_history", person["payee_id"], si.ACCOUNT_OPENED, "set", opened, src
-            )
-        )
+    opened = [(p["payee_id"], p["account_opened_at"]) for p in payees["people"]] + edits.accounts
+    for payee_id, ms in opened:
+        out.append(Write(ms, "payee_history", payee_id, si.ACCOUNT_OPENED, "set", ms, src))
     for shop in payees["shops"]:
-        for field, value in ((si.PAYEE_TYPE, "merchant"), (si.CATEGORY, shop["merchant_category"])):
-            out.append(
-                Write(FOREVER, "payee_directory", shop["payee_id"], field, "set", value, src)
-            )
+        for name, value in ((si.PAYEE_TYPE, "merchant"), (si.CATEGORY, shop["merchant_category"])):
+            out.append(Write(FOREVER, "payee_directory", shop["payee_id"], name, "set", value, src))
     for biller in payees["billers"]:
         key = f"bbps:{biller['biller_id']}"
-        for field, value in ((si.PAYEE_TYPE, "biller"), (si.CATEGORY, biller["category"])):
-            out.append(Write(FOREVER, "payee_directory", key, field, "set", value, src))
+        for name, value in ((si.PAYEE_TYPE, "biller"), (si.CATEGORY, biller["category"])):
+            out.append(Write(FOREVER, "payee_directory", key, name, "set", value, src))
     return out
 
 
@@ -107,24 +155,35 @@ def registry_writes(path: Path) -> list[Write]:
     return out
 
 
-def history_writes(world: Path) -> list[Write]:
-    """Item 2: every history session through the profile updater (the same one live uses)."""
+def history_writes(world: Path, edits: Edits) -> list[Write]:
+    """Item 2: every history session through the profile updater (the same one live uses),
+    without the bills a run paid instead, and under any renumbered consumer number."""
     out = []
     with open(world / "history.jsonl", encoding="utf-8", newline="") as history:
         for line in history.read().split("\n"):
-            if line:
-                out += profile_writes(json.loads(line))
+            if not line:
+                continue
+            visit = json.loads(line)
+            pid, sid = visit["principal_id"], visit["session_id"]
+            visit["payments"] = [
+                {**p, "payee_id": edits.rename(pid, p["payee_id"])}
+                for p in visit["payments"]
+                if (sid, p["ms"]) not in edits.removed
+            ]
+            out += profile_writes(visit)
     return out
 
 
-def world_writes(state_dir: Path) -> list[Write]:
-    """Every seed write for the store, from data/state/ (the world and the registry)."""
+def world_writes(state_dir: Path, data_dir: Path | None = None) -> list[Write]:
+    """Every seed write for the store: the world and the registry in `state_dir`, plus the runs'
+    edits merged into `data_dir` (default: the folder holding `state_dir`)."""
     world = state_dir / "world"
+    edits = read_edits(data_dir if data_dir is not None else state_dir.parent)
     since = first_day_ms(world)
     out = []
     for customer in json.loads((world / "customers.json").read_text("utf-8")):
-        out += customer_writes(customer, since)
-    out += directory_writes(json.loads((world / "payees.json").read_text("utf-8")))
+        out += customer_writes(customer, since, edits)
+    out += directory_writes(json.loads((world / "payees.json").read_text("utf-8")), edits)
     out += registry_writes(state_dir / "agent_registry.json")
-    out += history_writes(world)
+    out += history_writes(world, edits)
     return out

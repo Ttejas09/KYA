@@ -152,3 +152,79 @@ def test_a_visit_with_no_customer_signed_in_updates_no_profile():
     log = [_event(1, 1000, "page_view", page="/login")]
     log[0]["principal_id"] = None
     assert visit_of_bank_log(log) is None
+
+
+# --- the runs' edits (made-up ones, never the real run_world.json) ----------------------------
+DAY = 86_400_000
+MAY_1 = 1_777_573_800_000  # 2026-05-01 00:00 India time
+
+
+def tiny_world(root: Path, run_world: dict | None, runs: list[dict] | None) -> Path:
+    """A one-customer world in the generated files' shape, and a merge's edits beside it."""
+    state, world = root / "state", root / "state" / "world"
+    world.mkdir(parents=True)
+    (state / "agent_registry.json").write_text("[]", "utf-8")
+    (world / "manifest.json").write_text('{"first_day": "2026-05-01"}', "utf-8")
+    customer = {
+        "principal_id": "C1001", "upi_id": "upi:kiran@okfake",
+        "account": "acct:500000001001@KYAB0000101", "account_opened_at": MAY_1 - 400 * DAY,
+        "devices": [], "payees": [],
+        "billers": [{"payee_id": "bbps:citypower/111111111", "added_at": MAY_1 - DAY}],
+    }  # fmt: skip
+    (world / "customers.json").write_text(json.dumps([customer]), "utf-8")
+    (world / "payees.json").write_text('{"people": [], "shops": [], "billers": []}', "utf-8")
+
+    def bill(sid, ms):
+        pay = {"ms": ms, "action": "bill_payment", "payee_id": "bbps:citypower/111111111",
+               "category": "utilities", "amount_inr": 1800.0}  # fmt: skip
+        times = {"start_ms": ms - 60_000, "end_ms": ms + 60_000}
+        return {"session_id": sid, "principal_id": "C1001", **times, "device": 1,
+                "agent_id": None, "payments": [pay]}  # fmt: skip
+
+    history = [bill("H-1", MAY_1 + 5 * DAY), bill("H-2", MAY_1 + 35 * DAY)]
+    (world / "history.jsonl").write_text("".join(json.dumps(v) + "\n" for v in history), "utf-8")
+    if run_world is not None:
+        (state / "run_world.json").write_text(json.dumps(run_world), "utf-8")
+    if runs is not None:
+        (root / "runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in runs), "utf-8")
+    return state
+
+
+def test_the_runs_edits_reach_the_store(tmp_path):
+    run_world = {
+        "plan": {
+            "removed_payments": [["H-2", MAY_1 + 35 * DAY]],
+            "mule_accounts": [{"upi_id": "upi:mule1301@okfake",
+                               "account": "acct:500000001301@KYAB0000101",
+                               "account_opened_at": MAY_1 + 50 * DAY}],
+        },
+        "cards": {
+            "renumbered": {"C1001": {"citypower": "222222222"}},
+            "payees": {"C1001": [{"payee_id": "UPI:Asha@OKFAKE", "added_at": MAY_1 + 10 * DAY}]},
+            "payments": {"C1001": [{"ms": MAY_1 + 12 * DAY, "action": "transfer",
+                                    "payee_id": "upi:asha@okfake", "category": None,
+                                    "amount_inr": 900.0, "session_id": "E-C1001-1"}]},
+        },
+    }  # fmt: skip
+    signup = {"upi_id": "new.person@okfake", "account_no": "500000009999", "ifsc": "KYAB0000101"}
+    runs = [{"at_ms": MAY_1 + 60 * DAY, "new_customers": [signup]}]
+    store = StateStore()
+    store.schedule(world_writes(tiny_world(tmp_path, run_world, runs)))
+    view = store.view(MAY_1 + 61 * DAY)
+    # The bill is under the card's consumer number, in the billers and the history alike, and
+    # the history's second bill (a run paid it instead) is gone.
+    assert si.billers(view, "C1001") == {"bbps:citypower/222222222"}
+    assert si.paid_payees(view, "C1001") == {"bbps:citypower/222222222", "upi:asha@okfake"}
+    assert view.field("profile", "C1001", "paid/bbps:citypower/222222222") == 1
+    assert si.saved_payees(view, "C1001") == {"upi:asha@okfake"}
+    assert si.median_inr(view, "C1001") == {"utilities": 1800.0, "transfer": 900.0}
+    for payee in ("upi:mule1301@okfake", "upi:new.person@okfake", "acct:500000009999@KYAB0000101"):
+        assert "account_opened_ms" in si.payee_facts(view, payee), payee
+
+
+def test_with_nothing_merged_the_world_is_seeded_as_generated(tmp_path):
+    store = StateStore()
+    store.schedule(world_writes(tiny_world(tmp_path, None, None)))
+    view = store.view(MAY_1 + 61 * DAY)
+    assert si.billers(view, "C1001") == {"bbps:citypower/111111111"}
+    assert view.field("profile", "C1001", "paid/bbps:citypower/111111111") == 2
