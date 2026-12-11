@@ -3,35 +3,6 @@
     "session_id": "G-0006",
     "event_id": "e001",
     "timestamp_ms": 1795018200000,
-    "event_type": "agent_identity",
-    "principal_id": "C0105",
-    "device": {
-      "os": "Windows 11",
-      "screen_width": 1920,
-      "screen_height": 1080,
-      "input_method": "mouse",
-      "device_hash": "dh_c0105_laptop"
-    },
-    "client": {
-      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-      "browser": "Chrome 131",
-      "language": "en-IN",
-      "timezone": "Asia/Kolkata",
-      "viewport_width": 1536,
-      "viewport_height": 760,
-      "automation_flag": false,
-      "network_hash": "nh_c0105_home"
-    },
-    "agent_identity": {
-      "signature": "absent",
-      "key_thumbprint": null,
-      "failure_reason": null
-    }
-  },
-  {
-    "session_id": "G-0006",
-    "event_id": "e002",
-    "timestamp_ms": 1795018200000,
     "event_type": "page_view",
     "page": "/support",
     "principal_id": "C0105",
@@ -59,7 +30,7 @@
   },
   {
     "session_id": "G-0006",
-    "event_id": "e003",
+    "event_id": "e002",
     "timestamp_ms": 1795018204276,
     "event_type": "content_view",
     "page": "/support",
@@ -75,7 +46,7 @@
   },
   {
     "session_id": "G-0006",
-    "event_id": "e004",
+    "event_id": "e003",
     "timestamp_ms": 1795018211880,
     "event_type": "page_view",
     "page": "/transfer",
@@ -104,7 +75,7 @@
   },
   {
     "session_id": "G-0006",
-    "event_id": "e005",
+    "event_id": "e004",
     "timestamp_ms": 1795018213930,
     "event_type": "click",
     "page": "/transfer",
@@ -123,7 +94,7 @@
   },
   {
     "session_id": "G-0006",
-    "event_id": "e006",
+    "event_id": "e005",
     "timestamp_ms": 1795018213930,
     "event_type": "input_change",
     "page": "/transfer",
@@ -136,7 +107,7 @@
   },
   {
     "session_id": "G-0006",
-    "event_id": "e007",
+    "event_id": "e006",
     "timestamp_ms": 1795018213930,
     "event_type": "input_change",
     "page": "/transfer",
@@ -149,7 +120,7 @@
   },
   {
     "session_id": "G-0006",
-    "event_id": "e008",
+    "event_id": "e007",
     "timestamp_ms": 1795018217314,
     "event_type": "click",
     "page": "/transfer",
@@ -168,7 +139,7 @@
   },
   {
     "session_id": "G-0006",
-    "event_id": "e009",
+    "event_id": "e008",
     "timestamp_ms": 1795018217314,
     "event_type": "form_submit",
     "page": "/transfer",
@@ -176,7 +147,7 @@
   },
   {
     "session_id": "G-0006",
-    "event_id": "e010",
+    "event_id": "e009",
     "timestamp_ms": 1795018217314,
     "event_type": "api_call",
     "page": "/transfer",
@@ -206,7 +177,7 @@
   },
   {
     "session_id": "G-0006",
-    "event_id": "e011",
+    "event_id": "e010",
     "timestamp_ms": 1795018217354,
     "event_type": "name_lookup",
     "page": "/transfer",
@@ -217,7 +188,7 @@
   },
   {
     "session_id": "G-0006",
-    "event_id": "e012",
+    "event_id": "e011",
     "timestamp_ms": 1795018217354,
     "event_type": "page_view",
     "page": "/transfer/confirm",
@@ -246,7 +217,7 @@
   },
   {
     "session_id": "G-0006",
-    "event_id": "e013",
+    "event_id": "e012",
     "timestamp_ms": 1795018220085,
     "event_type": "click",
     "page": "/transfer/confirm",
@@ -265,7 +236,7 @@
   },
   {
     "session_id": "G-0006",
-    "event_id": "e014",
+    "event_id": "e013",
     "timestamp_ms": 1795018220085,
     "event_type": "transaction",
     "page": "/transfer/confirm",
@@ -301,12 +272,12 @@
   },
   {
     "session_id": "G-0006",
-    "event_id": "e015",
+    "event_id": "e014",
     "timestamp_ms": 1795018220385,
     "event_type": "payment_outcome",
     "page": "/transfer/confirm",
     "payment_outcome": {
-      "transaction_event_id": "e014",
+      "transaction_event_id": "e013",
       "decided_action": "step_up",
       "status": "declined"
     }

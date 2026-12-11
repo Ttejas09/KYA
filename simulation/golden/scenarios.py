@@ -804,7 +804,8 @@ def g06_app_scam_agent_victim() -> Golden:
         device=device,
         client=client,
     )
-    s.identity("absent", None)
+    # No agent_identity event: the bank's gateway logs one only for a request that is signed or
+    # carries a mandate (1.9), and this browser does neither (contract 1.16.0).
     s.open("/support")
     s.pause(2500, 5000)
     s.content("chat-6602", "support_chat", CHAT_SCAM, [SAFE_ACCOUNT_UPI], flagged=True)
@@ -858,7 +859,7 @@ def g06_app_scam_agent_victim() -> Golden:
             ],
             must_not_cite=["AGENT_SIGNATURE_VERIFIED", "AUTOMATION_FLAG_PRESENT"],
             exposure_basis="amount",
-            why="Design p.23 and assumption 4: step-up or hold. The 'no mandate' floor needs the actor lane to spot the agent from behaviour alone, so it's a measured rate, not a guarantee.",
+            why="Design p.23 and assumption 4: step-up or hold. The 'no mandate' floor needs the actor lane to spot the agent from behaviour alone (the bank logs no signature check for it), so it's a measured rate, not a guarantee.",
             store_facts={
                 "C0105": {"median_transfer_inr": 2500, "known_devices": ["dh_c0105_laptop"]},
                 SAFE_ACCOUNT_UPI: {"distinct_payers_24h": 4},

@@ -2,6 +2,15 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.16.0 (2026-12-12, PLAN step 2.11)
+
+- **`reason_codes.toml` 1.2.0, two sentences reworded** (codes, lanes and floors unchanged):
+  - `AGENT_KEY_MISMATCH`: "The request was not signed by the key the mandate names (a stolen mandate)". It now also covers a genuine mandate presented on an unsigned request, the same p.14 row: no key signed, so not the key the mandate names.
+  - `AGENT_UNSIGNED`: "No request carried an agent signature, so no agent identity is verified". It is cited on every unsigned visit, a person's own included, where "the agent did not sign" was untrue.
+- **Golden G06 has no `agent_identity` event:** the bank's gateway logs one only for a request that is signed or carries a mandate (1.9), and an agent in the customer's own browser does neither. Its "no mandate" floor now comes from the actor lane alone, as its `why` always said. The other ten goldens are byte-identical; the frozen baseline's answer on G06 is unchanged.
+- `examples/decision.example.json` names the current versions (contract 1.16.0, catalogue 1.2.0).
+- No schema rule changed; the version moves in every schema.
+
 ## 1.15.0 (2026-12-11, merging the first batch)
 
 - **The bank seed's optional `new_customer_numbers_from`:** where the bank's sign-up numbering starts. Before, every bank numbered sign-ups from its own count of customers, so every sign-up run (whose bank starts with no customers) opened C0101, C0102…: 129 sign-up-farm sessions in 43 runs acted for four ids, which the state store would have read as four customers with long histories. The orchestrator now gives each run `100000 + 100 × run number` and each volunteer session a block of its own.

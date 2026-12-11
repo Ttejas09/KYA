@@ -22,7 +22,7 @@
 # Wording may be improved by anyone, through a pull request. Don't rename a code or remove a
 # placeholder without the lead: codes are stable ids that auditors look up.
 
-version = "1.1.0"
+version = "1.2.0"
 
 # ======================================================================================
 # Authority lane: is this action inside the signed mandate? (design p.15-16)
@@ -160,7 +160,7 @@ lane = "authenticity"
 direction = "risk"
 min_action = "block"
 design = "p.14"
-template = "The request was signed by a different key from the one named in the mandate (a stolen mandate)"
+template = "The request was not signed by the key the mandate names (a stolen mandate)"
 
 [codes.AGENT_KEY_UNKNOWN]
 lane = "authenticity"
@@ -194,7 +194,7 @@ template = "A signed request was replayed: its one-time value was used before"
 lane = "authenticity"
 direction = "info"
 design = "p.14"
-template = "The agent did not sign its requests, so its identity is unverified"
+template = "No request carried an agent signature, so no agent identity is verified"
 
 [codes.AGENT_NEW]
 lane = "authenticity"
