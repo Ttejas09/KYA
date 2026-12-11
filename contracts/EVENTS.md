@@ -65,6 +65,12 @@ A payee identifier is always written as `scheme:value`, in its one normalised sp
 
 Timestamps are milliseconds since 1970 on the **bank server's clock**. When a page loads, telemetry.js asks the server for its time and corrects its own clock by the difference. The bank writes each log sorted by timestamp.
 
+## Arrival order (1.12.0)
+
+- **The bank numbers each visit's events as they reach it:** `event_id` is `e` and a number (`e0001`, `e0002` …), counting up in arrival order. The goldens' `e001` … follow the same rule.
+- The log is sorted by **timestamp**, not arrival. A telemetry batch can arrive after a payment was scored and still sort before it (81 events in the first 85 recorded visits did).
+- **What the scorer saw for a payment** is exactly the visit's events numbered up to the payment's own `transaction` event: the bank writes that event, then sends everything that has arrived. `events_seen_by_scorer(log, transaction_event_id)` in `common/contracts.py` gives that list. Replays for training and evaluation must use it, never "the log up to the payment".
+
 ## For the bank team (PLAN 1.5 and 1.6)
 
 1. `telemetry.js` sends the browser events in the table above to `POST /events`, in small batches.
@@ -74,5 +80,6 @@ Timestamps are milliseconds since 1970 on the **bank server's clock**. When a pa
    - step-up → executed if the customer approves, declined if not;
    - hold → pending.
 3. **When a session ends, send the finished log to the service's `POST /observe`.** That's how the scorer's memory learns (`STATE_STORE.md`).
+   - **Both endpoints take the body `{"events": [...]}`** (frozen in 1.12.0): `/score` gets every event of the visit that has arrived so far, `/observe` the finished visit, `payment_outcome` included. The answers are listed in `STATE_STORE.md`; any answer but a decision means step-up.
 4. Write one `.jsonl` file per session to `data/raw/`.
 5. Check every file with `python kya.py validate data/raw/<file>.jsonl`.

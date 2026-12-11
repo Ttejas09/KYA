@@ -61,17 +61,54 @@ Training and evaluation rebuild the store exactly as a live bank would have seen
 
 Processing the queue in order means every decision sees exactly the past and nothing else, and the store's refusal rule would stop any mistake. Sessions can overlap in time: a session that ends while another is still running only affects decisions made after it ended.
 
-## Interface (built in PLAN 2.6; the updaters in 2.9, 3.12–3.16)
+## Interface (built in PLAN 2.6: `common/state_store.py`; the updaters in 2.9, 3.12–3.16)
 
 | Call | What it does |
 |---|---|
-| `store.apply(write)` | Applies one write and appends it to the journal |
-| `store.view(as_of_ms)` | Returns a read-only view. Raises if the store already holds a write at or after `as_of_ms`. |
-| `view.<item>(key)` | Constant-time reads (for example `view.mandate_counters(mandate_id)`); reads never touch the disk |
+| `store.schedule(writes)` | Queues seed writes. Each enters the store only when time reaches it, so a store seeded with all of November knows nothing of 20 November on 10 November |
+| `store.advance_to(T)` | Lets in every queued write from before T, oldest first |
+| `store.apply(writes)` | Applies after-session writes now; appends them to the journal first |
+| `store.view(T)` | Lets in the queued writes from before T, then returns a read-only view. Raises if the store already holds a write at or after T |
+| `view.record(item, key)`, `view.field(...)`, `view.submap(...)`, `view.agent_card(...)`, `view.agent_card_for_key(...)` | Constant-time reads of read-only copies; never touch the disk. A view raises once anything newer enters the store |
+| `rebuild(seed, journal)` | The store after a restart: the seed queued, the journal replayed up to its newest write |
+
+**Writes:** `effective_ms`, item, key, field, operation, value and source. The operations are `set`, `add` (whole numbers only), `min`, `max`, `include`, `exclude` and `append` (kept sorted). All but `set` give the same result in any order, which is what lets a replay rebuild the store exactly.
+
+**Layout:** a record is a flat set of fields; a field may carry a sub-key after `/`. The field names are fixed in `common/state_items.py`, which both the writers (`jobs/`) and the engine's reads use:
+
+| # | Item | Fields (2.6) |
+|---|---|---|
+| 1 | `principal_keys` | `keys`: the `x` of each device key, included at `added_at`, excluded at `revoked_at`. A revoked phone's key no longer verifies any mandate, even one it signed before |
+| 2 | `profile` | `since_ms`; `sessions`; `payments`; `paid/<payee>`; `amounts/<category or transfer>`; `transfers`; `hour/<0-23>`; `weekday/<0-6>`; `devices` (history device numbers); `device_hashes` (observed visits); `agent_sessions/<agent>`, `agent_first/<agent>`, `agent_last/<agent>`. Read back as `profile_of`'s shape (tested on all 300 customers) |
+| 3 | `beneficiaries` | `saved`, `billers` |
+| 4 | `payee_directory` | `payee_type`, `category` |
+| 5 | `agent_registry` | `card`: set at `registered_at` (as it read then), again at `revoked_at`. Indexed by key id too |
+| 7 | `payee_history` | `account_opened_ms` |
+| 8 | `memory` | keys `payee:<id>`, `device:<hash>`, `principal:<id>`; counts named by the reads (3.15 fills them) |
+| 9 | `reputation` | `sessions`, `incidents` (3.16 fills them) |
+
+**Seeding** (`jobs/state_seed`): the world files, the registry and, once merged, the runs' edits (`run_world.json`, `runs.jsonl`), every record as a write at its own time.
+
+## The service's answers (1.12.0)
+
+`POST /score` and `POST /observe` take `{"events": [...]}` (`EVENTS.md`).
+
+| Answer | Meaning |
+|---|---|
+| 200 + decision | Scored, with a view as of the decision moment (`engine.decision_time`: the last payment, or the last event) |
+| 400 | The body or the log can't be read (no list of events, a time that isn't whole milliseconds, an unknown event type) |
+| 409 | The store has already moved past this moment, so a view as of it would hold its future |
+| 413 | Body over 2 MiB |
+| 503 | Scoring failed; never a decision |
+| `/observe` 200 `{"observed": true, "writes": n}` | The profile updater's writes, journalled, then applied |
+
+Any answer but a decision means the bank applies step-up. Each decision also gets a line in the audit log (`data/state/audit.jsonl`): the input's hash, the versions, each lane's time and any lane over its budget, and the answer, so `engine.score.replay_problems` can replay it.
+
+**The store only moves forward.** Scoring a later moment, then an earlier one, gives 409 for the earlier one. In a demo, restart the service before going back in time.
 
 **The tests the implementation must pass:**
-- a write at T is invisible to a decision at T;
-- a view as of T is refused once a write at T or later exists;
-- the engine can't write through a view;
-- replaying the journal gives the same store;
-- `payment_outcome` events are never read by the scorer.
+- a write at T is invisible to a decision at T (`common/tests/test_state_store.py`);
+- a view as of T is refused once a write at T or later exists (same file);
+- the engine can't write through a view (same file, and `engine/tests/test_state_view.py` checks the engine's source);
+- replaying the journal gives the same store (`common/tests/test_state_store.py`, `service/tests/test_service.py`);
+- `payment_outcome` events are never read by the scorer (`engine/tests/test_state_view.py`).

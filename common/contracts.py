@@ -572,6 +572,26 @@ def read_log(path: Path) -> list[Event]:
     return json.loads(text)
 
 
+def arrival_number(event_id: str) -> int:
+    """The order an event reached the bank in: the number in its id (`e0042` -> 42)."""
+    found = re.fullmatch(r"e([0-9]+)", event_id) if isinstance(event_id, str) else None
+    if found is None:
+        raise ValueError(f"event id {event_id!r} carries no arrival number (EVENTS.md)")
+    return int(found.group(1))
+
+
+def events_seen_by_scorer(log: list[Event], transaction_event_id: str) -> list[Event]:
+    """The events the scorer was sent when it decided this payment (EVENTS.md, arrival order).
+
+    The bank writes a payment's `transaction` event, then sends the scorer every event of the
+    visit that has arrived so far. The finished log is sorted by timestamp, so a telemetry batch
+    that arrived later can sort before the payment. A replay that cut the log at the payment
+    would see events the live decision never did; this keeps exactly those that had arrived.
+    """
+    limit = arrival_number(transaction_event_id)
+    return [e for e in log if arrival_number(e["event_id"]) <= limit]
+
+
 CHECKERS = {
     "mandate": mandate_problems,
     "card": card_problems,

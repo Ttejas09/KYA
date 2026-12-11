@@ -2,6 +2,12 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.12.0 (2026-12-11, PLAN step 2.6)
+
+- **Arrival order** (`EVENTS.md`): event ids number a visit's events as they reach the bank (`e0001` …). What the scorer saw for a payment is the visit's events numbered up to its `transaction` event: `events_seen_by_scorer()` in `common/contracts.py`, for every replay. Already true of every log the bank wrote; no schema rule changed.
+- **The service's bodies are frozen:** `POST /score` and `POST /observe` take `{"events": [...]}`; the answers (200, 400, 409, 413, 503) are listed in `STATE_STORE.md`.
+- **The state store as built** (`STATE_STORE.md`): its calls, its write operations, each item's fields (`common/state_items.py`), the seed, the audit log, and where each of the contract's five tests lives.
+
 ## 1.11.0 (2026-12-11, PLAN step 2.1)
 
 - **New: the mock bank's seed** (`bank_seed.schema.json`, `BANK_SEED.md`, `examples/bank_seed.example.json`). The run orchestrator writes one per run from the synthetic world, and the bank reads it; `simulation/` and `bank/` may not import each other, so the file is their interface. The bank hands its state back in the same format at a run's end, so the orchestrator can carry a customer's payments, payees and bills to their next run.
