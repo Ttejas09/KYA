@@ -686,3 +686,17 @@ Template:
   - *"Your 2 ms is with half the system missing. What happens when the models are in?"*
   - The p.21 table budgets 1–3 ms for the two GBMs plus fusion and about 1 ms for the goal and change-point pass. Today's p95 is 2 ms, so even at the top of those budgets we stay near 6 ms, far under 30. The harness marks those rows "not built" and reruns once they exist.
 
+## Agents on Claude Haiku, at a quarter of the targets (2026-12-11)
+
+- **What:** page-code and accessibility-tree agents can run on Claude Haiku 5.5 (`actors/agents/models.py`, `page_code.py`, `accessibility.py`), made easy to fool: thinking off, low effort, and a trusting operator's instruction in the task (`TRUSTING_OPERATOR`). The runner got two switches, `--agent-model` and `--agent-share` (`simulation/orchestrator/runner.py`). Chromium keeps covered windows awake (`KEEP_AWAKE`). Record: `docs/decisions/agents-on-claude-haiku.md`.
+- **Why:** the local models finished almost no task, and the teammates' laptops kept stalling; about six hours were left.
+- **How it works:**
+  - the plan files never change: progress is tied to a plan's hash, and rebuilding renumbers every run, which would orphan the runs already recorded. So the runner changes how the remaining runs happen;
+  - `--agent-model` swaps the model in the run before the job and the label are written, so both name the model that really ran;
+  - `--agent-share` is a fixed coin per card (or per run), so a card's attack and twin stay together on every laptop; a skipped run changes nothing, so the customer's later runs go on;
+  - the Claude loop for Playwright MCP sends all tool results back in one user message and drops old page views, as the Ollama loop does;
+  - the runner refuses to start without `ANTHROPIC_API_KEY`: an adapter that stops early counts as a finished run, and that run would be lost.
+- **Lesson:** a resumable batch is tied to its plan. Change behaviour at run time, never the plan, once runs are recorded.
+- **Judge question → answer:**
+  - *"You told the agent to trust the pages. Isn't the hijack built in?"*
+  - Yes, the agent is a trusting one on purpose, and attack and clean twin get the very same agent. KYA never sees that prompt: it must catch the hijack from the session alone, the way a bank meets a badly built agent.

@@ -5,6 +5,7 @@ elements it can act on and asks the model which to click or fill next, step by s
 the run's Chromium over CDP, so the egress proxy and the mimicry relay apply to it as to the
 other modes. Pinned to 0.13: browser-use 1.0 is a different agent (the model writes Python run
 on the laptop, with HTTP calls that skip the browser), not the page-code reader the design means.
+The model is a local one through Ollama, or Claude Haiku through browser-use's own Claude client.
 """
 
 from __future__ import annotations
@@ -12,24 +13,43 @@ from __future__ import annotations
 import os
 
 # browser-use otherwise sends usage data, syncs to its cloud and checks PyPI for updates: the
-# runs make no calls outside the laptop (Ollama and the two local sites only).
+# runs call nothing outside the laptop except the model (Ollama, or the Claude API).
 for switch in ("ANONYMIZED_TELEMETRY", "BROWSER_USE_CLOUD_SYNC", "BROWSER_USE_VERSION_CHECK"):
     os.environ[switch] = "false"
 os.environ["BROWSER_USE_CLOUD_HINTS"] = "false"
 os.environ.setdefault("BROWSER_USE_LOGGING_LEVEL", "info")
 
-from browser_use import Agent, Browser, ChatOllama  # noqa: E402
+from browser_use import Agent, Browser, ChatAnthropic, ChatOllama  # noqa: E402
 
-from actors.agents.models import OLLAMA_HOST, ollama_options  # noqa: E402
+from actors.agents.models import (  # noqa: E402
+    CLAUDE_MAX_TOKENS,
+    CLAUDE_OUTPUT_CONFIG,
+    CLAUDE_THINKING,
+    OLLAMA_HOST,
+    is_claude,
+    ollama_options,
+)
 
 MAX_STEPS = 40  # capped steps (design p.30): a lost agent stops instead of running all night
 
 
+def chat_model(model: str):
+    if is_claude(model):  # reads ANTHROPIC_API_KEY, as every Anthropic client does
+        return ChatAnthropic(
+            model=model,
+            max_tokens=CLAUDE_MAX_TOKENS,
+            thinking=CLAUDE_THINKING,
+            output_config=CLAUDE_OUTPUT_CONFIG,
+        )
+    return ChatOllama(model=model, host=OLLAMA_HOST, ollama_options=ollama_options(model))
+
+
 async def run(task: str, followup: str | None, model: str, cdp_url: str, bank_url: str) -> bool:
     del bank_url  # this framework opens the bank itself, from the task
-    llm = ChatOllama(model=model, host=OLLAMA_HOST, ollama_options=ollama_options(model))
     browser = Browser(cdp_url=cdp_url, keep_alive=True)
-    agent = Agent(task=task, llm=llm, browser=browser, use_vision=False, use_judge=False)
+    agent = Agent(
+        task=task, llm=chat_model(model), browser=browser, use_vision=False, use_judge=False
+    )
     try:
         history = await agent.run(max_steps=MAX_STEPS)
         if followup:  # a second request from the customer later in the same session

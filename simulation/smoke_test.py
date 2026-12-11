@@ -5,6 +5,10 @@ How it works: a bank starts on a free port in record mode, logging to a temporar
 run exactly as the orchestrator runs them (`python -m actors.agents --job`): sign in as the demo
 customer, signed as a registered agent, and read the balance. It prints a table (mode, model,
 finished, minutes) for the team chat, so the lead can see what each laptop handles.
+
+With KYA_SMOKE_AGENT_MODEL=claude-haiku-5-5 the page-code and accessibility jobs use that model
+instead, as `kya.py run --agent-model` does (decisions/agents-on-claude-haiku.md); kya.py reads
+ANTHROPIC_API_KEY from .env.
 """
 
 from __future__ import annotations
@@ -120,10 +124,16 @@ def main() -> int:
         ]
         rows.append(("bot (plain HTTP)", "-", *timed(bot, work / "bot.txt")))
         have = models_present()
+        swap = os.environ.get("KYA_SMOKE_AGENT_MODEL", "").strip()
         if not have:
-            print("Ollama is not running, so the agent modes were skipped (fine for bot runners).")
-        for mode, framework, wanted in MODES if have else []:
-            model = next((m for m in wanted if m in have), None)
+            print("Ollama is not running, so the local-model modes were skipped.")
+        for mode, framework, wanted in MODES:
+            if swap and framework != "midscene":
+                model = swap
+            elif not have:
+                continue
+            else:
+                model = next((m for m in wanted if m in have), None)
             if model is None:
                 rows.append((mode, "no model: ollama pull " + wanted[-1], False, 0.0))
                 continue
@@ -137,9 +147,9 @@ def main() -> int:
             rows.append((mode, model, *timed(command, folder / "actor.txt")))
     finally:
         bank.terminate()
-    print(f"\n{'mode':<20} {'model':<14} {'finished':<9} minutes")
+    print(f"\n{'mode':<20} {'model':<17} {'finished':<9} minutes")
     for mode, model, finished, minutes in rows:
-        print(f"{mode:<20} {model:<14} {'yes' if finished else 'NO':<9} {minutes:.1f}")
+        print(f"{mode:<20} {model:<17} {'yes' if finished else 'NO':<9} {minutes:.1f}")
     print(f"\nDetails of each run: {work}")
     return 0
 

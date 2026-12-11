@@ -3,6 +3,7 @@
     python kya.py plan --batch-seed B1 [--scale 0.1] [--only bots] [--machines machines.json]
         writes data/plans/plan_<machine>.json, one per laptop, and prints what is in them
     python kya.py run --plan data/plans/plan_lead.json [--out DIR] [--only bots|agents]
+        [--agent-model claude-haiku-5-5] [--agent-share 0.5]
         runs one laptop's plan; resumable; packs DIR/outbox_<machine>.zip
     python kya.py merge <outbox zips>
         combines the laptops' outboxes into data/
@@ -75,7 +76,15 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     plan_name = args.plan.stem.removeprefix("plan_")
     out = args.out or ROOT / "data" / "runs" / plan_name
-    counts = Runner(args.plan, out, cards_dir=CARDS_DIR, zip_path=SEALED_ZIP).run(only=args.only)
+    runner = Runner(
+        args.plan,
+        out,
+        cards_dir=CARDS_DIR,
+        zip_path=SEALED_ZIP,
+        agent_model=args.agent_model,
+        agent_share=args.agent_share,
+    )
+    counts = runner.run(only=args.only)
     print(f"{out}: {counts}")
     print(f"outbox: {out / f'outbox_{plan_name}.zip'}")
     return 0 if not counts.get("error") else 1
@@ -108,6 +117,10 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--plan", type=Path, required=True)
     run.add_argument("--out", type=Path, default=None)
     run.add_argument("--only", choices=("all", "bots", "agents"), default="all")
+    # decisions/agents-on-claude-haiku.md: the page-code and accessibility runs' model, and the
+    # share of agent runs kept (0.5 of a --scale 0.5 plan = agents at 0.25).
+    run.add_argument("--agent-model", default=None)
+    run.add_argument("--agent-share", type=float, default=1.0)
     run.set_defaults(func=cmd_run)
     merge = commands.add_parser("merge", help="combine outboxes into data/")
     merge.add_argument("outboxes", type=Path, nargs="+")

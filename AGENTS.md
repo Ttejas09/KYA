@@ -143,7 +143,7 @@ smoke test:  python kya.py smoke-test        # one bot + one run per agent mode 
 agent job:   python -m actors.agents --job <run folder>/job.json   # what kya.py run calls for each agent run (2.4)
 plan a batch: python kya.py plan --batch-seed B1 [--scale 0.1] [--only bots] [--machines m.json]
              # -> data/plans/plan_<laptop>.json; reads the attack cards, so only the lead runs it, never an AI session (2.1)
-run a batch: python kya.py run --plan data/plans/plan_<laptop>.json [--only bots|agents]   # needs KYA_HASH_SALT;
+run a batch: python kya.py run --plan data/plans/plan_<laptop>.json [--only bots|agents] [--agent-model claude-haiku-5-5 --agent-share 0.5]   # needs KYA_HASH_SALT (and ANTHROPIC_API_KEY for Claude);
              # resumable; a fresh bank per run on the simulated clock; packs data/runs/<laptop>/outbox_<laptop>.zip
 merge data:  python kya.py merge <outbox zips>   # checks every log and label, then writes data/raw, data/labels, data/runs.jsonl
 bank:        python kya.py bank [--port 8000]    # record mode (allow all) unless KYA_SCORER_URL is set; checks agent signatures (1.9);

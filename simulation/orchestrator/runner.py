@@ -25,6 +25,7 @@ a note of the machine; `python kya.py merge` combines the laptops' outboxes into
 from __future__ import annotations
 
 import base64
+import dataclasses
 import hashlib
 import json
 import os
@@ -63,6 +64,8 @@ RUNNER_VERSION = 1
 BOT_TIMEOUT_S = 15 * 60
 AGENT_TIMEOUT_S = 45 * 60
 ADAPTER = ROOT / "actors" / "agents" / "__main__.py"  # PLAN 2.4 builds it
+# The modes whose model `--agent-model` replaces; screenshot runs keep their vision model.
+MODEL_SWAPPED = ("browser-use", "playwright-mcp-loop")
 
 
 def say(line: str) -> None:
@@ -83,11 +86,21 @@ class Runner:
         world: WorldView | None = None,
         python: str = sys.executable,
         adapter: list[str] | None = None,
+        agent_model: str | None = None,
+        agent_share: float = 1.0,
     ) -> None:
         """`adapter` is the command that runs an agent job (the job file's path is added). By
-        default it is PLAN 2.4's `python -m actors.agents --job`, used once that file exists."""
+        default it is PLAN 2.4's `python -m actors.agents --job`, used once that file exists.
+
+        `agent_model` replaces the planned model of page-code and accessibility-tree runs, and
+        `agent_share` keeps only that share of the agent runs not yet done (both from the lead,
+        2026-12-11; decisions/agents-on-claude-haiku.md). The plan file itself never changes:
+        its hash ties the runs already done to it, so they stay valid."""
+        if not 0.0 < agent_share <= 1.0:
+            raise ValueError("agent_share must be in (0, 1]")
         self.plan: Plan = read_plan(plan_path)
         self.adapter = adapter
+        self.agent_model, self.agent_share = agent_model, agent_share
         self.plan_sha = hashlib.sha256(plan_path.read_bytes()).hexdigest()
         self.out = out_dir
         self.world = world or load_world()
@@ -109,6 +122,31 @@ class Runner:
             # Device and network ids are hashed with it (bank/app/logger.py); the dev fallback
             # would make data from different laptops disagree, and is public.
             raise SystemExit("set KYA_HASH_SALT (the team's shared value) before making data")
+        claude = (self.agent_model or "").startswith("claude-")
+        if claude and not os.environ.get("ANTHROPIC_API_KEY", "").strip():
+            # Checked here, not in the adapter: an adapter that stops is a finished run, lost.
+            raise SystemExit(
+                "put ANTHROPIC_API_KEY=<your key> in .env before running Claude agents"
+            )
+
+    # --- the lead's switches (2026-12-11) ----------------------------------------------------
+    def kept(self, run: RunSpec) -> bool:
+        """Whether an agent run is in the kept share. One fixed coin per card, so a card's
+        attack and twin, on both setups and on any laptop, are kept or skipped together; one
+        per run otherwise. Bots are always kept."""
+        if run.agent is None or self.agent_share >= 1.0:
+            return True
+        key = run.card["card_id"] if run.card else run.run_id
+        digest = hashlib.sha256(f"{self.plan.batch_seed}:agent-share:{key}".encode()).hexdigest()
+        return int(digest[:8], 16) / 0xFFFFFFFF < self.agent_share
+
+    def as_run(self, run: RunSpec) -> RunSpec:
+        """The run as it really happens: with `--agent-model`, the model the agent actually ran,
+        so the job and the label both name it."""
+        agent = run.agent
+        if agent is None or not self.agent_model or agent.framework not in MODEL_SWAPPED:
+            return run
+        return dataclasses.replace(run, agent=dataclasses.replace(agent, model=self.agent_model))
 
     def progress_path(self) -> Path:
         return self.out / "progress.json"
@@ -134,7 +172,7 @@ class Runner:
         cards, broken, rw = self.prepare_world()
         waiting: set[str] = set()  # customers whose next run can't happen yet
         counts: dict[str, int] = {}
-        total = len(self.plan.runs)
+        total = sum(1 for r in self.plan.runs if r.run_id in progress["done"] or self.kept(r))
         if progress["done"]:
             say(f"resuming: {len(progress['done'])} of {total} runs already done")
         try:
@@ -142,6 +180,10 @@ class Runner:
                 owner = run.principal_id or run.run_id
                 if run.run_id in progress["done"]:
                     continue
+                if not self.kept(run):  # changes nothing, so the customer's later runs go on
+                    counts["skipped"] = counts.get("skipped", 0) + 1
+                    continue
+                run = self.as_run(run)
                 kind = "bot" if run.bot else "agent"
                 if owner in waiting or only not in ("all", kind):
                     waiting.add(owner)
@@ -463,4 +505,6 @@ class Runner:
             "platform": platform.platform(),
             # Which salt hashed the device ids, without revealing it: merge refuses a mix.
             "salt_fingerprint": hashlib.sha256(self.salt.encode()).hexdigest()[:12],
+            "agent_model": self.agent_model,
+            "agent_share": self.agent_share,
         }

@@ -20,6 +20,15 @@ from playwright.async_api import async_playwright
 
 PLAYWRIGHT_FLAGS = ["--enable-automation"]  # what Playwright adds when it launches Chromium
 WINDOW = "--window-size=1280,900"
+# Chromium slows or pauses a page whose window is minimised, covered by another window, or on a
+# locked screen; agent runs then stalled until their 45-minute timeout. Playwright and
+# browser-use both pass these three when they launch Chromium themselves, so adding them keeps
+# each framework's usual browser. Pages can't see them.
+KEEP_AWAKE = [
+    "--disable-background-timer-throttling",
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+]
 
 
 class Chromium:
@@ -41,6 +50,7 @@ class Chromium:
             "--no-first-run",
             "--no-default-browser-check",
             WINDOW,
+            *KEEP_AWAKE,
             *self.flags,
         ]
         if os.environ.get("KYA_AGENT_HEADLESS") == "1":  # tests only; batches run in windows

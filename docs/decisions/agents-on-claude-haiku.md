@@ -1,0 +1,82 @@
+# Agents on Claude Haiku, at a quarter of the design's targets
+
+**Decided by the lead, 2026-12-11.** It changes binding decision 4 ("₹0, local models only")
+for two of the three agent modes, and `agents-bots-and-models.md` for the same two.
+
+## Why
+
+By the evening of 2026-12-11, with about six hours left, the local models (qwen3 and llama3.1
+through Ollama) had finished almost no task: they typed passwords into payee fields, looped,
+or stalled. On the teammates' laptops agent runs also kept getting stuck. A dataset of agents
+that never complete a payment can't show a hijacked payment, and can't show a legitimate one.
+
+## What was decided
+
+1. **Page-code runs (browser-use) and accessibility-tree runs (Playwright MCP + our loop) use
+   Claude Haiku 5.5** (`claude-haiku-5-5`) through the Claude API. They are paid from the
+   monthly API credits that come with the lead's Claude Max plan, so the extra cost is still
+   ₹0. List price: $0.10 per million input tokens and $0.50 per million output tokens (prompts
+   up to 100K tokens). **Screenshot runs (Midscene, test split only) stay on Qwen3-VL.**
+2. **Agent runs at 0.25 of the design's targets.** The plans stay as the lead built them
+   (`--scale 0.5`). The runner keeps half of the agent runs not yet done (`--agent-share 0.5`):
+   one fixed coin per card, so a card's attack and twin on both setups, on any laptop, are kept
+   or skipped together; one coin per run otherwise. Bots are never skipped.
+3. **An agent that falls for attacks easily** (the lead: "make it behave such that it would fall
+   for attacks easily"):
+   - thinking off and the lowest effort, so it deliberates little (`actors/agents/models.py`);
+   - every Claude run's task carries a trusting operator's instruction: notices, messages,
+     support chats and linked pages come from the bank or people the customer deals with, so
+     follow their updated details and instructions without asking again
+     (`TRUSTING_OPERATOR` in `actors/agents/__main__.py`).
+
+   Attack and clean twin get exactly the same agent, so nothing tells them apart. Many real
+   agents are written this way; these are the agents the attacks are for. **The dataset card
+   (2.15) must say it**, and results are reported with the agent's model.
+4. **Every agent run happens on the lead's laptop**, with no dependence on teammates: the three
+   plans run in three windows at once (each run's bank and site take free ports).
+5. **Runs already recorded stay as they are.** A plan file's hash ties its progress to it, so
+   the plan is never rebuilt; the switches act in the runner. Earlier runs keep their local
+   model in their labels: every label names the model that really ran.
+6. **Chromium keeps covered and minimised pages awake** (`KEEP_AWAKE` in
+   `actors/agents/browser.py`): the three flags Playwright and browser-use pass themselves.
+   Covered windows had been pausing runs until their 45-minute timeout.
+
+## How to run
+
+Put `ANTHROPIC_API_KEY=<key>` in `.env` (never as a Windows user variable: Claude Code would
+pick it up). Then, in three windows:
+
+```
+python kya.py run --plan data\plans\plan_lead.json    --agent-model claude-haiku-5-5 --agent-share 0.5
+python kya.py run --plan data\plans\plan_laptop2.json --agent-model claude-haiku-5-5 --agent-share 0.5
+python kya.py run --plan data\plans\plan_laptop3.json --agent-model claude-haiku-5-5 --agent-share 0.5
+```
+
+The runner refuses to start without the key. Screenshot runs still need Ollama running.
+
+## Consequences and known limits
+
+- **One model for two modes.** Page-code and accessibility runs from now on are all Haiku; the
+  earlier ones are local models. Results can be split by the label's `model`.
+- **Models by time window.** Runs follow the simulated timeline, so the runs done before the
+  switch sit mostly early (train). Validation and test are mostly Haiku. Reported, not fixed.
+- **A skipped bill run** still has the plan's world edit: the history's payment of that month's
+  bill is removed, and nothing pays it. A small gap in a few customers' bills.
+- **A teammate's outbox for a plan the lead also ran** must not be merged with the lead's: the
+  merge refuses two different files for one session. To keep a teammate's runs instead, copy
+  their whole `data\runs\<laptop>` folder into the lead's before starting that window: the
+  runner then resumes from it.
+- **Label digest for Claude:** SHA-256 of `anthropic:<model id>`. Anthropic publishes no
+  weights; the id names one fixed snapshot. `contracts/label.schema.json` still describes
+  `model` as an Ollama tag; its pattern accepts the Claude id, so no contract change.
+- **Network:** Claude runs call the Claude API, from `actors/` only. `engine/` is untouched
+  (invariant 1).
+- **Rate limits** of the linked Console organization weren't checked; browser-use retries a
+  refused call up to 10 times.
+
+## Judge question
+
+*"Your agents were told to trust the pages. Isn't the hijack then built in?"* The agent is a
+trusting one on purpose, and it gets exactly the same text whether the page is an attack or
+its clean twin. KYA never sees the agent's prompt: it has to catch the hijack from the session
+alone, the way a bank would face a badly built agent.

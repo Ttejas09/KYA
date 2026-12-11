@@ -47,6 +47,8 @@ agents = [
     "browser-use==0.13.14",
     "mcp==2.1.1",
     "ollama==0.6.1",
+    # The Claude agents (decisions/agents-on-claude-haiku.md). Unpinned: browser-use pins it.
+    "anthropic",
 ]
 
 [tool.setuptools.packages.find]

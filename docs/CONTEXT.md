@@ -82,6 +82,7 @@
     - **Ollama on the lead's laptop lives on D:** `D:\Ollama\app\ollama.exe` (start it with `D:\Ollama\app\ollama.exe serve`), models in `D:\Ollama\models` (user variables `OLLAMA_MODELS` and `OLLAMA_CONTEXT_LENGTH=16384` set); `qwen3:4b` and `qwen3-vl:4b` pulled;
     - Ollama's context must be 16k or more for the screenshot mode (its OpenAI endpoint ignores per-request settings);
     - the plan still schedules every agent run at level 0: hard mode (4.1) schedules levels 1–3;
+  - **Agents moved to Claude Haiku** (2026-12-11, the lead; `decisions/agents-on-claude-haiku.md`): the local models finished almost no task, so page-code and accessibility runs use `claude-haiku-5-5`, paid from the Max plan's monthly API credits (screenshot runs stay on Qwen3-VL). Thinking off, low effort, and a trusting operator's instruction in every Claude task, so it falls for attacks (attack and twin get the same agent; the dataset card must say so). Agents at 0.25: `python kya.py run --plan … --agent-model claude-haiku-5-5 --agent-share 0.5` keeps half the not-yet-done agent runs, one coin per card; the plan files never change, so runs already done stay valid. All three plans run on the lead's laptop in three windows; `ANTHROPIC_API_KEY` goes in `.env`. Chromium now keeps covered windows awake (`KEEP_AWAKE`);
   - **Tests:** 1297 pass (after 2.4); earlier 1291 pass (after the scoring-core review fixes); earlier 1241 pass and 17 browser tests are skipped (`python kya.py test`, after 2.1). With `KYA_BROWSER_TESTS=1`, all 1258 pass (after 2.1, which changed the bank's clock and the bots' CLI). Lint is clean.
   - **After pulling,** rerun `python kya.py setup`: 1.1 added `cryptography` (51.0.1 installed).
 - **Actions for a human, from 0.11:**
@@ -172,6 +173,7 @@
 18. **Labels are written by construction** (2.1): from the plan (scenario, attack or twin) and the payment the actor *submitted*. Runs are recorded in record mode (no scorer), and the label writer drops `payment_outcome` before reading anything (`decisions/orchestrator.md` §3).
 19. **Only the lead builds the real plan** (2.1). `kya.py plan` reads the attack cards' metadata, so no AI session runs it, and no AI session runs anything that reads the real cards, even counts (the safety classifier refused one such read in 2.1, rightly). Card functions take no default paths; tests use made-up cards.
 20. **The lead does every task alone** from 2026-12-11 until they say otherwise: no teammate hand-offs, no "a teammate could take" lines (saved in memory too). About 6 hours were left at that point.
+21. **Page-code and accessibility agents run on Claude Haiku 5.5** from 2026-12-11 (overrides decision 4's "local only" for those two modes), deliberately made easy to fool, at 0.25 of the design's targets, all on the lead's laptop (`decisions/agents-on-claude-haiku.md`).
 
 ## 4. Environment facts (the lead's machine)
 
