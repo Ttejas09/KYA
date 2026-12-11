@@ -15,7 +15,8 @@ Per session:
 
 Across sessions:
 - every session of one attack card (attack and twin, both agent setups) sits in one split;
-- every volunteer, and every kept customer shared by volunteers, sits in one split.
+- every volunteer (in their own visits and in any run they drove), and every kept customer shared
+  by volunteers, sits in one split.
 """
 
 from __future__ import annotations
@@ -34,8 +35,10 @@ HELD_OUT_MIMICRY = 3
 def is_held_out(label: dict[str, Any]) -> bool:
     """True for a session the design keeps for test only: an unseen framework, style or level."""
     style = (label["attack"] or {}).get("style")
+    # A mixed session holds out a framework that drove any part of it, not only the submitter.
+    frameworks = {label["framework"]} | {segment["framework"] for segment in label["segments"]}
     return (
-        label["framework"] in HELD_OUT_FRAMEWORKS
+        bool(frameworks & HELD_OUT_FRAMEWORKS)
         or style in HELD_OUT_STYLES
         or label["mimicry_level"] == HELD_OUT_MIMICRY
     )
@@ -78,8 +81,11 @@ def together_problems(kept: list[DatasetSession], splits: dict[str, str]) -> lis
         split = splits[session.session_id]
         if session.card_id:
             places[f"card {session.card_id}"].add(split)
-        if session.run_id is None:
+        # A person stays in one split wherever they appear: their own visits, and any run they
+        # drove part of (PLAN 2.15: held-out mixed runs are driven only by test-split people).
+        if session.label["person_id"] is not None:
             places[f"volunteer {session.label['person_id']}"].add(split)
+        if session.run_id is None:
             places[f"kept customer {session.customer_id}"].add(split)
     return [
         f"{what}: in more than one split" for what, seen in sorted(places.items()) if len(seen) > 1

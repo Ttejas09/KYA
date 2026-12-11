@@ -67,11 +67,48 @@ PLAN 3.20) is pulled forward to fill train**, under these rules:
 - fraud and legitimate, attack and twin, are copied alike (2 per session, 2 more per card run), so
   "generated" can't become a fraud signal;
 - copies read the state store but never write it, so they can't reach real sessions' memory;
-- a real-versus-generated classifier on train must not tell them apart easily;
+- **same-customer copies** (the lead, 2026-12-11, over moving copies to another customer): the
+  same customer, payees, amounts and mandate, moved to just before the parent and varied in pace.
+  Re-hosting would mean re-signing the 22 train mandates with another customer's phone key and
+  re-filling payees and amounts whose labels depend on them (an inflation is judged against that
+  customer's bill); same-customer copies keep every label and every rule lane's answer true by
+  construction. The cost: the context lane sees little new; the variety is in behaviour;
+- a real-versus-generated classifier on train must not tell them apart (AUC at most 0.60, folds
+  keeping a parent with its copies), needing scikit-learn and LightGBM (a `models` extra);
 - the dataset card reports real and generated counts apart, and every test number is on real runs.
 
 Known limit: 17 agent fraud sessions in all (5 train, 4 validation, 8 test). Copies vary their
 timing and amounts but add no new attack behaviour; results are reported with and without them.
+
+## 5. What the independent review found (2026-12-11)
+
+No wrong split or label in the real data: no person, kept customer or card in two splits, every
+held-out session in test or dropped, no run on a kept customer, `label_with_split` byte-identical
+on all 545 labels. Four gaps in the code, all fixed, each with a test that fails on the old code:
+
+1. **A frozen split re-approved edited files:** a build re-hashed whatever was on disk. Now a
+   frozen build runs `check_dataset` first and refuses any change.
+2. **`check` hashed kept sessions only:** a dropped label edited to say `train`, or a session
+   merged after the build, passed. Now every session is hashed and stray session files are reported.
+3. **A volunteer who drove part of a run wasn't kept to one split** (PLAN 2.15: held-out mixed
+   runs are driven only by test-split people). Now a person is placed wherever their `person_id`
+   appears. No such run exists yet.
+4. **The held-out check read only the label's framework:** a `midscene` segment in a mixed session
+   could reach train. Now every segment's framework counts. No mixed session exists yet.
+
+**Known limits, left as they are:**
+
+- **Device hashes cross every split.** The kept sessions carry only 8 distinct `device_hash`
+  values: every run on the lead's laptop shares that laptop's device, and the volunteers used four
+  laptops. Anything keyed on the device (known device, cross-session memory in 3.15) can act as a
+  shortcut ("this laptop = volunteers") and can carry memory across splits. The shortcut checks
+  must test device-keyed features, and **replays that build train and validation features should
+  leave out the observe writes of test-split sessions**: the test volunteers' visits (11 Dec
+  morning) sit inside the validation window, so a plain time-ordered replay lets them write memory
+  that later validation runs read. Recommended for the training step; the split itself can't fix it.
+- **A build isn't all-or-nothing on disk:** labels are written one by one, so a failure part-way
+  (a locked file) leaves some labels with their new split and SPLITS.json stale. `check` reports
+  it, and building again repairs it.
 
 ## Judge question
 

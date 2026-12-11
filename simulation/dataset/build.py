@@ -12,10 +12,15 @@ build_dataset() runs in four stages, and writes nothing until the first three ha
        manifest.jsonl  one line per session: its split, why it was dropped, its flags, its run,
                        the agent's operator version, the volunteer group
        SPLITS.json     counts per split, class and verdict; the framework folds; and the SHA-256
-                       of every kept session's log and label, so any later change is caught
+                       of every session's log and label, so any later change is caught
 
-check_dataset() re-hashes every file SPLITS.json lists. Training runs it first, so a model is
-never fitted on data that changed after the split was made.
+check_dataset() re-hashes every session's log and label (dropped ones too) and finds session
+files added since. Training runs it first, so a model is never fitted on data that changed after
+the split was made; and a frozen split's build runs it before anything else, so re-hashing can
+never approve a change.
+
+Known limit: labels are written one by one, so a build that fails part-way (a locked file) can
+leave some labels with their new split; `check` then reports them, and building again repairs it.
 
 `merge` compares labels without `split` (simulation/orchestrator/merge.py), so merging the same
 outbox again still works after a build.
@@ -98,8 +103,14 @@ def build_dataset(data_dir: Path = DATA, freeze: bool = False) -> dict[str, Any]
     before = out / "SPLITS.json"
     previous = json.loads(before.read_text(encoding="utf-8")) if before.is_file() else {}
     membership = {sid: splits.get(sid) for sid in sorted(reasons)}
-    if previous.get("frozen") and previous["membership"] != membership:
-        raise DatasetError("the split is frozen: who is in which split can no longer change")
+    if previous.get("frozen"):
+        if previous["membership"] != membership:
+            raise DatasetError("the split is frozen: who is in which split can no longer change")
+        # Re-hashing a changed file would approve the change, so a frozen build checks first.
+        if changed := check_dataset(data_dir):
+            raise DatasetError(
+                f"the split is frozen and {len(changed)} files changed: {changed[0]}"
+            )
 
     # Every check has passed: now the labels, then the manifest and the summary.
     for session in sessions:
@@ -118,8 +129,10 @@ def build_dataset(data_dir: Path = DATA, freeze: bool = False) -> dict[str, Any]
         "excluded": dict(sorted(Counter(r for r in reasons.values() if r).items())),
         "folds": framework_folds(kept, splits),
         "membership": membership,
+        # Every session, dropped ones too: a dropped label edited to say "train" must be caught.
         "files": {
-            s.session_id: {"log": sha256(s.log_path), "label": sha256(s.label_path)} for s in kept
+            s.session_id: {"log": sha256(s.log_path), "label": sha256(s.label_path)}
+            for s in sessions
         },
     }
     write_atomically(before, json.dumps(summary, indent=1) + "\n")
@@ -127,7 +140,7 @@ def build_dataset(data_dir: Path = DATA, freeze: bool = False) -> dict[str, Any]
 
 
 def check_dataset(data_dir: Path = DATA) -> list[str]:
-    """Every kept session's log or label that changed since the build, as `<session>: <file>`."""
+    """Every session file that changed, vanished or appeared since the build, by session id."""
     summary_path = data_dir / "splits" / "SPLITS.json"
     if not summary_path.is_file():
         return ["no data/splits/SPLITS.json: run `kya.py dataset build` first"]
@@ -138,4 +151,8 @@ def check_dataset(data_dir: Path = DATA) -> list[str]:
             path = data_dir / folder / f"{session_id}{suffix}"
             if not path.is_file() or sha256(path) != hashes[kind]:
                 problems.append(f"{session_id}: its {kind} changed after the build")
+    on_disk = {p.stem for p in (data_dir / "labels").glob("S-*.json")}
+    on_disk |= {p.name.removesuffix(".jsonl") for p in (data_dir / "raw").glob("S-*.jsonl")}
+    for session_id in sorted(on_disk - summary["files"].keys()):
+        problems.append(f"{session_id}: not in the split (added after the build)")
     return problems

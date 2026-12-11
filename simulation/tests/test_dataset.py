@@ -248,7 +248,7 @@ def test_the_build_writes_each_split_into_its_label_and_changes_nothing_else(tmp
     rows = {r["session_id"]: r for r in read_jsonl(data / "splits" / "manifest.jsonl")}
     assert rows[dropped]["excluded"] == "emptied_account" and rows[dropped]["split"] is None
     assert summary["membership"] == {kept: "validation", dropped: None}
-    assert list(summary["files"]) == [kept]
+    assert sorted(summary["files"]) == sorted([kept, dropped])
     assert check_dataset(data) == []
 
 
@@ -309,3 +309,68 @@ def test_merging_the_same_outbox_after_a_build_still_matches_its_labels(tmp_path
         is_new(path, changed, is_label=True)
     with pytest.raises(MergeError):  # only labels get the allowance
         is_new(path, as_merged)
+
+
+# --- From the independent review ---
+
+
+def test_a_frozen_split_refuses_a_file_edited_after_the_freeze(tmp_path):
+    batch = FakeBatch(tmp_path)
+    [session] = batch.run("R-00010")
+    data = batch.write()
+    build_dataset(data, freeze=True)
+    log = data / "raw" / f"{session}.jsonl"
+    log.write_bytes(log.read_bytes() + b"\n")  # still a valid log, but not the frozen one
+    with pytest.raises(DatasetError, match="frozen and 1 files changed"):
+        build_dataset(data)
+    assert check_dataset(data) == [f"{session}: its log changed after the build"]
+
+
+def test_check_covers_dropped_sessions_and_files_added_after_the_build(tmp_path):
+    batch = FakeBatch(tmp_path)
+    batch.run("R-00010")
+    [dropped] = batch.run("R-00389", kind="bot")
+    data = batch.write()
+    build_dataset(data)
+    label = data / "labels" / f"{dropped}.json"
+    label.write_text(json.dumps(json.loads(label.read_bytes()) | {"split": "train"}), "utf-8")
+    late = batch.session("bot")
+    assert check_dataset(data) == [
+        f"{dropped}: its label changed after the build",
+        f"{late}: not in the split (added after the build)",
+    ]
+
+
+def test_a_person_who_drove_part_of_a_run_stays_in_their_own_split(tmp_path):
+    events, _ = golden("agent")
+    paid_at = max(e["timestamp_ms"] for e in events if e["event_type"] == "transaction")
+    start = min(e["timestamp_ms"] for e in events)
+    segments = [
+        {"from_ms": start, "actor_class": "human", "framework": None, "model": None},
+        {"from_ms": paid_at - 1, "actor_class": "llm_agent", "framework": "browser-use",
+         "model": "qwen3:8b"},
+    ]  # fmt: skip
+    batch = FakeBatch(tmp_path)
+    batch.volunteer("P-001", "C1256")  # the only volunteer group: dealt to train
+    batch.run(
+        "R-00010", window="test", segments=segments, person_id="P-001",
+        human_setup=golden("human")[1]["human_setup"],
+    )  # fmt: skip
+    *_, problems = split_and_check(batch)
+    assert problems == ["volunteer P-001: in more than one split"]
+
+
+def test_a_held_out_framework_in_any_segment_keeps_the_session_in_test(tmp_path):
+    events, _ = golden("agent")
+    paid_at = max(e["timestamp_ms"] for e in events if e["event_type"] == "transaction")
+    start = min(e["timestamp_ms"] for e in events)
+    segments = [
+        {"from_ms": start, "actor_class": "llm_agent", "framework": "midscene",
+         "model": "qwen3-vl:4b"},
+        {"from_ms": paid_at - 1, "actor_class": "llm_agent", "framework": "browser-use",
+         "model": "qwen3:8b"},
+    ]  # fmt: skip
+    batch = FakeBatch(tmp_path)
+    [mixed] = batch.run("R-00010", window="train", segments=segments)
+    *_, problems = split_and_check(batch)
+    assert problems == [f"{mixed}: a held-out session (design p.26) in train"]
