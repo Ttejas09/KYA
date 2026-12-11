@@ -1,0 +1,184 @@
+"""score(log, state) -> decision: the whole scoring path (design p.9, p.12, p.19-21).
+
+How it works:
+1. Cut the log at the decision point, the last payment (or the last event), dropping
+   `payment_outcome`, which is written after the decision.
+2. Run each lane. A lane that raises is marked degraded; it never lets a payment through.
+3. Rank the evidence by size. Lanes not built yet (the actor models, fusion) are listed as
+   degraded, so fusion's probability is 0.5 (contracts/DECISION.md) and the action is at least
+   a step-up. Novelty is unknown until the conformal score exists, so it counts as novel.
+4. Final action = the strictest of four: the cheapest under the brief's cost matrix, the rule
+   floor (authority and authenticity), the novelty floor and the degraded floor.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+from common.decision_math import cost_optimal_action, expected_costs, strictest, trust_score
+from common.reason_codes import format_inr, render
+from engine.evidence import CATALOGUE, item
+from engine.lanes import LANES, Session, norm
+
+ENGINE_VERSION = "0.1.0"
+NOT_BUILT = ["actor", "fusion"]  # PLAN 2.7-2.8: they need recorded sessions to train
+LANE_NAMES = ("actor", "authenticity", "authority", "allegiance", "context")
+SIGNUP_EXPOSURE_INR = 93_629  # decisions/: ₹22,495 crore over 24,02,579 NCRP complaints, 2025
+CONTRACT_VERSION = json.loads(
+    (Path(__file__).resolve().parents[1] / "contracts" / "decision.schema.json").read_text("utf-8")
+)["x-contract-version"]
+TITLES = {"block": "Blocked", "hold": "Held", "step_up": "Step-up"}
+PHRASES = {"block": "a block", "hold": "a hold", "step_up": "a step-up"}
+FLOOR_LANES = {"authority": "mandate", "authenticity": "agent identity"}
+
+
+def session_of(log: list[dict[str, Any]], state: dict) -> Session:
+    events = [e for e in log if e["event_type"] != "payment_outcome"]
+    payments = [n for n, e in enumerate(events) if e["event_type"] == "transaction"]
+    end = payments[-1] if payments else len(events) - 1
+    events = events[: end + 1]
+    tx = events[end] if payments else None
+    identities = [e for e in events if e["event_type"] == "agent_identity"]
+    principal = next(
+        (e.get("principal_id") for e in reversed(events) if e.get("principal_id")), None
+    )
+    return Session(
+        events=events,
+        tx=tx,
+        at_ms=events[end]["timestamp_ms"],
+        principal_id=principal,
+        mandate=tx.get("agent_mandate") if tx else None,
+        identity=identities[-1] if identities else None,
+        customer=state.get("customers", {}).get(principal, {}),
+    )
+
+
+def exposure_of(s: Session) -> tuple[float, str]:
+    """The amount at risk (design p.31 and docs/decisions/: the brief's A)."""
+    if s.tx is not None:
+        return float(s.tx["transaction"]["amount"]), "amount"
+    if any(e.get("page") == "/signup" for e in s.events):
+        return float(SIGNUP_EXPOSURE_INR), "signup_default"
+    if any(e.get("page") == "/payees" for e in s.events) and s.customer.get("median_inr"):
+        return float(s.customer["median_inr"].get("transfer", 0.0)), "customer_median_transfer"
+    balance = s.customer.get("balance_inr", SIGNUP_EXPOSURE_INR)
+    return float(min(balance, SIGNUP_EXPOSURE_INR)), "login_capped"
+
+
+def decision_line(action: str, candidates: dict, ledger: list[dict], costs: dict, degraded) -> str:
+    lines = CATALOGUE["decision_lines"]
+    floor = candidates["rule_floor"]
+    if floor is not None and floor == action:
+        lane = next(i["lane"] for i in ledger if i["min_action"] == floor)
+        return render(
+            lines["RULE_FLOOR"],
+            {"action_title": TITLES[action], "lane": FLOOR_LANES[lane], "floor": PHRASES[floor]},
+        )
+    if degraded and action == "step_up":
+        return render(lines["DEGRADED_FLOOR"], {"components": ", ".join(degraded)})
+    if candidates["novelty_floor"] == action:
+        return render(lines["NOVELTY_FLOOR"], {})
+    if action == "allow":
+        return render(
+            lines["ALLOW_CHEAPEST"],
+            {"allow": format_inr(costs["allow"]), "step_up": format_inr(costs["step_up"])},
+        )
+    return render(
+        lines["COST_CHOICE"],
+        {
+            "allow": format_inr(costs["allow"]),
+            "chosen_cost": format_inr(costs[action]),
+            "action_phrase": PHRASES[action],
+        },
+    )
+
+
+def counterfactual(s: Session, ledger: list[dict]) -> str | None:
+    """What would have satisfied the mandate rules that set a block."""
+    m, codes = s.usable_mandate(), {i["code"] for i in ledger}
+    if m is None:
+        return None
+    conditions = []
+    if "MANDATE_AMOUNT_EXCEEDED" in codes:
+        conditions.append(f"the amount were at most ₹{format_inr(m['max_amount_per_txn'])}")
+    if "MANDATE_PAYEE_NOT_ALLOWED" in codes:
+        conditions.append(f"the payee were {norm(m['allowed_payees'][0])}")
+    if not conditions:
+        return None
+    template = CATALOGUE["counterfactuals"]["RULES_SATISFIED"]
+    return render(template, {"conditions": " and ".join(conditions)})
+
+
+def score(log: list[dict[str, Any]], state: dict) -> dict[str, Any]:
+    started = time.perf_counter()
+    s = session_of(log, state)
+    ledger, degraded = [], []
+    for lane, check in LANES.items():
+        try:
+            ledger += check(s, state)
+        except Exception:  # fail safe: a broken lane forces a step-up, never an allow
+            degraded.append(lane)
+    degraded += NOT_BUILT
+    ledger.append(item("SCORING_DEGRADED", [], component=", ".join(degraded)))
+    ledger.sort(key=lambda i: -abs(i["points"]))  # stable: ties keep lane order
+
+    p_fraud = 0.5  # fusion degraded (contracts/DECISION.md)
+    exposure, basis = exposure_of(s)
+    costs = {a: round(c, 2) for a, c in expected_costs(p_fraud, exposure).items()}
+    floors = [i["min_action"] for i in ledger if i["min_action"]]
+    candidates = {
+        "cost_optimal": cost_optimal_action(p_fraud, exposure),
+        "rule_floor": strictest(*floors) if floors else None,
+        "novelty_floor": "step_up",  # novelty not built: unknown counts as unlike training
+        "degraded_floor": "step_up" if degraded else None,
+    }
+    action = strictest(*candidates.values())
+    reasons = [i for i in ledger if action != "allow" or i["points"] >= 0][:5]
+    if len(reasons) < 3:
+        raise ValueError("fewer than 3 reasons for this decision")
+    lane_scores = {
+        lane: None if lane in degraded else sum(i["points"] for i in ledger if i["lane"] == lane)
+        for lane in LANE_NAMES
+    }
+    agent_class = "human"  # the actor lane is degraded: equal odds, and the first class wins
+    return {
+        "agent_class": agent_class,
+        "agent_trust_score": trust_score(p_fraud),
+        "action": action,
+        "reason_codes": [i["text"] for i in reasons],
+        "scoring_latency_ms": round((time.perf_counter() - started) * 1000, 2),
+        "details": {
+            "p_fraud": p_fraud,
+            "class_probabilities": {"human": 1 / 3, "scripted_bot": 1 / 3, "llm_agent": 1 / 3},
+            "novelty": 1.0,
+            "segments": [{"from_ms": s.events[0]["timestamp_ms"], "actor_class": agent_class}],
+            "scored_event_id": s.events[-1]["event_id"],
+            "exposure_inr": exposure,
+            "exposure_basis": basis,
+            "expected_cost_inr": costs,
+            "action_candidates": candidates,
+            "hard_floor": candidates["rule_floor"],
+            "decision_line": decision_line(action, candidates, ledger, costs, degraded),
+            "counterfactual": counterfactual(s, ledger),
+            "reason_code_ids": [i["code"] for i in reasons],
+            "evidence": ledger,
+            "points": {"baseline": 0.0, "evidence_total": sum(i["points"] for i in ledger)},
+            "lane_scores": lane_scores,
+            "degraded": degraded,
+            "agent_challenge": None,
+            "input_sha256": hashlib.sha256(
+                json.dumps(log, sort_keys=True, separators=(",", ":")).encode()
+            ).hexdigest(),
+            "versions": {
+                "contract": CONTRACT_VERSION,
+                "engine": ENGINE_VERSION,
+                "models": "not built",
+                "rules": ENGINE_VERSION,
+                "catalogue": CATALOGUE["version"],
+            },
+        },
+    }
