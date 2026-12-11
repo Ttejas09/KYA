@@ -17,6 +17,7 @@ from simulation.orchestrator.bank_world import (
     carry,
     changes,
     directory,
+    new_customer_numbers_from,
     principals_of,
 )
 from simulation.orchestrator.card_setup import card_overlay
@@ -73,6 +74,23 @@ def test_planned_runs_get_valid_seeds_with_money_in_the_account(world, batch):
             own = seed["customers"][0]
             assert own["customer_id"] == run.principal_id
             assert own["balance_inr"] >= 0, run.scenario_id
+
+
+def test_every_run_opens_accounts_from_its_own_block(world, batch):
+    """Contract 1.15.0: each run's bank numbers its sign-ups from its own block, away from the
+    world's and the demo's ids, so two sign-up runs never open "the same" customer (before,
+    every sign-up run opened C0101...). Volunteer sessions get blocks of their own."""
+    runs, _mandates, edits = batch
+    signups = [r for r in runs if "signup" in r.scenario_id][:2]
+    assert len(signups) == 2
+    blocks = [seed_for(world, edits, run)["new_customer_numbers_from"] for run in signups]
+    assert len(set(blocks)) == 2
+    assert all(100000 <= block < 900000 for block in blocks)
+    starts = {new_customer_numbers_from(r.run_id, r.at_ms) for r in runs}
+    assert len(starts) == len(runs)  # 100 numbers each, never overlapping
+    later = new_customer_numbers_from("HS-20261211-101500", india_time_ms("2026-12-11 10:15"))
+    earlier = new_customer_numbers_from("HS-20261211-101400", india_time_ms("2026-12-11 10:14"))
+    assert 900000 <= earlier < later <= 999999
 
 
 def test_credential_stuffing_meets_real_accounts(world, batch):

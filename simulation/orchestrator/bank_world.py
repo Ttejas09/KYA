@@ -17,6 +17,7 @@ door, bank/app/main.py), which is how (3) is collected.
 from __future__ import annotations
 
 import hashlib
+import re
 from datetime import datetime
 from typing import Any
 
@@ -26,7 +27,7 @@ from simulation.orchestrator.intents import Intent, shop_products
 from simulation.orchestrator.plan import RunSpec
 from simulation.orchestrator.schedule_extras import COLLECTORS, DRAIN_ACCOUNTS, payee_of
 from simulation.orchestrator.world_view import WorldView, password, username
-from simulation.principals.world import OUR_IFSC
+from simulation.principals.world import HISTORY_END, OUR_IFSC
 from simulation.registry.roster import IST
 
 RECENT_TRANSACTIONS = 10  # how many the dashboard lists
@@ -209,6 +210,18 @@ def principals_of(world: WorldView, run: RunSpec) -> list[str]:
     return ids
 
 
+def new_customer_numbers_from(run_id: str, at_ms: int) -> int:
+    """Where a run's sign-up numbering starts (contract 1.15.0), so accounts opened in
+    different runs never share an id: every bank counts from its own customers otherwise, and a
+    sign-up run's bank has none, so each one opened C0101, C0102... A run gets 100 numbers from
+    C100000 + 100 x its run number; a volunteer session (HS-...) one number from C900000, its
+    minute on the timeline (two volunteer sessions never start in the same minute)."""
+    run = re.fullmatch(r"R-0*([0-9]{1,4})", run_id)
+    if run and int(run[1]) < 8000:
+        return 100000 + 100 * int(run[1])
+    return 900000 + max(0, at_ms - HISTORY_END) // 60000 % 100000
+
+
 def bank_seed(
     rw: RunWorld,
     principal_ids: list[str],
@@ -229,6 +242,7 @@ def bank_seed(
     seed: dict[str, Any] = {
         "bank_seed_version": 1,
         "clock_start_ms": at_ms,
+        "new_customer_numbers_from": new_customer_numbers_from(run_id, at_ms),
         "customers": [],
         "payees_by_customer": {},
         "paid_payees_by_customer": {},
