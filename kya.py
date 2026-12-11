@@ -44,7 +44,6 @@ PYTHON_VERSION = "3.13"  # must match requires-python in pyproject.toml
 # Command name -> the PLAN step that builds it. Shown in `--help` so everyone sees the full picture.
 NOT_BUILT_YET = {
     "smoke-test": "2.4",
-    "service": "2.6",
     "train": "2.8",
     "eval": "4.6",
     "latency": "2.14",
@@ -234,6 +233,12 @@ def cmd_bank(args: argparse.Namespace) -> int:
     )
 
 
+def cmd_service(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "service", *args.passthrough])
+
+
 def cmd_attacker_site(args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
@@ -303,6 +308,9 @@ def main() -> int:
     bank.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")
     bank.add_argument("--port", type=int, default=8000, help="bind port (default: 8000)")
     bank.set_defaults(func=cmd_bank)
+    commands.add_parser(
+        "service", help="start the KYA scorer (POST /score, POST /observe): [--port 8001]"
+    ).set_defaults(func=cmd_service, passes_through=True)
     commands.add_parser(
         "attacker-site", help="start the attacker site: [--port 8100] [--public-url URL]"
     ).set_defaults(func=cmd_attacker_site, passes_through=True)

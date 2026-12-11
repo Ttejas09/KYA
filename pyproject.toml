@@ -58,6 +58,7 @@ testpaths = [
     "tests",
     "common",
     "engine",
+    "service",
     "jobs",
     "bank",
     "attacker_site",

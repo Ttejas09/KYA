@@ -147,7 +147,8 @@ bank:        python kya.py bank [--port 8000]    # record mode (allow all) unles
              # KYA_BANK_SEED=<file> starts it from a run's seed (contract 1.11.0) with its clock at the seed's moment
 attacker site: python kya.py attacker-site [--port 8100]   # outside pages at http://localhost:8100; control token in KYA_SITE_CONTROL_TOKEN (1.10)
 browser tests: KYA_BROWSER_TESTS=1 python kya.py test   # needs pip install -e .[dev,actors] and playwright install chromium
-service:     (todo) python kya.py service           # the scorer + state store process
+service:     python kya.py service [--port 8001]  # the scorer (POST /score); then start the bank with
+             # KYA_SCORER_URL=http://127.0.0.1:8001 and payments are decided by KYA; state = the world as of 1 Nov (store: 2.6)
 tests:       python kya.py test                  # extra pytest options go after: python kya.py test -k mandate
 lint:        python kya.py lint                  # ruff check + format check
 validate:    python kya.py validate <files> [--base | --mandate | --card | --label | --decision | --bank-seed]

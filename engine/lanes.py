@@ -12,7 +12,7 @@ State, until the store of PLAN 2.6 exists, is a plain dict:
                                   "saved_payees": set, "paid_payees": set, "billers": set,
                                   "median_inr": {category or "transfer": rupees},
                                   "received_recent_inr", "payers_recent", "recent_minutes"}},
-     "payees": {payee_id: {"distinct_payers_24h": n, "account_age_days": n}},
+     "payees": {payee_id: {"distinct_payers_24h": n, "account_age_days" or "account_opened_ms"}},
      "devices": {device_hash: {"signups_last_3h": n, "near_identical_sessions": n}}}
 The last three are cross-session memory reads (sketches kept by the after-session jobs).
 """
@@ -276,6 +276,9 @@ def context(s: Session, state: dict) -> list[dict]:
         return out
     pay, tx_id = s.tx["transaction"], s.tx["event_id"]
     payee_memory = state.get("payees", {}).get(s.payee, {})
+    if "account_opened_ms" in payee_memory:  # the world records the opening; age as of now
+        age = (s.at_ms - payee_memory["account_opened_ms"]) // 86_400_000
+        payee_memory = {**payee_memory, "account_age_days": age}
     if payee_memory.get("distinct_payers_24h", 0) >= MEMORY_COUNT:
         count = payee_memory["distinct_payers_24h"]
         out.append(item("PAYEE_MANY_NEW_PAYERS", [tx_id], count=count, window="24 hours"))
