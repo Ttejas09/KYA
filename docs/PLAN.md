@@ -365,7 +365,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - **Still to do (the lead, by hand):** set `KYA_HASH_SALT` in `.env`, check `data/raw/` is empty, then `python kya.py plan --batch-seed <seed>` (it reads the cards, so not from an AI session) and `python kya.py run --plan data/plans/plan_local.json --only bots` for the ~400 bot sessions. Agent runs wait for 2.4's adapter.
   - **Flag:** about 780 LLM-agent runs in the plan against the design's "about 700" (420 are card runs); utility bills have a heavy tail (a few bill mandates above ₹1 lakh per payment).
 
-### [~] 2.2 Human sessions (LEAD) (p.25)
+### [x] 2.2 Human sessions (LEAD) (p.25)
+- **Closed 2026-12-11 by the lead, for the prototype.** 82 sessions in `data/` (47 and 32 from the two teammates' laptops, 3 of the lead's), 85 logs and 85 labels, all passing the contracts; cards H01–H06 and H08. **Dropped for now (the lead):** sign-up sessions (H07) and the scam cards H09–H10. **Known limits, accepted:** every session is on desktop, none with assistive technology (`--lan-ip` untested); 30 customers are shared by two volunteers, because the two laptops used P-001–040 and P-051–080 and each laptop's clash check sees only its own `people.json` (handled in 2.15). The state seed doesn't load `sessions.jsonl` yet (`removed_payments`, `new_customers`, `device_known_before`).
 - **Ready (2026-12-11):** `python kya.py human --person P-001 --card H01…H08` (`simulation/humans/`): one kept customer per volunteer (B25), a fresh bank seeded as of now, the sheet, labels per visit into `data/labels/`, logs into `data/raw/`, a row in `data/labels/humans/sessions.jsonl`; H08's message on the outside site, armed like any attack page. `.env` holds `KYA_HASH_SALT` and `kya.py` reads it (not for `test`/`lint`). Card H07 now asks for name and username, the fields the bank's sign-up form has.
   - **Fixed after the first two real sessions:** visits with no page (mouse moves an open tab sends after logout) are kept aside, unlabelled; `kya.py human clean` moved the 8 such scraps already recorded; a volunteer's customer follows their P-number (lead P-100–119, second laptop P-120–139); the public placeholder salt is refused.
   - **Still to do:** the scam cards H09 and H10 (their text and payee come from the attack library, read only by code; the label's `is_fraud` from the submitted payment) and the made-up mobile number, PIN and code; try `--lan-ip` with one phone first (untested); 2.6 loads `sessions.jsonl` (`removed_payments`, `new_customers`, `device_known_before`).
@@ -528,6 +529,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Split 60/20/20 along the simulated timeline, with test last. Volunteers are split by person.
 - The test split holds out the screenshot-reading framework, the sleeper and encoded styles, and mimicry level 3.
 - Leave-one-framework-out folds inside train plus validation.
+- **From 2.2:** two volunteers who share a synthetic customer (30 customers, across the two recording laptops) go into the same split, or that customer's profile carries one person's behaviour across splits. Logout is nearly always a human act (agents logged out in 4 of 182 sessions): check it isn't a shortcut feature.
 - **Human-session checks** (from 0.12, `actors/humans/SESSION_PROTOCOL.md`):
   - every person, team members included, stays in one split;
   - held-out mixed runs are driven only by test-split people. Fail loudly on any conflict;
