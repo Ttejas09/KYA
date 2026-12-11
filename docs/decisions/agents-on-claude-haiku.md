@@ -84,6 +84,10 @@ The runner refuses to start without the key. Screenshot runs still need Ollama r
   marked done with no session: R-00001 (lead plan; ran on the local model), R-00002 (laptop2)
   and R-00102 (Playwright MCP closed at start-up), R-00050 and R-00081 (lead plan; out of
   memory), R-00134 (laptop3; this bug).
+- **Known limit, left as is:** Haiku now and then invents a field (`current_plan_item_note`)
+  or misnames `action`. About 22 such replies in 16 runs, each costing one step; browser-use
+  retries and the agent goes on. Not repaired: guessing what a misnamed field meant would put
+  our words in the agent's mouth.
 
 ## Judge question
 
