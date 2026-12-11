@@ -3,7 +3,7 @@
   "$id": "https://kya.example/contracts/bank_seed.schema.json",
   "title": "KYA mock bank seed",
   "description": "Everything the mock bank knows when it starts: customers, their saved payees, who they have paid before, bills, payment requests, support chats, Shop listings, recent transactions, the name-lookup directory and the moment its clock starts. The run orchestrator (simulation/, PLAN 2.1) writes one for each run from the synthetic world; the bank reads it (KYA_BANK_SEED) and, at a run's end, hands its state back in the same format. Rules that need more than one field are checked in common/contracts.py (bank_seed_problems). Human guide: contracts/BANK_SEED.md.",
-  "x-contract-version": "1.13.0",
+  "x-contract-version": "1.14.0",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -2,6 +2,13 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.14.0 (2026-12-11, the 2.9 review)
+
+- **Mandate counters (item 6) are written when a payment is decided,** not only when its visit ends: the service counts each payment it doesn't block, at the decision moment, and records it under the new field `counted/<session_id>`; the counter updater corrects the count to the payment's outcome when the visit ends, and applying a visit twice changes nothing. Before, an agent that never logged out, or dropped its visit cookie, was scored against empty counters every time.
+- **A payment counts for its own customer:** the `principal_id` on its `transaction` event, not the last customer signed in during the visit (a sign-up or a second login in the same visit made the payment count for nobody). The profile updater (item 2) now gives each customer signed in during a visit their own session and payments.
+- **Replays** apply each decision's counter writes right after it (`STATE_STORE.md`, "Replaying").
+- No schema rule changed; the version moves in every schema.
+
 ## 1.13.0 (2026-12-11, PLAN step 2.9 and the 2.6 review)
 
 - **Mandate counters (item 6) are keyed on the signed document,** never on `mandate_id` alone: SHA-256 of the signed bytes plus the signature (`mandate_key` in `common/state_items.py`). Fields `day/<date>` and `total/<period id>` (paise), on the payment's own India-time day and calendar period; they count executed and pending payments under a well-formed mandate issued to the visit's customer (`jobs/mandate_counters`).

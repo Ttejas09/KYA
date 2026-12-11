@@ -31,7 +31,7 @@ The store holds only what needs **history across sessions**.
 | 3 | Saved beneficiaries and registered billers | principal_id | Payee ids, each with its added time | Seed, then the updater when an add-payee succeeds | allegiance (payee origin) | p.16 |
 | 4 | Payee directory | payee_id | Known merchants and billers, with their category and type | Seed | context (purpose fit) | p.18 |
 | 5 | Agent registry | agent_id, plus a key-id index | Agent cards (`agent_card.schema.json`) | Seed (`simulation/registry`), then registration and revocation | authenticity | p.14 |
-| 6 | Mandate counters | the signed mandate's key (1.13.0): SHA-256 of its signed bytes plus its signature, **never `mandate_id` alone** | Payments per calendar day and amount per period (India time), counting payments whose `payment_outcome` is **executed or pending**, under a well-formed mandate issued to the visit's own customer | Counter updater after each session | authority (period and day limits) | p.16 |
+| 6 | Mandate counters | the signed mandate's key (1.13.0): SHA-256 of its signed bytes plus its signature, **never `mandate_id` alone** | Payments per calendar day and amount per period (India time), counting payments whose `payment_outcome` is **executed or pending**, under a well-formed mandate issued to the payment's own customer (1.14.0: the `principal_id` on its `transaction` event) | **The service, the moment a payment is decided** (allow, step-up or hold; 1.14.0), then the counter updater when its visit ends, which corrects the count to the payment's outcome | authority (period and day limits) | p.16 |
 | 7 | Payee history | payee_id | First seen; distinct payers and how fast that number grows; account opening time and last activity (dormant-then-active); money in, then straight out (pass-through speed) | Payee updater after each session; account data from the seed | context (mule signs) | p.18 |
 | 8 | Cross-session sketches | payee, consumer number, fingerprint | HyperLogLog distinct payers per hour and per day; count-min payment counts; device and network fingerprints reused across sign-ups; MinHash index of near-identical sessions | Memory updater after each session | context | p.19 |
 | 9 | Reputation | agent_id, operator_id | Sessions seen; incidents; times it obeyed the harmless hidden instruction; challenge-answer quality; first seen. Counts are smoothed, so a new agent starts near neutral. | Reputation updater after each session | authenticity | p.15 |
@@ -43,13 +43,15 @@ The store holds only what needs **history across sessions**.
 
 **Why counters count executed *and pending* payments (item 6):** a spending limit should be judged against all money that has moved or may still move. Payments the bank declined or blocked don't count. The profile (item 2) counts only executed payments: a held payment hasn't happened, and a payee KYA held once must not be "paid before" the next time.
 
-**Why counters are keyed on the signed document (item 6):** anyone can copy a genuine mandate's id into a forgery. Keyed on the id, a forgery's payments could fill the genuine mandate's limits, or the genuine one's be read under the forgery's rules. Keyed on the hash of what the customer's key signed plus the signature, a copy that changes one field or one character has counters of its own, which no genuine mandate ever reads. Payments of the visit being decided aren't in the store yet (they arrive when it ends), so the authority lane adds the visit's earlier payments under the same mandate as if they went through.
+**Why counters are keyed on the signed document (item 6):** anyone can copy a genuine mandate's id into a forgery. Keyed on the id, a forgery's payments could fill the genuine mandate's limits, or the genuine one's be read under the forgery's rules. Keyed on the hash of what the customer's key signed plus the signature, a copy that changes one field or one character has counters of its own, which no genuine mandate ever reads.
+
+**Why counters are written when a payment is decided (1.14.0):** a visit is observed only when it ends (logout, 30 minutes idle on the same visit cookie, shutdown), and the visit cookie is the client's to keep or drop. Counted only at `/observe`, an agent that never logged out, or sent each payment on a fresh visit, was scored against empty counters every time, so the daily count and the period limit never applied. So the service counts each payment it doesn't block, at the decision moment (a decision never counts towards itself: its view excludes that moment), and records the payment's event id under `counted/<session_id>`. When the visit ends, the counter updater compares each payment's outcome with that record: one that didn't move (declined, or a step-up never confirmed) is taken back off, one never counted (the scorer was unreachable) is added. Applying a visit twice changes nothing. The authority lane adds an earlier payment of the same visit only if the store doesn't hold it yet, as if it went through.
 
 ## Who writes and who reads
 
 - **The KYA service (`service/`) owns the store.** It does three things:
   - loads the seed files from `data/state/` at start-up;
-  - serves `POST /score`: the engine reads a view as of the decision time;
+  - serves `POST /score`: the engine reads a view as of the decision time; then the service counts the payment on its mandate (item 6), unless it was blocked;
   - serves `POST /observe`: when a session ends, the bank sends the finished log, and the service runs the after-session updaters (`jobs/`). Each update is written to memory and appended to the journal.
 - **The engine only reads.** A view can't write.
 - **The journal** is `data/state/journal.jsonl`, one write per line: `effective_ms`, item, key, the change, and which session or seed file caused it. Replaying the journal rebuilds the store exactly.
@@ -58,7 +60,7 @@ The store holds only what needs **history across sessions**.
 
 Training and evaluation rebuild the store exactly as a live bank would have seen it. They put three kinds of event on **one queue ordered by time**:
 1. **seed writes**, at their own times;
-2. **"decide"**: score a session at its decision time, using a view as of that time;
+2. **"decide"**: score a session at its decision time, using a view as of that time, then apply the decision's own counter writes (item 6, `decided_writes` in `jobs/mandate_counters`), as the live service does;
 3. **"observe"**: apply a session's updates at the moment it ended.
 
 Processing the queue in order means every decision sees exactly the past and nothing else, and the store's refusal rule would stop any mistake. Sessions can overlap in time: a session that ends while another is still running only affects decisions made after it ended.
@@ -85,7 +87,7 @@ Processing the queue in order means every decision sees exactly the past and not
 | 3 | `beneficiaries` | `saved`, `billers` |
 | 4 | `payee_directory` | `payee_type`, `category` |
 | 5 | `agent_registry` | `card`: set at `registered_at` (as it read then), again at `revoked_at`. Indexed by key id too |
-| 6 | `mandate_counters` | `day/<YYYY-MM-DD>`: payments that India-time day; `total/<period id>`: paise in that period (`day:2026-11-02`, `week:<its Monday>`, `month:2026-11`). The day and period are the payment's own; the writes take effect when its visit ended |
+| 6 | `mandate_counters` | `day/<YYYY-MM-DD>`: payments that India-time day; `total/<period id>`: paise in that period (`day:2026-11-02`, `week:<its Monday>`, `month:2026-11`); `counted/<session_id>`: the event ids of that visit's payments now counted (1.14.0). The day and period are the payment's own. Written at the decision moment, and corrected (`add` a negative, `exclude`) when its visit ended |
 | 7 | `payee_history` | `account_opened_ms` |
 | 8 | `memory` | keys `payee:<id>`, `device:<hash>`, `principal:<id>`; counts named by the reads (3.15 fills them) |
 | 9 | `reputation` | `sessions`, `incidents` (3.16 fills them) |
