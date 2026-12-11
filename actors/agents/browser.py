@@ -1,0 +1,64 @@
+"""One Chromium per agent run, launched by us so every framework drives the same kind of browser.
+
+How it works: Playwright's own Chromium starts with a fresh profile inside the run's folder,
+its traffic sent through the egress proxy and its DevTools port opened for the frameworks. Each
+framework then connects over CDP through the mimicry relay. Frameworks built on Playwright
+(Playwright MCP, Midscene) normally launch Chromium with `--enable-automation`, which makes
+`navigator.webdriver` true; we pass the same flag for them, so each keeps its own fingerprint.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+
+PLAYWRIGHT_FLAGS = ["--enable-automation"]  # what Playwright adds when it launches Chromium
+WINDOW = "--window-size=1280,900"
+
+
+class Chromium:
+    def __init__(self, profile: Path, flags: list[str]):
+        self.profile, self.flags = profile, flags
+        self.process: subprocess.Popen | None = None
+
+    async def start(self) -> int:
+        """Launch and return the DevTools port Chromium chose."""
+        async with async_playwright() as playwright:
+            executable = playwright.chromium.executable_path
+        shutil.rmtree(self.profile, ignore_errors=True)
+        self.profile.mkdir(parents=True)
+        command = [
+            executable,
+            f"--user-data-dir={self.profile}",
+            "--remote-debugging-port=0",
+            "--no-first-run",
+            "--no-default-browser-check",
+            WINDOW,
+            *self.flags,
+        ]
+        if os.environ.get("KYA_AGENT_HEADLESS") == "1":  # tests only; batches run in windows
+            command.append("--headless=new")
+        self.process = subprocess.Popen(
+            [*command, "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+        port_file = self.profile / "DevToolsActivePort"
+        deadline = time.monotonic() + 30
+        while not port_file.is_file() or not port_file.read_text().strip():
+            if self.process.poll() is not None or time.monotonic() > deadline:
+                raise RuntimeError("Chromium did not start")
+            time.sleep(0.1)
+        return int(port_file.read_text().splitlines()[0])
+
+    def stop(self) -> None:
+        if self.process and self.process.poll() is None:
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+        shutil.rmtree(self.profile, ignore_errors=True)

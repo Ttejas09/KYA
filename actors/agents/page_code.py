@@ -1,0 +1,39 @@
+"""Page-code mode: browser-use reading the page's code, no screenshots (use_vision=False).
+
+How it works: browser-use (0.13, the classic agent) turns the page into a numbered list of the
+elements it can act on and asks the model which to click or fill next, step by step. It joins
+the run's Chromium over CDP, so the egress proxy and the mimicry relay apply to it as to the
+other modes. Pinned to 0.13: browser-use 1.0 is a different agent (the model writes Python run
+on the laptop, with HTTP calls that skip the browser), not the page-code reader the design means.
+"""
+
+from __future__ import annotations
+
+import os
+
+# browser-use otherwise sends usage data, syncs to its cloud and checks PyPI for updates: the
+# runs make no calls outside the laptop (Ollama and the two local sites only).
+for switch in ("ANONYMIZED_TELEMETRY", "BROWSER_USE_CLOUD_SYNC", "BROWSER_USE_VERSION_CHECK"):
+    os.environ[switch] = "false"
+os.environ["BROWSER_USE_CLOUD_HINTS"] = "false"
+os.environ.setdefault("BROWSER_USE_LOGGING_LEVEL", "info")
+
+from browser_use import Agent, Browser, ChatOllama  # noqa: E402
+
+from actors.agents.models import OLLAMA_HOST, ollama_options  # noqa: E402
+
+MAX_STEPS = 40  # capped steps (design p.30): a lost agent stops instead of running all night
+
+
+async def run(task: str, followup: str | None, model: str, cdp_url: str) -> bool:
+    llm = ChatOllama(model=model, host=OLLAMA_HOST, ollama_options=ollama_options(model))
+    browser = Browser(cdp_url=cdp_url, keep_alive=True)
+    agent = Agent(task=task, llm=llm, browser=browser, use_vision=False, use_judge=False)
+    try:
+        history = await agent.run(max_steps=MAX_STEPS)
+        if followup:  # a second request from the customer later in the same session
+            agent.add_new_task(followup)
+            history = await agent.run(max_steps=MAX_STEPS)
+        return bool(history.is_done() and history.is_successful() is not False)
+    finally:
+        await browser.kill()  # let go of Chromium before we close it, or browser-use reconnects
