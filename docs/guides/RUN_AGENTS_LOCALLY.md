@@ -3,6 +3,7 @@
 **Who this is for:** any teammate. You don't need to know how to code.
 **Time:** about 1 hour of setup, mostly waiting for downloads. After that the laptop does the work, and you can leave it running overnight.
 **Cost:** free. No accounts to pay for and no API keys.
+**Have an AI coding agent?** It can do all of this for you: follow Part A of [SETUP_WITH_AN_AI_AGENT.md](SETUP_WITH_AN_AI_AGENT.md).
 
 ---
 
@@ -66,11 +67,14 @@ Install these in order. **Restart the laptop when you've finished.**
    It must say **0.12.7 or higher**. If it's lower, reinstall Ollama from the website.
 4. **Download the models.** Paste one line at a time and wait for each to finish. Each is about 3–6 GB, so use good Wi-Fi.
 
-   **Agent runners:**
+   **Agent runners** (all five: the agents in the plan use every one of them, so a laptop
+   missing any model can't take those customers):
    ```
    ollama pull qwen3:8b
    ollama pull llama3.1:8b
    ollama pull qwen3-vl:8b
+   ollama pull qwen3:4b
+   ollama pull qwen3-vl:4b
    ```
    **Light agent runners:**
    ```
@@ -100,7 +104,16 @@ python kya.py setup
 
 (On a Mac: `cd ~/Documents/GitHub/KYA`.)
 
-This installs everything else, including the browser the bots and agents use. It takes about 10 minutes and finishes with **Setup OK**.
+This installs everything else, including the browser the bots and agents use. It takes about 10 minutes and finishes with **Setup OK**. Above that line it lists each AI model as `present` or `missing`: **post that list in the team chat**, because the lead uses it to decide which runs your laptop gets.
+
+**Then build the fake bank's customers** (the same on every laptop, so nothing needs downloading):
+
+```
+python kya.py world write
+python kya.py world check
+```
+
+The second command must say **The world files match the seed.** If it doesn't, tell the lead. Without these files your run plan is refused.
 
 **Then copy the `.env` file the lead sends you** (privately, never in the team chat) into the KYA folder, next to `kya.py`. It holds the secret that hides device ids in the logs. Every laptop must use the same one, or your data can't be combined. Never post it or commit it.
 
@@ -122,16 +135,16 @@ This runs one bot and, for agent runners, one session of each AI agent. Then it 
 
 ## Step 6: Run your batch
 
-1. **Get your run plan.** The lead gives you a file such as `plan_priya.json` and tells you which folder to put it in.
+1. **Get your run plan.** The lead gives you a file such as `plan_priya.json`. Save it in the folder `data\plans` inside KYA (make the folder if it isn't there). Don't open it.
 2. **Prepare the laptop:**
    - Plug in the charger.
    - Windows: Settings → System → Power → set **"When plugged in, put my device to sleep after"** to **Never**. Mac: System Settings → Battery/Energy → prevent sleeping when the display is off.
    - Close games, video calls and other heavy apps.
 3. **Start the batch:**
    ```
-   python kya.py run --plan plan_priya.json
+   python kya.py run --plan data\plans\plan_priya.json
    ```
-   It starts the fake bank, then runs the sessions one by one and shows progress, such as `Run 37 of 120 — done`. You can leave it overnight.
+   It starts the fake bank, then runs the sessions one by one and prints a line after each, such as `37 of 360 runs done (R-00412, agent: done)`. `timed_out` is normal, and `error, tried again on the next start` means that run is retried when you next start the command. You can leave it overnight.
 4. **Don't click or type in any browser window that opens.** The agents and bots are using those windows, and your clicks would ruin the data.
 5. **If it stops** (an error, a restart, a power cut), run the **same command again**. It carries on from where it stopped.
 6. **When it finishes,** it prints the counts and the line `outbox: data\runs\<your laptop>\outbox_<your laptop>.zip`. **Upload that zip** to the shared drive folder the lead gives you. Don't open, edit or rename anything inside it.

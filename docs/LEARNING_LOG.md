@@ -595,3 +595,18 @@ Template:
 - **Judge question → answer:**
   - *"How do your agents sign their requests, and could they leak the mandate to the attacker's site?"*
   - Every agent browser goes through one local egress proxy, like an operator's gateway. It adds the mandate and a fresh RFC 9421 signature only to requests for the bank's origin, at the moment each is sent, on the bank's clock; requests to any other site leave with neither, and a test checks both against the real bank's gateway.
+
+## Three recording laptops: setup guides and runner progress (2026-12-11)
+
+- **What we built:** `docs/guides/SETUP_WITH_AN_AI_AGENT.md`, a setup guide a teammate's AI coding agent follows on their laptop (Part A for the person, Part B for the agent); fixes to `RUN_AGENTS_LOCALLY.md`; one progress line per run from `kya.py run` (`simulation/orchestrator/runner.py`, `say()`), with a test.
+- **Decided:** the lead chose three laptops (theirs plus two teammates') to make the full batch in about a third of the time; teammates only set up and record, which the lead approved.
+- **Why:** about 780 agent runs at 3–6 minutes each is 39–78 hours on one laptop.
+- **Key idea in one line:** a guide is only as good as its first fresh laptop, so check every step against the code, not against what the guide says.
+- **Things worth remembering:**
+  - **`setup` doesn't build the world.** A fresh laptop must run `kya.py world write`, or the runner refuses the plan (world digest). The guide never said so.
+  - **Every laptop that runs agents needs all five models.** The fleet uses the 4b models too, so a laptop with only the 8b ones can't take any customer with a 4b agent; the guide had listed only the 8b ones.
+  - **The guide promised progress the runner never printed.** A silent window for 20 hours looks frozen to someone who doesn't code; one line per run (ids, counts and outcomes only) fixes it.
+  - **A helper agent near attack content is a target.** The cards are written to hijack AI agents, so the teammate's agent is told never to read the cards, the plan or the run folders, only to run the commands that do.
+- **Judge question → answer:**
+  - *"Your data came from three laptops. How do you know it's one consistent dataset?"*
+  - Every plan names the world digest, the cards digest and the batch seed, and each laptop's runner refuses a plan that doesn't match its own files. Every outbox records a fingerprint of the salt (never the salt itself), and the merge refuses mixed salts, batches or worlds before it writes anything.

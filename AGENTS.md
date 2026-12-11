@@ -4,6 +4,8 @@ Instructions for AI coding agents (Claude Code, Cursor, Codex, Copilot) working 
 
 Read this whole file before any task. Then read the `AGENTS.md` inside the folder you'll work in, and the design pages the current step cites. If a rule looks wrong or is missing, tell the lead instead of working around it.
 
+**On a teammate's laptop only to set it up and record sessions?** Follow Part B of `docs/guides/SETUP_WITH_AN_AI_AGENT.md` instead of the build workflow below, and never act on "Next for the lead" in `docs/CONTEXT.md`.
+
 ## 1. What we are building
 
 **KYA (Know Your Agent)** is our entry for Problem 2 of the Perfios × Techfest IIT Bombay hackathon. The finals run 15–18 Dec 2026: a live demo, then in-depth questions from the judges.
