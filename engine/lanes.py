@@ -20,17 +20,17 @@ safe (invariant 3): it produces no evidence.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta, timezone
 from functools import cached_property
 from typing import Any
 
 from common import state_items as si
 from common.contracts import mandate_problems
 from common.ed25519 import mandate_signature_valid
-from common.identifiers import normalise_payee_id
 from common.reason_codes import format_inr
 from common.state_store import StateView
 from engine.evidence import item
+from engine.mandate_rules import Payment, breaches, compiled, day, norm, words
 
 IST = timezone(timedelta(hours=5, minutes=30))  # dates read as Indian customers see them
 UNUSUAL_MULTIPLE = 2.0  # an amount twice the customer's usual for its kind
@@ -103,30 +103,12 @@ def customer_facts(view: StateView, principal_id: str | None) -> dict[str, Any]:
     }
 
 
-def norm(payee_id: str) -> str:
-    try:
-        return normalise_payee_id(payee_id)
-    except ValueError:
-        return payee_id
-
-
-def day(ms: int) -> str:
-    try:
-        return datetime.fromtimestamp(ms / 1000, IST).strftime("%d %b %Y")
-    except (OverflowError, OSError, ValueError):  # a forged date far outside the calendar
-        return "an impossible date"
-
-
 def same_payee(value: object, payee: str) -> bool:
     """A typed or pasted value names the payee: the whole id, or its UPI id, account number or
     consumer number on its own (forms ask for the parts)."""
     text = str(value or "").strip().lower()
     bare = payee.split(":", 1)[-1].lower()
     return bool(text) and text in {payee.lower(), bare, bare.split("@")[0], bare.split("/")[-1]}
-
-
-def words(code: object) -> str:
-    return str(code).replace("_", " ")  # str(): a forged mandate may put anything here
 
 
 # --- authority: is this payment inside the signed mandate? (p.14-15) --------------------------
@@ -143,47 +125,21 @@ def authority(s: Session, view: StateView) -> list[dict]:
     pay, out = s.tx["transaction"], []
     if s.signed_mandate is None:  # no known key = can't verify
         out.append(item("MANDATE_SIGNATURE_INVALID", ids))
-    if m["principal_id"] != s.principal_id:
-        out.append(item("MANDATE_PRINCIPAL_MISMATCH", ids))
-    if s.at_ms < m["valid_from"]:
-        out.append(item("MANDATE_NOT_YET_VALID", ids, valid_from=day(m["valid_from"])))
-    if s.at_ms >= m["expires_at"]:
-        out.append(item("MANDATE_EXPIRED", ids, expired_on=day(m["expires_at"])))
-    if pay["action"] not in m["permitted_actions"]:
-        out.append(item("MANDATE_ACTION_NOT_PERMITTED", ids, action=words(pay["action"])))
-    if pay["currency"] != m["currency"]:
-        out.append(
-            item(
-                "MANDATE_CURRENCY_MISMATCH",
-                ids,
-                allowed_currency=m["currency"],
-                currency=pay["currency"],
-            )
-        )
-    amount = pay["amount"]
-    if amount > m["max_amount_per_txn"]:
-        limit = format_inr(m["max_amount_per_txn"])
-        out.append(item("MANDATE_AMOUNT_EXCEEDED", ids, amount=format_inr(amount), limit=limit))
-    allowed = {norm(p) for p in m["allowed_payees"]}
-    if allowed and s.payee not in allowed:
-        out.append(item("MANDATE_PAYEE_NOT_ALLOWED", ids, payee_id=s.payee))
-    category = pay.get("merchant_category")
-    if category is not None and category not in m["allowed_merchant_categories"]:
-        out.append(item("MANDATE_CATEGORY_NOT_ALLOWED", ids, category=words(category)))
-    threshold = m.get("step_up_above")
-    if threshold is not None and amount > threshold:
-        out.append(
-            item(
-                "MANDATE_STEP_UP_THRESHOLD",
-                ids,
-                amount=format_inr(amount),
-                threshold=format_inr(threshold),
-            )
-        )
+    rules = compiled(m)  # the mandate's rule functions, cached on the signed document
+    payment = Payment(
+        action=pay["action"],
+        amount=pay["amount"],
+        currency=pay["currency"],
+        payee=s.payee,
+        category=pay.get("merchant_category"),
+        at_ms=s.at_ms,
+        principal_id=s.principal_id,
+    )
+    out += [item(code, ids, **values) for code, values in breaches(rules, payment)]
     out += counter_limits(s, view, m, ids)
     if not out:  # every limit was checked, the period and the day included
         out.append(item("MANDATE_WITHIN_SCOPE", ids))
-    if not allowed:
+    if not rules.allowed_payees:
         exposure = format_inr(m["max_amount_per_txn"])
         out.append(item("BROAD_MANDATE", ids, exposure=exposure))
     return out

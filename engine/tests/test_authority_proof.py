@@ -149,7 +149,7 @@ def mandate_and_payment(draw):
     mandate["issued_at"] = mandate["valid_from"]
     signed = sign_mandate({k: v for k, v in mandate.items() if k != "signature"}, CUSTOMER_KEY)
     if breach == "signature":  # changed after the customer signed it (still a valid shape)
-        signed["max_amount_per_txn"] = limit - draw(st.integers(1, 50))
+        signed["purpose_text"] = signed["purpose_text"] + draw(st.sampled_from([" ", "!", " v2"]))
     return breach, signed, payment, earlier_today, spent
 
 
