@@ -367,6 +367,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 ### [~] 2.2 Human sessions (LEAD) (p.25)
 - **Ready (2026-12-11):** `python kya.py human --person P-001 --card H01…H08` (`simulation/humans/`): one kept customer per volunteer (B25), a fresh bank seeded as of now, the sheet, labels per visit into `data/labels/`, logs into `data/raw/`, a row in `data/labels/humans/sessions.jsonl`; H08's message on the outside site, armed like any attack page. `.env` holds `KYA_HASH_SALT` and `kya.py` reads it (not for `test`/`lint`). Card H07 now asks for name and username, the fields the bank's sign-up form has.
+  - **Fixed after the first two real sessions:** visits with no page (mouse moves an open tab sends after logout) are kept aside, unlabelled; `kya.py human clean` moved the 8 such scraps already recorded; a volunteer's customer follows their P-number (lead P-100–119, second laptop P-120–139); the public placeholder salt is refused.
   - **Still to do:** the scam cards H09 and H10 (their text and payee come from the attack library, read only by code; the label's `is_fraud` from the submitted payment) and the made-up mobile number, PIN and code; try `--lan-ip` with one phone first (untested); 2.6 loads `sessions.jsonl` (`removed_payments`, `new_customers`, `device_known_before`).
 - Task cards, including scam-victim cards (APP scams with a human victim).
 - Desktop and mobile.

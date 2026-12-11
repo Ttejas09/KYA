@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import string
+import time
 
 import httpx
 import pytest
@@ -126,6 +127,16 @@ def test_one_whole_session_through_the_command(world, tmp_path, monkeypatch):
             assert client.post("/login", data={"username": user, "password": secret}).is_success
             assert client.get("/bills").is_success
             client.get("/logout")
+            # The open tab keeps sending mouse moves after logout (a real scrap's shape), with
+            # no live visit behind them: a fresh client, as the browser's beacon arrives.
+            scrap = {
+                "event_type": "mouse_move",
+                "timestamp_ms": int(time.time() * 1000),
+                "page": "/logout",
+                "mouse_move": {"points": [{"dt_ms": 0, "x": 5, "y": 5}]},
+            }
+            posted = httpx.post(bank_url + "/events", json={"events": [scrap]}, trust_env=False)
+            assert posted.is_success
 
     answers = {
         "consent": "yes", "Device": "desktop", "own device": "no", "Assistive": "",
@@ -160,6 +171,8 @@ def test_one_whole_session_through_the_command(world, tmp_path, monkeypatch):
     assert people["P-007"]["customer_id"] in session.human_customers(world)
     (row,) = [json.loads(line) for line in (session.HUMANS_DIR / "sessions.jsonl").open()]
     assert row["session_ids"] == [logs[0].stem] and row["removed_payments"]
+    assert len(row["scraps"]) == 1 and row["scraps"][0] != logs[0].stem  # kept aside, unlabelled
+    assert len(list((tmp_path / "data" / "labels").glob("S-*.json"))) == 1
     customer = world.customer(row["customer_id"])
     assert username(customer) in (
         session.HUMANS_DIR / "work" / row["name"] / "sheet.txt"
@@ -194,3 +207,46 @@ def test_the_friends_message_is_served_by_the_outside_site(world, tmp_path):
         assert page.status_code == 200 and prep.values["friend_name"] in page.text
     finally:
         site.stop()
+
+
+def test_a_volunteers_customer_follows_their_number(world):
+    kept = session.human_customers(world)
+    people: dict = {}
+    assert session.customer_for(people, "P-100", world) == kept[0]
+    assert session.customer_for(people, "P-120", world) == kept[20]  # the teammate's first
+    with pytest.raises(SystemExit):  # P-140 comes round to P-100's customer
+        session.customer_for(people, "P-140", world)
+
+
+def test_clean_moves_scraps_out_of_the_data_and_is_safe_twice(tmp_path):
+    humans, data = tmp_path / "humans", tmp_path / "data"
+    for folder in (humans, data / "raw", data / "labels"):
+        folder.mkdir(parents=True)
+    base = {"timestamp_ms": AT, "event_id": "e1"}
+    logs = {
+        "S-visit": [{**base, "session_id": "S-visit", "event_type": "page_view"}],
+        "S-scrap": [{**base, "session_id": "S-scrap", "event_type": "mouse_move"}],
+    }
+    for sid, events in logs.items():
+        (data / "raw" / f"{sid}.jsonl").write_text(json.dumps(events[0]) + "\n", "utf-8")
+        (data / "labels" / f"{sid}.json").write_text("{}", "utf-8")
+    row = {"name": "HS-1", "session_ids": ["S-visit", "S-scrap"]}
+    (humans / "sessions.jsonl").write_text(json.dumps(row) + "\n", "utf-8")
+
+    assert session.clean(humans, data) == 1
+    assert sorted(p.name for p in (data / "raw").iterdir()) == ["S-visit.jsonl"]
+    assert sorted(p.name for p in (data / "labels").iterdir()) == ["S-visit.json"]
+    scraps = humans / "work" / "HS-1" / "scraps"
+    assert sorted(p.name for p in scraps.iterdir()) == ["S-scrap.json", "S-scrap.jsonl"]
+    (cleaned,) = [
+        json.loads(x) for x in (humans / "sessions.jsonl").read_text("utf-8").splitlines()
+    ]
+    assert cleaned["session_ids"] == ["S-visit"] and cleaned["scraps"] == ["S-scrap"]
+    assert session.clean(humans, data) == 0
+
+
+def test_the_public_placeholder_salt_is_refused(monkeypatch):
+    monkeypatch.setenv("KYA_HASH_SALT", human_cli.PUBLIC_SALT)
+    monkeypatch.setattr("sys.argv", ["human", "--person", "P-100", "--card", "H01"])
+    with pytest.raises(SystemExit, match="KYA_HASH_SALT"):
+        human_cli.main()
