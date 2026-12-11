@@ -47,8 +47,9 @@ GATEWAY_FAILURES = {
     "revoked_key": "AGENT_REVOKED",
     "expired": "AGENT_SIGNATURE_STALE",
     "replayed_nonce": "AGENT_SIGNATURE_REPLAYED",
-    "absent": "AGENT_UNSIGNED",
 }
+# Which check speaks for a payment when a visit holds several: the worst (payment_check).
+CHECK_ORDER = {"failed": 0, "absent": 1, "verified": 2}
 NAME_RESULTS = {
     "match": "NAME_MATCH",
     "close_match": "NAME_CLOSE_MATCH",
@@ -68,6 +69,39 @@ PURPOSE_PAYEES = {  # which payee types fit a mandate's purpose (p.17, purpose f
 }
 
 
+@dataclass(frozen=True)
+class Check:
+    """One of the gateway's signature checks (an `agent_identity` event), read once, safely."""
+
+    event_id: str
+    signature: str  # "verified", "absent" or "failed"
+    key: str | None  # the key's thumbprint
+    reason: str | None  # why it failed, in the gateway's words
+    agent_id: str | None  # only a verified check names its agent
+
+
+def check_of(event: dict[str, Any]) -> Check:
+    """A check as the lanes read it. Anything the gateway would never write (no details, an
+    unknown verdict, a verified check with no key, a failure with no known reason) counts as a
+    malformed signature: a check that can't be read never verifies (invariant 3)."""
+    found = event.get("agent_identity")
+    found = found if isinstance(found, dict) else {}
+    key, reason = found.get("key_thumbprint"), found.get("failure_reason")
+    key, agent = key if isinstance(key, str) else None, event.get("agent_id")
+    signature = found.get("signature")
+    if signature not in CHECK_ORDER or (signature == "verified" and key is None):
+        signature, reason = "failed", "malformed"
+    if signature == "failed" and not (isinstance(reason, str) and reason in GATEWAY_FAILURES):
+        reason = "malformed"  # a list or a number here would not even be a dictionary key
+    return Check(
+        event_id=event["event_id"],
+        signature=signature,
+        key=key,
+        reason=reason if signature == "failed" else None,
+        agent_id=agent if signature == "verified" and isinstance(agent, str) else None,
+    )
+
+
 @dataclass
 class Session:
     events: list[dict[str, Any]]  # up to and including the decision point
@@ -75,9 +109,14 @@ class Session:
     at_ms: int
     principal_id: str | None
     mandate: dict[str, Any] | None  # as presented, unreadable or not
-    identity: dict[str, Any] | None  # the signature check that speaks for it: payment_check()
+    checks: list[Check]  # the visit's signature checks up to the decision point, in order
     customer: dict[str, Any] = field(default_factory=dict)
     actor_class: str | None = None  # the actor lane's answer; None until it ran, or if degraded
+
+    @property
+    def check(self) -> Check | None:
+        """The signature check that speaks for the payment: payment_check()."""
+        return payment_check(self.checks)
 
     @property
     def payee(self) -> str:
@@ -98,20 +137,22 @@ class Session:
         return [{"kty": "OKP", "crv": "Ed25519", "x": x} for x in keys]
 
 
-def payment_check(identities: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """The gateway's signature check that speaks for the payment (p.14; PLAN 2.11).
+def payment_check(checks: list[Check]) -> Check | None:
+    """The gateway's signature check that speaks for the payment (p.14; PLAN 2.11): the worst
+    in the visit, failed before unsigned before verified, the latest of equals.
 
     The gateway logs a request's check just before that request's own events, so a payment's
-    own check is the last one before it. Two requests of one visit sent at once could
-    interleave, and a forged request's payment would then sit behind a genuine request's check.
-    So a failed check anywhere earlier in the visit speaks for the payment instead: everything in
-    a visit shares its cookie, and a forged, stale or replayed request in it means someone else
-    may be in it. No recorded visit mixes verdicts, so this costs no genuine agent anything.
+    own check is the last one before it. But two requests of one visit sent at once could
+    interleave, and a payment sent by a forger, or by unsigned software holding a stolen
+    mandate, would then sit behind a genuine request's check. Everything in a visit shares its
+    cookie, so any weaker check in it speaks for its payments; when every check verified, the
+    authenticity lane holds all of them to the table, not only the last. No recorded visit
+    mixes verdicts, so this costs no genuine agent anything.
     """
-    failed = [e for e in identities if e["agent_identity"]["signature"] == "failed"]
-    if failed:
-        return failed[-1]
-    return identities[-1] if identities else None
+    if not checks:
+        return None
+    worst = min(CHECK_ORDER[c.signature] for c in checks)
+    return [c for c in checks if CHECK_ORDER[c.signature] == worst][-1]
 
 
 def customer_facts(view: StateView, principal_id: str | None) -> dict[str, Any]:
@@ -161,7 +202,7 @@ def authority(s: Session, view: StateView) -> list[dict]:
     if m is None:
         # An agent request (the gateway checked it), or behaviour the actor lane reads as a bot
         # or an AI agent: either way, software is paying with no mandate (p.15 first row).
-        agent = s.identity is not None or s.actor_class in AUTOMATED
+        agent = bool(s.checks) or s.actor_class in AUTOMATED
         return [item("MANDATE_ABSENT", ids)] if agent else []
     if "unreadable_mandate" in m:
         return [item("MANDATE_MALFORMED", ids, problem=words(m["unreadable_mandate"]))]
@@ -235,27 +276,32 @@ def counter_limits(s: Session, view: StateView, m: dict[str, Any], ids: list[str
 # --- authenticity: is this the agent the mandate names? (p.15-16) ----------------------------
 def authenticity(s: Session, view: StateView) -> list[dict]:
     """The p.14 table, row by row, on the check that speaks for the payment (payment_check)."""
-    check = s.identity["agent_identity"] if s.identity else None
-    ids = [s.identity["event_id"]] if s.identity else []
-    if check is None or check["signature"] == "absent":
+    check = s.check
+    ids = [check.event_id] if check else []
+    if check is None or check.signature == "absent":
         return unsigned(s, ids)
-    if check["signature"] != "verified":  # rows 1 and 4: forged, unknown, revoked, stale, replayed
-        code = GATEWAY_FAILURES.get(check["failure_reason"], "AGENT_SIGNATURE_INVALID")
+    if check.signature == "failed":  # rows 1 and 4: forged, unknown, revoked, stale, replayed
+        code = GATEWAY_FAILURES[check.reason]
         if code != "AGENT_REVOKED":
             return [item(code, ids)]
-        card = view.agent_card_for_key(check["key_thumbprint"])
+        card = view.agent_card_for_key(check.key)
         revoked = day(card["revoked_at"]) if card and card.get("revoked_at") else "an earlier date"
         return [item(code, ids, revoked_on=revoked)]
-    if (problem := registry_problem(view, s.identity)) is not None:
-        return [problem]
+    # Every check in the visit verified (payment_check puts any other first). Each must still be
+    # a key the store knows, and each must be the key the mandate names: a second agent signing
+    # in the same visit is not the mandate's agent either.
+    for each in s.checks:
+        if (problem := registry_problem(view, each)) is not None:
+            return [problem]
     out = [item("AGENT_SIGNATURE_VERIFIED", ids)]
     m = s.signed_mandate
-    agent_id = s.identity.get("agent_id")
-    if m and (m["agent_key_thumbprint"] != check["key_thumbprint"] or m["agent_id"] != agent_id):
+    if m and any(
+        c.key != m["agent_key_thumbprint"] or c.agent_id != m["agent_id"] for c in s.checks
+    ):
         out.append(item("AGENT_KEY_MISMATCH", ids))
     # The rule findings above are complete before the store is read, so a record the reputation
     # reader can't use costs only the reputation evidence, never the key-mismatch block.
-    return out + reputation(view.record("reputation", agent_id), ids)
+    return out + reputation(view.record("reputation", check.agent_id), ids)
 
 
 def unsigned(s: Session, ids: list[str]) -> list[dict]:
@@ -270,17 +316,15 @@ def unsigned(s: Session, ids: list[str]) -> list[dict]:
     return out
 
 
-def registry_problem(view: StateView, identity: dict[str, Any]) -> dict | None:
+def registry_problem(view: StateView, check: Check) -> dict | None:
     """The gateway checked the key against the bank's copy of the registry when the request came
     in. The scorer checks it again against its own store as of the decision (item 5, PLAN 2.11
     from 1.8), so a revocation the bank had not loaded, or a key KYA doesn't know as this
     agent's, still blocks. Cards are read as of the moment: a later revocation never shows."""
-    check, ids = identity["agent_identity"], [identity["event_id"]]
-    card = view.agent_card_for_key(check["key_thumbprint"])
+    ids = [check.event_id]
+    card = view.agent_card_for_key(check.key)
     kids = {k.get("kid") for k in card.get("keys", ())} if card else set()
-    if card is None or card.get("agent_id") != identity.get("agent_id"):
-        return item("AGENT_KEY_UNKNOWN", ids)
-    if check["key_thumbprint"] not in kids:
+    if card is None or card.get("agent_id") != check.agent_id or check.key not in kids:
         return item("AGENT_KEY_UNKNOWN", ids)
     if card.get("revoked_at") is not None:
         return item("AGENT_REVOKED", ids, revoked_on=day(card["revoked_at"]))
@@ -384,11 +428,10 @@ def context(s: Session, view: StateView) -> list[dict]:
         if memory.get("near_identical_sessions", 0) >= MEMORY_COUNT:
             count = memory["near_identical_sessions"]
             out.append(item("NEAR_DUPLICATE_SESSIONS", ids, count=count))
-    agent = s.identity.get("agent_id") if s.identity else None
-    agents = cust.get("agents_used")
-    verified = s.identity and s.identity["agent_identity"]["signature"] == "verified"
-    if verified and agent and agents is not None and agent not in agents:
-        out.append(item("NEW_AGENT_FOR_CUSTOMER", [s.identity["event_id"]]))
+    check, agents = s.check, cust.get("agents_used")
+    agent = check.agent_id if check else None  # only a verified check names its agent
+    if agent and agents is not None and agent not in agents:
+        out.append(item("NEW_AGENT_FOR_CUSTOMER", [check.event_id]))
     if s.tx is None:
         return out
     pay, tx_id = s.tx["transaction"], s.tx["event_id"]

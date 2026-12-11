@@ -28,7 +28,7 @@ from common.reason_codes import format_inr, render
 from common.state_store import StateView
 from engine.actor_model import ACTOR_MODEL, actor_estimate
 from engine.evidence import CATALOGUE, item
-from engine.lanes import LANES, Session, customer_facts, norm, payment_check
+from engine.lanes import LANES, Session, check_of, customer_facts, norm
 from engine.runtime import LANE_BUDGET_MS, bounded, log_problem, over_budget
 
 ENGINE_VERSION = "0.1.0"
@@ -64,7 +64,6 @@ def session_of(log: list[dict[str, Any]], view: StateView) -> Session:
     end = len(events) - 1
     payments = [n for n, e in enumerate(events) if e["event_type"] == "transaction"]
     tx = events[end] if payments else None
-    identities = [e for e in events if e["event_type"] == "agent_identity"]
     principal = next(
         (e.get("principal_id") for e in reversed(events) if e.get("principal_id")), None
     )
@@ -74,7 +73,7 @@ def session_of(log: list[dict[str, Any]], view: StateView) -> Session:
         at_ms=events[end]["timestamp_ms"],
         principal_id=principal,
         mandate=mandate_of(tx),
-        identity=payment_check(identities),
+        checks=[check_of(e) for e in events if e["event_type"] == "agent_identity"],
         customer=customer_facts(view, principal),
     )
 
@@ -202,6 +201,11 @@ def score_with_timings(
                 # A mandate check that can't be carried out counts as broken (the 1.11 rule),
                 # so a crafted mandate can't crash its way down from block to step-up.
                 ledger.append(item("MANDATE_MALFORMED", [s.tx["event_id"]], problem="unreadable"))
+            signed = [c for c in s.checks if c.signature != "absent"]
+            if lane == "authenticity" and (signed or s.mandate is not None):
+                # The same for a signature check: one that can't be carried out never verifies.
+                cited = [c.event_id for c in signed[-1:]]
+                ledger.append(item("AGENT_SIGNATURE_INVALID", cited))
             continue
         lane_ms[lane] = round((time.perf_counter() - lane_started) * 1000, 3)
         late = (

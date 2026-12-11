@@ -10,7 +10,8 @@ rule floor must be exactly what the table says:
     a failed check anywhere in the visit          block (rows 1 and 4; PLAN 2.11's race rule)
     a forged mandate                              block (row 3, the authority lane's check)
     a mandate bound to another agent's key        block (row 2: a stolen mandate)
-    a genuine mandate on an unsigned request      block (row 2: no key signed, so not that key)
+    a genuine mandate and an unsigned request     block (row 2: no key signed, so not that key;
+      anywhere in the visit                       the race rule again)
     no mandate, and an agent is driving           step-up (row 5; an agent request, or the actor
                                                   lane reads a bot or an AI agent)
     otherwise                                     none (G02's payment breaks nothing)
@@ -34,6 +35,7 @@ from common.state_store import Write
 from engine import score
 from engine.actor_model import CLASS_CODES, ActorEstimate
 from engine.evidence import CATALOGUE, item
+from engine.score import score_with_timings
 from engine.tests.golden_store import REGISTRY_FILE, golden_view
 from engine.tests.test_goldens import GOLDEN
 
@@ -110,7 +112,7 @@ def table_floor(verdicts: tuple[str, ...] | None, mandate: str, actor: str) -> s
     if mandate == "forged" or mandate == "other_key":
         return "block"
     if mandate == "genuine":
-        return "block" if not checks or checks[-1] == "absent" else None
+        return "block" if not checks or "absent" in checks else None
     return "step_up" if checks or actor in AUTOMATED else None  # no mandate
 
 
@@ -155,14 +157,102 @@ def test_an_earlier_failed_check_speaks_for_a_payment_whose_own_check_verified()
 
 
 def test_a_genuine_mandate_on_an_unsigned_request_is_a_stolen_mandate():
-    decision = score(visit(("verified", "absent"), "genuine"), VIEW)
-    codes = {i["code"] for i in decision["details"]["evidence"]}
-    assert {"AGENT_UNSIGNED", "AGENT_KEY_MISMATCH"} <= codes
+    # Whether the unsigned request came last or first (unsigned software holding a stolen
+    # mandate, racing the owner's signed request: the independent review's case).
+    for verdicts in [("verified", "absent"), ("absent", "verified")]:
+        decision = score(visit(verdicts, "genuine"), VIEW)
+        codes = {i["code"] for i in decision["details"]["evidence"]}
+        assert {"AGENT_UNSIGNED", "AGENT_KEY_MISMATCH"} <= codes
+        assert "AGENT_SIGNATURE_VERIFIED" not in codes
+        assert decision["details"]["hard_floor"] == "block"
+
+
+REGISTRY = {c["agent_id"]: c for c in json.loads(REGISTRY_FILE.read_text("utf-8"))}
+
+
+def with_first_check_by(agent_id: str) -> list[dict]:
+    """G02 with its first request signed by another registered agent's own key."""
+    log = copy.deepcopy(LOG)
+    first = next(e for e in log if e["event_type"] == "agent_identity")
+    first["agent_identity"]["key_thumbprint"] = REGISTRY[agent_id]["keys"][0]["kid"]
+    first["agent_id"] = agent_id
+    return log
+
+
+def test_a_second_agent_signing_in_the_same_visit_is_not_the_mandates_agent():
+    # The review's case: A0008 signs one request with its own key, A0007 the payment's.
+    decision = score(with_first_check_by("A0008"), VIEW)
+    assert "AGENT_KEY_MISMATCH" in {i["code"] for i in decision["details"]["evidence"]}
     assert decision["details"]["hard_floor"] == "block"
 
 
+def test_every_verified_check_in_the_visit_is_checked_in_the_registry():
+    # The review's case: A0011 was revoked in the store before this visit; its check is not
+    # the payment's own, and still blocks.
+    assert REGISTRY["A0011"]["revoked_at"] < PAID_AT
+    decision = score(with_first_check_by("A0011"), VIEW)
+    assert "AGENT_REVOKED" in {i["code"] for i in decision["details"]["evidence"]}
+    assert decision["details"]["hard_floor"] == "block"
+
+
+CRAFTED = {  # checks the gateway never writes: each must count as a signature that fails
+    "no details": None,
+    "no verdict": {"key_thumbprint": A0007_KID, "failure_reason": None},
+    "unknown verdict": {"signature": "trusted", "key_thumbprint": A0007_KID},
+    "verified with no key": {"signature": "verified", "key_thumbprint": None},
+    "a list as the reason": {"signature": "failed", "failure_reason": ["expired"]},
+    "absent as the reason": {"signature": "failed", "failure_reason": "absent"},
+}
+
+
+def test_a_check_the_gateway_never_writes_never_verifies():
+    # The review found a check with no details raised outside every lane, so a mandate breach
+    # that should block became the service's 503 step-up. A breach is kept in every case here.
+    for name, details in CRAFTED.items():
+        log = copy.deepcopy(LOG)
+        last = [e for e in log if e["event_type"] == "agent_identity"][-1]
+        last.pop("agent_identity")
+        if details is not None:
+            last["agent_identity"] = details
+        tx = [e for e in log if e["event_type"] == "transaction"][-1]
+        tx["transaction"]["amount"] = tx["agent_mandate"]["max_amount_per_txn"] + 1.0
+        decision = score(log, VIEW)
+        codes = {i["code"] for i in decision["details"]["evidence"]}
+        assert "AGENT_SIGNATURE_INVALID" in codes, name
+        assert "MANDATE_AMOUNT_EXCEEDED" in codes, name
+        assert decision["details"]["hard_floor"] == "block", name
+        assert "authenticity" not in decision["details"]["degraded"], name
+
+
+def test_an_authenticity_lane_that_breaks_still_blocks_a_signed_visit():
+    # The same guard the authority lane has: a check that can't be carried out never verifies.
+    broken = mock.patch("engine.lanes.registry_problem", side_effect=RuntimeError("store"))
+    with broken:
+        decision = score(visit(("verified", "verified"), "other_key"), VIEW)
+        assert "authenticity" in decision["details"]["degraded"]
+        assert "AGENT_SIGNATURE_INVALID" in {i["code"] for i in decision["details"]["evidence"]}
+        assert decision["details"]["hard_floor"] == "block"
+    # With no signed request and no mandate there is nothing to block: the degraded step-up.
+    with mock.patch("engine.lanes.unsigned", side_effect=RuntimeError("bug")):
+        decision = score(visit(None, "none"), VIEW)
+    assert decision["details"]["hard_floor"] != "block"
+    assert decision["details"]["action_candidates"]["degraded_floor"] == "step_up"
+
+
+def test_an_actor_lane_over_its_budget_lends_no_class():
+    # Its class isn't used (score.py), so it can't set the no-mandate floor; the degraded floor
+    # still forces the same step-up.
+    with mock.patch("engine.score.actor_estimate", actor_answer("llm_agent")):
+        log = visit(None, "none")
+        decision, _, _ = score_with_timings(log, VIEW, replay_overruns=["actor"])
+    codes = {i["code"] for i in decision["details"]["evidence"]}
+    assert "MANDATE_ABSENT" not in codes and "actor" in decision["details"]["degraded"]
+    assert decision["details"]["hard_floor"] is None
+    assert decision["details"]["action_candidates"]["degraded_floor"] == "step_up"
+
+
 # --- the registry re-check at the decision moment (item 5; PLAN 2.11 from 1.8) ----------------
-CARD = next(c for c in json.loads(REGISTRY_FILE.read_text("utf-8")) if c["agent_id"] == "A0007")
+CARD = REGISTRY["A0007"]
 PAID_AT = [e for e in LOG if e["event_type"] == "transaction"][-1]["timestamp_ms"]
 
 
