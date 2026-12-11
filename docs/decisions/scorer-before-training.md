@@ -43,7 +43,7 @@ On the lead's laptop, one recorded mule-forwarding visit scored 200 times in-pro
 
 ## Builder choice proposed
 
-Mandate rules are plain Python, not Cedar (PLAN 2.9 leaves the choice open): the per-payment checks are a dozen comparisons on a signed JSON object, each tested on the goldens, and Cedar would add a dependency and a translation step for no extra check. **For the lead to confirm.**
+Mandate rules are plain Python, not Cedar (PLAN 2.9 leaves the choice open): the per-payment checks are a dozen comparisons on a signed JSON object, each tested on the goldens, and Cedar would add a dependency and a translation step for no extra check. **Kept by the lead** (2026-12-11).
 
 ## After the independent review (2026-12-11)
 
@@ -53,4 +53,4 @@ Mandate rules are plain Python, not Cedar (PLAN 2.9 leaves the choice open): the
 - **The 409 gate uses the session's earliest event,** so a late event can't lift an older payment past the snapshot.
 - **The counterfactual says nothing** when another rule would still block.
 - **Outside-link prefill** is matched in the bank's own spelling (a bare account number or UPI id).
-- **Open, for the lead:** a genuine mandate presented on an *unsigned* request (gateway `absent`) gets no rule floor today: `AGENT_UNSIGNED` is info. See CONTEXT §6.
+- **Known limit, left as is by the lead** ("no need to think that deep for a prototype"): a genuine mandate presented on an *unsigned* request (gateway `absent`) gets no rule floor: `AGENT_UNSIGNED` is info.

@@ -75,7 +75,7 @@
     - `engine/`: authority, authenticity, allegiance and context lanes, every item from the catalogue; the ledger, costs, four floors, trust score, reasons, decision line, counterfactual. 9 goldens with a payment pass `decision_problems()`; G04 and G07 block on their rule floors; G08 and G11 (no payment) refuse until the actor lane exists (503 → the bank's step-up);
     - **not built:** actor lane, fusion (so p_fraud = 0.5: hold above ~₹650, block above ~₹3,500, so legitimate goldens G01 and G02 are held), goal drift, hijack moment, mandate period/day counters, the store and `/observe`;
     - `service/app.py` (`python kya.py service`, port 8001): state = the world as of 1 Nov, built once; sessions at or before it get 409; device hashes, memory and agent incidents left out (unavailable). Live check: the bank with `KYA_SCORER_URL=http://127.0.0.1:8001` blocked a bot's ₹48,000 mule forward; p95 0.18 ms in-process;
-    - **proposed, for the lead to confirm:** mandate rules in plain Python, not Cedar (PLAN 2.9);
+    - mandate rules in plain Python, not Cedar (PLAN 2.9; kept by the lead);
     - `AGENT_UNSIGNED` ("the agent did not sign") is cited on human and bot visits too (info, 0 points); the wording assumes an agent;
   - an independent review found 8 problems: 6 fixed with tests (a crafted mandate crashing a block down to step-up, a forged mandate's payee as support, "within every limit" with counters unchecked, the 409 gate bypassed by a late event, a false counterfactual, outside-link prefill never matched), 2 known (p = 0.5; `agent_class` always `human`);
   - **Tests:** 1291 pass (after the scoring-core review fixes); earlier 1241 pass and 17 browser tests are skipped (`python kya.py test`, after 2.1). With `KYA_BROWSER_TESTS=1`, all 1258 pass (after 2.1, which changed the bank's clock and the bots' CLI). Lint is clean.
@@ -366,7 +366,7 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 
 ## 6. Carried-forward to-dos
 
-- **Decision for the lead (from the scoring-core review):** a genuine mandate presented on a request the agent didn't sign (gateway `absent`) has no rule floor: `AGENT_UNSIGNED` is info, so a stolen mandate replayed without a signature is blocked only when cost decides (from ₹3,500). Recommended: block it (a mandate is bound to its agent key, and the gateway's policy covers `kya-mandate` in the signature), which needs one new catalogue code with `min_action = "block"` (catalogue 1.2.0).
+- **Known limit, left as is** (the lead, 2026-12-11: "no need to think that deep for a prototype"): a genuine mandate on an unsigned request (gateway `absent`) has no rule floor (`AGENT_UNSIGNED` is info), so it is blocked only when cost decides (from ₹3,500). Mandate rules stay plain Python, not Cedar.
 - **2.6:** turn each golden's `store_facts` into state-store seed files, so the goldens can run end to end through the engine.
 - **From 2.1, for the lead:**
   - **build the real plan yourself** (never in an AI session) and check its counts; about 780 agent runs against the design's ~700 (keep, or lower the legitimate targets);

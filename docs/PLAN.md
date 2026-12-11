@@ -463,7 +463,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Train on the train split; calibrate on the validation split.
 
 ### [~] 2.9 Authority lane (L) (p.15–16)
-- **Interim, 2026-12-11** (`decisions/scorer-before-training.md`): every per-payment check is built in plain Python (`engine/lanes.py` `authority`), the signature checked with the session's own customer's keys. **Proposed, for the lead to confirm:** plain Python, not Cedar (one less dependency; the checks are a dozen comparisons). Still to do: period and daily counters (need the store), compile-and-cache per mandate.
+- **Interim, 2026-12-11** (`decisions/scorer-before-training.md`): every per-payment check is built in plain Python (`engine/lanes.py` `authority`), the signature checked with the session's own customer's keys. **Kept by the lead:** plain Python, not Cedar (one less dependency; the checks are a dozen comparisons). Still to do: period and daily counters (need the store), compile-and-cache per mandate.
 - Each mandate is compiled into rule functions when it's issued, cached by `mandate_id`, and run on every transaction event.
 - Every check in the table on p.15–16, each with its minimum action.
 - Per-mandate period and daily counters, read from the state store as of the session's time.
