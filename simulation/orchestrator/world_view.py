@@ -72,6 +72,11 @@ class WorldView:
         during = sum(p["amount_inr"] for p in self.payments(principal_id, RUNS_END, HISTORY_END))
         return round(during + OPENING_MONTHS_OF_SPENDING * before / HISTORY_MONTHS, 2)
 
+    def cushion(self, principal_id: str) -> float:
+        """B22: three months of the customer's average monthly spending (May to October)."""
+        before = sum(p["amount_inr"] for p in self.payments(principal_id, HISTORY_END))
+        return round(OPENING_MONTHS_OF_SPENDING * before / HISTORY_MONTHS, 2)
+
     def name_of(self, payee_id: str) -> str | None:
         """The name an account is registered in, as a name lookup would answer it."""
         for table in (self.people, self.shops):

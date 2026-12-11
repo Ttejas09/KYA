@@ -765,3 +765,16 @@ Template:
 - **Judge question → answer:**
   - *"You made the agent easy to hijack. Aren't your attack results then meaningless?"*
   - No. They're about the detector, not the agent. Attack and clean twin get the same agent, so KYA must tell a hijacked session from a clean one by behaviour alone. Real careless operators write exactly this kind of prompt. And we report by operator version, so nobody mistakes our hijack rate for Claude's.
+
+## Fix, second round: an emptied account starts its next run with the cushion, not ₹0 (2026-12-11)
+
+- **What:** `RunWorld.balance_at` is back to the plain B22 sum, now with a floor at the customer's cushion (`WorldView.cushion`: three months of their May–October spending). It replaces the time-ordered walk of the first fix.
+- **Why:** the lead saw it within minutes of the restart: "every account it logins has 0 rupees". The first fix stopped the crash by holding an emptied account at ₹0, but the resumed runners first retry exactly the customers that were stuck, so run after run logged into an empty account and couldn't pay. Counting showed 25 customers emptied by a single run payment: 18 recruited mules (the bot forwards their own savings along with the victims' money) and 7 others.
+- **Why the cushion:** B22 already promises every customer three months' spending, and its test shows every planned payment fits inside it. The floor keeps that promise after a run nobody budgeted for. It reads as the customer topping the account up from salary or savings, which a world with no income otherwise can't do.
+- **Lost data:** seven runs were recorded on a ₹0 account between the two restarts (listed in `decisions/orchestrator.md` §5) for 2.15 to drop.
+- **Lessons:**
+  - A fix that "stops the crash" can still be wrong about the world. Check the first runs after a restart against what the run needs, not just that it started.
+  - Never `tail -f` a log file a Windows script appends to: the open handle makes `Add-Content` fail, and the script's progress vanishes from the log while its actions still happen.
+- **Judge question → answer:**
+  - *"A mule just sent its whole balance away, and an hour later the account is full again?"*
+  - Yes, by design. Balances aren't something KYA reads; they only decide whether a run can do what it's asked. Our world has no income, so each customer keeps a standing cushion of three months' spending, topped up from outside. Without it, one forwarding run would have frozen that customer for the rest of the batch.

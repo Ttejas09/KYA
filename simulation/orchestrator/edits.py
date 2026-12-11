@@ -109,31 +109,29 @@ class RunWorld:
         at_ms: int,
         run_payments: Iterable[tuple[int, float]] = (),
     ) -> float:
-        """B22: the opening balance, then, in time order up to at_ms: what the customer paid
-        outside our recorded runs (the history's own payments, and added ones), victims' money a
-        recruited mule received, and what earlier recorded runs paid (`run_payments`: time and
-        amount of each executed payment).
+        """B22: the opening balance less what the customer paid before at_ms outside our recorded
+        runs (the history's own payments, and added ones), plus victims' money a recruited mule
+        received, less what earlier recorded runs paid (`run_payments`: time and amount of each
+        executed payment); **never below the customer's cushion**.
 
-        An account never goes below zero. A history payment the balance no longer covers is
-        declined, as the bank's rails would decline it: the history was generated without our
-        runs, so it keeps spending after a mule-forwarding run has sent the whole balance on.
-        Without the floor the next run's seed broke the contract and the bank refused to start
-        (found on the real batch). When nothing is declined this is exactly the old sum.
+        The cushion (three months' spending) is what B22 promises every customer, and its test
+        shows every planned payment fits inside it. Runs outside the plan's budget can empty an
+        account: a mule-forwarding bot sends the whole balance on, and some attacks take most
+        of it, while the history, generated without our runs, keeps spending. Without a floor
+        the sum went negative and the bank refused the seed (five runs on the real batch, each
+        blocking its customer); held at zero, every later run of that customer found nothing to
+        pay with. No income is simulated, so the floor stands for the customer topping the
+        account up from salary or savings. A new mule account has no spending, so no cushion.
         Counted in whole paise, so the order of the additions can't move a rupee figure.
         """
-        moves = [(r["ms"], 0, paise(r["amount_inr"]))
-                 for r in self.received.get(principal_id, []) if r["ms"] < at_ms]  # fmt: skip
-        moves += [(p["ms"], 1, -paise(p["amount_inr"]))
-                  for p in self.payments_between(principal_id, HISTORY_END, at_ms)]  # fmt: skip
-        # Runs' payments happened on a bank that checked the balance, so they always apply; the
-        # floor covers history payments made while that run was still going.
-        moves += [(ms, 2, -paise(amount)) for ms, amount in run_payments]
-        balance = paise(self.opening_balance(principal_id))
-        for _ms, kind, change in sorted(moves):
-            if kind == 1 and balance + change < 0:
-                continue  # declined: the history's payment never left the account
-            balance = max(0, balance + change)
-        return balance / 100
+        spent = sum(paise(p["amount_inr"])
+                    for p in self.payments_between(principal_id, HISTORY_END, at_ms))  # fmt: skip
+        got = sum(paise(r["amount_inr"])
+                  for r in self.received.get(principal_id, []) if r["ms"] < at_ms)  # fmt: skip
+        paid = sum(paise(amount) for _ms, amount in run_payments)
+        balance = paise(self.opening_balance(principal_id)) - spent + got - paid
+        cushion = 0 if principal_id in self.mules else paise(self.world.cushion(principal_id))
+        return max(balance, cushion, 0) / 100
 
 
 def run_world(world: WorldView, plan_edits: dict[str, Any], card_edits: dict[str, Any]) -> RunWorld:

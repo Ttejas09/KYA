@@ -172,11 +172,11 @@ def test_a_customers_later_run_starts_from_what_the_earlier_one_did(world, batch
     assert bank_seed_problems(after) == []
 
 
-def test_an_account_a_run_emptied_never_goes_below_zero(world, batch):
-    """A mule-forwarding run sends the whole balance on (the bot keeps a small remainder), but
-    the history's background payments keep coming. The bank's rails would decline the ones the
-    balance no longer covers, so the next run's seed must hold the account at or above zero
-    (found on the real batch: five runs refused by the bank, each blocking its customer)."""
+def test_an_account_a_run_emptied_starts_its_next_run_with_the_cushion(world, batch):
+    """A mule-forwarding run sends the whole balance on (the bot keeps a small remainder), and
+    the history keeps spending. The plain sum went negative and the bank refused the seed (five
+    runs on the real batch, each blocking its customer); held at zero, every later run of the
+    customer found an empty account and couldn't pay. B22's cushion is the floor instead."""
     runs, _m, edits = batch
     first = next(r for r in runs if not r.card and r.intent and r.principal_id)
     cid = first.principal_id
@@ -190,7 +190,7 @@ def test_an_account_a_run_emptied_never_goes_below_zero(world, batch):
     assert background > 10  # the history spends after the drain, so the old sum went negative
     after = seed_for(world, edits, later, carried)
     assert bank_seed_problems(after) == []
-    assert 0 <= after["customers"][0]["balance_inr"] <= 10
+    assert after["customers"][0]["balance_inr"] == world.cushion(cid) > 0
 
 
 def customer_with(world, biller_id):
