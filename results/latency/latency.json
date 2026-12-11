@@ -1,0 +1,234 @@
+{
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-13620H",
+    "python": "3.13.17",
+    "os": "Windows-11-10.0.26300-SP0"
+  },
+  "visits": 79,
+  "repeat": 50,
+  "decisions_timed": 3950,
+  "seed_load_s": 1.36,
+  "skipped": [
+    {
+      "visit": "G08_credential_stuffing",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "G10_synthetic_identity_signup",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "G11_balance_scraping",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-512ea4ce07fc.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-5b3bed2e0fb4.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-5ba1e39e4e32.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-17ac401626fd.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-933a35ea7e5e.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-94523cd08eee.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-a891002a2b9a.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-092eab272e65.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-8ef39f02eb33.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-4c98ef26a348.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-af79f920e9df.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-27a95156d540.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-267c76597761.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-6ea1a37c9c53.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    }
+  ],
+  "total_ms": {
+    "p50": 1.063,
+    "p95": 1.99,
+    "p99": 2.39,
+    "max": 4.256
+  },
+  "target_p95_ms": 30.0,
+  "limit_ms": 100.0,
+  "meets_target": true,
+  "steps": [
+    {
+      "step": "Parse and validate the JSON log",
+      "target": "a few ms",
+      "p50_ms": 0.351,
+      "p95_ms": 0.734,
+      "within": true
+    },
+    {
+      "step": "One feature pass over events",
+      "target": "a few ms",
+      "p50_ms": 0.255,
+      "p95_ms": 0.475,
+      "within": true
+    },
+    {
+      "step": "Mandate rules and signature check (Ed25519 verify)",
+      "target": "under 1 ms",
+      "p50_ms": 0.007,
+      "p95_ms": 0.732,
+      "within": true
+    },
+    {
+      "step": "State-store and counter lookups (in memory)",
+      "target": "under 1 ms",
+      "p50_ms": 0.05,
+      "p95_ms": 0.092,
+      "within": true
+    },
+    {
+      "step": "Goal estimate and change-point pass",
+      "target": "about 1 ms",
+      "measured": "not built"
+    },
+    {
+      "step": "Two gradient-boosted models plus the fusion model",
+      "target": "1-3 ms",
+      "measured": "not built"
+    },
+    {
+      "step": "Decision and reason-code text",
+      "target": "under 1 ms",
+      "p50_ms": 0.058,
+      "p95_ms": 0.217,
+      "within": true
+    }
+  ],
+  "allegiance_and_context_lanes": {
+    "note": "payee origin, name check, purpose fit, memory reads; not a p.21 row",
+    "p50": 0.072,
+    "p95": 0.124,
+    "p99": 0.184,
+    "max": 0.553
+  },
+  "input_setup": {
+    "note": "bounding the input, finding the payment; not a p.21 row",
+    "p50": 0.055,
+    "p95": 0.12,
+    "p99": 0.181,
+    "max": 0.397
+  },
+  "input_hash": {
+    "note": "the audit's SHA-256 of the log (invariant 9); not a p.21 row",
+    "p50": 0.43,
+    "p95": 0.883,
+    "p99": 1.081,
+    "max": 2.235
+  },
+  "by_length": [
+    {
+      "events": "0-49",
+      "decisions": 350,
+      "p50": 0.971,
+      "p95": 1.284,
+      "p99": 1.514,
+      "max": 1.717
+    },
+    {
+      "events": "50-99",
+      "decisions": 50,
+      "p50": 0.557,
+      "p95": 0.715,
+      "p99": 0.757,
+      "max": 0.766
+    },
+    {
+      "events": "100-199",
+      "decisions": 2250,
+      "p50": 0.953,
+      "p95": 1.389,
+      "p99": 1.769,
+      "max": 2.424
+    },
+    {
+      "events": "200-399",
+      "decisions": 1200,
+      "p50": 1.572,
+      "p95": 2.128,
+      "p99": 2.895,
+      "max": 3.457
+    },
+    {
+      "events": "400-999",
+      "decisions": 100,
+      "p50": 2.136,
+      "p95": 2.632,
+      "p99": 3.686,
+      "max": 4.256
+    }
+  ],
+  "padded": [
+    {
+      "visit": "G04 padded to 1,000 events",
+      "events_sent": 1015,
+      "p50": 5.602,
+      "p95": 6.077,
+      "p99": 6.165,
+      "max": 6.187
+    },
+    {
+      "visit": "G04 padded to 3,000 events",
+      "events_sent": 2515,
+      "p50": 11.082,
+      "p95": 11.438,
+      "p99": 11.544,
+      "max": 11.571
+    },
+    {
+      "visit": "G04 padded to 10,000 events",
+      "events_sent": 3000,
+      "p50": 13.048,
+      "p95": 13.828,
+      "p99": 13.858,
+      "max": 13.865
+    },
+    {
+      "visit": "G04 padded to 30,000 events",
+      "events_sent": 3000,
+      "p50": 12.65,
+      "p95": 13.149,
+      "p99": 13.453,
+      "max": 13.529
+    }
+  ]
+}

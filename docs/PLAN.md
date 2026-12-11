@@ -514,11 +514,13 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - A decision line and a counterfactual.
 - A test asserting 100% catalogue coverage.
 
-### [ ] 2.14 Latency harness (L) (p.21–22)
+### [x] 2.14 Latency harness (L) (p.21–22)
 - Runs in a warm process on a named CPU.
 - Reports p50, p95 and p99, and latency against log length.
 - Compares each step's timing with the budget table on p.21.
 - Runs on every change.
+- **Done 2026-12-11:** `evaluation/latency/` (`python kya.py latency [logs] [--repeat 50]` → `results/latency/latency.json`), `evaluation/tests/test_latency.py` in every test run. On the i7-13620H: 79 visits × 50, p50 1.06 ms, p95 1.99 ms, p99 2.39 ms, max 4.26 ms. Every p.21 row is within its target; "goal estimate and change-point" and "two GBMs plus fusion" are reported as not built. G04 padded to 10,000 and 30,000 events sends 3,000 and takes about 13 ms. The audit's input hash (a sort-keys dump of the log, about 0.9 ms at p95) is timed as its own line.
+- **Rerun after 2.8, 3.2, 3.8 and 3.9** (the models, fusion, goal drift and the change-point pass add the two missing rows).
 
 ### [ ] 2.15 Dataset v1 and splits (L) (p.26)
 - Merge the logs and labels, and validate them.

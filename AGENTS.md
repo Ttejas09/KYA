@@ -172,7 +172,8 @@ human:       python kya.py human --person P-001 --card H02 [--lan-ip IP]   # one
              # sheet, a fresh bank, logs -> data/raw/, labels -> data/labels/; reads KYA_HASH_SALT from .env
 train:       (todo) python kya.py train
 evaluate:    (todo) python kya.py eval            # rebuilds every reported table and figure
-latency:     (todo) python kya.py latency
+latency:     python kya.py latency [logs] [--repeat 50]   # times the scorer step by step against p.21;
+             # goldens + data/raw by default -> results/latency/latency.json (2.14)
 demo:        (todo) python kya.py demo
 ```
 

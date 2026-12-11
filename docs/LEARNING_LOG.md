@@ -671,3 +671,18 @@ Template:
 - **Judge question → answer:**
   - *"Couldn't your model just learn the agent's id and look accurate?"*
   - It never sees it. The feature code first cuts the log down to the brief's base fields, so the agent id, mandate, signature check, device and network hashes, customer and payee never reach it. A test rewrites all of them and gets identical features, and another fails if the feature file even names one.
+
+## Step 2.14 — The latency harness (2026-12-11)
+
+- **What we built:** `evaluation/latency/` and `python kya.py latency`. It scores the goldens and the recorded logs the way the service does, in one warm process: the request body the bank would send, then the clock from "body received" to "answer ready" (p.22). It reports p50, p95 and p99, each row of the p.21 budget table, latency against log length, and G04 padded to 30,000 events. The test runs on every change.
+- **Result on the i7-13620H** (`results/latency/latency.json`): 79 visits × 50 repeats, p95 1.99 ms and max 4.26 ms, against a 30 ms target and a 100 ms limit. 17 visits without a payment are listed as refused (too few reasons until the actor lane exists), never dropped silently.
+- **Why:** design p.21–22 and invariant 11: a decision in the payment path must be fast and bounded, and a claim about speed must name its machine.
+- **Key idea in one line:** time the scorer exactly as the service runs it, and split the engine's time by re-running each part on its own outside the clock.
+- **Things worth remembering:**
+  - **Look inside a row before you report it over budget.** "Decision and reason text" first came out at 1.1 ms at p95. Most of it was the audit's input hash, a sort-keys JSON dump of the whole log. Timed as its own line, the reasons take 0.2 ms.
+  - **Pad with more than one kind of event.** Mouse moves alone only reach the pointer cap (1,000); keystrokes as well reach the 3,000-event window. Past the window, time stays flat at about 13 ms.
+  - **"Not built" is not zero.** The goal-drift and model rows are listed and marked, so the table can't look faster than the finished system will be.
+- **Judge question → answer:**
+  - *"Your 2 ms is with half the system missing. What happens when the models are in?"*
+  - The p.21 table budgets 1–3 ms for the two GBMs plus fusion and about 1 ms for the goal and change-point pass. Today's p95 is 2 ms, so even at the top of those budgets we stay near 6 ms, far under 30. The harness marks those rows "not built" and reruns once they exist.
+
