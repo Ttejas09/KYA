@@ -796,3 +796,17 @@ Template:
 - **Judge question → answer:**
   - *"Could your model just learn that customer C0101 is a fraudster?"*
   - It could have, and that's why we fixed it before merging. Each run's bank now numbers new accounts from its own block, so no two runs share a customer. The actor model never sees ids anyway (invariant 7). The fix protects the profile and memory features, which do key on the customer.
+
+## Step 2.15, first three pieces: the dataset builder, cleaning and splits (2026-12-11)
+
+- **What:** `python kya.py dataset build [--freeze] | check` (`simulation/dataset/`). It joins each session's log, label, run record or volunteer row; drops 30 broken sessions; splits the other 515 (train 300, validation 78, test 137); runs every check; writes the split into each label and into `data/splits/` (manifest, counts, folds, and a hash of every kept file). `check` re-hashes them. `merge` now compares labels without `split`.
+- **Why these rules** (`decisions/dataset-v1.md`): the 7 emptied-account runs and the 23 page-code runs whose agent died of the nested-reply bug were recorded broken, and the rules come from the recording, before any model. The 18 runs that finished despite the bug stay, flagged.
+- **Why volunteers aren't split by time:** all 85 visits were on the morning of 11 Dec, inside the validation window, so a time split would put every person in validation. They're split by person instead, and everyone who shares a kept customer goes together (40 groups of 73 people, 51 / 17 / 17).
+- **Size:** 515 real sessions against the brief's 1,000; the lead chose the fitted generator (3.20, pulled forward), declared and train only. The split is not frozen until it exists.
+- **Lessons:**
+  - "validation errors for AgentOutput" is in healthy runs too (Haiku now and then invents a field). The bug's signature is the nested reply itself; matching the bare phrase would have dropped 7 good runs;
+  - run labels were written with CRLF on Windows and volunteers' with LF. Rewriting a file to add one field must keep its line endings, or a repeat merge sees "other content";
+  - a log can quote an attack page, so a checker over logs counts its problems and never prints them.
+- **Judge question → answer:**
+  - *"You dropped 30 sessions. Did you drop the ones your model got wrong?"*
+  - No model existed when the rules were written. Both rules come from the recording: a ₹0 account, where the bank refused everything, and an adapter bug with a fix time and a log signature on record. The manifest lists every dropped session and its reason.

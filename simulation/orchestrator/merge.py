@@ -92,10 +92,21 @@ def check_box(box: dict[str, Any]) -> None:
             raise MergeError(f"log {name}: names another session")
 
 
-def is_new(path: Path, data: bytes) -> bool:
-    """True if the file isn't there yet, False if the same bytes are; other bytes stop the merge."""
+def without_split(data: bytes) -> dict[str, Any]:
+    label = json.loads(data)
+    label.pop("split", None)
+    return label
+
+
+def is_new(path: Path, data: bytes, is_label: bool = False) -> bool:
+    """True if the file isn't there yet, False if the same bytes are; other bytes stop the merge.
+
+    A label is compared without `split`: the dataset builder (PLAN 2.15) writes it into the label
+    after the merge, so merging the same outbox again must still find the label unchanged.
+    """
     if path.is_file():
-        if path.read_bytes() != data:
+        here = path.read_bytes()
+        if here != data and not (is_label and without_split(here) == without_split(data)):
             raise MergeError(f"{path.name} already exists with other content")
         return False
     return True
@@ -143,7 +154,7 @@ def merge(outboxes: list[Path], data_dir: Path = DATA) -> dict[str, int]:
                 path = data_dir / folder / name
                 if to_write.get(path, data) != data:
                     raise MergeError(f"{name} comes twice, with different content")
-                if path not in to_write and is_new(path, data):
+                if path not in to_write and is_new(path, data, is_label=kind == "labels"):
                     to_write[path] = data
                     written[kind] += 1
         plan_edits = box["edits"]["plan"]

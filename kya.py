@@ -22,6 +22,8 @@ Usage:
                             or write its provenance report (report)
     python kya.py world     write the synthetic customers and their history, or check them
     python kya.py human     record one volunteer session: human --person P-001 --card H02
+    python kya.py dataset   clean, split and check the merged data (build [--freeze]), or
+                            confirm nothing changed since (check)
     python kya.py latency   time the scorer on this machine, step by step (design p.21):
                             latency [log files] [--repeat 50] -> results/latency/latency.json
 
@@ -257,6 +259,13 @@ def cmd_human(args: argparse.Namespace) -> int:
     return run([venv_python(), "-m", "simulation.humans", *args.passthrough])
 
 
+def cmd_dataset(args: argparse.Namespace) -> int:
+    """build | check: the dataset builder (PLAN 2.15)."""
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "simulation.dataset", *args.passthrough])
+
+
 def cmd_bank(args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
@@ -354,6 +363,9 @@ def main() -> int:
     commands.add_parser(
         "human", help="record one volunteer session: --person P-001 --card H02 [--lan-ip IP]"
     ).set_defaults(func=cmd_human, passes_through=True)
+    commands.add_parser(
+        "dataset", help="clean, split and check the merged data: build [--freeze] | check"
+    ).set_defaults(func=cmd_dataset, passes_through=True)
     bank = commands.add_parser("bank", help="start the mock bank server")
     bank.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")
     bank.add_argument("--port", type=int, default=8000, help="bind port (default: 8000)")

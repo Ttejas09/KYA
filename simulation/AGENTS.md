@@ -30,6 +30,10 @@ simulation/
                  and in-bank set-up); labels.py (labels by construction); processes.py (a fresh bank per
                  run, the attacker site, the actor); runner.py (resumable runs, the outbox); merge.py
                  (outboxes into data/)
+  dataset/       PLAN 2.15 (decisions/dataset-v1.md): `python kya.py dataset build | check`. sources.py (each
+                 session's log, label, run or volunteer row); cleaning.py (what is dropped and flagged);
+                 splits.py (runs by window, volunteers by customer group, framework folds); checks.py
+                 (what must hold before a freeze); build.py (labels' split, data/splits/)
   population/    population scenarios: thousands of cheap scripted sessions for mule farming and sign-up farms
   generator/     fitted generator; adds sessions to the TRAIN split only
   golden/        the golden sessions (PLAN 0.9): session.py turns a script of actions into contract-valid

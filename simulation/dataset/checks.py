@@ -59,7 +59,9 @@ def session_problems_in_split(session: DatasetSession, split: str) -> list[str]:
     label = session.label | {"split": split}
     problems = [f"label: {p}" for p in label_problems(label)]
     events = read_log(session.log_path)
-    problems += [f"log: {p}" for p in session_problems(events)]
+    # Counted, never quoted: a log holds what pages showed, and some showed an attack card.
+    if log_problems := session_problems(events):
+        problems.append(f"log: {len(log_problems)} event-contract problems (kya.py validate)")
     if session.run_is_fraud is not None and session.run_is_fraud != label["is_fraud"]:
         problems.append("the label's fraud verdict differs from its run record's")
     if problem := submitter_problem(label, events):

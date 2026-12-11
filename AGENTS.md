@@ -168,6 +168,8 @@ paysim:      python kya.py paysim fetch | profile | report   # download PaySim (
              # write docs/datasets/paysim.html (print it to the PDF beside it); 1.12
 world:       python kya.py world write | check  # the 300 synthetic customers, their 6-month history and profiles
              # -> data/state/world/ (git-ignored, byte-identical on every laptop; hash pinned in test_world.py)
+dataset:     python kya.py dataset build [--freeze] | check   # clean, split and check data/ -> data/splits/ (2.15);
+             # prints counts and ids only; training runs `check` first
 human:       python kya.py human --person P-001 --card H02 [--lan-ip IP]   # one volunteer session (2.2):
              # sheet, a fresh bank, logs -> data/raw/, labels -> data/labels/; reads KYA_HASH_SALT from .env
 train:       (todo) python kya.py train

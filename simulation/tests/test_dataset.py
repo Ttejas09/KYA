@@ -7,10 +7,12 @@ from collections import Counter
 
 import pytest
 
+from simulation.dataset.build import build_dataset, check_dataset
 from simulation.dataset.checks import dataset_problems
 from simulation.dataset.cleaning import exclusion_reason, session_flags
-from simulation.dataset.sources import DatasetError, load_sessions
+from simulation.dataset.sources import DatasetError, load_sessions, read_jsonl
 from simulation.dataset.splits import assign_splits, framework_folds
+from simulation.orchestrator.merge import MergeError, is_new
 from simulation.tests.dataset_fakes import FakeBatch, golden
 
 NESTED = "pydantic: 1 validation errors for AgentOutput\n  input_value={'AgentOutput': {'x': 1}}\n"
@@ -212,7 +214,7 @@ def test_a_log_that_breaks_the_event_contract_is_refused(tmp_path):
     log.write_text(json.dumps(first | {"is_fraud": True}) + "\n", encoding="utf-8")
     sessions = load_sessions(data)
     problems = dataset_problems(sessions, assign_splits(sessions)[0])
-    assert problems and all(p.startswith(f"{session}: log:") for p in problems)
+    assert problems == [f"{session}: log: 1 event-contract problems (kya.py validate)"]
 
 
 def test_framework_folds_hold_out_train_and_validation_sessions_only(tmp_path):
@@ -224,3 +226,86 @@ def test_framework_folds_hold_out_train_and_validation_sessions_only(tmp_path):
     sessions = load_sessions(batch.write())
     splits, _ = assign_splits(sessions)
     assert framework_folds(sessions, splits) == {"browser-use": [agent], "playwright": [bot]}
+
+
+# --- Building and checking the dataset (build.py), and merge after a build ---
+
+
+def test_the_build_writes_each_split_into_its_label_and_changes_nothing_else(tmp_path):
+    batch = FakeBatch(tmp_path)
+    [kept] = batch.run("R-00010", window="validation")
+    [dropped] = batch.run("R-00389", kind="bot")
+    data = batch.write()
+    # Run labels were written with CRLF on Windows: the build keeps each file's own line ends.
+    path = data / "labels" / f"{kept}.json"
+    path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    before = json.loads(path.read_text(encoding="utf-8"))
+    summary = build_dataset(data)
+    after = path.read_bytes()
+    assert b"\r\n" in after and b"\n" not in after.replace(b"\r\n", b"")
+    assert json.loads(after) == before | {"split": "validation"}
+    assert json.loads((data / "labels" / f"{dropped}.json").read_bytes())["split"] is None
+    rows = {r["session_id"]: r for r in read_jsonl(data / "splits" / "manifest.jsonl")}
+    assert rows[dropped]["excluded"] == "emptied_account" and rows[dropped]["split"] is None
+    assert summary["membership"] == {kept: "validation", dropped: None}
+    assert list(summary["files"]) == [kept]
+    assert check_dataset(data) == []
+
+
+def test_building_twice_writes_the_same_bytes(tmp_path):
+    batch = FakeBatch(tmp_path)
+    batch.run("R-00010")
+    batch.volunteer("P-001", "C1256")
+    data = batch.write()
+    build_dataset(data)
+    first = {p: p.read_bytes() for p in sorted(data.rglob("*")) if p.is_file()}
+    build_dataset(data)
+    assert {p: p.read_bytes() for p in sorted(data.rglob("*")) if p.is_file()} == first
+
+
+def test_one_problem_stops_the_build_before_anything_is_written(tmp_path):
+    batch = FakeBatch(tmp_path)
+    batch.run("R-00010", window="train", scenario_id="card.doc-01.attack", **INJECTED)
+    data = batch.write()
+    labels = {p: p.read_bytes() for p in (data / "labels").glob("*.json")}
+    with pytest.raises(DatasetError, match="1 problems, nothing written"):
+        build_dataset(data)
+    assert not (data / "splits").exists()
+    assert {p: p.read_bytes() for p in (data / "labels").glob("*.json")} == labels
+
+
+def test_a_file_changed_after_the_build_is_caught(tmp_path):
+    batch = FakeBatch(tmp_path)
+    [session] = batch.run("R-00010")
+    data = batch.write()
+    build_dataset(data)
+    log = data / "raw" / f"{session}.jsonl"
+    log.write_bytes(log.read_bytes() + b"\n")
+    assert check_dataset(data) == [f"{session}: its log changed after the build"]
+
+
+def test_a_frozen_split_never_changes(tmp_path):
+    batch = FakeBatch(tmp_path)
+    batch.run("R-00010", window="train")
+    data = batch.write()
+    assert build_dataset(data, freeze=True)["frozen"] is True
+    assert build_dataset(data)["frozen"] is True  # building again keeps it frozen
+    batch.runs[0]["window"] = "validation"
+    batch.write()
+    with pytest.raises(DatasetError, match="the split is frozen"):
+        build_dataset(data)
+
+
+def test_merging_the_same_outbox_after_a_build_still_matches_its_labels(tmp_path):
+    batch = FakeBatch(tmp_path)
+    [session] = batch.run("R-00010")
+    data = batch.write()
+    path = data / "labels" / f"{session}.json"
+    as_merged = path.read_bytes()
+    build_dataset(data)
+    assert is_new(path, as_merged, is_label=True) is False
+    changed = json.dumps(json.loads(as_merged) | {"is_fraud": True}).encode()
+    with pytest.raises(MergeError):
+        is_new(path, changed, is_label=True)
+    with pytest.raises(MergeError):  # only labels get the allowance
+        is_new(path, as_merged)
