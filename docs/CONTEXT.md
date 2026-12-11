@@ -77,7 +77,8 @@
     - `service/app.py` (`python kya.py service`, port 8001): state = the world as of 1 Nov, built once; sessions at or before it get 409; device hashes, memory and agent incidents left out (unavailable). Live check: the bank with `KYA_SCORER_URL=http://127.0.0.1:8001` blocked a bot's ₹48,000 mule forward; p95 0.18 ms in-process;
     - **proposed, for the lead to confirm:** mandate rules in plain Python, not Cedar (PLAN 2.9);
     - `AGENT_UNSIGNED` ("the agent did not sign") is cited on human and bot visits too (info, 0 points); the wording assumes an agent;
-  - **Tests:** 1282 pass (after the scoring core); earlier 1241 pass and 17 browser tests are skipped (`python kya.py test`, after 2.1). With `KYA_BROWSER_TESTS=1`, all 1258 pass (after 2.1, which changed the bank's clock and the bots' CLI). Lint is clean.
+  - an independent review found 8 problems: 6 fixed with tests (a crafted mandate crashing a block down to step-up, a forged mandate's payee as support, "within every limit" with counters unchecked, the 409 gate bypassed by a late event, a false counterfactual, outside-link prefill never matched), 2 known (p = 0.5; `agent_class` always `human`);
+  - **Tests:** 1291 pass (after the scoring-core review fixes); earlier 1241 pass and 17 browser tests are skipped (`python kya.py test`, after 2.1). With `KYA_BROWSER_TESTS=1`, all 1258 pass (after 2.1, which changed the bank's clock and the bots' CLI). Lint is clean.
   - **After pulling,** rerun `python kya.py setup`: 1.1 added `cryptography` (51.0.1 installed).
 - **Actions for a human, from 0.11:**
   1. Request access to **Llama Prompt Guard 2** on Hugging Face (gated, manual approval; needed by 3.6).
@@ -365,6 +366,7 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 
 ## 6. Carried-forward to-dos
 
+- **Decision for the lead (from the scoring-core review):** a genuine mandate presented on a request the agent didn't sign (gateway `absent`) has no rule floor: `AGENT_UNSIGNED` is info, so a stolen mandate replayed without a signature is blocked only when cost decides (from ₹3,500). Recommended: block it (a mandate is bound to its agent key, and the gateway's policy covers `kya-mandate` in the signature), which needs one new catalogue code with `min_action = "block"` (catalogue 1.2.0).
 - **2.6:** turn each golden's `store_facts` into state-store seed files, so the goldens can run end to end through the engine.
 - **From 2.1, for the lead:**
   - **build the real plan yourself** (never in an AI session) and check its counts; about 780 agent runs against the design's ~700 (keep, or lower the legitimate targets);

@@ -24,7 +24,12 @@ ROOT = Path(__file__).resolve().parents[2]
 GOLDEN = sorted((ROOT / "contracts" / "golden").glob("G*"))
 REGISTRY = read_registry(ROOT / "data" / "state" / "agent_registry.json")
 BUILT_LANES = {"authority", "authenticity", "allegiance", "context", "runtime"}
-NOT_BUILT_CODES = {"GOAL_DRIFT", "GOAL_CONSISTENT", "HIJACK_MOMENT"}  # trained Markov models
+NOT_BUILT_CODES = {
+    "GOAL_DRIFT",  # trained Markov and change-point models (PLAN 3.7-3.8)
+    "GOAL_CONSISTENT",
+    "HIJACK_MOMENT",
+    "MANDATE_WITHIN_SCOPE",  # "every limit" includes period totals: the store's counters (2.6)
+}
 
 
 def golden_state(facts: dict) -> dict:

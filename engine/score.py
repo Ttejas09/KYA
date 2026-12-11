@@ -97,9 +97,12 @@ def decision_line(action: str, candidates: dict, ledger: list[dict], costs: dict
     )
 
 
+REPAIRABLE = {"MANDATE_AMOUNT_EXCEEDED", "MANDATE_PAYEE_NOT_ALLOWED"}  # what RULES_SATISFIED names
+
+
 def counterfactual(s: Session, ledger: list[dict]) -> str | None:
     """What would have satisfied the mandate rules that set a block."""
-    m, codes = s.usable_mandate(), {i["code"] for i in ledger}
+    m, codes = s.signed_mandate, {i["code"] for i in ledger}
     if m is None:
         return None
     conditions = []
@@ -107,7 +110,8 @@ def counterfactual(s: Session, ledger: list[dict]) -> str | None:
         conditions.append(f"the amount were at most ₹{format_inr(m['max_amount_per_txn'])}")
     if "MANDATE_PAYEE_NOT_ALLOWED" in codes:
         conditions.append(f"the payee were {norm(m['allowed_payees'][0])}")
-    if not conditions:
+    other_blocks = {i["code"] for i in ledger if i["min_action"] == "block"} - REPAIRABLE
+    if not conditions or other_blocks:  # another rule would still block: say nothing false
         return None
     template = CATALOGUE["counterfactuals"]["RULES_SATISFIED"]
     return render(template, {"conditions": " and ".join(conditions)})
@@ -122,6 +126,10 @@ def score(log: list[dict[str, Any]], state: dict) -> dict[str, Any]:
             ledger += check(s, state)
         except Exception:  # fail safe: a broken lane forces a step-up, never an allow
             degraded.append(lane)
+            if lane == "authority" and s.mandate is not None:
+                # A mandate check that can't be carried out counts as broken (the 1.11 rule),
+                # so a crafted mandate can't crash its way down from block to step-up.
+                ledger.append(item("MANDATE_MALFORMED", [s.tx["event_id"]], problem="unreadable"))
     degraded += NOT_BUILT
     ledger.append(item("SCORING_DEGRADED", [], component=", ".join(degraded)))
     ledger.sort(key=lambda i: -abs(i["points"]))  # stable: ties keep lane order

@@ -8,7 +8,7 @@ from disk per request, and nothing goes over the network.
 
 This is the interim state until the point-in-time store of PLAN 2.6 replays the world and the
 runs in time order. Two rules keep it honest meanwhile:
-- a session decided at or before the snapshot's date is refused (409), because the snapshot
+- a session with any event at or before the snapshot's date is refused (409), because the snapshot
   would show it its own future (invariant 8); the bank then fails safe to step-up;
 - facts the snapshot can't know (device hashes, cross-session memory, agent incidents) are left
   out, so they count as unavailable, never as safe (invariant 3).
@@ -85,10 +85,12 @@ def create_app(state_dir: Path | None = None) -> FastAPI:
             return JSONResponse({"error": "log too large"}, status_code=413)
         try:
             events = json.loads(body)["events"]
-            decided_at = max(e["timestamp_ms"] for e in events)
+            # every event, not just the last: a late event must not lift an older payment
+            # past the snapshot's moment
+            earliest = min(e["timestamp_ms"] for e in events)
         except (ValueError, KeyError, TypeError):
             return JSONResponse({"error": 'body must be {"events": [...]}'}, status_code=400)
-        if decided_at <= as_of:
+        if earliest <= as_of:
             return JSONResponse({"error": "session is older than the scorer's state"}, 409)
         try:
             decision = score(events, state)

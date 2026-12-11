@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+from functools import cached_property
 from typing import Any
 
 from common.contracts import mandate_problems
@@ -69,9 +70,19 @@ class Session:
     def payee(self) -> str:
         return norm(self.tx["transaction"]["payee_id"])
 
-    def usable_mandate(self) -> dict[str, Any] | None:
+    @cached_property
+    def signed_mandate(self) -> dict[str, Any] | None:
+        """The mandate only if it is well formed and signed by one of this customer's own device
+        keys: a forged one must never lend support (a payee "bound in the mandate")."""
         m = self.mandate
-        return m if m and "unreadable_mandate" not in m and not mandate_problems(m) else None
+        if not m or "unreadable_mandate" in m or mandate_problems(m):
+            return None
+        return m if any(mandate_signature_valid(m, jwk) for jwk in self.device_jwks) else None
+
+    @property
+    def device_jwks(self) -> list[dict[str, str]]:
+        keys = self.customer.get("device_keys", [])
+        return [{"kty": "OKP", "crv": "Ed25519", "x": x} for x in keys]
 
 
 def norm(payee_id: str) -> str:
@@ -82,7 +93,10 @@ def norm(payee_id: str) -> str:
 
 
 def day(ms: int) -> str:
-    return datetime.fromtimestamp(ms / 1000, IST).strftime("%d %b %Y")
+    try:
+        return datetime.fromtimestamp(ms / 1000, IST).strftime("%d %b %Y")
+    except (OverflowError, OSError, ValueError):  # a forged date far outside the calendar
+        return "an impossible date"
 
 
 def same_payee(value: object, payee: str) -> bool:
@@ -93,8 +107,8 @@ def same_payee(value: object, payee: str) -> bool:
     return bool(text) and text in {payee.lower(), bare, bare.split("@")[0], bare.split("/")[-1]}
 
 
-def words(code: str) -> str:
-    return code.replace("_", " ")
+def words(code: object) -> str:
+    return str(code).replace("_", " ")  # str(): a forged mandate may put anything here
 
 
 # --- authority: is this payment inside the signed mandate? (p.14-15) --------------------------
@@ -109,9 +123,7 @@ def authority(s: Session, state: dict) -> list[dict]:
     if problems := mandate_problems(m):
         return [item("MANDATE_MALFORMED", ids, problem=problems[0][:120])]
     pay, out = s.tx["transaction"], []
-    keys = s.customer.get("device_keys", [])
-    jwks = [{"kty": "OKP", "crv": "Ed25519", "x": x} for x in keys]
-    if not any(mandate_signature_valid(m, jwk) for jwk in jwks):  # no known key = can't verify
+    if s.signed_mandate is None:  # no known key = can't verify
         out.append(item("MANDATE_SIGNATURE_INVALID", ids))
     if m["principal_id"] != s.principal_id:
         out.append(item("MANDATE_PRINCIPAL_MISMATCH", ids))
@@ -150,8 +162,10 @@ def authority(s: Session, state: dict) -> list[dict]:
                 threshold=format_inr(threshold),
             )
         )
-    # Period totals and daily counts need the store's counters (PLAN 2.6): not built yet.
-    if not any(i["min_action"] in ("hold", "block") for i in out):
+    # "Within every limit" is claimed only when every limit was checked: period totals and
+    # daily counts need the store's counters (PLAN 2.6), so a mandate with them gets no claim.
+    counted = m.get("max_total_per_period") is not None or m.get("max_txn_per_day") is not None
+    if not out and not counted:
         out.append(item("MANDATE_WITHIN_SCOPE", ids))
     if not allowed:
         exposure = format_inr(m["max_amount_per_txn"])
@@ -174,7 +188,7 @@ def authenticity(s: Session, state: dict) -> list[dict]:
         revoked = day(card["revoked_at"]) if card and card.get("revoked_at") else "an earlier date"
         return [item(code, ids, revoked_on=revoked)]
     out = [item("AGENT_SIGNATURE_VERIFIED", ids)]
-    m = s.usable_mandate()
+    m = s.signed_mandate
     agent_id = s.identity.get("agent_id")
     if m and (m["agent_key_thumbprint"] != check["key_thumbprint"] or m["agent_id"] != agent_id):
         out.append(item("AGENT_KEY_MISMATCH", ids))
@@ -200,7 +214,7 @@ def allegiance(s: Session, state: dict) -> list[dict]:
     if s.tx is None:
         return []
     tx_id, payee, cust, out = s.tx["event_id"], s.payee, s.customer, []
-    m = s.usable_mandate()
+    m = s.signed_mandate
     known = s.payee in cust.get("saved_payees", ()) or s.payee in cust.get("paid_payees", ())
     if m and payee in {norm(p) for p in m["allowed_payees"]}:
         out.append(item("PAYEE_FROM_MANDATE", [tx_id]))
@@ -233,7 +247,8 @@ def allegiance(s: Session, state: dict) -> list[dict]:
         elif kind == "page_view" and e["page_view"].get("referrer_origin"):
             outside = e
             origin = e["page_view"]["referrer_origin"]
-            if any(norm(p["value"]) == payee for p in e["page_view"].get("prefill", [])):
+            # the bank logs a filled field as its raw text (an account number, a bare UPI id)
+            if any(same_payee(p.get("value"), payee) for p in e["page_view"].get("prefill", [])):
                 out.append(item("PAYEE_FROM_OUTSIDE_LINK", [e["event_id"]], origin=origin))
         elif kind == "input_change" and same_payee(e["input_change"].get("value"), payee):
             source = e["input_change"]["source"]
@@ -332,7 +347,7 @@ def context(s: Session, state: dict) -> list[dict]:
                             due=format_inr(due),
                         )
                     )
-    m = s.usable_mandate()
+    m = s.signed_mandate
     if m and pay["payee_type"] not in PURPOSE_PAYEES[m["purpose_code"]]:
         out.append(
             item(

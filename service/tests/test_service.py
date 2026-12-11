@@ -70,3 +70,12 @@ def test_the_state_holds_only_what_was_true_before_its_own_moment():
         ]
         assert mine["device_keys"] == live  # a phone retired before the moment signs nothing
     assert "devices" not in next(iter(state["customers"].values()))  # unknown, never "new"
+
+
+def test_a_late_event_cannot_lift_an_older_payment_past_the_snapshot(client):
+    log = golden_log("G04")
+    _, as_of = world_state(STATE_DIR)
+    shift = max(e["timestamp_ms"] for e in log) - (as_of - 3_600_000)  # paid an hour before
+    old = [{**e, "timestamp_ms": e["timestamp_ms"] - shift} for e in log]
+    late = {**old[-1], "event_id": "e999", "timestamp_ms": as_of + 1}
+    assert client.post("/score", json={"events": [*old, late]}).status_code == 409
