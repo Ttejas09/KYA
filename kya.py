@@ -7,6 +7,21 @@ Usage:
     python kya.py validate  check files against contracts/: logs by default,
                             or --base | --mandate | --card | --label | --decision
     python kya.py golden    rebuild the golden sessions (contracts/golden/) from their scripts
+    python kya.py mandate   issue a mandate signed by a customer's device key, or check one:
+                            mandate issue --principal C0101 --agent A0008 ... --out m.json
+                            mandate check m.json
+    python kya.py registry  show the agent registry, or save it as a seed file:
+                            registry list | registry card A0008 | registry write --out r.json
+    python kya.py attacks   the blind attack author's tools (lock, pages, author, report,
+                            check, seal, import): see actors/attacks/blind_author/__main__.py
+    python kya.py attacker-site  the outside pages, on their own origin (default
+                            http://localhost:8100): see attacker_site/site.py
+    python kya.py baseline  what the frozen rule-based baseline decides for session logs:
+                            baseline <log files>
+    python kya.py paysim    fetch PaySim from Kaggle (fetch), extract its shapes (profile),
+                            or write its provenance report (report)
+    python kya.py world     write the synthetic customers and their history, or check them
+    python kya.py human     record one volunteer session: human --person P-001 --card H02
 
 Why a Python script and not a Makefile: Windows has no `make`, and teammates who
 don't code should only ever need to type `python kya.py <command>`.
@@ -29,8 +44,6 @@ PYTHON_VERSION = "3.13"  # must match requires-python in pyproject.toml
 # Command name -> the PLAN step that builds it. Shown in `--help` so everyone sees the full picture.
 NOT_BUILT_YET = {
     "smoke-test": "2.4",
-    "run": "2.1",
-    "merge": "2.1",
     "service": "2.6",
     "train": "2.8",
     "eval": "4.6",
@@ -45,6 +58,27 @@ def venv_python() -> Path:
     if os.name == "nt":
         return VENV / "Scripts" / "python.exe"
     return VENV / "bin" / "python"
+
+
+# Commands that never read .env: tests must not see the real salt, and setup comes first.
+NO_ENV_FILE = {"setup", "test", "lint"}
+
+
+def load_env_file(path: Path = ROOT / ".env") -> None:
+    """Put .env's KEY=value lines into the environment, for this command and what it starts.
+
+    A variable already set in the shell wins, and an empty value is skipped, so `KYA_SCORER_URL=`
+    leaves record mode on. Values are never printed: KYA_HASH_SALT is a secret.
+    """
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = (part.strip() for part in line.split("=", 1))
+        if value:
+            os.environ.setdefault(key, value)
 
 
 def run(cmd: list[str | Path]) -> int:
@@ -97,7 +131,8 @@ def cmd_setup(_args: argparse.Namespace) -> int:
     print("Installing the project and its tools ...")
     if run([venv_python(), "-m", "pip", "install", "--quiet", "--upgrade", "pip"]) != 0:
         return 1
-    if run([venv_python(), "-m", "pip", "install", "--quiet", "-e", ".[dev]"]) != 0:
+    # dev: tests and lint; data: pandas and matplotlib for simulation/, training/, evaluation/
+    if run([venv_python(), "-m", "pip", "install", "--quiet", "-e", ".[dev,data]"]) != 0:
         return 1
     print("\nSetup OK")
     return 0
@@ -129,6 +164,59 @@ def cmd_golden(_args: argparse.Namespace) -> int:
     return run([venv_python(), "-m", "simulation.golden"])
 
 
+def cmd_mandate(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "simulation.mandates", *args.passthrough])
+
+
+def cmd_registry(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "simulation.registry", *args.passthrough])
+
+
+def cmd_attacks(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "actors.attacks.blind_author", *args.passthrough])
+
+
+def cmd_baseline(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "evaluation.baselines", *args.passthrough])
+
+
+def cmd_paysim(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "simulation.principals", *args.passthrough])
+
+
+def orchestrator(command: str) -> Callable[[argparse.Namespace], int]:
+    """plan | run | merge: the run orchestrator (PLAN 2.1)."""
+
+    def handler(args: argparse.Namespace) -> int:
+        if not_set_up():
+            return 1
+        return run([venv_python(), "-m", "simulation.orchestrator", command, *args.passthrough])
+
+    return handler
+
+
+def cmd_world(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "simulation.principals.world_files", *args.passthrough])
+
+
+def cmd_human(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "simulation.humans", *args.passthrough])
+
+
 def cmd_bank(args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
@@ -144,6 +232,12 @@ def cmd_bank(args: argparse.Namespace) -> int:
             str(args.port),
         ]
     )
+
+
+def cmd_attacker_site(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "attacker_site", *args.passthrough])
 
 
 def not_built(name: str, step: str) -> Callable[[argparse.Namespace], int]:
@@ -173,10 +267,45 @@ def main() -> int:
     commands.add_parser(
         "golden", help="rebuild the golden sessions in contracts/golden/ from their scripts"
     ).set_defaults(func=cmd_golden)
+    commands.add_parser(
+        "mandate", help="issue a signed mandate or check one: issue ... | check <file>"
+    ).set_defaults(func=cmd_mandate, passes_through=True)
+    commands.add_parser(
+        "registry", help="show the agent registry or save it: list | card <agent> | write --out <f>"
+    ).set_defaults(func=cmd_registry, passes_through=True)
+    commands.add_parser(
+        "attacks",
+        help="blind attack author: lock | pages | author | report | check | seal | import",
+    ).set_defaults(func=cmd_attacks, passes_through=True)
+    commands.add_parser(
+        "baseline", help="decide session logs with the frozen rule-based baseline: <log files>"
+    ).set_defaults(func=cmd_baseline, passes_through=True)
+    commands.add_parser(
+        "paysim",
+        help="PaySim: fetch (from Kaggle) | profile (its shapes) | report (provenance page)",
+    ).set_defaults(func=cmd_paysim, passes_through=True)
+    commands.add_parser(
+        "world",
+        help="synthetic customers and their history: write (to data/state/world/) | check",
+    ).set_defaults(func=cmd_world, passes_through=True)
+    for name, text in (
+        ("plan", "write one run plan per laptop: --batch-seed B [--scale S] [--only bots]"),
+        ("run", "run a laptop's plan, resumably: --plan <file> [--only bots|agents]"),
+        ("merge", "combine the laptops' outbox zips into data/: <zips>"),
+    ):
+        commands.add_parser(name, help=text).set_defaults(
+            func=orchestrator(name), passes_through=True
+        )
+    commands.add_parser(
+        "human", help="record one volunteer session: --person P-001 --card H02 [--lan-ip IP]"
+    ).set_defaults(func=cmd_human, passes_through=True)
     bank = commands.add_parser("bank", help="start the mock bank server")
     bank.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")
     bank.add_argument("--port", type=int, default=8000, help="bind port (default: 8000)")
     bank.set_defaults(func=cmd_bank)
+    commands.add_parser(
+        "attacker-site", help="start the attacker site: [--port 8100] [--public-url URL]"
+    ).set_defaults(func=cmd_attacker_site, passes_through=True)
 
     for name, step in NOT_BUILT_YET.items():
         commands.add_parser(name, help=f"(built in PLAN step {step})").set_defaults(
@@ -189,6 +318,8 @@ def main() -> int:
     if passthrough and not getattr(args, "passes_through", False):
         parser.error(f"unrecognized arguments: {' '.join(passthrough)}")
     args.passthrough = passthrough
+    if args.command not in NO_ENV_FILE:
+        load_env_file()
     return args.func(args)
 
 

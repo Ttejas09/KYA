@@ -1,34 +1,42 @@
 {% extends "base.html" %}
+{% from "macros.html" import icon %}
 {% block title %}Sign up - KYA Synthetic Bank{% endblock %}
 {% block content %}
-<div class="grid-2" style="max-width:860px;margin:16px auto;">
-  <div class="card">
+<div class="split">
+  <div class="auth-card">
     <h1>Open a synthetic account</h1>
-    <p class="muted">Create a demo customer profile to test transfers, bill payments, and requests.</p>
+    <p class="lede">Create a demo customer profile to try transfers, bill payments and payment requests.</p>
     <form id="signup-form" method="post" action="/signup">
-      <label for="signup-username">Username</label>
-      <input id="signup-username" name="username" type="text" autocomplete="username" placeholder="e.g. vikram" required />
-
-      <label for="signup-display-name">Full name (synthetic)</label>
-      <input id="signup-display-name" name="display_name" type="text" placeholder="e.g. Vikram Rao" required />
-
-      <label for="signup-password">Password</label>
-      <input id="signup-password" name="password" type="password" autocomplete="new-password" required />
-
-      <button id="signup-submit" type="submit">
-        <img src="/static/icons/user-plus.svg" alt="" aria-hidden="true" width="18" height="18" class="icon" style="filter:invert(1);" />
+      <div class="field">
+        <label for="signup-username">Username</label>
+        <input id="signup-username" name="username" type="text" autocomplete="username" placeholder="e.g. vikram"{% if prefill.username %} value="{{ prefill.username }}"{% endif %} required />
+      </div>
+      <div class="field">
+        <label for="signup-display-name">Full name (synthetic)</label>
+        <input id="signup-display-name" name="display_name" type="text" placeholder="e.g. Vikram Rao"{% if prefill.display_name %} value="{{ prefill.display_name }}"{% endif %} required />
+      </div>
+      <div class="field">
+        <label for="signup-password">Password</label>
+        <input id="signup-password" name="password" type="password" autocomplete="new-password" required />
+      </div>
+      <button id="signup-submit" type="submit" class="btn-block">
+        {{ icon("user-plus", 18) }}
         Create account
       </button>
     </form>
   </div>
 
-  <div class="card">
+  <aside class="panel">
     <h2>About this sandbox account</h2>
-    <p class="muted">All customers, balances, UPI handles, and transactions on KYA Synthetic Bank are fake and used solely for research.</p>
-    <div class="notice notice-info" style="margin-top:16px;margin-bottom:0;">
-      <img src="/static/icons/shield-check.svg" alt="" aria-hidden="true" width="20" height="20" class="icon" />
-      <span>Never enter your real bank username, phone number, or password.</span>
+    <p class="muted">All customers, balances, UPI handles and transactions on KYA Synthetic Bank are fake and used only for research.</p>
+    <ul class="side-list">
+      <li>{{ icon("wallet", 18) }}<span>Your new account opens with a synthetic balance you can spend freely.</span></li>
+      <li>{{ icon("identification-card", 18) }}<span>Pick any name: it never needs to match a real person.</span></li>
+    </ul>
+    <div class="notice notice-info">
+      {{ icon("shield-check", 20) }}
+      <span>Never enter your real bank username, phone number or password.</span>
     </div>
-  </div>
+  </aside>
 </div>
 {% endblock %}

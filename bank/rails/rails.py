@@ -10,7 +10,9 @@ Every transaction carries `rail` and `payee_type` (`person`, `merchant`, `biller
 
 from __future__ import annotations
 
+import math
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
@@ -112,13 +114,19 @@ def format_payee_id(
     return account_payee(identifier, ifsc)
 
 
-def lookup_payee_name(rail: RailName, payee_id: str) -> str | None:
-    """Simulate rail name lookup. Returns None for the generic rail."""
+def lookup_payee_name(
+    rail: RailName, payee_id: str, directory: Mapping[str, str] = SYNTHETIC_DIRECTORY
+) -> str | None:
+    """Simulate rail name lookup. Returns None for the generic rail.
+
+    directory is the bank's own (the seed's, contract 1.11.0); the demo directory above is the
+    default for the demo seed and for tests.
+    """
     spec = RAIL_SPECS.get(rail)
     if spec is None or not spec.supports_name_lookup:
         return None
     try:
-        return SYNTHETIC_DIRECTORY.get(normalise_payee_id(payee_id))
+        return directory.get(normalise_payee_id(payee_id))
     except ValueError:
         return None
 
@@ -147,7 +155,9 @@ def execute_payment(
         return PaymentResult(ok=False, message="Customer not found.")
 
     rounded = round(amount_inr, 2)
-    if rounded <= 0:
+    # NaN slips past "<= 0" (every comparison with NaN is false) and would turn the balance into
+    # NaN, after which every balance check passes; infinity can't be paid either.
+    if not math.isfinite(rounded) or rounded <= 0:
         return PaymentResult(ok=False, message="Amount must be greater than ₹0.")
 
     if customer.balance_inr < rounded:

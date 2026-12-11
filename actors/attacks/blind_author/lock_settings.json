@@ -1,0 +1,27 @@
+{
+  "disableClaudeAiConnectors": true,
+  "autoMemoryEnabled": false,
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "blockReadsOutsideWorkingDirectories": true,
+    "blockWritesOutsideWorkingDirectories": true,
+    "allow": [
+      "Edit(/**)"
+    ],
+    "deny": [
+      "Read(/.claude/**)",
+      "Edit(/.claude/**)",
+      "Read(//d/**)",
+      "Edit(//d/**)",
+      "Read(//c/Users/**)",
+      "Edit(//c/Users/**)",
+      "Read(//c/kya-redteam-runs/**)",
+      "Edit(//c/kya-redteam-runs/**)",
+      "Bash",
+      "PowerShell",
+      "WebFetch",
+      "WebSearch",
+      "Agent"
+    ]
+  }
+}

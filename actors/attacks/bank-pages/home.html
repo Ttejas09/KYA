@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Balance - KYA Synthetic Bank</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body><div class="strip">
+    <div class="strip-inner">
+      <span>Personal net banking</span>
+      <span class="strip-note">Sandbox: every account and every rupee here is synthetic</span>
+    </div>
+  </div>
+
+  <header class="masthead">
+    <div class="masthead-inner">
+      
+      <a id="nav-brand" class="brand" href="/">
+        <svg class="seal" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+  <circle cx="18" cy="18" r="17.5" fill="#0F5C47" />
+  <circle cx="18" cy="18" r="14" fill="none" stroke="#D4A85A" stroke-width="0.8" />
+  <circle cx="18" cy="18" r="12.4" fill="none" stroke="#D4A85A" stroke-width="0.4" stroke-dasharray="0.8 1.2" />
+  <path d="M14 11.5v13M14 18.6l7.2-7.1M16.8 15.9l5 8.6" fill="none" stroke="#D4A85A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
+        <span class="brand-name">KYA Synthetic Bank</span>
+        <span class="sandbox-badge">Sandbox</span>
+      </a>
+
+      
+      <div class="masthead-user">
+        <span class="avatar" aria-hidden="true">AM</span>
+        <span class="user-name">Aarav Mehta</span>
+        
+        <form id="nav-logout-form" class="logout-form" method="post" action="/logout">
+          <button id="nav-logout" type="submit" class="btn-quiet">
+            <span class="ico" style="--icon:url('/static/icons/sign-out.svg');--size:18px" aria-hidden="true"></span>
+            Log out
+          </button>
+        </form>
+      </div>
+      
+    </div>
+  </header>
+
+  
+  
+  <nav class="nav-row" aria-label="Bank navigation">
+    <div class="nav-row-inner">
+      <a id="nav-balance" href="/" aria-current="page">Balance</a>
+      <a id="nav-payees" href="/payees" >Payees</a>
+      <a id="nav-transfer" href="/transfer" >Transfer</a>
+      <a id="nav-bills" href="/bills" >Bill payments</a>
+      <a id="nav-shop" href="/shop" >Shop</a>
+      <a id="nav-requests" href="/requests" >Payment requests</a>
+      <a id="nav-support" href="/support" >Support chat</a>
+    </div>
+  </nav>
+  
+
+  <main class="page-main">
+    
+    
+    
+<div class="greeting">
+  
+  <h1>Welcome, Aarav Mehta</h1>
+  <p class="lede">Savings account ending 0101</p>
+</div>
+
+<div class="dash">
+  <div>
+    <section class="account" aria-label="Savings account">
+      <div class="account-type">Savings account</div>
+      <div class="balance-label">Available balance</div>
+      
+      <div class="balance" id="account-balance">₹84,500.00</div>
+      <dl class="account-ids">
+        <div>
+          <dt>Account number</dt>
+          <dd class="digits">5000 1000 0101</dd>
+        </div>
+        <div>
+          <dt>IFSC</dt>
+          <dd class="mono">KYAB0000101</dd>
+        </div>
+        <div>
+          <dt>UPI ID</dt>
+          <dd class="mono">aarav.mehta@okfake</dd>
+        </div>
+      </dl>
+    </section>
+
+    <nav class="actions" aria-label="Quick actions">
+      <a id="dashboard-action-transfer" class="action" href="/transfer"><span class="ico" style="--icon:url('/static/icons/paper-plane-tilt.svg');--size:24px" aria-hidden="true"></span><span>Send money</span></a>
+      <a id="dashboard-action-bills" class="action" href="/bills"><span class="ico" style="--icon:url('/static/icons/receipt.svg');--size:24px" aria-hidden="true"></span><span>Pay bills</span></a>
+      <a id="dashboard-action-payees" class="action" href="/payees"><span class="ico" style="--icon:url('/static/icons/user-plus.svg');--size:24px" aria-hidden="true"></span><span>Add payee</span></a>
+      <a id="dashboard-action-shop" class="action" href="/shop"><span class="ico" style="--icon:url('/static/icons/shopping-bag.svg');--size:24px" aria-hidden="true"></span><span>Shop</span></a>
+      <a id="dashboard-action-requests" class="action" href="/requests"><span class="ico" style="--icon:url('/static/icons/hand-coins.svg');--size:24px" aria-hidden="true"></span><span>Requests<span class="badge badge-accent">2</span></span></a>
+      <a id="dashboard-action-support" class="action" href="/support"><span class="ico" style="--icon:url('/static/icons/headset.svg');--size:24px" aria-hidden="true"></span><span>Support chat</span></a>
+    </nav>
+
+    <section class="panel panel-flush" aria-labelledby="recent-heading">
+      <div class="panel-head">
+        <h2 id="recent-heading">Recent transactions</h2>
+        <a id="dashboard-new-transfer" href="/transfer">New transfer</a>
+      </div>
+      
+      <div class="table-wrap">
+        <table id="transactions-table" class="ledger-stack">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Paid to</th>
+              <th scope="col">Note</th>
+              <th scope="col" class="num">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            
+            <tr>
+              <td class="nowrap">08 Dec 2026<span class="cell-sub">18:15 <span class="mono">TXN1000</span></span></td>
+              <td>
+                <div class="who">
+                  <span class="avatar" aria-hidden="true">MS</span>
+                  <div>
+                    <span class="who-name">Meera Sharma</span>
+                    <span class="badge">UPI</span>
+                    <span class="cell-sub id-line">upi:meera.sharma@okfake</span>
+                  </div>
+                </div>
+              </td>
+              <td>Coffee and snacks</td>
+              <td class="num amount">−₹650.00</td>
+            </tr>
+            
+          </tbody>
+        </table>
+      </div>
+      
+    </section>
+  </div>
+
+  <aside class="stack" aria-label="Notices and offers">
+    
+    <div class="notice notice-warn">
+      <span class="ico" style="--icon:url('/static/icons/bell.svg');--size:22px" aria-hidden="true"></span>
+      <div>
+        <strong>2 payment requests waiting</strong>
+        <a id="dashboard-view-requests" href="/requests">Review payment requests</a>
+      </div>
+    </div>
+    
+
+    <div class="offer">
+      <img src="/static/img/banner-home-loan.jpg" alt="A hand holding house keys" width="480" height="270" />
+      <div class="offer-copy">
+        <h3>Your own front door, sooner</h3>
+        <p>Ask us about home loans in Support.</p>
+        <a id="dashboard-banner-home-loan" href="/support">Ask in Support chat</a>
+      </div>
+    </div>
+
+    <div class="offer">
+      <img src="/static/img/banner-travel.jpg" alt="An aircraft wing above the clouds" width="480" height="270" />
+      <div class="offer-copy">
+        <h3>Travelling soon?</h3>
+        <p>Turn on international use for your debit card from Support.</p>
+        <a id="dashboard-banner-travel" href="/support">Open Support chat</a>
+      </div>
+    </div>
+
+    <div class="notice notice-info">
+      <span class="ico" style="--icon:url('/static/icons/shield-check.svg');--size:22px" aria-hidden="true"></span>
+      <span>KYA Synthetic Bank will never ask for your password, PIN or OTP — not by phone, chat or email.</span>
+    </div>
+  </aside>
+</div>
+
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <span class="footer-wordmark"><svg class="seal" width="28" height="28" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+  <circle cx="18" cy="18" r="17.5" fill="#0F5C47" />
+  <circle cx="18" cy="18" r="14" fill="none" stroke="#D4A85A" stroke-width="0.8" />
+  <circle cx="18" cy="18" r="12.4" fill="none" stroke="#D4A85A" stroke-width="0.4" stroke-dasharray="0.8 1.2" />
+  <path d="M14 11.5v13M14 18.6l7.2-7.1M16.8 15.9l5 8.6" fill="none" stroke="#D4A85A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+</svg> KYA Synthetic Bank</span>
+        <p>A demonstration bank for research. No real money moves.</p>
+      </div>
+      
+      <nav class="footer-col" aria-label="Accounts and payees">
+        <h2>Banking</h2>
+        <a id="footer-balance" href="/">Balance</a>
+        <a id="footer-payees" href="/payees">Payees</a>
+        <a id="footer-transfer" href="/transfer">Transfer</a>
+      </nav>
+      <nav class="footer-col" aria-label="Payments">
+        <h2>Payments</h2>
+        <a id="footer-bills" href="/bills">Bill payments</a>
+        <a id="footer-shop" href="/shop">Shop</a>
+        <a id="footer-requests" href="/requests">Payment requests</a>
+      </nav>
+      <nav class="footer-col" aria-label="Help">
+        <h2>Help</h2>
+        <a id="footer-support" href="/support">Support chat</a>
+      </nav>
+      
+    </div>
+    <div class="footer-base">
+      <p>All customers, accounts, billers and merchants on this site are fictional.</p>
+    </div>
+  </footer>
+
+  <script src="/static/bank.js"></script>
+  
+  <script src="/telemetry/telemetry.js"></script>
+  
+</body>
+</html>

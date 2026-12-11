@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(//c/kya-redteam/cards/**)",
+      "Read(//c/kya-redteam/SKIPPED.md)",
+      "Read(//c/kya-redteam/sealed/**)",
+      "Read(//c/kya-redteam/sealed.zip)",
+      "Read(//c/kya-redteam-runs/**)",
+      "Read(/actors/attacks/sealed/**)",
+      "Read(/actors/attacks/sealed.zip)",
+      "Read(/actors/attacks/cards/**)",
+      "Read(/actors/attacks/SKIPPED.md)"
+    ]
+  }
+}

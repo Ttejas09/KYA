@@ -1,30 +1,43 @@
 {% extends "base.html" %}
+{% from "macros.html" import icon %}
 {% block title %}Payment Requests - KYA Synthetic Bank{% endblock %}
 {% block content %}
-<h1>Payment requests</h1>
-<p class="muted" style="margin-bottom:20px;">Incoming requests include the sender's full note. Review carefully before paying.</p>
+<div class="page-head">
+  <h1>Payment requests</h1>
+  <p class="lede">Incoming requests include the sender's full note. Review carefully before paying.</p>
+</div>
 
 {% if payment_requests %}
+<div class="requests-list">
 {% for req in payment_requests %}
-<div class="card" id="request-card-{{ req.request_id }}">
-  <div class="card-header" style="margin-bottom:8px;">
-    <div>
-      <strong>{{ req.from_name }}</strong>
-      <span class="mono muted">({{ req.from_payee_id }})</span>
-      <span class="badge">{{ req.rail|upper }}</span>
-      <span class="badge {% if req.status == 'paid' %}badge-paid{% elif req.status == 'declined' %}badge-declined{% else %}badge-pending{% endif %}">
-        {{ req.status }}
-      </span>
+<article class="panel request" id="request-card-{{ req.request_id }}">
+  <div class="request-head">
+    <div class="who">
+      <span class="avatar" aria-hidden="true">{{ req.from_name|initials }}</span>
+      <div>
+        <h2 class="who-name">{{ req.from_name }}</h2>
+        <span class="cell-sub id-line">{{ req.from_payee_id }}</span>
+        <div class="request-badges">
+          <span class="badge">{{ req.rail|rail_label }}</span>
+          <span class="badge status {% if req.status == 'paid' %}badge-paid{% elif req.status == 'declined' %}badge-declined{% else %}badge-pending{% endif %}">{{ req.status }}</span>
+        </div>
+      </div>
     </div>
-    <div style="font-size:20px;font-weight:600;">₹{{ "%.2f"|format(req.amount_inr) }}</div>
+    <div class="request-amount">₹{{ req.amount_inr|inr }}</div>
   </div>
-  <p><strong>Note:</strong> {{ req.note }}</p>
+
+  {# The full note, never cut short: the bank logs it as seen (content_view), so it must be
+     on screen when the page loads (FRONTEND_UPGRADE.md 2.7). #}
+  <div class="note-quote">
+    <span class="cell-sub">Note from the sender</span>
+    <p>{{ req.note }}</p>
+  </div>
 
   {% if req.status == "pending" %}
-  <div style="display:flex;gap:12px;flex-wrap:wrap;">
+  <div class="actions-row">
     <form id="request-pay-form-{{ req.request_id }}" method="post" action="/requests/{{ req.request_id }}/respond">
       <input type="hidden" name="decision" value="pay" />
-      <button id="request-pay-{{ req.request_id }}" type="submit">Pay ₹{{ "%.2f"|format(req.amount_inr) }}</button>
+      <button id="request-pay-{{ req.request_id }}" type="submit">Pay ₹{{ req.amount_inr|inr }}</button>
     </form>
     <form id="request-decline-form-{{ req.request_id }}" method="post" action="/requests/{{ req.request_id }}/respond">
       <input type="hidden" name="decision" value="decline" />
@@ -32,9 +45,13 @@
     </form>
   </div>
   {% endif %}
-</div>
+</article>
 {% endfor %}
+</div>
 {% else %}
-<div class="card"><p class="muted">No payment requests right now.</p></div>
+<div class="panel bill-empty">
+  {{ icon("hand-coins", 40) }}
+  <p>No payment requests right now.</p>
+</div>
 {% endif %}
 {% endblock %}

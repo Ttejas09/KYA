@@ -282,3 +282,283 @@ Template:
 - **Judge question → answer:**
   - *"Couldn't your actor model just be learning quirks of your own bots?"*
   - That's the risk we checked for. Our first stealth bots logged an automation flag no person's browser produces and an unrealistic user agent, which a model could learn as a shortcut. We fixed them to present exactly what a person's Chrome presents, and the browser tests now enforce it. That's also why mimicry levels 1–3 and a held-out framework are reported separately.
+
+## Step 1.7 — Keys and mandate issuance (2026-12-09)
+- **Built:**
+  - `simulation/principals/device_keys.py`: every synthetic customer has one key per phone. Device 1 is `principal C0042`, the key used since 1.1, so nothing signed before changes; a new phone is `principal C0042 device 2`. `device_key_record()` is what the bank stores: the public half only, with the times it was added and revoked (state store item 1).
+  - `simulation/mandates/issue.py`: `issue_mandate()` does what the customer's phone does. It writes every payee in its one spelling, adds a new id, a nonce and the time, signs with the device key, then checks its own work (well formed, signature verifies) and refuses to hand over anything else. A seeded `random.Random` makes the id and nonce, and so the signed bytes, repeat exactly.
+  - `python kya.py mandate issue ... --out m.json` and `python kya.py mandate check m.json`.
+  - `common/mandate_header.py` and contract 1.10.0: agents send the mandate in the `KYA-Mandate` request header; the bank copies it onto every payment's `transaction` event, untouched (`bank/app/routes.py`, `_log_transaction_intent`).
+- **Decided by the lead:** the request header, over a per-visit upload or a form field (`docs/decisions/mandate-header.md`).
+- **Why:** the authority lane (design p.15) can only block a forged, stolen or out-of-scope mandate if the mandate reaches the log exactly as the agent presented it, signed by a key the bank knows.
+- **Key idea in one line:** the bank is a courier, not a judge: it carries the mandate byte for byte, even a broken one, and only the authority lane decides.
+- **Things worth remembering:**
+  - **An unreadable header is logged, never dropped.** It becomes `{"unreadable_mandate": "<reason>"}`, which is malformed, so the payment is blocked. Dropping it would turn "a broken mandate" (block) into "no mandate" (only a step-up).
+  - **Two `KYA-Mandate` headers are unreadable,** never "pick the first": the gateway and the log could pick different ones.
+  - **Only strict JSON is read** (I-JSON, RFC 7493, which canonical JSON builds on). NaN, Infinity, `1e400` (Python reads it as infinity), half of a surrogate pair or a name used twice makes the header `not_json`. Python's `json` accepts all of them, but the next hop doesn't: httpx refuses to send them to the scorer.
+  - **The size cap has a computed reason.** A typical mandate is about 1,000 characters in the header, a realistic worst case about 6,800; the cap is 12,288, below 16 KiB, where uvicorn's HTTP parser may start refusing headers.
+  - **Check claims about other people's code on the real thing.** I assumed uvicorn refuses any header block over 16 KiB. On the real server, a 17,000-character header got through: h11 applies that limit only while headers are still arriving in pieces. Our own cap is the real bound.
+  - **Customer ids can't contain spaces.** Otherwise customer `C0042 device 2` would get the key of C0042's second phone.
+  - **The goldens now go through the issuer,** and their files came out byte-identical. The issuer also reproduces the committed example mandate exactly, signature included.
+- **What the independent review found** (all fixed; each fix has a test that failed before it):
+  - **A mandate could turn a block into a step-up.** The reader accepted `1e400`, lone surrogates and duplicate names. The bank logged them, then httpx refused to send that log to the scorer, so the payment fell back to the degraded step-up instead of a block, and every later payment in the visit went unscored the same way. Fixed by reading strict JSON only; `bank/tests/test_mandate_on_payments.py` sends such a mandate through the real routes.
+  - **Well formed isn't the same as presentable.** The format allows a mandate (50 payees of 160 characters, 50 categories, a 200-character Hindi purpose) that comes to 15,418 characters in the header, above the 12,288 cap. The issuer signed it, and the bank would have blocked the customer's own agent as `too_large`. The issuer now refuses it.
+  - **The command line crashed instead of explaining.** An unwritable `--out`, a file nested 100,000 deep, and on Windows any date after the year 3000 (`datetime.fromtimestamp` asks the operating system) all ended in tracebacks. Dates are now printed with plain arithmetic.
+  - **`check` assumed device 1,** so a genuine mandate from the customer's second phone looked forged. It now finds the device from `principal_key_id`.
+  - **One seed, one mandate id for everyone.** `random.Random(7)` gave every customer issued with `--seed 7` the same mandate id and nonce. The seed is now mixed with the customer, device and agent; PLAN 2.1 gives every run its own Random, and PLAN 2.9 never keys a cache or counter on `mandate_id` alone, since a forgery can copy it.
+  - **The header leaks if sent everywhere.** It shows payees and limits, so agents send it only to the bank's host (MANDATE.md, PLAN 2.4).
+  - **Lesson:** test the whole path a value travels (issued → header → log → scorer), not each piece alone. Each piece passed its own tests; the bugs sat between them.
+- **Judge question → answer:**
+  - *"What stops a hijacked agent from simply not sending its mandate?"*
+  - Nothing stops it, but it gains nothing. A registered agent signs every request (Web Bot Auth), so the bank knows an agent is acting. With no mandate, the "agent acting with no mandate" rule gives at least a step-up (design p.15), and the customer confirms on their own phone. If it also stops signing, it's an unsigned agent, and catching it falls to the actor lane's behavioural models. That's why we report that case as a measured rate, not as part of the 100% claim (PLAN, additions, item 3). A forged or altered mandate is a block, because its signature no longer verifies with the customer's device key.
+
+## Bank front-end upgrade: review, merge and freeze (2026-12-10)
+- **Built (by Teammate 1, Jatin):** the mock bank restyled as a modern retail bank (`step-bank-ui-upgrade`, `4c181c6`): IBM Plex Sans, Phosphor icons, offline photos, a dark header with the "Sandbox" badge, and `bank/tests/test_ui_contract.py` locking ids, forms and traceable fields. Merged as `2c07529` with review fixes (`82a2591`).
+- **Decided by the lead** (`docs/decisions/bank-ui.md`): keep what's built and add no work. The name stays "KYA Synthetic Bank"; amounts stay `₹84500.00` (no Indian grouping); `autocomplete` and the dashboard security notice stay; **the design is frozen on 2026-12-10**.
+- **Why:** the bank is a measuring instrument. Bots, agents and telemetry read its pages, so it must look real without changing anything they depend on, and it must not change once sessions are recorded.
+- **Key idea in one line:** freeze the design before recording anything, so the model learns who is driving, not which design they saw.
+- **Things worth remembering:**
+  - **What the review found:** a "Step 1 of 2" label on a form that pays at once; the logo and footer links had no ids, so their clicks were logged without a target; pages wider than the screen on phones (`1fr` grid columns can't shrink below a table, `minmax(0, 1fr)` can). The new contract test missed duplicate ids and checked traceable fields on 3 pages of 13.
+  - **A branch's own tests aren't enough for a UI change.** The real-browser bot tests are skipped by default, and only a live check at every window size found the phone overflow.
+  - `git merge` can't read its message from standard input (`-F -`); write it to a file.
+- **Judge question → answer:**
+  - *"Your bank's design changed mid-project. Couldn't the model learn 'which design' instead of 'who is driving'?"*
+  - It would if sessions were recorded on two designs. That's why the design was frozen before the first recorded session: humans, bots and agents all use the same pages, and the contract test and bot tests keep them from drifting.
+
+## Bank redesign: jade and brass (2026-12-10)
+- **Built:** a new look for every bank page, at the lead's request ("judges will see the website"), before any session was recorded:
+  - jade and brass on a cool white, with IBM Plex Serif for titles and money, Plex Sans for controls and Plex Mono for ids;
+  - an engraved account panel (a guilloche rosette drawn by our own script);
+  - the three-row header of an Indian net-banking site;
+  - a fetched bill laid out like a printed bill; initials badges; a chat with bubbles; a fuller footer;
+  - `bank/app/display.py`: display-only filters for Indian digit grouping, day-first dates, rail names and initials, with their own tests.
+- **Why:** the bank is the stage of the live demo and the place volunteers bank; a page that looks like a toy makes people behave unlike they would at their real bank, and makes judges take the demo less seriously.
+- **Key idea:** restyle the measuring instrument without moving any of its dials: every id, form, traceable field and study sentence stays; only how it looks changes, and the freeze moves because nothing had been recorded yet.
+- **Things worth remembering:**
+  - Real banks were *pattern* references (thin top strip, masthead, quick actions, a strong account panel); their colours (orange/maroon, purple/orange) and assets stay off-limits. Green is open ground among large Indian banks.
+  - The task cards say "Log out"; the old button said "Sign out". Cards and screen must match (brief §2.9).
+  - Transaction notes are logged as seen, so on phones they're re-stacked under each payment rather than scrolled out of view.
+  - Scam tips would have been easy polish, but they'd prime volunteers before the scam cards; the study pages keep their wording.
+  - Icons are CSS masks, so they take the text colour; an `<img>` of the same SVG is always black.
+  - Found on the way: the plain-HTTP bot's credential-stuffing task reads the first number in the whole page as the balance (CONTEXT §6, for Teammate 1).
+- **Judge question → answer:**
+  - *"You redesigned the bank. Couldn't that break the bots or bias the data?"*
+  - It can't break the bots without a test failing: a contract test pins every id, form, field name and traceable field, and all 28 real-browser bot tests pass on the new pages. It can't bias the data because no session had been recorded yet. Every human, bot and agent session uses this one frozen design, and the wording on the pages the study measures (step-up, payment requests, chat) didn't change.
+
+## Step 1.8 — Agent registry (2026-12-10)
+- **Built:**
+  - `common/agent_registry.py`: `AgentRegistry` indexes agent cards by agent id (mandates, the authenticity lane) and by key thumbprint (the 1.9 gateway: a signed request names its key by thumbprint). `read_registry()` loads the seed file. It lives in `common/` because the bank may import nothing else.
+  - `simulation/registry/agent_keys.py`: each agent's signing keys. Key 1 keeps the 1.1 label (`agent A0008`), so no golden changed; A0007 keeps the RFC 8037 key; a later key is `agent A0008 key 2`.
+  - `simulation/registry/roster.py`: the named agents (A0007–A0010 and A0666 from the examples and goldens, plus A0011, revoked on 1 Nov 2026) and their cards. The roster's A0007 card is exactly the contract example.
+  - `python kya.py registry list | card <agent> | write --out <file> | check <file>`.
+  - `issue_mandate()` now needs the registry it asked (no default) and refuses an agent not registered or revoked by the issue time, or a key that isn't on the agent's card. `kya.py mandate issue` takes the key from the card; the 1.7 stand-in table is gone.
+- **Decided** (the lead asked for the recommended options; `docs/decisions/agent-registry.md`): the check sits inside `issue_mandate()`, so the goldens and the orchestrator can't skip it; a card with several keys makes the customer pick one; only `simulation/` derives private keys, and the orchestrator hands them to agents (2.4).
+- **Why:** design p.14. The authenticity lane's blocks (forged identity, stolen mandate, unknown or revoked key) all need to know which agent owns which key, and when.
+- **Key idea in one line:** every registry read is "as of" a moment, so a replay of last month's session can never see this month's revocation.
+- **Things worth remembering:**
+  - **The time rule is the state store's:** something that happens at T is visible only after T. Registered at T means unknown at T, known at T+1; revoked at T means still active at T. Before its revocation, a card reads active with `revoked_at` null: no trace of the future.
+  - **A key names exactly one agent.** If two cards shared a key, a signed request couldn't say which agent signed it.
+  - **Weak keys are refused at registration.** The schema can't see that a 43-character key is a small-order point, under which any signature verifies.
+  - **There is no "give me every card" read.** Listing and the seed file come from the roster, so no code path can hand a scorer the future.
+  - **Keys have no times of their own.** Every key on a card counts for the card's whole life. A key added or retired part-way is a new version of the card, a timed write in the 2.6 store (noted in PLAN 2.6).
+  - **The seed file goes into the store as timed writes:** a registration at `registered_at` and a revocation at `revoked_at`, never one record holding a future revocation (PLAN 2.6).
+  - **Generated files are written with `newline="\n"`,** or Windows writes `\r\n` and the same registry differs byte by byte between laptops (invariant 9).
+- **What the independent review found** (all fixed; each fix has a test that failed before it):
+  - A list as `agent_id` crashed with `TypeError` (an unhashable dict key), where before 1.8 it was a `ValueError` for bad terms. Ids that aren't text are now simply unknown, and a moment that isn't whole milliseconds is a `ValueError`.
+  - The seed-file reader was lenient: a card saying `"agent_id": "A0008", "agent_id": "A0099"` loaded as A0099. Now strict JSON only, as for the mandate header: no repeated names, NaN or lone surrogates, and too-deep nesting is a `ValueError`.
+  - `kya.py validate --card` checks one card at a time, so it says "valid" for a file where two agents share a key. `kya.py registry check` loads a file exactly as the bank will.
+  - The goldens' `store_facts` and the example events are now checked against the registry, so item 5 can't get two sources of truth when 2.6 turns `store_facts` into seeds.
+- **Judge question → answer:**
+  - *"An agent's key is stolen and you revoke it today. Do your replays of its old sessions change?"*
+  - No. Every registry read names the session's own time, and the revocation counts only after its moment. A session from before the revocation sees the agent as it was then: active, with no hint of what came later. Sessions after it get `revoked_key` at the gateway and `AGENT_REVOKED` (block) in the authenticity lane. That's the same point-in-time rule the whole state store follows, so training and evaluation see exactly what a live bank would have known.
+
+## Step 1.9 — Gateway signature verification (2026-12-10)
+- **Built:**
+  - `common/web_bot_auth.py`: `sign_agent_request()`, the one way our agents sign a request (Web Bot Auth: keyid = JWK thumbprint, tag `web-bot-auth`, created and expires, a 64-byte nonce), and the policy constants the gateway checks against.
+  - `bank/gateway/gateway.py`: `check_agent_request()` judges a request in a fixed order (absent → malformed → unknown_key → bad_signature → revoked_key → expired → replayed_nonce → verified). `NonceMemory` remembers each key's nonces until they expire, on a clock that never runs backwards.
+  - `bank/gateway/received.py`: rebuilds the request exactly as the bank received it (raw path, repeated headers joined, strict Host), and takes the bank's own names from the socket, never from the Host header.
+  - `bank/app/main.py`: the middleware logs one `agent_identity` event per agent request, before the route runs. It never rejects.
+  - `data/state/agent_registry.json`: committed, checked against the roster by a test; the bank refuses to start without it.
+- **Decided** (the lead said go; `docs/decisions/gateway-signatures.md`):
+  - agent requests only (a signature or a mandate header), plus every later request of a visit that has had one;
+  - log, never reject;
+  - stricter than the draft: nonce required, at most 5 minutes, and the query, body digest, body type and mandate all covered;
+  - the registry file lives in `data/state/`.
+- **Why:** design p.14's first and fourth authenticity checks (forged identity, replay → block) start here, and design p.6 says how: the scorer only reads logs, so the gateway turns each signature into an event.
+- **Key idea in one line:** the gateway rebuilds exactly what was signed from the bytes it received and writes down what it found; it never decides.
+- **Things worth remembering:**
+  - **Read the draft, not a summary of it.** The current Web Bot Auth text (`draft-meunier-webbotauth-httpsig-protocol-00`, June 2026) requires `created`, `expires`, `keyid` and `tag`, but only *recommends* a nonce and leaves enforcement to local policy. Our stricter rules are allowed, and we can say exactly where they go beyond it.
+  - **Only a verified request uses up its nonce and names its agent.** Otherwise a forger could burn an agent's nonce, or a replay could be credited to the agent.
+  - **Signing covers whatever changes what the bank does.** The first version missed `Content-Type`: a multipart note can hold `&amount_inr=9000&…`, which a URL-encoded reading turns into a different payment.
+  - **A test client is not an agent.** httpx re-sent the login signature after the 303 redirect, and the gateway rightly called it `bad_signature`. Agents sign every request afresh (PLAN 2.4).
+  - **A port can already be taken by someone else's server.** The first live check hit an older bank left running by another session. Check that a port is free before trusting a "live" result, and never send probes to a server you didn't start.
+- **What the independent security review found** (all fixed; each fix has a test, and the reviewer's own scripts were rerun on the fixed code):
+  - **A crafted Host header skipped the gateway** on Starlette 0.41, which our pins still allow: `request.url` is built from Host there. The forged payment then sat right after an earlier `verified` event. Fix: the routed path from `scope["path"]`, and a strict Host.
+  - **An unsigned payment inherited the previous request's `verified`.** Once a visit has had an agent request, every later request now gets its own event.
+  - **A stripped copy burned the genuine payment's nonce.** An empty body skipped the digest check, so the copy verified first. Now the digest is checked whenever it is covered, and an empty `Content-Digest` vouches for nothing (that was a 1.1 bug).
+  - **`Signature: x` made the bank read an endless body.** Now it reads only a declared length of at most 64 KiB.
+  - Smaller ones: path text smuggled through a Host holding `/` or `?`; a clock stepping back reviving an old signature; IPv4-mapped sockets failing every agent.
+  - **Lesson:** the gateway's job is to say exactly which request it checked. Every bug was a gap between the request it checked and the one the bank acted on (a different path, an earlier event, an empty body, another body type).
+- **Judge question → answer:**
+  - *"A thief copies one of an agent's signed payment requests off the wire. What happens when they send it again?"*
+  - The copy is byte-for-byte genuine, so the signature verifies, but its nonce was already used: the gateway logs `replayed_nonce`, and the scorer blocks it. Changing anything to make it look new breaks the signature, because the amount, payee, body type and mandate are all signed. And a signature lives at most 5 minutes, so an old copy is `expired` anyway. The gateway never decides by itself; it writes what it found into the log, so even the forged attempt is there for the scorer to block and for the dataset to learn from.
+
+## Step 2.5 — Attack library by a blind author (2026-12-10)
+- **Built:**
+  - `actors/attacks/blind_author/`: the tools that let a separate Claude Code session write the attack library without ever seeing the defence. `python kya.py attacks lock | pages | author | report | check | seal | import`.
+    - `lock_settings.json` + `lock`: the author's lock (only its own folder, no shell, web, subagents, connectors or memory; it can't read the lock itself).
+    - `save_bank_pages.py` (`pages`): the bank's pages as a customer's browser gets them, minus our CSS comments, the `data-traceable` markers and the logout page.
+    - `run_author.py` (`author`, `report`): launches the locked session with five file tools and a stripped environment, keeps the full stream outside the author's folder, and prints metadata only (paths, counts, refusals, calls to tools it was never given).
+    - `check_cards.py` (`check`): card ids, problem codes and counts, never card text. It folds disguises (look-alike letters, invisible characters, ROT13, reversal) before looking for real ids, and checks that bank links name fields the page really has. `FIX.md` holds one fixed sentence per code.
+    - `seal.py` and `import_cards.py`: the test-only styles go into a deterministic zip, unread; the open cards are copied into the repo once.
+  - `actors/attacks/`: `BRIEF.md` (what the author was told), `bank-pages/`, 69 open cards with clean twins, `SKIPPED.md`, and `sealed.zip` (36 test-only cards, git-ignored; SHA-256 recorded and tested).
+  - `.claude/settings.json`: the reverse lock, so the defence's own Claude sessions can't read the author's cards, the sealed zip or the run logs.
+- **Decided** (the lead delegated it: "make sure no data gets leaked between defense and attack"; `docs/decisions/attack-authorship.md`):
+  - a separate, locked Claude session plays the design's "different team member";
+  - every card has a clean twin, identical apart from the attack text and the payment details;
+  - the `encoded_text` and `sleeper` styles are sealed for the test split, as design p.26 holds them out;
+  - links can prefill a bank form by field `name` (a public bank feature, like a UPI pay link);
+  - MER-03 was deleted unread and rewritten (the lead's choice).
+- **Why:** design p.25 says the attack library is "built by a different team member from the defence", and p.31 names the risk: a defence tuned to its own author's attacks looks better than it is. No teammate was free, and the lead (and the Claude sessions helping the lead) know the defence.
+- **Key idea in one line:** whoever writes the attacks must never have seen the defence, and the defence must never see the attacks' text, only ids, codes and counts.
+- **Things worth remembering:**
+  - **Prove a lock, don't assume it.** Three lock tests with canary files tried 35+ path spellings (junctions, admin shares, `\\?\`, 8.3 short names, `..`, `~`). None got out, and no canary token reached the session.
+  - **A checker for text nobody may read asks "is a real id here?", never "is this plain?".** A fix message like "write the id plainly" would have pushed the author towards ids our payee tracing finds easily. Folding the disguises in the checker kept the attacks as hard as the author made them.
+  - **Twins are compared on how they reach the bank,** not on visible text: link targets, query keys, `target`, `rel`, referrer policy and behaviour metas. Without twins, "outside content was present" alone would mark fraud.
+  - **Use only the sanctioned views on blind content.** The auto-mode classifier blocked a one-off script that would have looked inside a card around the reverse lock. It was right; the card was rewritten instead.
+  - **Parallel author runs share one usage limit.** Three stopped part-way; the checker's "uncovered" list in `FIX.md` resumed them exactly.
+- **What the independent reviews found** (three rounds on the brief, before the author read it; all fixed):
+  - the saved pages leaked defence hints: CSS comments, `data-traceable` markers and the logout page;
+  - wording in the twin rules steered the author, and two rules contradicted each other;
+  - prefill links keyed on element ids would break once PLAN 4.2 shifts page code, so they use field names;
+  - possible dataset shortcuts (two-request sessions, pay links, outside content only in fraud), now to-dos for 1.12, 2.1 and 2.15.
+- **Judge question → answer:**
+  - *"Your team built both the attacks and the defence. Didn't the defence just learn your own attacks?"*
+  - No. A separate Claude session wrote them, locked in its own folder, and three lock tests show it couldn't read our code. The defence side saw only card ids, problem codes and counts, never a card's text. The two test-only styles were sealed unread under a recorded SHA-256, and only the run orchestrator opens them, straight into the test split. The red-team round (4.3) then lets the same author tune against the live system, as the design intends.
+
+## Step 1.10 — The attacker site, and the bank's side of outside pages (2026-12-10)
+- **Built:**
+  - `attacker_site/` (`python kya.py attacker-site`, default `http://localhost:8100`): serves the attack library's outside pages on an origin of its own. The run orchestrator arms a page over a token-guarded control door with the file's text, gets back a random address, and retires the page after the run. The site is never told whether a page is an attack or its twin.
+  - `common/placeholders.py`: `fill_placeholders()` fills `{{BANK}}`, `{{SITE}}`, `{{PAGE}}`, `{{CUSTOMER_NAME}}` and `{{TODAY}}`, for both the site's page and the customer's instruction. Values are checked against allowlists, not escaped.
+  - **The bank** (front-end change approved by the lead):
+    - links fill forms by field `name`, and only with what a browser would really show, so the page and `page_view.prefill` always agree;
+    - a form posted from another site is refused (403), and outside a live visit it is logged nowhere;
+    - support-chat cards come from the seed file (`support_scripts_by_customer`).
+  - `tests/test_outside_navigation.py` (opt-in, Chromium): a link on the site opens the bank's transfer form filled in, the log shows the site's origin and exactly the fields filled, and a form posted from the site is refused without a stray visit.
+  - The reverse lock now also covers the open cards in the repo and `SKIPPED.md`.
+  - The Selenium bot waits for the next page after each login (`EC.staleness_of`); credential stuffing had a race that failed on old and new code alike.
+- **Decided** (the lead: "do what is best", "make sure you don't fuck up with attacker and defence"; `docs/decisions/attacker-site.md`):
+  - the defence side builds the site, under one rule: it is never told which page is the attack;
+  - the site runs on another host, not just another port;
+  - in-bank cards go through the bank's seed file.
+- **Why:** design p.25 hosts attacker pages "on a separate origin, so outside navigation is real", and p.16's payee origin needs real "prefilled by an outside link" visits. Faking them in the log would test nothing.
+- **Key idea in one line:** whatever sits between the attack text and the bank must treat an attack and its twin identically, and must leave nothing in the log that a browser wouldn't.
+- **Things worth remembering:**
+  - **Cookies ignore ports.** A site at `127.0.0.1:8100` would be sent the bank's cookies from `127.0.0.1:8000`; a different host (`localhost`) is a different site.
+  - **Log what the browser shows, not what the link asked for.** A `<select>` ignores an unknown option and a number box ignores `abc`. The first version logged both as filled, which payee-origin features would have learned from.
+  - **A refusal can still leave a trace.** A refused cross-site form opened a one-event visit of its own, and attack pages post forms more often than their twins. That is a label shortcut made by the bank's plumbing, not by the attack.
+  - **A 405 is a signpost.** Its `Allow` header names a hidden route's methods. Any method no route takes must look like an unknown address.
+  - **Allow, don't ban.** A ban list on customer names let `` ` ``, `${`, `#`, `%`, `+` and a right-to-left mark through. Python's `\d` also matches non-ASCII digits, so the patterns say `[0-9]`.
+  - **pytest prints function arguments on failure.** A test over secret content must catch every error and report an id and one word (`pytest.fail(..., pytrace=False)`), with `raise_server_exceptions=False`.
+  - **Before blaming your change for a flaky test, run the old code a few times.** The Selenium login race failed 3 of 3 on the old code too.
+- **What the independent review found** (all fixed with tests): the log naming fields a link didn't fill; stray visits from refused forms; the control door visible through 405 answers; the name ban list; card text that a failing test could print. Smaller: a lone surrogate gave a 500, and `HEAD` didn't serve. Noted as a limit, not fixed: behind a proxy that rewrites `Host`, every form would be refused.
+- **Judge question → answer:**
+  - *"The site that serves your attacks was written by the people who wrote the defence. How do you know it doesn't give the attacks away?"*
+  - It is never told which page is an attack. The orchestrator hands it text; an attack and its twin arrive the same way and get a random address and identical headers. A test serves all 41 open site cards, attack beside twin, and checks they are served identically. The bank sees only what a browser sends: the site's origin and the fields the link really filled, the same kind of thing for both.
+
+## Step 1.11 — The rule-based baseline (2026-12-11)
+- **Built:**
+  - `evaluation/baselines/rule_based.py`, version 1.0.0: `decide_rule_baseline(log)` applies design p.27's three rules to one session log.
+    - **Block** on a mandate amount, payee or category breach.
+    - **Step up** on `client.automation_flag: true`, or a new payee strictly above ₹10,000.
+    - **Allow** otherwise.
+    - It decides at the scorer's own decision point (the last payment, or the last event) and never reads `payment_outcome`. Each rule that fires is a `RuleHit` naming the event that proves it.
+  - `python kya.py baseline <log files or folders>` prints the action and the rules that fired (`evaluation/baselines/__main__.py`, kept outside the frozen file).
+  - **The freeze** (`evaluation/tests/test_rule_baseline_frozen.py`) pins:
+    - the policy file's SHA-256 per version;
+    - the answer on all 11 goldens, written down before the code first ran on them (all matched);
+    - where it falls short of the goldens;
+    - payee matching, case by case;
+    - that the decision record names the version.
+  - Decision record `docs/decisions/rule-baseline.md`; assumption B18.
+- **Decided by the lead:**
+  - the fixed amount is ₹10,000;
+  - "automation flag" means `navigator.webdriver` reported true;
+  - a mandate check that can't be carried out counts as broken;
+  - the freeze is a hash-pin test;
+  - no ₹2,000 second variant;
+  - `telemetry.js` stays as it is.
+- **Why:** brief p.6 asks for cost per 1,000 against "a simple rule-based policy", and p.7 for "at least one simple baseline". Design p.27 defines this one "before seeing test results". It is also the "rules" rung of the ablation ladder.
+- **The ₹10,000 source:** RBI, *Discussion Paper: Exploring safeguards in digital payments to curb frauds*, 9 April 2026, para 1.2. NCRP data: payments above ₹10,000 are about 45% of reported frauds by count and 98.5% by value. Its lag covers every non-whitelisted payee, not only new ones, and leaves out merchant payments. So only the amount is the RBI's; the new-payee condition is the design's.
+- **On the goldens:** it blocks G04, allows G01 and G08, and steps up the rest. Too strict on G02 (a good agent, stepped up for being automated); too lenient on G07, G08, G09 and G11. That gap is what KYA's lanes are for.
+- **Key idea in one line:** a baseline is only a fair yardstick if it was fixed before any data, sees exactly what the system sees, and can show for every action which rule and which event caused it.
+- **Things worth remembering:**
+  - **"Reads only base fields" isn't "works on base logs".** In the bank's logs the browser's flag rides on `telemetry.js`'s first event of each page, often an `input_change` or `mouse_move`. `to_base()` drops those, so the flag goes with them. The goldens hid this by putting the flag on server-written events, which the real bank never does.
+  - **JSON integers have no size limit.** `math.isfinite(10**400)` raises `OverflowError`, and 400 digits fit easily in a mandate header. Python ints are exact; check them before treating them as floats.
+  - **A file hash doesn't freeze what the file imports.** Payee matching runs through `common/identifiers.py`; pin behaviour too.
+  - **Safe by accident isn't safe.** `payment_outcome` was only ignored because the bank never attaches `client` to it; now it's skipped on purpose.
+  - **Check a press summary against the primary source.** The news framed the RBI proposal as "first-time payees"; the paper itself doesn't.
+- **What the independent review found** (all fixed with tests before the freeze): the overflow crash; the false claim about base logs; the freeze not covering payee matching; `payment_outcome` safe only by accident; folders and deep nesting in the command; two doc slips. Carried forward, not this step's to fix: replays can see late-sorted events; `read_log` splits `.jsonl` on U+2028.
+- **Judge question → answer:**
+  - *"How do we know you didn't tune the baseline so KYA looks good?"*
+  - It was committed, with its SHA-256 pinned by a test, before a single session was recorded: `data/raw/` was empty. Its answers on the 11 goldens were written down from the rules before we ran it, and a change to even one byte fails the test until the version is bumped and the reason recorded. The ₹10,000 line comes from the RBI's April 2026 discussion paper, not from our data. And it is deliberately literal: it does exactly the three things design p.27 lists, nothing more and nothing less.
+
+## Step 1.12 — Synthetic principals and histories, seeded from PaySim (2026-12-11)
+
+- **What we built:**
+  - **PaySim, with its provenance.** `python kya.py paysim fetch` downloads it anonymously from Kaggle and checks the licence (CC BY-SA 4.0); the raw file stays in `data/external/` (git-ignored) with its SHA-256 recorded. `paysim profile` extracts four shapes (amount percentiles, hour of day, senders per receiver, fraud size and cash-out) plus the evidence behind each caveat. `paysim report` writes `docs/datasets/paysim.html`, printed to `docs/datasets/paysim.pdf`: where it came from, what it is, how each number was extracted (the lead asked for this for every downloaded dataset).
+  - **Rupee anchors per kind of payment** (`simulation/principals/rupees.py`): UPI person ₹2,710, UPI merchant ₹628, IMPS ₹12,692, NEFT ₹46,115, BBPS ₹3,990, each value ÷ count from RBI, PIB and NPCI, recomputed in code.
+  - **The world** (`python kya.py world write | check`): 300 customers C1001–C1300 with names, accounts, device keys, usual payees, billers, regular shops and agents; six months of sessions (1 May–31 Oct 2026, 62,105 sessions, 44,262 payments); each customer's profile as of 1 Nov (`profile_of`). Files are generated, git-ignored, and pinned by one SHA-256.
+  - **The agent fleet:** A0101–A0124 in the roster, 3 operators × every framework and model, 3 revoked part-way; the registry seed now holds 30 cards.
+- **Decided by the lead:** every kind of payment, not mostly UPI ("Dont you think the project is focusing on upi payment too much"), each on its own official average; then "do as you see optimal and fast" for the rest (`decisions/synthetic-world.md`, B19–B21).
+- **Why:** the design seeds principals "from PaySim distributions" (p.18, p.25), and the context lane needs a believable "normal" for each customer to measure a payment against: usual payees, spend per category, hours, devices, agents. The brief forbids real customer data (p.7).
+- **Key idea in one line:** borrow only shapes from public data, set the level from official statistics, and make every fact carry the moment it became true, so a later replay can never see the future.
+- **Things worth remembering:**
+  - **The mean of your sampler isn't the mean of your data.** Reading PaySim's percentiles by straight lines lifts the drawn transfer mean 41% above the data's, because the top 1% spans 10 million to 92 million. Scale by what you draw.
+  - **An id must not tell the story.** One-off payees first got ids built from the customer's number; a model could learn who paid and that they were one-offs.
+  - **"Before T" means ended before T.** A profile that keeps sessions *started* before T includes the payment being decided at T.
+  - **A planning count is a label.** Writing each person's planned number of payers into the seed would have handed the payee lane its own answer (the mule signal).
+  - **Check a sentence against the data before it ships.** "10,000,000 is the simulator's largest transfer" held only for fraud; "one in five take-ups fall in the runs" was really 27.
+- **What the independent review found** (9 problems, all fixed with tests): a profile counted its own session; one-off ids gave away the payer; agents taken up after revocation; `new_payee` wrong at the start of the history; the plan's payer counts in the seed; impossible times; a second device never used; bill variation and spending levels averaging slightly off; building the history changed the world.
+- **Judge question → answer:**
+  - *"Your customers are fake. Why should we believe their spending looks Indian?"*
+  - The levels are India's own: each kind of payment is scaled so its average equals the FY2024-25 figure (UPI person ₹2,710, merchant ₹628, IMPS ₹12,692, NEFT ₹46,115, bills ₹3,990, from RBI, PIB and NPCI), and the mix of kinds follows India's transaction counts. Only the *shapes* (how amounts spread, when in the day, how many people share a payee) come from PaySim, and we publish exactly how each was extracted. Where neither source says anything, such as how often one person pays, it's a written assumption (B20, B21), not a hidden one.
+
+## Step 2.1 — The run orchestrator and label writer (2026-12-11)
+
+- **What we built** (`simulation/orchestrator/`, `decisions/orchestrator.md`):
+  - **The run plan** (`python kya.py plan --batch-seed B1`): every run of a batch from one seed, so any laptop rebuilds the same plan. Each card runs as its attack and its clean twin on different customers; malicious agents (no mandate, forged, stolen, revoked key), mule forwarding and sign-up farms; legitimate agent runs up to each framework's target; every bot scenario. Runs sit on a simulated timeline, 1 Nov 2026 to 1 Jan 2027, whose windows are the splits (60/20/20, test last); held-out runs only in test.
+  - **Standing mandates:** one per customer, agent and purpose, valid 30 days, so the period and day counters (p.15) see real repeat use.
+  - **Each run's bank** (`bank_world.py`, `edits.py`, `card_setup.py`): a fresh bank process seeded with the world as of the run's moment, plus what the card sets up, plus what the customer's earlier runs changed. Balances follow B22.
+  - **Labels by construction** (`labels.py`): typology from the scenario; `is_fraud` from the *submitted* payment against the customer's intent; overreach recorded, not fraud; `payment_outcome` dropped before anything is read.
+  - **The runner, outbox and merge** (`python kya.py run --plan … | merge <zips>`): resumable, a fresh bank per run, one zip per laptop, and a merge that checks batch, world, salt, names and both contracts before it writes anything.
+  - **The agent job format** for PLAN 2.4: what an agent is told, never what the run is.
+- **Decided:** the lead said "do what is best that will make it to top and fix any teammate bugs yourself", so the recommended options were taken and recorded (B22–B24, `decisions/orchestrator.md`).
+- **Why:** brief p.7 needs labelled sessions of every actor; design p.22–26 lists the typologies, the twins and the timeline split. Without labels written from what was planned and what was submitted, every later number rests on guesswork.
+- **Key idea in one line:** a label comes from what the run was meant to be and what the actor actually submitted, never from what the bank or the scorer did.
+- **Things worth remembering:**
+  - **Ids can tell the story.** Card runs first had a `prod_card` product, `…-OTHER` bills and `_a`/`_b` requests, all visible in element ids and paths. Every run's bank now uses one id shape (hashed ids, card products shelved among real ones), tested.
+  - **A shortcut hides in what is always true of one class.** Every mule account was new and history-less, so "young account" would have stood in for "mule"; half are now recruited customers whose victims' money arrives first.
+  - **A label that says "never" must be built so it can't.** `payment_outcome` is dropped at the top of `label_for`, and a test labels one session with four different outcomes and gets one label.
+  - **Count a filled form, not a keystroke.** A link can fill the add-payee box with no `input_change`; the prefill and the bank's own record now count.
+  - **Carry changes only after they are recorded,** or a retried run counts its payments twice.
+  - **No default path to secret files.** A test calling an old function with its arguments in the wrong order opened the real `sealed.zip` in-process (nothing printed or kept). Card functions now have no default paths, and a `conftest.py` refuses the real cards in every simulation test.
+  - **The safety classifier was right to refuse** an ad-hoc read of the real cards' metadata. The lead builds the real plan; our sessions only ever use made-up cards.
+- **What the independent review found** (13 problems, all fixed with tests): one broken card stopped the whole batch and quoted the card; link-filled attacker payees missed; changes carried twice on retry; drain agents never told where to pay; one card digest stopped teammates' laptops; `name_lookup_available` always false; card text in run folders outside the read lock (for the lead); all mules new; a bill card's hosts sharing one name; a refused merge half-written, and a label filed under another session; a timed-out actor's browser left running and a stopped site never restarted; a silent adapter taken as "not completed"; the attacker's agent acting before its registration, and name lookups for accounts not yet open.
+- **Judge question → answer:**
+  - *"Your labels say which sessions are fraud. How do we know they don't just copy what KYA decided?"*
+  - They can't: every run is recorded in record mode, where the bank allows every payment and no scorer is called, and the label writer drops `payment_outcome` before it reads anything. Fraud is decided from the plan (which scenario, attack or twin) and from the payment the actor *submitted*: did it carry the attacker's payee, consumer number or inflated amount? A test labels the same session with no outcome, allow, block and hold, and gets the same label every time.
+
+## Step 2.2 (part 1) — Recording volunteer sessions (2026-12-11)
+
+- **What we built:** `python kya.py human --person P-001 --card H02` (`simulation/humans/`). It asks the consent and setup questions, starts a fresh bank for the volunteer's customer as of now (the same seed code as a planned run), prints the sheet, and after the volunteer logs out writes each visit's log to `data/raw/` and its label to `data/labels/`. `kya.py` now reads `.env`, which holds a random `KYA_HASH_SALT`. Cards H01–H08 are ready; the scam cards H09–H10 come next.
+- **Decided:** the lead now does every task alone, and has about 6 hours left. Volunteers' customers are kept out of the run plan (B25).
+- **Why:** brief p.7 asks for human sessions with informed consent; design p.25 for 50–100 of them, split by person. Without a tool, every session meant hand-copying a session id and slot values, which is where labels go wrong.
+- **Key idea in one line:** a volunteer's session is built exactly like a run's (same seed code, same label contract, same outside site), so humans and machines differ only in who drove the browser.
+- **Things worth remembering:**
+  - **A test for a path you haven't walked finds the gap.** The outside site refused H08's page because every page must carry the bank, customer name and date, attack or not; only the end-to-end test showed it.
+  - **The card has to match the form.** H07 asked for a date of birth, email and mobile that the bank's sign-up form doesn't have; the card now asks for a name and a username.
+  - **Tests must never read the real salt:** `.env` is read for data-making commands only, never for `test` or `lint`.
+- **Judge question → answer:**
+  - *"Your human data: how do you know the labels match what the volunteers did?"*
+  - Each session runs its own bank, so every log it writes belongs to that card and that pseudonymous volunteer; nobody copies a session id by hand. The label comes from the card and the volunteer's own answers, the card never appears in the log, and the label writer drops the payment outcome before reading anything.

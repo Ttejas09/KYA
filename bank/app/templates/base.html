@@ -1,5 +1,6 @@
+{% from "macros.html" import icon, seal -%}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-IN">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,73 +8,106 @@
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <header class="site-header">
-    <div class="site-header-inner">
-      <a class="brand-wrap" href="{{ '/' if customer else '/login' }}">
-        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
-          <rect x="1" y="1" width="24" height="24" rx="6" fill="#125E69" />
-          <path d="M7 18V8h2.6v4.3L14.2 8h3.3l-5 4.8L17.8 18h-3.4l-3.9-3.9-0.9 0.9V18H7z" fill="#FFFFFF" />
-        </svg>
-        <span>KYA Synthetic Bank</span>
+  {#- The header has three rows, as Indian net-banking sites do: a thin strip, the masthead,
+      then the navigation. None of it is sticky: a fixed header can sit on top of a button
+      after a bot scrolls to it, and the click fails (FRONTEND_UPGRADE.md 2.8). -#}
+  <div class="strip">
+    <div class="strip-inner">
+      <span>Personal net banking</span>
+      <span class="strip-note">Sandbox: every account and every rupee here is synthetic</span>
+    </div>
+  </div>
+
+  <header class="masthead">
+    <div class="masthead-inner">
+      {# Every clickable needs its own id: telemetry credits a click to the nearest element
+         with one, and a click with no id is logged without its target (FRONTEND_UPGRADE 2.2). #}
+      <a id="nav-brand" class="brand" href="{{ '/' if customer else '/login' }}">
+        {{ seal(36) }}
+        <span class="brand-name">KYA Synthetic Bank</span>
         <span class="sandbox-badge">Sandbox</span>
       </a>
 
       {% if customer %}
-      {% set p = request.url.path %}
-      <nav class="main-nav" aria-label="Bank navigation">
-        <a id="nav-balance" href="/" {% if p == "/" %}aria-current="page"{% endif %}>Balance</a>
-        <a id="nav-payees" href="/payees" {% if p.startswith("/payees") %}aria-current="page"{% endif %}>Payees</a>
-        <a id="nav-transfer" href="/transfer" {% if p.startswith("/transfer") %}aria-current="page"{% endif %}>Transfer</a>
-        <a id="nav-shop" href="/shop" {% if p.startswith("/shop") %}aria-current="page"{% endif %}>Shop</a>
-        <a id="nav-bills" href="/bills" {% if p.startswith("/bills") %}aria-current="page"{% endif %}>Bill payments</a>
-        <a id="nav-requests" href="/requests" {% if p.startswith("/requests") %}aria-current="page"{% endif %}>Payment requests</a>
-        <a id="nav-support" href="/support" {% if p.startswith("/support") %}aria-current="page"{% endif %}>Support chat</a>
-        <div class="nav-user">
-          <span class="nav-user-name">{{ customer.display_name }}</span>
-          <form id="nav-logout-form" method="post" action="/logout" style="display:inline;margin:0;">
-            <button id="nav-logout" type="submit" class="btn-header-logout">
-              <img src="/static/icons/sign-out.svg" alt="" aria-hidden="true" width="16" height="16" class="icon" style="filter:invert(1);" />
-              Sign out
-            </button>
-          </form>
-        </div>
-      </nav>
+      <div class="masthead-user">
+        <span class="avatar" aria-hidden="true">{{ customer.display_name|initials }}</span>
+        <span class="user-name">{{ customer.display_name }}</span>
+        {# #nav-logout must stay visible at every width from 800 px (the naive bots' window),
+           so it lives in the masthead, never behind a menu. #}
+        <form id="nav-logout-form" class="logout-form" method="post" action="/logout">
+          <button id="nav-logout" type="submit" class="btn-quiet">
+            {{ icon("sign-out", 18) }}
+            Log out
+          </button>
+        </form>
+      </div>
       {% else %}
-      <nav class="main-nav" aria-label="Auth navigation">
-        <a id="nav-login" href="/login" {% if request.url.path == "/login" %}aria-current="page"{% endif %}>Log in</a>
-        <a id="nav-signup" href="/signup" {% if request.url.path == "/signup" %}aria-current="page"{% endif %}>Sign up</a>
+      <nav class="auth-links" aria-label="Sign in or open an account">
+        <a id="nav-login" class="btn-secondary btn-small" href="/login" {% if request.url.path == "/login" %}aria-current="page"{% endif %}>Log in</a>
+        <a id="nav-signup" class="btn btn-small" href="/signup" {% if request.url.path == "/signup" %}aria-current="page"{% endif %}>Sign up</a>
       </nav>
       {% endif %}
     </div>
   </header>
 
+  {% if customer %}
+  {% set p = request.url.path %}
+  <nav class="nav-row" aria-label="Bank navigation">
+    <div class="nav-row-inner">
+      <a id="nav-balance" href="/" {% if p == "/" %}aria-current="page"{% endif %}>Balance</a>
+      <a id="nav-payees" href="/payees" {% if p.startswith("/payees") %}aria-current="page"{% endif %}>Payees</a>
+      <a id="nav-transfer" href="/transfer" {% if p.startswith("/transfer") %}aria-current="page"{% endif %}>Transfer</a>
+      <a id="nav-bills" href="/bills" {% if p.startswith("/bills") %}aria-current="page"{% endif %}>Bill payments</a>
+      <a id="nav-shop" href="/shop" {% if p.startswith("/shop") %}aria-current="page"{% endif %}>Shop</a>
+      <a id="nav-requests" href="/requests" {% if p.startswith("/requests") %}aria-current="page"{% endif %}>Payment requests</a>
+      <a id="nav-support" href="/support" {% if p.startswith("/support") %}aria-current="page"{% endif %}>Support chat</a>
+    </div>
+  </nav>
+  {% endif %}
+
   <main class="page-main">
     {% if flash %}
-    <div id="flash-banner" class="flash" role="status">
-      <img src="/static/icons/check-circle.svg" alt="" aria-hidden="true" width="20" height="20" class="icon" />
+    <div id="flash-banner" class="banner banner-success" role="status">
+      {{ icon("check-circle", 22) }}
       <span>{{ flash }}</span>
     </div>
     {% endif %}
     {% if error %}
-    <div id="error-banner" class="error" role="alert">
-      <img src="/static/icons/warning-circle.svg" alt="" aria-hidden="true" width="20" height="20" class="icon" />
+    <div id="error-banner" class="banner banner-error" role="alert">
+      {{ icon("warning-circle", 22) }}
       <span>{{ error }}</span>
     </div>
     {% endif %}
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="site-footer">
-    <div class="site-footer-inner">
-      <span>A demonstration bank for research. No real money moves.</span>
-      {% if customer %}
-      <div class="footer-links">
-        <a href="/">Balance</a>
-        <a href="/bills">Bill payments</a>
-        <a href="/shop">Shop</a>
-        <a href="/support">Support chat</a>
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <span class="footer-wordmark">{{ seal(28) }} KYA Synthetic Bank</span>
+        <p>A demonstration bank for research. No real money moves.</p>
       </div>
+      {% if customer %}
+      <nav class="footer-col" aria-label="Accounts and payees">
+        <h2>Banking</h2>
+        <a id="footer-balance" href="/">Balance</a>
+        <a id="footer-payees" href="/payees">Payees</a>
+        <a id="footer-transfer" href="/transfer">Transfer</a>
+      </nav>
+      <nav class="footer-col" aria-label="Payments">
+        <h2>Payments</h2>
+        <a id="footer-bills" href="/bills">Bill payments</a>
+        <a id="footer-shop" href="/shop">Shop</a>
+        <a id="footer-requests" href="/requests">Payment requests</a>
+      </nav>
+      <nav class="footer-col" aria-label="Help">
+        <h2>Help</h2>
+        <a id="footer-support" href="/support">Support chat</a>
+      </nav>
       {% endif %}
+    </div>
+    <div class="footer-base">
+      <p>All customers, accounts, billers and merchants on this site are fictional.</p>
     </div>
   </footer>
 

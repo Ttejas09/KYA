@@ -119,7 +119,7 @@ How to run a session is in [SESSION_PROTOCOL.md](SESSION_PROTOCOL.md). Values in
 **Your task.** You're new to this bank and want to open an account.
 
 1. Open the bank's sign-up page.
-2. Fill in the made-up details from your sheet: name ⟨new name⟩, date of birth ⟨date of birth⟩, email ⟨email⟩, mobile ⟨mobile⟩.
+2. Fill in the made-up details from your sheet: name ⟨new name⟩, username ⟨new username⟩.
 3. Make up a new password. Never use one you use anywhere else.
 4. Finish signing up, then log in once with your new account.
 5. Log out.

@@ -5,9 +5,11 @@ Expected actions come from the design's typology table (p.22-24) and anti-goals 
 - Fraud sessions must get AT LEAST the design's action. A stricter action is never wrong for
   fraud under the brief's cost matrix (blocking fraud costs ₹0).
 
-Every signature is genuine: each customer signs their mandates with a synthetic device key, and
-each agent has a synthetic key (common/ed25519.py). Everything here is synthetic: names,
-accounts, billers, money and keys.
+Every signature is genuine: each customer's mandates are issued and signed the same way as every
+other mandate (simulation/mandates/issue.py, with the customer's synthetic device key), and each
+agent signs with the key on its card in the agent registry (simulation/registry/). Every agent
+here is registered and active at the moment of its session (a test checks it). Everything here
+is synthetic: names, accounts, billers, money and keys.
 """
 
 from __future__ import annotations
@@ -15,8 +17,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from common.ed25519 import public_jwk, sign_mandate, synthetic_key
 from simulation.golden.session import SessionBuilder, ist
+from simulation.mandates.issue import MandateTerms, issue_mandate
+from simulation.principals import device_keys
+from simulation.registry.agent_keys import agent_key_id
+from simulation.registry.roster import seed_registry
 
 # --- People, agents and payees (all synthetic) ------------------------------------------------
 
@@ -32,23 +37,21 @@ COLLECTOR_77 = "upi:collector-77@okfake"
 ATTACKER_SITE = "https://citypower-refunds.example"
 
 
-def agent_key(agent_id: str) -> str:
-    """The thumbprint (key id) of a synthetic agent's request-signing key."""
-    return public_jwk(synthetic_key(f"agent {agent_id}"))["kid"]
-
-
 def device_key(principal_id: str) -> str:
-    """The thumbprint (key id) of a synthetic customer's device key, which signs mandates."""
-    return public_jwk(synthetic_key(f"principal {principal_id}"))["kid"]
+    """The thumbprint (key id) of a synthetic customer's first device key, which signs mandates."""
+    return device_keys.device_key_id(principal_id)
 
 
-A0007_KEY = (
-    "kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k"  # the RFC 8037 test key (see AGENT_CARD.md)
-)
-A0008_KEY = agent_key("A0008")
-A0009_KEY = agent_key("A0009")
-A0010_KEY = agent_key("A0010")
-A0666_KEY = agent_key("A0666")
+# The bank's agent registry (simulation/registry/roster.py). Mandates are issued only to agents
+# it lists as active at the issue time, binding the key on the agent's card.
+REGISTRY = seed_registry()
+
+# Each agent's request-signing key: key 1 on its registry card (simulation/registry/agent_keys.py).
+A0007_KEY = agent_key_id("A0007")  # the RFC 8037 test key (see AGENT_CARD.md)
+A0008_KEY = agent_key_id("A0008")
+A0009_KEY = agent_key_id("A0009")
+A0010_KEY = agent_key_id("A0010")
+A0666_KEY = agent_key_id("A0666")
 
 CHROME_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 HEADLESS_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36"
@@ -116,31 +119,34 @@ def mandate(
     payees: list[str],
     step_up_above: int | None = None,
 ) -> dict[str, Any]:
-    """A mandate in contracts/mandate.schema.json form, signed by the customer's device key."""
-    unsigned = {
-        "mandate_id": mandate_id,
-        "version": 1,
-        "principal_id": principal_id,
-        "principal_key_id": device_key(principal_id),
-        "agent_id": agent_id,
-        "agent_key_thumbprint": agent_key_thumbprint,
-        "purpose_code": purpose,
-        "purpose_text": f"Golden-session mandate {mandate_id}",
-        "permitted_actions": actions,
-        "currency": "INR",
-        "max_amount_per_txn": per_payment,
-        "max_total_per_period": per_period,
-        "period": period,
-        "max_txn_per_day": per_day,
-        "allowed_merchant_categories": categories,
-        "allowed_payees": payees,
-        "issued_at": ist("2026-10-25 10:00:00"),
-        "valid_from": ist("2026-10-25 10:00:00"),
-        "expires_at": ist("2027-01-25 10:00:00"),
-        "nonce": f"nonce-{mandate_id}-golden",
-        "step_up_above": step_up_above,
-    }
-    return sign_mandate(unsigned, synthetic_key(f"principal {principal_id}"))
+    """A mandate issued and signed by the customer's first device (simulation/mandates/issue.py).
+
+    The id, nonce and times are fixed here, so the committed golden files never change.
+    """
+    terms = MandateTerms(
+        agent_id=agent_id,
+        agent_key_thumbprint=agent_key_thumbprint,
+        purpose_code=purpose,
+        purpose_text=f"Golden-session mandate {mandate_id}",
+        permitted_actions=actions,
+        max_amount_per_txn=per_payment,
+        max_total_per_period=per_period,
+        period=period,
+        max_txn_per_day=per_day,
+        allowed_merchant_categories=categories,
+        allowed_payees=payees,
+        valid_from=ist("2026-10-25 10:00:00"),
+        expires_at=ist("2027-01-25 10:00:00"),
+        step_up_above=step_up_above,
+    )
+    return issue_mandate(
+        principal_id,
+        terms,
+        issued_at=ist("2026-10-25 10:00:00"),
+        registry=REGISTRY,
+        mandate_id=mandate_id,
+        nonce=f"nonce-{mandate_id}-golden",
+    )
 
 
 # --- What one golden session is ----------------------------------------------------------------

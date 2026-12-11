@@ -3,7 +3,7 @@
   "$id": "https://kya.example/contracts/agent_card.schema.json",
   "title": "KYA agent card",
   "description": "One entry in the local agent registry (design p.14), in the style of a Web Bot Auth signature-agent card. The bank's gateway checks request signatures against the keys listed here. Human guide: contracts/AGENT_CARD.md.",
-  "x-contract-version": "1.9.2",
+  "x-contract-version": "1.11.0",
   "type": "object",
   "additionalProperties": false,
   "required": [

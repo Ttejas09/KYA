@@ -27,7 +27,7 @@
    - the card's ⟨slot⟩ values;
    - a made-up mobile number, PIN and one-time code, in case any page asks.
 
-   **Don't run sessions until 2.2 exists.** Slot values must be different every session, or 30 people paying the same "friend" would look like a mule collector.
+   **Cards H01–H08 are ready** (`python kya.py human`, below); the scam cards H09 and H10, and the made-up mobile number, PIN and code they need, come next. Slot values are different every session, or 30 people paying the same "friend" would look like a mule collector.
 3. **One synthetic customer per volunteer**, used for all of their cards except sign-up. Their device must already be a **known device** of that customer before the first recorded card. PLAN 2.2 seeds this. Otherwise every human session would look like "new device", which humans and fraud don't share in real life.
 4. **Plan who gets which cards.** A scam card is:
    - at most one per volunteer;
@@ -35,6 +35,24 @@
    - given only if they agree to the role-play.
 
    It comes last so the role-play doesn't make them wary during the normal tasks. PLAN 2.15 checks that card order doesn't leak into the memory features (below).
+
+## Recording a session: `python kya.py human`
+
+Once, before the first volunteer: check `.env` holds `KYA_HASH_SALT` (a long random value; never share it outside the team, never commit it) and that `data/raw/` is empty.
+
+For each card:
+
+```
+python kya.py human --person P-001 --card H02
+```
+
+1. It asks: consent signed? device, own device, assistive technology, password manager. Answer as the volunteer did ("not shared" is fine).
+2. It starts a fresh bank for this volunteer's customer (always the same customer for one P-number) and prints the **sheet**: the bank's address, the login, the card with its values. The sheet is also saved as `sheet.txt` in `data/labels/humans/work/HS-…/`, to print.
+3. Open the bank's address in a **fresh browser profile** (a new Chrome profile or a private window) and hand over the sheet and the card.
+4. When the volunteer has logged out (or stopped), press **Enter**, then say whether they finished the task.
+5. It saves each visit's log in `data/raw/`, a label for it in `data/labels/`, and one row in `data/labels/humans/sessions.jsonl`. Nothing else to write down.
+
+A phone on the same Wi-Fi: add `--lan-ip <this laptop's Wi-Fi address>` (from `ipconfig`) and open `http://<that address>:8000` on the phone. Windows may ask once to let Python through the firewall: allow it on private networks only. H08's message page lives on the laptop, so H08 is done on the laptop. H07 (sign-up) needs the volunteer's own device, so it needs `--lan-ip`.
 
 ## Pseudonyms (needed to split by person, design p.26)
 
@@ -63,12 +81,12 @@
    - *"Use it the way you'd use your own bank. There's no right speed. You can stop at any time."*
    - *"Only type details from your sheet, never your own. If any page or chat asks for a phone number, PIN or code, use the one on the sheet."*
 5. **Don't coach.** Don't point at the screen or touch the device. Only answer "what does the card mean?" questions. Natural behaviour is the data.
-6. **Note the session id** the bank shows when the volunteer logs out.
+6. **The session id is collected for you:** each session runs its own bank, so every log it wrote belongs to this card.
 7. **If someone is stuck** for about 10 minutes on a card, end it and mark it not completed. Failed sessions are kept.
 
 ## After each session: the run sheet
 
-Add one row per session to `data/labels/humans/run_sheet.csv` (git-ignored).
+`python kya.py human` writes the row for you, to `data/labels/humans/sessions.jsonl` (git-ignored), with the columns below plus the customer, the session's moment and seed.
 - **It lives with the labels, never in `data/raw/`.** Its card id gives away the answer, and nothing that reads logs may ever see it (`contracts/LABELS.md`, rule 2).
 
 | Column | Example | Notes |

@@ -1,77 +1,102 @@
 {% extends "base.html" %}
+{% from "macros.html" import icon %}
 {% block title %}Bill Payments - KYA Synthetic Bank{% endblock %}
+{# One icon per biller: lightning = electricity, wifi-high = broadband, flame = gas (brief 3.5). #}
+{% set biller_icons = {"citypower": "lightning", "metronet_demo": "wifi-high", "aakash_gas_demo": "flame"} %}
 {% block content %}
-<h1>Bill payments (BBPS-style)</h1>
-<div class="grid-2">
-  <div class="card">
-    <h2>Fetch a bill</h2>
-    <p class="field-hint" style="margin-bottom:12px;">
-      Demo bills: <span class="mono">citypower / 900112233</span>, <span class="mono">metronet_demo / 44005566</span>, <span class="mono">aakash_gas_demo / 77889900</span>.
-    </p>
-    <form id="bill-fetch-form" method="post" action="/bills/fetch">
-      <label for="bill-biller">Select biller</label>
-      <select id="bill-biller" name="biller_id" data-traceable="1">
-        {% for b in billers %}
-        <option value="{{ b.biller_id }}" {% if fetched_bill and fetched_bill.biller_id == b.biller_id %}selected{% endif %}>
-          {{ b.name }} ({{ b.category }})
-        </option>
-        {% endfor %}
-      </select>
+<div class="page-head">
+  <h1>Bill payments</h1>
+  <p class="lede">Fetch a bill from the biller, check the amount due, then pay it through BBPS.</p>
+</div>
 
-      <label for="bill-consumer-number">Consumer number</label>
-      <input
-        id="bill-consumer-number"
-        name="consumer_number"
-        type="text"
-        data-traceable="1"
-        value="{{ fetched_bill.consumer_number if fetched_bill else '' }}"
-        placeholder="e.g. 900112233"
-        required
-      />
+<div class="split">
+  <section class="panel" aria-labelledby="fetch-heading">
+    <div class="panel-head"><h2 id="fetch-heading">Fetch a bill</h2></div>
+    <form id="bill-fetch-form" method="post" action="/bills/fetch">
+      <div class="field">
+        <label for="bill-biller">Select biller</label>
+        {# A native <select>, never tiles that fill it: JavaScript must not change a field. #}
+        <select id="bill-biller" name="biller_id" data-traceable="1">
+          {% for b in billers %}
+          <option value="{{ b.biller_id }}" {% if fetched_bill and fetched_bill.biller_id == b.biller_id %}selected{% elif not fetched_bill and prefill.biller_id == b.biller_id %}selected{% endif %}>
+            {{ b.name }} ({{ b.category }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="bill-consumer-number">Consumer number</label>
+        <input
+          id="bill-consumer-number"
+          name="consumer_number"
+          type="text"
+          data-traceable="1"
+          value="{{ fetched_bill.consumer_number if fetched_bill else prefill.consumer_number or '' }}"
+          placeholder="e.g. 900112233"
+          required
+        />
+        <p class="hint">Printed on your bill, usually near your name.</p>
+      </div>
 
       <button id="bill-fetch-submit" type="submit">
-        <img src="/static/icons/magnifying-glass.svg" alt="" aria-hidden="true" width="18" height="18" class="icon" style="filter:invert(1);" />
+        {{ icon("magnifying-glass", 18) }}
         Fetch bill
       </button>
     </form>
 
-    <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--line);">
-      <div class="muted" style="margin-bottom:8px;">Supported billers</div>
-      <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--text-muted);">
-        <span><img src="/static/icons/lightning.svg" alt="" aria-hidden="true" width="16" height="16" class="icon" /> CityPower Electricity</span>
-        <span><img src="/static/icons/wifi-high.svg" alt="" aria-hidden="true" width="16" height="16" class="icon" /> MetroNet Demo Broadband</span>
-        <span><img src="/static/icons/flame.svg" alt="" aria-hidden="true" width="16" height="16" class="icon" /> Aakash Demo Piped Gas</span>
+    {# A plain list, not buttons: clicking a biller must never fill the form. #}
+    <ul class="biller-list" aria-label="Demo billers and their consumer numbers">
+      <li>{{ icon("lightning", 20) }}<span>CityPower Electricity</span><span class="id-line">citypower / 900112233</span></li>
+      <li>{{ icon("wifi-high", 20) }}<span>MetroNet Demo Broadband</span><span class="id-line">metronet_demo / 44005566</span></li>
+      <li>{{ icon("flame", 20) }}<span>Aakash Demo Piped Gas</span><span class="id-line">aakash_gas_demo / 77889900</span></li>
+    </ul>
+  </section>
+
+  {% if fetched_bill %}
+  <section class="panel bill" aria-labelledby="bill-heading">
+    <div class="bill-top">
+      <span class="bill-mark" aria-hidden="true">{{ icon(biller_icons.get(fetched_bill.biller_id, "receipt"), 24) }}</span>
+      <div>
+        <h2 id="bill-heading" class="bill-name">{{ fetched_bill.biller_name }}</h2>
+        <span class="panel-meta">{{ fetched_bill.category|humanise }}</span>
       </div>
     </div>
-  </div>
-
-  <div class="card">
-    <h2>Fetched bill details</h2>
-    {% if fetched_bill %}
-    <p><strong>Biller:</strong> {{ fetched_bill.biller_name }}</p>
-    <p><strong>Consumer:</strong> <span class="mono">{{ fetched_bill.consumer_number }}</span> ({{ fetched_bill.customer_name }})</p>
-    <p><strong>Amount due:</strong> <strong id="bill-amount-due">₹{{ "%.2f"|format(fetched_bill.amount_due_inr) }}</strong></p>
-    <p><strong>Due date:</strong> {{ fetched_bill.due_date }}</p>
-    <p>
-      <strong>Status:</strong>
-      <span id="bill-status" class="badge {% if fetched_bill.status == 'paid' %}badge-paid{% else %}badge-pending{% endif %}">
-        {{ fetched_bill.status }}
-      </span>
-    </p>
-
-    {% if fetched_bill.status == "unpaid" %}
-    <form id="bill-pay-form" method="post" action="/bills/pay">
-      <input type="hidden" name="biller_id" value="{{ fetched_bill.biller_id }}" />
-      <input type="hidden" name="consumer_number" value="{{ fetched_bill.consumer_number }}" />
-      <button id="bill-pay-submit" type="submit">
-        <img src="/static/icons/receipt.svg" alt="" aria-hidden="true" width="18" height="18" class="icon" style="filter:invert(1);" />
-        Pay bill via BBPS
-      </button>
-    </form>
-    {% endif %}
-    {% else %}
-    <p class="muted">Fetch a bill on the left to view the due amount and pay via BBPS.</p>
-    {% endif %}
-  </div>
+    <dl class="bill-rows">
+      <dt>Consumer number</dt>
+      <dd class="mono">{{ fetched_bill.consumer_number }}</dd>
+      <dt>Name on bill</dt>
+      <dd>{{ fetched_bill.customer_name }}</dd>
+      <dt>Due date</dt>
+      <dd>{{ fetched_bill.due_date|bank_date }}</dd>
+      <dt>Status</dt>
+      <dd>
+        <span id="bill-status" class="badge status {% if fetched_bill.status == 'paid' %}badge-paid{% else %}badge-pending{% endif %}">{{ fetched_bill.status }}</span>
+      </dd>
+    </dl>
+    <div class="perforation" aria-hidden="true"></div>
+    <div class="bill-total">
+      <div class="bill-amount">
+        <span class="muted">Amount due</span>
+        <strong id="bill-amount-due">₹{{ fetched_bill.amount_due_inr|inr }}</strong>
+      </div>
+      {% if fetched_bill.status == "unpaid" %}
+      <form id="bill-pay-form" method="post" action="/bills/pay">
+        <input type="hidden" name="biller_id" value="{{ fetched_bill.biller_id }}" />
+        <input type="hidden" name="consumer_number" value="{{ fetched_bill.consumer_number }}" />
+        <button id="bill-pay-submit" type="submit" class="btn-block">
+          {{ icon("receipt", 18) }}
+          Pay bill via BBPS
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </section>
+  {% else %}
+  <section class="panel bill-empty" aria-label="Bill details">
+    {{ icon("receipt", 40) }}
+    <p>Fetch a bill to see the amount due and pay it via BBPS.</p>
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

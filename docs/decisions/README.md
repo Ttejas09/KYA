@@ -19,11 +19,19 @@ Decided so far:
 - [fraud-prevalence.md](fraud-prevalence.md): the real-world fraud rate used for re-weighting
 - [agents-bots-and-models.md](agents-bots-and-models.md): bots, AI agents, models, the held-out framework, and a ₹0 budget
 - [state-store.md](state-store.md): in-memory store with a write journal, owned by `service/` (not Redis)
-- [assumptions.md](assumptions.md): **every assumption**. The design's eleven, the sixteen we added, and the status of the open questions and builder choices, each pointing to the file or test that enforces it.
+- [assumptions.md](assumptions.md): **every assumption**. The design's eleven, the eighteen we added, and the status of the open questions and builder choices, each pointing to the file or test that enforces it.
 
 - [bank-framework.md](bank-framework.md): the mock bank uses FastAPI + Jinja2 + plain JS, with telemetry injected from one template block
 - [signatures-and-keys.md](signatures-and-keys.md): the `cryptography` library for Ed25519, our own RFC 9421 code, and synthetic test keys derived from a public label
 - [payee-identifiers.md](payee-identifiers.md): one spelling per payee id; IFSC in upper case, checked against the RBI format
+- [mandate-header.md](mandate-header.md): an agent presents its mandate in the `KYA-Mandate` request header; the bank attaches it to the payment untouched (PLAN 1.7)
+- [agent-registry.md](agent-registry.md): the agent registry in `common/`, read as of a moment; mandates only for registered, active agents; agents' keys and rotation (PLAN 1.8)
+- [gateway-signatures.md](gateway-signatures.md): which requests the gateway checks, our Web Bot Auth policy (nonce required, 5-minute window, query, body and mandate covered), the order of failure reasons, and that it logs but never rejects (PLAN 1.9)
+- [bank-ui.md](bank-ui.md): the bank front-end brief's open decisions, and the design freeze on 2026-12-10
+- [attack-authorship.md](attack-authorship.md): a blind, locked Claude session wrote the attack library (PLAN 1.10/2.5 had no free teammate); the lock and its tests, the brief, clean twins, the sealed test-only styles and their SHA-256, honest limits
+- [attacker-site.md](attacker-site.md): the attacker site (PLAN 1.10), built by the defence side but never told which page is the attack; random addresses, identical headers, a hidden control door; the bank fills forms from links, refuses forms from other sites, and takes support-chat scripts
+- [synthetic-world.md](synthetic-world.md): the synthetic world (PLAN 1.12): 300 customers with six months of history across every kind of payment, each anchored on its official Indian average (UPI, IMPS, NEFT, BBPS); payees shared like PaySim's receivers; a fleet of 24 agents across every framework and model, 3 revoked part-way
+- [rule-baseline.md](rule-baseline.md): the rule-based baseline (PLAN 1.11), frozen before any data: block on a mandate amount, payee or category breach; step up on an automation flag or a new payee above ₹10,000 (RBI discussion paper, April 2026); a mandate check it can't carry out counts as broken
 - [licences.md](licences.md): every reused standard, model, tool, library and dataset, with its verified licence and any obligations, plus every citation checked against its source.
 
 Still to write: one file for each remaining builder choice as it gets decided.

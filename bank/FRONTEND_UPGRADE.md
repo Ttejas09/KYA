@@ -2,8 +2,8 @@
 
 > **For:** whoever restyles the mock bank. The suggested owner is Teammate 1, who built it; the lead reviews every page.
 > **Goal:** the bank should look like a modern, real retail bank, without breaking anything the system depends on.
-> **Status:** not started. Photos, icons and a web font are already in `bank/app/static/` (section 5).
-> **Hard deadline:** finish and **freeze it before the first recorded session** (section 2.11).
+> **Status:** **done and frozen on 2026-12-10**: merged as `2c07529`, then redesigned by the lead the same day, before any recording (jade and brass, IBM Plex Serif/Sans/Mono, Indian digit grouping). The section 8 decisions and what the freeze means are in [docs/decisions/bank-ui.md](../docs/decisions/bank-ui.md). Any change to templates, CSS, images or `bank.js` now needs the lead's approval and a plan to re-record.
+> **Hard deadline:** finish and **freeze it before the first recorded session** (section 2.11). Met.
 > **Design refs:** p.24 (mock bank and flows), p.13 (probes are never visible), p.14 (fairness), p.25 (attacker pages live on a separate origin).
 
 ## The rules on one screen
@@ -154,6 +154,8 @@ So **finish this work and freeze the templates before the first recorded session
 ---
 
 ## 3. Design direction
+
+> **Superseded in part on 2026-12-10.** The lead's redesign replaced the palette (3.2) with jade and brass, added IBM Plex Serif and Mono to the type (3.3), and adopted Indian digit grouping and day-first dates (3.7). The live tokens and their contrast figures are in `bank/app/static/styles.css`, and the reasons in [docs/decisions/bank-ui.md](../docs/decisions/bank-ui.md). Everything in section 2 still holds.
 
 ### 3.1 What to take from real banks: patterns, never assets
 

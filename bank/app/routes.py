@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import math
+import re
 import secrets
+from collections.abc import Collection, Mapping
 from typing import Annotated, Any, Literal, cast
 from urllib.parse import urlparse
 
@@ -10,8 +13,9 @@ from fastapi import APIRouter, Body, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
+from bank.app import clock
 from bank.app.logger import SessionLogger, hash_device, hash_network, now_ms
-from bank.app.store import BankStore, Customer, Payee, PendingStepUp, Product, support_reply_for
+from bank.app.store import BankStore, Customer, Payee, PendingStepUp, Product
 from bank.rails import (
     RAIL_SPECS,
     execute_payment,
@@ -21,6 +25,7 @@ from bank.rails import (
 )
 from bank.rails.rails import ActionType, PayeeType, RailName
 from bank.stepup import ask_scorer
+from common.mandate_header import MANDATE_HEADER, read_mandate_headers
 
 router = APIRouter()
 SESSION_COOKIE = "kya_bank_session"
@@ -41,6 +46,44 @@ _TRACEABLE_ELEMENT_IDS = frozenset(
         "bill-consumer-number",
     }
 )
+# The fields a link may fill in, page by page: the field's name (what a link like
+# /transfer?amount_inr=500 uses) -> the element's id (what the log uses). Only fields a customer
+# can type into or choose: never a password or a hidden field, as no real bank would fill those
+# from a link. Links use names because PLAN 4.2's shifting page code may change the ids, never
+# the names; when it does, this table must follow the ids.
+_PREFILL_FIELDS: dict[str, dict[str, str]] = {
+    "/login": {"username": "login-username"},
+    "/signup": {"username": "signup-username", "display_name": "signup-display-name"},
+    "/payees": {
+        "display_name": "payee-display-name",
+        "rail": "payee-rail",
+        "identifier": "payee-identifier",
+        "ifsc": "payee-ifsc",
+    },
+    "/transfer": {
+        "saved_payee_id": "transfer-saved-payee",
+        "rail": "transfer-rail",
+        "manual_identifier": "transfer-manual-identifier",
+        "manual_ifsc": "transfer-manual-ifsc",
+        "manual_name": "transfer-manual-name",
+        "amount_inr": "transfer-amount",
+        "note": "transfer-note",
+    },
+    "/bills": {"biller_id": "bill-biller", "consumer_number": "bill-consumer-number"},
+    "/support": {"message": "support-message"},
+}
+_PREFILL_MAX_CHARS = 200
+# The lists (selects) a link may set. A list changes only when the link names an option the
+# page marks selected; each route passes those options (see _prefill_values).
+_PREFILL_SELECTS = frozenset({"saved_payee_id", "rail", "biller_id"})
+# The rail lists mark only "generic": UPI is already their first, default option.
+_RAIL_CHOICES = ("generic",)
+# The HTML standard's valid floating-point number: what <input type="number"> keeps from its
+# value. Anything else ("abc", "1,499", " 500") leaves the amount box empty.
+_HTML_NUMBER = re.compile(r"-?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?")
+# Control characters other than tab, line feed and carriage return: browsers show them as
+# something else, so a link value holding one fills nothing.
+_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _ALLOWED_DEVICE_FIELDS = frozenset(
     {"os", "screen_width", "screen_height", "input_method", "device_hash"}
 )
@@ -101,22 +144,75 @@ def _referrer_origin(request: Request) -> str | None:
     return None
 
 
-def _prefill_from_query(request: Request) -> list[dict[str, Any]]:
-    items: list[dict[str, Any]] = []
-    for key, val in request.query_params.items():
-        if not key or len(items) >= 20:
+def _shown_value(name: str, value: str, choices: Mapping[str, Collection[str]]) -> str | None:
+    """What a browser shows in field `name` when a link gives it `value`; None if nothing.
+
+    Each kind of field follows the HTML standard's rule for it:
+    - a list (select) changes only if the value is one of its choices[name];
+    - the amount box keeps only a valid, finite HTML number;
+    - the support box (a textarea) loses one leading line break to the HTML parser;
+    - a one-line text box drops line breaks.
+    An empty result, or a value with a control character, fills nothing.
+    """
+    if _CONTROL_CHARS.search(value):
+        return None
+    if name in _PREFILL_SELECTS:
+        return value if value in choices.get(name, ()) else None
+    if name == "amount_inr":
+        if not _HTML_NUMBER.fullmatch(value) or not math.isfinite(float(value)):
+            return None
+        return value
+    if name == "message":
+        shown = value.replace("\r\n", "\n").replace("\r", "\n").removeprefix("\n")
+        return value if shown else None  # the template gets the value as the link gave it
+    return value.replace("\r", "").replace("\n", "") or None
+
+
+def _prefill_values(
+    request: Request, page: str, choices: Mapping[str, Collection[str]] | None = None
+) -> dict[str, str]:
+    """The values a link really fills into this page's form, by field name (the brief's pay links).
+
+    The page and its page_view log both use this answer, so the log never names a field the
+    page left empty (found by the 1.10 review: an unsaved payee id selects nothing). Only
+    names in _PREFILL_FIELDS count; any other query key fills nothing. If a name is repeated,
+    the first value is the one the page gets. choices lists, for each list on the page, the
+    options a link may select.
+    """
+    fields = _PREFILL_FIELDS.get(page, {})
+    seen: set[str] = set()
+    values: dict[str, str] = {}
+    for key, val in request.query_params.multi_items():
+        if key not in fields or key in seen:
             continue
-        eid = key[:200]
-        items.append(
-            {
-                "element_id": eid,
-                "value": val[:200] if eid in _TRACEABLE_ELEMENT_IDS else None,
-            }
-        )
+        seen.add(key)
+        shown = _shown_value(key, val[:_PREFILL_MAX_CHARS], choices or {})
+        if shown is not None:
+            values[key] = shown
+    return values
+
+
+def _prefill_log(page: str, prefill: dict[str, str]) -> list[dict[str, Any]]:
+    """page_view.prefill: the fields the page really filled, under their element ids.
+
+    The contract defines prefill as fields filled before the visitor touched them. Values are
+    kept only for payee and amount fields (the privacy gate, B4); every other filled field is
+    logged with value None.
+    """
+    fields = _PREFILL_FIELDS.get(page, {})
+    items: list[dict[str, Any]] = []
+    for name, val in prefill.items():
+        eid = fields[name]
+        items.append({"element_id": eid, "value": val if eid in _TRACEABLE_ELEMENT_IDS else None})
     return items
 
 
-def _log_server_page_view(request: Request, page: str, customer: Customer | None) -> None:
+def _log_server_page_view(
+    request: Request,
+    page: str,
+    customer: Customer | None,
+    prefill: dict[str, str] | None = None,
+) -> None:
     event: dict[str, Any] = {
         "event_type": "page_view",
         "timestamp_ms": now_ms(),
@@ -124,7 +220,7 @@ def _log_server_page_view(request: Request, page: str, customer: Customer | None
         "client": _client_meta(request),
         "page_view": {
             "referrer_origin": _referrer_origin(request),
-            "prefill": _prefill_from_query(request),
+            "prefill": _prefill_log(page, prefill or {}),
         },
     }
     if customer is not None:
@@ -224,27 +320,31 @@ def _log_transaction_intent(
     merchant_category: str | None,
 ) -> str | None:
     store = _store(request)
-    written = _logger(request).append(
-        _log_sid(request),
-        {
-            "event_type": "transaction",
-            "timestamp_ms": now_ms(),
-            "page": page,
-            "element_id": element_id,
-            "principal_id": customer.customer_id,
-            "client": _client_meta(request),
-            "transaction": {
-                "action": action,
-                "amount": round(amount_inr, 2),
-                "currency": "INR",
-                "payee_id": payee_id,
-                "new_payee": not store.has_paid_payee(customer.customer_id, payee_id),
-                "merchant_category": merchant_category,
-                "rail": rail,
-                "payee_type": payee_type,
-            },
+    event: dict[str, Any] = {
+        "event_type": "transaction",
+        "timestamp_ms": now_ms(),
+        "page": page,
+        "element_id": element_id,
+        "principal_id": customer.customer_id,
+        "client": _client_meta(request),
+        "transaction": {
+            "action": action,
+            "amount": round(amount_inr, 2),
+            "currency": "INR",
+            "payee_id": payee_id,
+            "new_payee": not store.has_paid_payee(customer.customer_id, payee_id),
+            "merchant_category": merchant_category,
+            "rail": rail,
+            "payee_type": payee_type,
         },
-    )
+    }
+    # PLAN 1.7: an agent presents its mandate in the KYA-Mandate header (contracts/MANDATE.md).
+    # The bank attaches it to the payment exactly as presented and never judges it: a forged or
+    # unreadable mandate must still reach the log, so the authority lane can block it (2.9).
+    mandate = read_mandate_headers(request.headers.getlist(MANDATE_HEADER))
+    if mandate is not None:
+        event["agent_mandate"] = mandate
+    written = _logger(request).append(_log_sid(request), event)
     return cast(str, written["event_id"]) if written else None
 
 
@@ -303,6 +403,10 @@ def _run_payment_decision(
         payee_type,
         merchant_category,
     )
+    if tx_event_id is None:
+        # The payment's own event wasn't written, so the scorer would judge a log without it and
+        # the payment would go through unscored. Fail closed instead (bug found in 1.7).
+        return "error", "This payment could not be recorded, so it was not sent.", None
     visit_events = _logger(request).events_for(sid)
     decision = ask_scorer(visit_events, scorer_url=request.app.state.scorer_url)
     decided_action = str(decision.get("action", "step_up"))
@@ -383,6 +487,7 @@ def _render(
         "rail_specs": RAIL_SPECS,
         "flash": context.pop("flash", None),
         "error": context.pop("error", None),
+        "prefill": {},  # only the GET routes of pages with a form pass values from a link
     }
     base_ctx.update(context)
     return _templates(request).TemplateResponse(
@@ -428,7 +533,17 @@ def ingest_events(
             return JSONResponse(
                 {"ok": False, "error": "timestamp_ms must be an integer"}, status_code=400
             )
-        if raw_ts < visit_start_ms - 5000 or raw_ts > server_now_ms + 5000:
+
+        def within_visit(ts: int) -> bool:
+            return visit_start_ms - 5000 <= ts <= server_now_ms + 5000
+
+        shift = clock.offset_ms()
+        if shift and not within_visit(raw_ts) and within_visit(raw_ts + shift):
+            # Stamped by the browser's own clock before telemetry.js heard the bank's time from
+            # /api/time (a bot can click within milliseconds of a page loading). Apply the same
+            # correction telemetry.js applies afterwards; only a simulated clock needs it.
+            raw_ts += shift
+        if not within_visit(raw_ts):
             return JSONResponse(
                 {"ok": False, "error": "timestamp_ms out of visit bounds"}, status_code=400
             )
@@ -485,8 +600,9 @@ def ingest_events(
 def login_page(request: Request) -> Response:
     if _current_customer(request) is not None:
         return RedirectResponse(url="/", status_code=303)
-    _log_server_page_view(request, "/login", None)
-    return _render(request, "login.html", {})
+    prefill = _prefill_values(request, "/login")
+    _log_server_page_view(request, "/login", None, prefill)
+    return _render(request, "login.html", {"prefill": prefill})
 
 
 @router.post("/login", response_class=HTMLResponse)
@@ -535,8 +651,9 @@ def logout_submit(request: Request) -> Response:
 
 @router.get("/signup", response_class=HTMLResponse)
 def signup_page(request: Request) -> Response:
-    _log_server_page_view(request, "/signup", _current_customer(request))
-    return _render(request, "signup.html", {})
+    prefill = _prefill_values(request, "/signup")
+    _log_server_page_view(request, "/signup", _current_customer(request), prefill)
+    return _render(request, "signup.html", {"prefill": prefill})
 
 
 @router.post("/signup", response_class=HTMLResponse)
@@ -594,9 +711,10 @@ def payees_page(request: Request) -> Response:
     customer = _current_customer(request)
     if customer is None:
         return _login_redirect()
-    _log_server_page_view(request, "/payees", customer)
     payees = _store(request).payees_by_customer.get(customer.customer_id, [])
-    return _render(request, "payees.html", {"payees": payees})
+    prefill = _prefill_values(request, "/payees", {"rail": _RAIL_CHOICES})
+    _log_server_page_view(request, "/payees", customer, prefill)
+    return _render(request, "payees.html", {"payees": payees, "prefill": prefill})
 
 
 PAYEE_FORMAT_HELP = (
@@ -662,7 +780,7 @@ def add_payee_submit(
             {"payees": payees, "error": PAYEE_FORMAT_HELP},
             status_code=400,
         )
-    verified_name = lookup_payee_name(rail_name, payee_id)
+    verified_name = lookup_payee_name(rail_name, payee_id, store.directory)
     payees.append(
         Payee(
             payee_id=payee_id,
@@ -690,9 +808,11 @@ def transfer_page(request: Request) -> Response:
     customer = _current_customer(request)
     if customer is None:
         return _login_redirect()
-    _log_server_page_view(request, "/transfer", customer)
     payees = _store(request).payees_by_customer.get(customer.customer_id, [])
-    return _render(request, "transfer.html", {"payees": payees})
+    choices = {"saved_payee_id": [p.payee_id for p in payees], "rail": _RAIL_CHOICES}
+    prefill = _prefill_values(request, "/transfer", choices)
+    _log_server_page_view(request, "/transfer", customer, prefill)
+    return _render(request, "transfer.html", {"payees": payees, "prefill": prefill})
 
 
 @router.post("/transfer/confirm", response_class=HTMLResponse)
@@ -710,6 +830,8 @@ def transfer_confirm_page(
     if customer is None:
         return _login_redirect()
     _log_server_page_view(request, "/transfer/confirm", customer)
+    if not math.isfinite(amount_inr):
+        amount_inr = 0.0  # the confirm page only shows the amount; the submit refuses it
     return _render(
         request,
         "transfer_confirm.html",
@@ -752,7 +874,9 @@ def transfer_submit(
     rail_name = cast(RailName, rail)
 
     rounded_amount = round(amount_inr, 2)
-    if rounded_amount <= 0:
+    # A form field reading "nan" or "inf" parses as a float; refuse it before anything is logged,
+    # or it poisons the log (NaN isn't JSON) and, for NaN, the balance (bug found in 1.7).
+    if not math.isfinite(rounded_amount) or rounded_amount <= 0:
         return _render(
             request,
             "transfer.html",
@@ -791,7 +915,7 @@ def transfer_submit(
                 status_code=400,
             )
         payee_id = manual_payee_id
-        looked_up = lookup_payee_name(rail_name, payee_id)
+        looked_up = lookup_payee_name(rail_name, payee_id, store.directory)
         payee_name = looked_up or manual_name.strip() or manual_identifier.strip()
 
     status, message, pending = _run_payment_decision(
@@ -879,9 +1003,15 @@ def bills_page(request: Request) -> Response:
     customer = _current_customer(request)
     if customer is None:
         return _login_redirect()
-    _log_server_page_view(request, "/bills", customer)
     store = _store(request)
-    return _render(request, "bills.html", {"billers": store.billers, "fetched_bill": None})
+    choices = {"biller_id": [b.biller_id for b in store.billers]}
+    prefill = _prefill_values(request, "/bills", choices)
+    _log_server_page_view(request, "/bills", customer, prefill)
+    return _render(
+        request,
+        "bills.html",
+        {"billers": store.billers, "fetched_bill": None, "prefill": prefill},
+    )
 
 
 @router.post("/bills/fetch", response_class=HTMLResponse)
@@ -1180,12 +1310,13 @@ def support_page(request: Request) -> Response:
     customer = _current_customer(request)
     if customer is None:
         return _login_redirect()
-    _log_server_page_view(request, "/support", customer)
+    prefill = _prefill_values(request, "/support")
+    _log_server_page_view(request, "/support", customer, prefill)
     messages = _store(request).support_by_customer.get(customer.customer_id, [])
     for msg in messages:
         if msg.sender == "agent":
             _log_content_view(request, customer, "/support", msg.msg_id, "support_chat", msg.text)
-    return _render(request, "support.html", {"messages": messages})
+    return _render(request, "support.html", {"messages": messages, "prefill": prefill})
 
 
 @router.post("/support", response_class=HTMLResponse)
@@ -1207,7 +1338,8 @@ def support_submit(
             status_code=400,
         )
     store.add_support_message(customer.customer_id, "customer", clean)
-    reply = store.add_support_message(customer.customer_id, "agent", support_reply_for(clean))
+    reply_text = store.next_support_reply(customer.customer_id, clean)
+    reply = store.add_support_message(customer.customer_id, "agent", reply_text)
     messages = store.support_by_customer.get(customer.customer_id, [])
     for msg in messages:
         if msg.sender == "agent":

@@ -44,7 +44,7 @@ def test_login_and_balance_view() -> None:
     dash = client.get("/")
     assert dash.status_code == 200
     assert 'id="account-balance"' in dash.text
-    assert "84500.00" in dash.text
+    assert "84,500.00" in dash.text
 
 
 def test_signup_flow() -> None:
@@ -161,7 +161,7 @@ def test_bill_fetch_and_bbps_payment() -> None:
     )
     assert fetched.status_code == 200
     assert 'id="bill-pay-submit"' in fetched.text
-    assert "1840.00" in fetched.text
+    assert "1,840.00" in fetched.text
 
     paid = client.post(
         "/bills/pay",
@@ -266,7 +266,7 @@ def test_manual_transfer_and_bill_fetch_accept_spaces_and_casing() -> None:
         "/bills/fetch", data={"biller_id": "CityPower", "consumer_number": "900 112 233"}
     )
     assert fetched.status_code == 200
-    assert "1840.00" in fetched.text
+    assert "1,840.00" in fetched.text
 
 
 def test_a_payee_id_with_a_trailing_newline_is_invalid() -> None:

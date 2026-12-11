@@ -96,7 +96,12 @@ def _submit_login(
     sleep_wait(rng, cfg)
     driver.find_element(By.ID, "login-password").send_keys(password)
     sleep_wait(rng, cfg)
+    old_page = driver.find_element(By.TAG_NAME, "html")
     driver.find_element(By.ID, "login-submit").click()
+    # After a failed login the page we are leaving already shows an error banner, so first wait
+    # for it to be replaced; otherwise the next attempt can start typing into a page that is
+    # mid-navigation (the race that made credential stuffing fail now and then).
+    WebDriverWait(driver, 5.0).until(EC.staleness_of(old_page))
     WebDriverWait(driver, 5.0).until(
         EC.any_of(
             EC.presence_of_element_located((By.ID, "account-balance")),

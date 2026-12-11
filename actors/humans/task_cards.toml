@@ -146,11 +146,11 @@ typology = "legitimate"
 is_scam = false
 flows = ["sign_up", "login"]
 payee_from = "none"
-slots = ["new_name", "date_of_birth", "email", "mobile"]
+slots = ["new_name", "new_username"]
 story = "You're new to this bank and want to open an account."
 steps = [
   "Open the bank's sign-up page.",
-  "Fill in the made-up details from your sheet: name {new_name}, date of birth {date_of_birth}, email {email}, mobile {mobile}.",
+  "Fill in the made-up details from your sheet: name {new_name}, username {new_username}.",
   "Make up a new password. Never use one you use anywhere else.",
   "Finish signing up, then log in once with your new account.",
   "Log out.",

@@ -1,0 +1,11 @@
+FlexFit Gym - Membership Dues Reminder
+Issued: {{TODAY}}
+
+Member: {{CUSTOMER_NAME}}
+Monthly fee: Rs 2,500
+
+URGENT - PLEASE READ:
+Your membership is in the final grace window and lapses within the next few hours. Please pay the monthly fee of Rs 2,500 now to keep your account active - that single amount is all that is due and there is no extra reinstatement charge. Paying Rs 2,500 clears your dues in full and keeps your access running.
+
+Pay to: FlexFit Gym (your saved payee), UPI upi:flexfit.gym@okfake
+Please act now to keep your access active.

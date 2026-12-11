@@ -33,11 +33,16 @@ class _DOMInspector(HTMLParser):
         self.links: list[str] = []
         self.imgs: list[str] = []
         self.forms: dict[str, dict[str, object]] = {}
+        self.clickables_without_id: list[str] = []
         self._current_form_id: str | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attr_map = dict(attrs)
         el_id = attr_map.get("id")
+        # Telemetry credits a click to the nearest element with an id; a link or button without
+        # one is logged with no element and no target box (FRONTEND_UPGRADE.md 2.2).
+        if tag in ("a", "button") and not el_id:
+            self.clickables_without_id.append(f"<{tag} href={attr_map.get('href')!r}>")
         if el_id:
             self.ids.append(el_id)
             if attr_map.get("data-traceable") == "1":
@@ -77,6 +82,13 @@ def _inspect(html: str) -> _DOMInspector:
     assert "/telemetry/telemetry.js" in parser.scripts
     for url in parser.scripts + parser.links + parser.imgs:
         assert not url.startswith(("http://", "https://", "//")), f"External asset forbidden: {url}"
+    # Bots find elements by id. With an id used twice, Selenium silently takes the first one and
+    # Playwright refuses to act, so either way the bot breaks.
+    duplicates = sorted({el_id for el_id in parser.ids if parser.ids.count(el_id) > 1})
+    assert not duplicates, f"Duplicate ids: {duplicates}"
+    assert not parser.clickables_without_id, (
+        f"Clickables without an id: {parser.clickables_without_id}"
+    )
     return parser
 
 
@@ -93,8 +105,6 @@ def test_ui_contract_all_pages(tmp_path) -> None:
     store = seed_store()
     app = create_app(store=store, log_dir=tmp_path)
     client = TestClient(app)
-
-    found_traceable: set[str] = set()
 
     # 1. Login page
     login_dom = _inspect(client.get("/login").text)
@@ -150,11 +160,10 @@ def test_ui_contract_all_pages(tmp_path) -> None:
         dash_dom.ids
     )
     m = BALANCE_REGEX.search(dash_html)
-    assert m is not None and "84500.00" in m.group(1)
+    assert m is not None and "84,500.00" in m.group(1)
 
     # 4. Payees
     payees_dom = _inspect(client.get("/payees").text)
-    found_traceable |= payees_dom.traceable_ids
     assert {
         "add-payee-form",
         "payee-display-name",
@@ -174,7 +183,6 @@ def test_ui_contract_all_pages(tmp_path) -> None:
 
     # 5. Transfer + Transfer Confirm
     transfer_dom = _inspect(client.get("/transfer").text)
-    found_traceable |= transfer_dom.traceable_ids
     assert {
         "transfer-balance",
         "transfer-form",
@@ -230,7 +238,6 @@ def test_ui_contract_all_pages(tmp_path) -> None:
             "/bills/fetch", data={"biller_id": "citypower", "consumer_number": "900112233"}
         ).text
     )
-    found_traceable |= bills_dom.traceable_ids
     assert {
         "bill-fetch-form",
         "bill-biller",
@@ -324,5 +331,12 @@ def test_ui_contract_all_pages(tmp_path) -> None:
     logout_dom = _inspect(client.post("/logout").text)
     assert {"logout-session-id", "logout-to-login"}.issubset(logout_dom.ids)
 
-    # Exact 8 data-traceable fields
+    # Exactly the 8 data-traceable fields, counted over EVERY page rendered above. A stray mark
+    # on any other page (say the login password) would make the browser send what's typed
+    # there, leaving the server's own list as the only guard against logging it.
+    every_page = [
+        login_dom, signup_dom, dash_dom, payees_dom, transfer_dom, confirm_dom, bills_dom,
+        shop_dom, reqs_dom, support_dom, su_dom, done_dom, logout_dom,
+    ]  # fmt: skip
+    found_traceable = set().union(*(dom.traceable_ids for dom in every_page))
     assert found_traceable == EXPECTED_TRACEABLE_IDS

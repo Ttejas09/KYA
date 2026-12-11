@@ -2,6 +2,32 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.11.0 (2026-12-11, PLAN step 2.1)
+
+- **New: the mock bank's seed** (`bank_seed.schema.json`, `BANK_SEED.md`, `examples/bank_seed.example.json`). The run orchestrator writes one per run from the synthetic world, and the bank reads it; `simulation/` and `bank/` may not import each other, so the file is their interface. The bank hands its state back in the same format at a run's end, so the orchestrator can carry a customer's payments, payees and bills to their next run.
+  - `clock_start_ms`: the bank's clock starts at this simulated moment and runs at normal speed (`null` = the real clock);
+  - `paid_payees_by_customer`: everyone a customer has paid before, beyond the few transactions the dashboard lists, so `new_payee` stays right;
+  - `directory`: the names the UPI and BBPS lookups answer with (the generic rail has none);
+  - `transactions[].timestamp_ms`: optional.
+  - Checked beyond the schema by `bank_seed_problems()`; `python kya.py validate --bank-seed <file>`.
+- `bank/app/seed.json` (the demo seed) now follows it: `bank_seed_version`, `clock_start_ms: null`, and its directory, which used to be built into `bank/rails/rails.py`.
+
+## 1.10.1 (2026-12-11, bug fixes before the first data runs, PLAN step 2.1)
+
+- **`payment_outcome`: an allowed payment the rails refuse is `declined`.** The rule was "allow always executes", so when the rails refused an allowed payment (too little balance) the bank's honest `allow` + `declined` event failed the contract and was dropped, and the after-session updaters never learned the money didn't move. Allow now means `executed` or `declined`; block still never executes, and a step-up still ends in one or the other.
+- **Every event must be strict JSON** (`event_problems` in `common/contracts.py`). Python's reader accepts NaN, infinite numbers and lone surrogates, and the schema can't see them; a log holding one can't be sent to the scorer, so one bad browser event could soften a block into a degraded step-up. No schema file changed for this, as in 1.9.2.
+- **`read_log` splits `.jsonl` files on line feeds only.** `str.splitlines()` also split on U+2028 inside a JSON string (found by the 1.11 review).
+
+## 1.10.0 (2026-12-09, PLAN step 1.7)
+
+- **How an agent presents its mandate** (`MANDATE.md`): in the `KYA-Mandate` request header, as base64url of the mandate's UTF-8 JSON. The lead chose a header over a per-visit upload or a form field (`docs/decisions/mandate-header.md`). When the bank logs a payment, it copies the mandate into the `transaction` event's `agent_mandate` exactly as presented (`common/mandate_header.py`).
+  - **A header the bank can't read** is logged as `{"unreadable_mandate": "<reason>"}`, so the authority lane blocks it as malformed instead of treating it as "no mandate". The `agent_mandate` field stays an open object, so no schema rule changed; its description names the header and the stand-in.
+  - **Only strict JSON is read** (I-JSON, RFC 7493, which RFC 8785 builds on). A duplicate name, a number such as `1e400` or a lone surrogate is logged as `not_json`. Kept as it was, such a mandate would make a log the bank couldn't send to the scorer.
+  - **At most 12,288 characters**, comfortably above a realistic worst case (about 6,800), and below 16 KiB, where the web server (uvicorn, through h11) may start refusing a request's headers. A longer header that reaches the bank is logged as `too_large`, and the issuer refuses to sign a mandate that wouldn't fit.
+  - **The agent sends it only to the bank's own host:** it shows the customer's payees and limits.
+- **Issuing mandates and device keys** (`MANDATE.md`): `python kya.py mandate issue | check`. Each of a customer's phones has its own synthetic key; device 1 is the key used since 1.8.0, so every signed example and golden is unchanged.
+- **Goldens:** their mandates are now issued by `simulation/mandates/issue.py`. The committed files are byte-identical, which shows the issuer reproduces them exactly.
+
 ## 1.9.2 (2026-12-09, bug fix)
 
 - **Goldens:** browser user agents now use the form real Chrome sends, `Chrome/131.0.0.0` (was `Chrome/131.0`). Chrome's reduced user agent always shows the major version followed by `.0.0.0`. A format no real browser sends would make the golden human look odd to the actor model for the wrong reason.

@@ -1,8 +1,14 @@
 {% extends "base.html" %}
+{% from "macros.html" import icon %}
 {% block title %}Confirmation Result - KYA Synthetic Bank{% endblock %}
 {% block content %}
-<div class="card form-narrow" style="margin:24px auto;">
-  <h1>Confirmation complete</h1>
-  <a id="stepup-return" class="btn" href="{{ return_path }}">Back</a>
+{# The result itself is the flash or error banner above (set by the server). #}
+<div class="narrow">
+  <section class="panel confirm" aria-labelledby="done-heading">
+    <span class="confirm-mark ok" aria-hidden="true">{{ icon("check-circle", 28) }}</span>
+    <h1 id="done-heading">Confirmation complete</h1>
+    <p class="muted">Your answer has been recorded.</p>
+    <a id="stepup-return" class="btn" href="{{ return_path }}">Back</a>
+  </section>
 </div>
 {% endblock %}

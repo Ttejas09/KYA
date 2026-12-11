@@ -1,0 +1,25 @@
+{
+  "dataset": "ealaxi/paysim1",
+  "title": "Synthetic Financial Datasets For Fraud Detection",
+  "creator": "Edgar Lopez-Rojas",
+  "licence": "CC BY-SA 4.0",
+  "kaggle_version": 2,
+  "kaggle_last_updated": "2017-04-03T08:40:34.403Z",
+  "kaggle_total_bytes": 493534783,
+  "dataset_page": "https://www.kaggle.com/datasets/ealaxi/paysim1",
+  "metadata_url": "https://www.kaggle.com/api/v1/datasets/view/ealaxi/paysim1",
+  "download_url": "https://www.kaggle.com/api/v1/datasets/download/ealaxi/paysim1",
+  "fetched_at": "2026-12-11T00:35:18+05:30",
+  "zip": {
+    "name": "paysim1.zip",
+    "bytes": 186385561,
+    "sha256": "f7eef9ffad5cfa64a034143a5c9b30491d189420b273d5ad5723ca40b596613d"
+  },
+  "csv": {
+    "name": "PS_20174392719_1491204439457_log.csv",
+    "bytes": 493534783,
+    "sha256": "16910f90577b0d981bf8ff289714510bb89bc71bff7d3f220f024e287e4eea6b"
+  },
+  "citation": "E. A. Lopez-Rojas, A. Elmir, and S. Axelsson. \"PaySim: A financial mobile money simulator for fraud detection\". In: The 28th European Modeling and Simulation Symposium-EMSS, Larnaca, Cyprus. 2016",
+  "raw_location": "data/external/paysim/ (git-ignored; never committed)"
+}

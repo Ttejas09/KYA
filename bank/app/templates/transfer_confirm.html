@@ -1,27 +1,38 @@
 {% extends "base.html" %}
+{% from "macros.html" import icon %}
 {% block title %}Confirm Transfer - KYA Synthetic Bank{% endblock %}
 {% block content %}
-<div class="card form-narrow" style="margin:16px auto;">
-  <div class="step-indicator">Step 2 of 2 · Review and pay</div>
-  <h1>Confirm transfer</h1>
-  <p><strong>Rail:</strong> <span class="badge">{{ rail|upper }}</span></p>
-  <p><strong>Recipient:</strong> {{ manual_name or saved_payee_id or manual_identifier }}</p>
-  <p><strong>Amount:</strong> ₹{{ "%.2f"|format(amount_inr) }}</p>
-  {% if note %}
-  <p><strong>Note:</strong> {{ note }}</p>
-  {% endif %}
-  <form id="transfer-confirm-form" method="post" action="/transfer">
-    <input type="hidden" name="rail" value="{{ rail }}" />
-    <input type="hidden" name="saved_payee_id" value="{{ saved_payee_id }}" />
-    <input type="hidden" name="manual_identifier" value="{{ manual_identifier }}" />
-    <input type="hidden" name="manual_ifsc" value="{{ manual_ifsc }}" />
-    <input type="hidden" name="manual_name" value="{{ manual_name }}" />
-    <input type="hidden" name="amount_inr" value="{{ amount_inr }}" />
-    <input type="hidden" name="note" value="{{ note }}" />
-    <button id="transfer-confirm-submit" type="submit">
-      <img src="/static/icons/check.svg" alt="" aria-hidden="true" width="18" height="18" class="icon" style="filter:invert(1);" />
-      Confirm and pay
-    </button>
-  </form>
+{# Unreachable from the UI today (decisions/bank-ui.md). If it is ever wired up, it must show
+   the real payee id first, not the name that was typed. #}
+<div class="narrow">
+  <section class="panel confirm" aria-labelledby="confirm-heading">
+    <span class="confirm-mark ok" aria-hidden="true">{{ icon("paper-plane-tilt", 26) }}</span>
+    <h1 id="confirm-heading">Confirm transfer</h1>
+    <dl class="details">
+      <dt>Recipient</dt>
+      <dd>{{ manual_name or saved_payee_id or manual_identifier }}</dd>
+      <dt>Rail</dt>
+      <dd><span class="badge">{{ rail|upper }}</span></dd>
+      <dt>Amount</dt>
+      <dd class="confirm-amount">₹{{ amount_inr|inr }}</dd>
+      {% if note %}
+      <dt>Note</dt>
+      <dd>{{ note }}</dd>
+      {% endif %}
+    </dl>
+    <form id="transfer-confirm-form" method="post" action="/transfer">
+      <input type="hidden" name="rail" value="{{ rail }}" />
+      <input type="hidden" name="saved_payee_id" value="{{ saved_payee_id }}" />
+      <input type="hidden" name="manual_identifier" value="{{ manual_identifier }}" />
+      <input type="hidden" name="manual_ifsc" value="{{ manual_ifsc }}" />
+      <input type="hidden" name="manual_name" value="{{ manual_name }}" />
+      <input type="hidden" name="amount_inr" value="{{ amount_inr }}" />
+      <input type="hidden" name="note" value="{{ note }}" />
+      <button id="transfer-confirm-submit" type="submit" class="btn-block">
+        {{ icon("check", 18) }}
+        Confirm and pay
+      </button>
+    </form>
+  </section>
 </div>
 {% endblock %}

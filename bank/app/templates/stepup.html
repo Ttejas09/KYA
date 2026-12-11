@@ -1,27 +1,40 @@
 {% extends "base.html" %}
+{% from "macros.html" import icon %}
 {% block title %}Confirm Payment - KYA Synthetic Bank{% endblock %}
 {% block content %}
-<div class="card form-narrow" style="margin:24px auto;">
-  <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-    <img src="/static/icons/shield-check.svg" alt="" aria-hidden="true" width="28" height="28" class="icon" />
-    <h1 style="margin:0;">Additional Confirmation Required</h1>
-  </div>
-  <p class="muted">Please confirm this payment before it executes.</p>
-  <p><strong>Payee:</strong> {{ stepup.payee_name }} (<span class="mono">{{ stepup.payee_id }}</span>)</p>
-  <p><strong>Amount:</strong> <strong id="stepup-amount" style="font-size:24px;">₹{{ "%.2f"|format(stepup.amount_inr) }}</strong></p>
-  <p><strong>Rail:</strong> <span class="badge">{{ stepup.rail|upper }}</span></p>
-  {% if stepup.note %}
-  <p><strong>Note:</strong> {{ stepup.note }}</p>
-  {% endif %}
-  <div style="display:flex;gap:12px;flex-wrap:wrap;">
-    <form id="stepup-approve-form" method="post" action="/stepup/{{ stepup.stepup_id }}">
-      <input type="hidden" name="decision" value="approve" />
-      <button id="stepup-approve" type="submit">Approve</button>
-    </form>
-    <form id="stepup-cancel-form" method="post" action="/stepup/{{ stepup.stepup_id }}">
-      <input type="hidden" name="decision" value="cancel" />
-      <button id="stepup-cancel" type="submit" class="danger">Cancel</button>
-    </form>
-  </div>
+{# A normal page, never a modal (FRONTEND_UPGRADE.md 2.8). The heading and the sentence under
+   it are kept word for word: the tests check the heading, and the wording is part of the
+   step-up the study measures (design p.17-18). #}
+<div class="narrow">
+  <section class="panel confirm" aria-labelledby="stepup-heading">
+    <span class="confirm-mark" aria-hidden="true">{{ icon("shield-check", 28) }}</span>
+    <h1 id="stepup-heading">Additional Confirmation Required</h1>
+    <p class="muted">Please confirm this payment before it executes.</p>
+    <dl class="details">
+      <dt>Payee</dt>
+      <dd>{{ stepup.payee_name }}<span class="cell-sub id-line">{{ stepup.payee_id }}</span></dd>
+      <dt>Rail</dt>
+      <dd><span class="badge">{{ stepup.rail|rail_label }}</span></dd>
+      {% if stepup.note %}
+      <dt>Note</dt>
+      <dd>{{ stepup.note }}</dd>
+      {% endif %}
+      <dt>Amount</dt>
+      <dd><strong id="stepup-amount" class="confirm-amount">₹{{ stepup.amount_inr|inr }}</strong></dd>
+    </dl>
+    <div class="actions-row">
+      <form id="stepup-approve-form" method="post" action="/stepup/{{ stepup.stepup_id }}">
+        <input type="hidden" name="decision" value="approve" />
+        <button id="stepup-approve" type="submit">
+          {{ icon("check", 18) }}
+          Approve
+        </button>
+      </form>
+      <form id="stepup-cancel-form" method="post" action="/stepup/{{ stepup.stepup_id }}">
+        <input type="hidden" name="decision" value="cancel" />
+        <button id="stepup-cancel" type="submit" class="danger">Cancel</button>
+      </form>
+    </div>
+  </section>
 </div>
 {% endblock %}

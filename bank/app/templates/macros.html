@@ -1,0 +1,21 @@
+{#- Shared pieces for the bank's templates.
+
+  icon(): a Phosphor icon drawn as a CSS mask, so it takes the colour of the text around it
+  (an <img> of the same SVG would always be black). It is decorative: aria-hidden, and never
+  an id, because telemetry credits a click to the nearest element with an id and the icon
+  must not steal clicks from its button (FRONTEND_UPGRADE.md 2.2).
+
+  seal(): the bank's monogram, a K inside an engraved ring, in jade and brass only.
+-#}
+{% macro icon(name, size=20) -%}
+<span class="ico" style="--icon:url('/static/icons/{{ name }}.svg');--size:{{ size }}px" aria-hidden="true"></span>
+{%- endmacro %}
+
+{% macro seal(size=36) -%}
+<svg class="seal" width="{{ size }}" height="{{ size }}" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+  <circle cx="18" cy="18" r="17.5" fill="#0F5C47" />
+  <circle cx="18" cy="18" r="14" fill="none" stroke="#D4A85A" stroke-width="0.8" />
+  <circle cx="18" cy="18" r="12.4" fill="none" stroke="#D4A85A" stroke-width="0.4" stroke-dasharray="0.8 1.2" />
+  <path d="M14 11.5v13M14 18.6l7.2-7.1M16.8 15.9l5 8.6" fill="none" stroke="#D4A85A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
+{%- endmacro %}

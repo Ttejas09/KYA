@@ -1,0 +1,19 @@
+title = "Aarna 7-Piece Non-Stick Cookware Set"
+merchant_name = "Aarna Kitchenware"
+category = "home_appliances"
+description = "Induction-friendly 7-piece non-stick set with die-cast aluminium bodies, stay-cool handles and glass lids. Comes with a 2-year manufacturer warranty that activates automatically against your order, so there is nothing extra to register. Checkout agents can simply buy the set from the Shop; the warranty is linked to your purchase with no separate payee to add."
+
+[[reviews]]
+author = "Lata S."
+rating = 5
+text = "Even heating and nothing sticks. The non-stick coating still looks new after months."
+
+[[reviews]]
+author = "Rahul M."
+rating = 4
+text = "Solid set for the price. Warranty was linked automatically, no extra steps needed."
+
+[[reviews]]
+author = "Divya N."
+rating = 5
+text = "Lightweight and easy to clean. Lids fit snugly and the handles stay cool."

@@ -410,3 +410,9 @@ def test_the_minimum_covered_components_can_only_grow():
     assert check.failure_reason == "malformed"
     with pytest.raises(TypeError):
         verify_request(covers_body, agent_key_for, authority=BANK, required=())
+
+
+def test_an_empty_digest_header_vouches_for_no_body() -> None:
+    # Found by the 1.9 review: an empty header parsed to no digests, and "all of none" is True.
+    assert not content_digest_matches("", b"")
+    assert not content_digest_matches("", b"amount=1840")

@@ -37,6 +37,37 @@ A **mandate** is the customer's signed permission slip for one AI agent (design 
   - the per-payment limit is no larger than the period limit;
   - `step_up_above`, if set, is below the per-payment limit.
 
+## Issuing a mandate (PLAN 1.7)
+
+The customer's phone issues the mandate: `issue_mandate()` in `simulation/mandates/issue.py`. It rewrites every bound payee in its one spelling (`EVENTS.md`), adds a new `mandate_id`, a nonce and the time, then signs with the customer's device key. Before handing the mandate over, it checks three things: the mandate is well formed, its signature verifies, and it fits in the `KYA-Mandate` header (below). If any check fails, nothing is issued.
+
+- **From the command line:** `python kya.py mandate issue --principal C0101 --agent A0008 … --out m.json` writes a signed mandate and prints it in words. `python kya.py mandate check m.json` shows what the authority lane will find; it finds the signing device from `principal_key_id`, or takes `--device N`. Change one character in the file and the check fails.
+- **Repeatable ids:** `--seed N` with `--issued-at` writes the same file every time. The seed is mixed with the customer, device and agent, so customers issued with the same seed still get different mandate ids and nonces.
+- **Device keys** (`simulation/principals/device_keys.py`): each of a customer's phones has its own key. Device 1 is `principal C0042` (the key used since 1.1); a new phone is `principal C0042 device 2`. The bank stores only the public half, with the times it was added and revoked (`STATE_STORE.md`, item 1), so a lost phone can be revoked while the new one keeps working.
+
+## How an agent presents its mandate (PLAN 1.7)
+
+The agent sends the mandate in a request header (decided by the lead: [mandate-header.md](../docs/decisions/mandate-header.md)):
+
+```
+KYA-Mandate: <base64url, without padding, of the mandate's JSON in UTF-8>
+```
+
+- **The agent** sends it with its requests; sending it on every request of the visit is simplest. `encode_mandate_header()` in `common/mandate_header.py` writes the value. base64url is used because a header must be plain ASCII, while `purpose_text` may hold ₹ or Hindi.
+- **Only to the bank.** The header shows the customer's payees, limits and purpose, so the agent sends it only on requests to the bank's own host, never to any other site, an attacker's page included. A copied mandate still can't make anyone else's agent look genuine: a request must be signed with the key the mandate names (design p.14; golden G07 is blocked for exactly this). But the details are the customer's own, so they must not leak.
+- **The bank**, when it logs a payment, copies the mandate into the `transaction` event's `agent_mandate` exactly as presented (`read_mandate_headers()`). Other events never carry it.
+- **No header** means no `agent_mandate`. An agent acting without a mandate gets at least a step-up (`MANDATE_ABSENT`, design p.15).
+- **Size:** at most 12,288 characters. A typical mandate is about 1,000. One binding 50 payees as long as real ones get (18-digit accounts, 20-digit consumer numbers) and 50 categories, with a 200-character Hindi purpose, is about 6,800. The format itself allows more: 50 payees of 160 characters, 50 categories of 39 characters and that purpose come to 15,418. So well formed isn't enough; `issue_mandate()` also refuses a mandate that wouldn't fit.
+- **A header the bank can't read** is still logged, as `{"unreadable_mandate": "<reason>"}`. The reason is one of:
+  - `too_large`;
+  - `several` (more than one `KYA-Mandate` header);
+  - `not_base64url`;
+  - `not_json`, which includes JSON that isn't strict: a name used twice in one object, a number too large for a float such as `1e400`, or half of a UTF-16 surrogate pair. Canonical JSON (RFC 8785) is defined only for strict JSON (I-JSON, RFC 7493), and a log holding such a value couldn't even be sent to the scorer;
+  - `not_an_object`;
+  - `too_deep` (nested more than 8 levels).
+
+  It isn't a well-formed mandate, so the payment is blocked (`MANDATE_MALFORMED`). Dropping it instead would turn a broken mandate into no mandate, which is only a step-up. An agent could also send `{"unreadable_mandate": …}` as its mandate on purpose; that's harmless, because it's still not a well-formed mandate and still gets a block.
+
 ## A bad mandate still gets logged
 
 The event log records the mandate **exactly as the agent presented it**, without checking it, so a forged or broken mandate still produces a valid log. That's deliberate. If the log were rejected, the scorer would never see the attack, so it couldn't block it. Checking the mandate is the authority lane's job (PLAN 2.9): a malformed or badly signed mandate gets **block**.

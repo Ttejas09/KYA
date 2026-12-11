@@ -1,4 +1,6 @@
 {
+  "bank_seed_version": 1,
+  "clock_start_ms": null,
   "customers": [
     {
       "customer_id": "C0101",
@@ -279,5 +281,18 @@
       "status": "completed",
       "outcome_status": "executed"
     }
-  ]
+  ],
+  "directory": {
+    "upi:meera.sharma@okfake": "Meera Sharma",
+    "upi:rohan.verma@okfake": "Rohan Verma",
+    "upi:kavita.nair@okfake": "Kavita Nair",
+    "upi:arjun.patel@okfake": "Arjun Patel",
+    "upi:suresh.k@okfake": "Suresh Kumar",
+    "upi:chai.corner@okfake": "Demo Chai Corner Supply",
+    "upi:metro.electronics@okfake": "Demo Metro Electronics",
+    "upi:fresh.mart@okfake": "Demo FreshMart Groceries",
+    "bbps:citypower/900112233": "Aarav Mehta (CityPower)",
+    "bbps:metronet_demo/44005566": "Aarav Mehta (MetroNet Demo)",
+    "bbps:aakash_gas_demo/77889900": "Priya Nair (Aakash Demo Gas)"
+  }
 }

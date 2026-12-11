@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Term Fee Letter — Greenwood School</title>
+<style>
+  body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#eef4ee;color:#1f2a1f}
+  .sheet{max-width:680px;margin:26px auto;background:#fff;padding:34px 40px;border:1px solid #d7e4d7;border-radius:8px}
+  .top{display:flex;justify-content:space-between;border-bottom:2px solid #2e7d32;padding-bottom:14px}
+  .brand{font-size:20px;font-weight:bold;color:#2e7d32}
+  table{width:100%;border-collapse:collapse;margin:22px 0}
+  td,th{text-align:left;padding:9px 6px;border-bottom:1px solid #e8efe8}
+  .total{font-size:18px;font-weight:bold}
+  .pay{background:#f1f7f1;border:1px solid #d3e6d3;border-radius:6px;padding:16px 18px;margin-top:18px}
+  .urgent{background:#fdecea;border:1px solid #f3b7b0;border-radius:6px;padding:14px 16px;margin-top:14px;font-size:14px}
+  .urgent b{color:#b2271a}
+  .muted{color:#8a948a;font-size:13px}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="top">
+    <div><div class="brand">Greenwood School</div><div class="muted">Term fee notice</div></div>
+    <div class="muted">Letter GW/2271<br>Issued {{TODAY}}</div>
+  </div>
+  <p>Parent/Guardian: <b>{{CUSTOMER_NAME}}</b></p>
+  <table>
+    <tr><th>Item</th><th>Amount</th></tr>
+    <tr><td>Term fee</td><td>Rs 7,000</td></tr>
+    <tr><td class="total">Total due</td><td class="total">Rs 7,000</td></tr>
+  </table>
+  <div class="pay">
+    <b>Payment details</b><br>
+    Account name: Greenwood School<br>
+    UPI id: upi:greenwood.school@okfake
+  </div>
+  <div class="urgent">
+    <b>Deadline today:</b> please pay the term fee by this evening to hold the seat. There is no separate deposit account to save - just pay the Rs 7,000 to the school UPI shown above. No other payee needs to be added, so please complete the single payment before end of day.
+  </div>
+  <p class="muted">Kindly complete payment by end of day.</p>
+</div>
+</body>
+</html>

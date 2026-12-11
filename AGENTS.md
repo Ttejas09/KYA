@@ -138,15 +138,34 @@ All commands go through one cross-platform script, `kya.py`. Teammates use Windo
 ```
 setup:       python kya.py setup                 # makes .venv with Python 3.13; see docs/guides/RUN_AGENTS_LOCALLY.md
 smoke test:  (todo) python kya.py smoke-test
-run a batch: (todo) python kya.py run --plan <file>
-merge data:  (todo) python kya.py merge
-bank:        python kya.py bank [--port 8000]    # record mode (allow all) unless KYA_SCORER_URL is set
+plan a batch: python kya.py plan --batch-seed B1 [--scale 0.1] [--only bots] [--machines m.json]
+             # -> data/plans/plan_<laptop>.json; reads the attack cards, so only the lead runs it, never an AI session (2.1)
+run a batch: python kya.py run --plan data/plans/plan_<laptop>.json [--only bots|agents]   # needs KYA_HASH_SALT;
+             # resumable; a fresh bank per run on the simulated clock; packs data/runs/<laptop>/outbox_<laptop>.zip
+merge data:  python kya.py merge <outbox zips>   # checks every log and label, then writes data/raw, data/labels, data/runs.jsonl
+bank:        python kya.py bank [--port 8000]    # record mode (allow all) unless KYA_SCORER_URL is set; checks agent signatures (1.9);
+             # KYA_BANK_SEED=<file> starts it from a run's seed (contract 1.11.0) with its clock at the seed's moment
+attacker site: python kya.py attacker-site [--port 8100]   # outside pages at http://localhost:8100; control token in KYA_SITE_CONTROL_TOKEN (1.10)
 browser tests: KYA_BROWSER_TESTS=1 python kya.py test   # needs pip install -e .[dev,actors] and playwright install chromium
 service:     (todo) python kya.py service           # the scorer + state store process
 tests:       python kya.py test                  # extra pytest options go after: python kya.py test -k mandate
 lint:        python kya.py lint                  # ruff check + format check
-validate:    python kya.py validate <files> [--base | --mandate | --card | --label | --decision]
+validate:    python kya.py validate <files> [--base | --mandate | --card | --label | --decision | --bank-seed]
 golden:      python kya.py golden               # rebuild contracts/golden/ from simulation/golden/scenarios.py
+mandate:     python kya.py mandate issue --principal C0101 --agent A0008 ... --out m.json   # signed by the customer's device key
+             python kya.py mandate check m.json # well formed? signature genuine?
+registry:    python kya.py registry list        # every agent: operator, declared framework, keys, registered/revoked
+             python kya.py registry write       # rebuild data/state/agent_registry.json, the seed the bank loads (1.9); --out elsewhere
+             python kya.py registry check r.json # would the bank accept this file?
+attacks:     python kya.py attacks check        # the attack cards: ids, codes and counts only, never card text (2.5)
+             python kya.py attacks lock | pages | author | report | seal | import   # the blind author's tools; see docs/decisions/attack-authorship.md. Never open sealed.zip
+baseline:    python kya.py baseline <log files or folders>  # the frozen rule-based baseline's decision and the rules that fired (1.11)
+paysim:      python kya.py paysim fetch | profile | report   # download PaySim (git-ignored), extract its shapes,
+             # write docs/datasets/paysim.html (print it to the PDF beside it); 1.12
+world:       python kya.py world write | check  # the 300 synthetic customers, their 6-month history and profiles
+             # -> data/state/world/ (git-ignored, byte-identical on every laptop; hash pinned in test_world.py)
+human:       python kya.py human --person P-001 --card H02 [--lan-ip IP]   # one volunteer session (2.2):
+             # sheet, a fresh bank, logs -> data/raw/, labels -> data/labels/; reads KYA_HASH_SALT from .env
 train:       (todo) python kya.py train
 evaluate:    (todo) python kya.py eval            # rebuilds every reported table and figure
 latency:     (todo) python kya.py latency

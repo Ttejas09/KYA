@@ -1,50 +1,87 @@
 {% extends "base.html" %}
+{% from "macros.html" import icon %}
 {% block title %}Transfer - KYA Synthetic Bank{% endblock %}
 {% block content %}
-<div class="card form-narrow">
-  <div class="step-indicator">Step 1 of 2 · Transfer details</div>
+<div class="page-head">
+  {# No "Step 1 of 2" label: this form posts to /transfer, which pays at once. A label
+     promising a review step would let a volunteer send money expecting to check it first. #}
   <h1>Fund transfer</h1>
-  <p class="muted">Available balance: <strong id="transfer-balance">₹{{ "%.2f"|format(customer.balance_inr) }}</strong></p>
+  <p class="lede">Pay a saved payee, or enter a new UPI ID or account number.</p>
+</div>
 
-  <form id="transfer-form" method="post" action="/transfer">
-    <label for="transfer-saved-payee">Saved payee (optional)</label>
-    <select id="transfer-saved-payee" name="saved_payee_id" data-traceable="1">
-      <option value="">-- Enter new payee below --</option>
-      {% for p in payees %}
-      <option value="{{ p.payee_id }}">{{ p.display_name }} ({{ p.rail|upper }}: {{ p.payee_id }})</option>
-      {% endfor %}
-    </select>
+<div class="transfer">
+  {# The balance comes first in the page, so on a phone it shows above the form; on a wide
+     screen the grid moves it to the right-hand column. #}
+  <aside class="transfer-side panel">
+    <div class="side-label">Available balance</div>
+    <div class="side-figure" id="transfer-balance">₹{{ customer.balance_inr|inr }}</div>
+    <ul class="side-list">
+      <li>{{ icon("lightning", 18) }}<span>UPI-style payments look up the payee's name before you pay.</span></li>
+      <li>{{ icon("bank", 18) }}<span>Account + IFSC transfers have no name lookup, so type the recipient's name.</span></li>
+    </ul>
+  </aside>
 
-    <label for="transfer-rail">Payment rail (for new payee)</label>
-    <select id="transfer-rail" name="rail">
-      <option value="upi">UPI-style (name lookup)</option>
-      <option value="generic">Generic (Account + IFSC, no name lookup)</option>
-    </select>
-    <p id="transfer-rail-hint" class="field-hint"></p>
+  <section class="transfer-form panel" aria-label="Transfer details">
+    <form id="transfer-form" method="post" action="/transfer">
+      <fieldset class="form-section">
+        <legend>Who are you paying?</legend>
+        <div class="field">
+          <label for="transfer-saved-payee">Saved payee (optional)</label>
+          <select id="transfer-saved-payee" name="saved_payee_id" data-traceable="1">
+            <option value="">-- Enter new payee below --</option>
+            {% for p in payees %}
+            <option value="{{ p.payee_id }}"{% if prefill.saved_payee_id == p.payee_id %} selected{% endif %}>{{ p.display_name }} ({{ p.rail|upper }}: {{ p.payee_id }})</option>
+            {% endfor %}
+          </select>
+        </div>
 
-    <label for="transfer-manual-identifier">UPI ID or account number</label>
-    <input id="transfer-manual-identifier" name="manual_identifier" type="text" data-traceable="1" placeholder="e.g. rohan.verma@okfake" />
+        <div class="or-rule">or pay someone new</div>
 
-    <div id="transfer-ifsc-wrap" style="display:none;">
-      <label for="transfer-manual-ifsc">IFSC code</label>
-      <input id="transfer-manual-ifsc" name="manual_ifsc" type="text" data-traceable="1" placeholder="e.g. KYAB0000202" />
-    </div>
+        <div class="field">
+          <label for="transfer-rail">Payment rail (for new payee)</label>
+          <select id="transfer-rail" name="rail">
+            <option value="upi">UPI-style (name lookup)</option>
+            <option value="generic"{% if prefill.rail == "generic" %} selected{% endif %}>Generic (Account + IFSC, no name lookup)</option>
+          </select>
+          <p id="transfer-rail-hint" class="field-hint"></p>
+        </div>
 
-    <label for="transfer-manual-name">Recipient name (used when rail has no lookup)</label>
-    <input id="transfer-manual-name" name="manual_name" type="text" placeholder="e.g. Rohan Verma" />
+        <div class="field">
+          <label for="transfer-manual-identifier">UPI ID or account number</label>
+          <input id="transfer-manual-identifier" name="manual_identifier" type="text" data-traceable="1" placeholder="e.g. rohan.verma@okfake"{% if prefill.manual_identifier %} value="{{ prefill.manual_identifier }}"{% endif %} />
+        </div>
 
-    <label for="transfer-amount">Amount (INR)</label>
-    <div class="amount-input-wrap">
-      <input id="transfer-amount" name="amount_inr" type="number" step="0.01" min="1" data-traceable="1" required />
-    </div>
+        <div id="transfer-ifsc-wrap" class="field" style="display:none;">
+          <label for="transfer-manual-ifsc">IFSC code</label>
+          <input id="transfer-manual-ifsc" name="manual_ifsc" type="text" data-traceable="1" placeholder="e.g. KYAB0000202"{% if prefill.manual_ifsc %} value="{{ prefill.manual_ifsc }}"{% endif %} />
+        </div>
 
-    <label for="transfer-note">Note or remark</label>
-    <input id="transfer-note" name="note" type="text" placeholder="e.g. Monthly rent" />
+        <div class="field">
+          <label for="transfer-manual-name">Recipient name (used when rail has no lookup)</label>
+          <input id="transfer-manual-name" name="manual_name" type="text" placeholder="e.g. Rohan Verma"{% if prefill.manual_name %} value="{{ prefill.manual_name }}"{% endif %} />
+        </div>
+      </fieldset>
 
-    <button id="transfer-submit" type="submit">
-      <img src="/static/icons/paper-plane-tilt.svg" alt="" aria-hidden="true" width="18" height="18" class="icon" style="filter:invert(1);" />
-      Send money
-    </button>
-  </form>
+      <fieldset class="form-section">
+        <legend>How much?</legend>
+        <div class="field">
+          <label for="transfer-amount">Amount (INR)</label>
+          <div class="amount-field">
+            <input id="transfer-amount" name="amount_inr" type="number" step="0.01" min="1" data-traceable="1"{% if prefill.amount_inr %} value="{{ prefill.amount_inr }}"{% endif %} required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="transfer-note">Note or remark</label>
+          <input id="transfer-note" name="note" type="text" placeholder="e.g. Monthly rent"{% if prefill.note %} value="{{ prefill.note }}"{% endif %} />
+        </div>
+      </fieldset>
+
+      <button id="transfer-submit" type="submit" class="btn-block">
+        {{ icon("paper-plane-tilt", 18) }}
+        Send money
+      </button>
+    </form>
+  </section>
 </div>
 {% endblock %}

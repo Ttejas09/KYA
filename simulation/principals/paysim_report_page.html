@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaySim Provenance</title>
+<style>
+  :root {
+    --ink: #191919;
+    --muted: #666666;
+    --rule: #dcdcdc;
+    --soft: #f5f5f2;
+    --accent: #1f5f4f;
+    color-scheme: light;
+  }
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0 auto; max-width: 820px; padding: 24px 16px;
+    background: #ffffff; color: var(--ink);
+    font: 10pt/1.5 "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+  }
+  h1 { font-size: 19pt; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 13pt; margin: 26px 0 8px; padding-top: 8px; border-top: 2px solid var(--accent); }
+  h3 { font-size: 10.5pt; margin: 18px 0 4px; }
+  h2, h3 { break-after: avoid; }  /* never leave a heading alone at the foot of a page */
+  p { margin: 6px 0; }
+  .lede { color: var(--muted); margin-bottom: 14px; }
+  code { font: 8.5pt "IBM Plex Mono", Consolas, monospace; overflow-wrap: anywhere; }
+  .summary { background: var(--soft); border-left: 3px solid var(--accent); padding: 10px 14px; }
+  .summary ul { margin: 4px 0; padding-left: 18px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 4px; font-size: 8.5pt; }
+  th, td { text-align: left; vertical-align: top; padding: 4px 6px; border-bottom: 1px solid var(--rule); }
+  th { color: var(--muted); font-weight: 600; }
+  td:first-child { white-space: nowrap; }
+  .wide td, .wide th { text-align: right; padding: 3px 3px; }
+  .wide td:first-child, .wide th:first-child { text-align: left; }
+  figure { margin: 10px 0 2px; break-inside: avoid; }
+  figure svg { width: 100%; height: auto; }
+  figcaption, .note { color: var(--muted); font-size: 8.5pt; }
+  .block { break-inside: avoid; }
+  ul.tight li { margin: 2px 0; }
+  .method { background: var(--soft); padding: 6px 10px; margin: 6px 0; }
+  @media (max-width: 600px) { body { font-size: 9.5pt; } td:first-child { white-space: normal; } }
+</style>
+</head>
+<body>
+
+<h1>PaySim: where it came from, what it is, and what KYA took from it</h1>
+<p class="lede">Provenance report for step 1.12 of KYA (Know Your Agent). Built by
+<code>python kya.py paysim report</code> from two committed files,
+<code>simulation/principals/paysim_source.json</code> and
+<code>simulation/principals/paysim_profile.json</code>. Numbers use international digit grouping,
+because PaySim is not Indian data and its money is not rupees.</p>
+
+<div class="summary">
+<ul>
+  <li><b>What it is:</b> a public, synthetic mobile-money dataset of $total rows covering
+  $last_step hours, published on Kaggle under CC BY-SA 4.0.</li>
+  <li><b>Why KYA uses it:</b> the design asks for customer histories "seeded from PaySim
+  distributions" (design p.18, p.25), so our synthetic customers spend in realistic shapes
+  without any real person's data (brief p.7).</li>
+  <li><b>What we took:</b> four shapes only: how amounts spread, the hour of day people pay,
+  how many senders an account receives from, and how fraud is sized and cashed out.</li>
+  <li><b>What we never took:</b> its balances, its money levels (rescaled to rupees later), and
+  its labels for training. The raw file is never committed.</li>
+</ul>
+</div>
+
+<h2>1. Where we got it</h2>
+$where
+<p class="note">Anyone can fetch the same bytes: <code>python kya.py paysim fetch</code>
+downloads it again and records the SHA-256, which must equal
+<code>$csv_sha</code>. The fetch stops if Kaggle ever shows a licence other than CC BY-SA 4.0.</p>
+
+<h2>2. What the dataset is</h2>
+<p>In its author's words on the Kaggle page: "PaySim simulates mobile money transactions based on
+a sample of real transactions extracted from one month of financial logs from a mobile money
+service implemented in an African country." The published file "is scaled down 1/4 of the
+original dataset". On fraud: "the fraudulent behavior of the agents aims to profit by taking control or [sic]
+customers accounts and try to empty the funds by transferring to another account and then cashing
+out of the system."</p>
+
+<h3>Columns, as the author describes them</h3>
+<table>
+  <thead><tr><th>Column</th><th>Meaning (author)</th><th>Read by KYA?</th></tr></thead>
+  <tbody>
+    <tr><td><code>step</code></td><td>one hour of time; the description says 744 steps (30 days)</td><td>yes: hour of day</td></tr>
+    <tr><td><code>type</code></td><td>CASH-IN, CASH-OUT, DEBIT, PAYMENT and TRANSFER</td><td>yes</td></tr>
+    <tr><td><code>amount</code></td><td>"amount of the transaction in local currency"</td><td>yes: shapes only</td></tr>
+    <tr><td><code>nameOrig</code></td><td>customer who started the transaction</td><td>yes: counting senders</td></tr>
+    <tr><td><code>nameDest</code></td><td>recipient; ids starting with M are merchants</td><td>yes: counting senders</td></tr>
+    <tr><td><code>oldbalanceOrg</code><br><code>newbalanceOrig</code><br><code>oldbalanceDest</code><br><code>newbalanceDest</code></td><td>balances before and after; the author: "these columns ... must not be used", because fraud is cancelled</td><td><b>never</b>: not even loaded</td></tr>
+    <tr><td><code>isFraud</code></td><td>made by the simulation's fraudulent agents</td><td>only to keep fraud out of the legitimate shapes and to describe fraud's own shape; nothing is trained on it</td></tr>
+    <tr><td><code>isFlaggedFraud</code></td><td>the simulated business rule that flags transfers over 200,000</td><td><b>never</b></td></tr>
+  </tbody>
+</table>
+
+<h3>Rows by type</h3>
+$types
+
+<h3>What the data can't tell us, and the evidence</h3>
+<p class="note">Each figure below is computed by <code>observations()</code> in
+<code>paysim_profile.py</code> and stored in the profile.</p>
+<ul class="tight">
+  <li><b>No per-customer history.</b> There are $distinct_senders distinct senders, and only
+  $repeat_senders ($repeat_share%) appear more than once, at most $most_rows times. So PaySim
+  can't say how often one person pays; in KYA that is a written assumption.</li>
+  <li><b>Lopsided days.</b> The busiest of its $days days has $busiest_day rows and the quietest
+  $quietest_day. Day-to-day volume is a feature of the simulation, so only the hour of day is used,
+  never the day.</li>
+  <li><b>Merchants are one-off ids.</b> $single_merchants of $merchants merchant ids receive from
+  exactly one sender, so merchants are left out of the senders-per-receiver count.</li>
+  <li><b>A pile-up at 10,000,000.</b> $ten_million legitimate and $ten_million_fraud fraud
+  transfers are exactly 10,000,000. No fraud transfer is larger (the largest is $fraud_max, where
+  the fraud curve in 3.4 ends with a jump), while legitimate transfers go on up to $legit_max.
+  KYA's rupee amounts are bounded by the bank's own limits.</li>
+  <li><b>Steps run $first_step to $last_step,</b> one fewer than the description's 744.</li>
+  <li><b>Fraud accounts aren't linked.</b> The cash-out's sender is the transfer's receiver in
+  $linked of the $paired paired fraud transfers, so the hop through a mule account can't be traced
+  in PaySim; pairs are matched by amount and row order instead.</li>
+</ul>
+
+<h2>3. How each number was extracted</h2>
+<div class="method"><code>python kya.py paysim profile</code> first checks the CSV's SHA-256
+against <code>paysim_source.json</code>, then loads six columns (<code>step, type, amount,
+nameOrig, nameDest, isFraud</code>) and runs the functions named below, in
+<code>simulation/principals/paysim_profile.py</code>. Fraud rows are kept out of every
+legitimate shape. Counts are whole numbers and amounts are rounded to two decimals, and running
+it twice gives a byte-identical file. Tests check each function on a 10-row CSV whose answers
+were worked out by hand (<code>simulation/tests/test_paysim.py</code>).</div>
+
+<div class="block">
+<h3>3.1 How amounts spread: <code>amount_shape()</code></h3>
+<p>For legitimate PAYMENT and TRANSFER rows, the 0th to 100th percentiles of
+<code>amount</code> (linear interpolation), plus the count, mean and median. A percentile table
+can be sampled directly: pick a random percentile and read off the amount. No curve is assumed.
+At the median, a transfer is about $median_ratio times a payment.</p>
+<figure>$amounts_chart
+<figcaption>Share of legitimate rows at or below each amount. Log scale: equal steps are equal
+ratios.</figcaption></figure>
+$amounts_table
+</div>
+
+<div class="block">
+<h3>3.2 When in the day: <code>hour_counts()</code></h3>
+<p>Rows per hour of the day, with hour = (step − 1) mod 24, so step 1 is 00:00–01:00. PaySim
+doesn't state the clock; this choice puts the quiet hours at night (01:00–06:00) and the busiest
+at 17:00–19:00. Fraud is computed over all fraud rows and is nearly flat: fraud runs around the
+clock.</p>
+<figure>$hours_chart
+<figcaption>Share of each kind's rows falling in each hour.</figcaption></figure>
+<div class="wide">$hours_table</div>
+<p class="note">Values are percentages of each row's total.</p>
+</div>
+
+<div class="block">
+<h3>3.3 How many senders an account hears from: <code>senders_per_receiver()</code></h3>
+<p>For each of the $receivers accounts that receive a legitimate TRANSFER, the number of
+distinct accounts that sent it one. This is the normal picture that a mule account, paid by many
+strangers, stands out from (design p.18, payee history).</p>
+<figure>$senders_chart
+<figcaption>Share of transfer receivers by number of distinct senders.</figcaption></figure>
+<div class="wide">$senders_table</div>
+</div>
+
+<div class="block">
+<h3>3.4 Fraud: <code>amount_shape()</code> and <code>fraud_cash_out()</code></h3>
+<p>The percentiles of fraud TRANSFER amounts, and for each fraud transfer the first later fraud
+CASH_OUT of the same amount, with the gap in hours. Fraud transfers have a median of
+$fraud_median against $legit_median for legitimate transfers, and a mean of $fraud_mean: fewer
+middling amounts and more very large ones, because the fraudster empties the account.</p>
+<figure>$fraud_chart
+<figcaption>Legitimate against fraud transfers, share at or below each amount.</figcaption></figure>
+$fraud_table
+</div>
+
+<h2>4. What KYA does with it, and what it doesn't</h2>
+<ul class="tight">
+  <li><b>Shapes only, moved to rupees per kind of payment.</b> Each kind borrows one PaySim shape
+  and is scaled so that its average equals India's official FY2024-25 average (the table below;
+  <code>simulation/principals/rupees.py</code>, <code>docs/decisions/synthetic-world.md</code>).
+  The scale matches the mean of the draws themselves: read straight-line between percentiles,
+  PaySim's top 1% of transfers (10,000,000 up to $legit_max) lifts the drawn TRANSFER mean to
+  $drawn_transfer_mean against the data's $transfer_mean.</li>
+  <li><b>Never trained on.</b> No model sees a PaySim row; <code>isFraud</code> only describes
+  fraud's shape.</li>
+  <li><b>Not used at all:</b> balances, <code>isFlaggedFraud</code>, CASH_IN, DEBIT, the
+  day-to-day volumes and merchant sender counts.</li>
+  <li><b>Our own assumptions, because PaySim can't say:</b> how often each customer pays, their
+  favourite hours, and on which days of the week (B20, B21).</li>
+  <li><b>Licence:</b> CC BY-SA 4.0. Our profile is shared under the same licence with the
+  citation above. PaySim's simulator code (GPL-3.0) is not used.</li>
+</ul>
+
+<div class="block">
+<h3>Rupee anchors</h3>
+$anchors
+<p class="note">Average = official value / official count. The UPI person-to-person and merchant
+split is published only for April 2024 to January 2025 (assumption B19). A customer's spending
+level multiplies every draw; levels average 1, so the population keeps these averages.</p>
+</div>
+
+<h2>5. Rebuild everything</h2>
+<table>
+  <tbody>
+    <tr><td><code>python kya.py paysim fetch</code></td><td>download from Kaggle into <code>data/external/paysim/</code> and write <code>paysim_source.json</code></td></tr>
+    <tr><td><code>python kya.py paysim profile</code></td><td>check the SHA-256, then write <code>paysim_profile.json</code></td></tr>
+    <tr><td><code>python kya.py paysim report</code></td><td>write this page, <code>docs/datasets/paysim.html</code>; the PDF beside it is the page printed to A4 from Chromium</td></tr>
+  </tbody>
+</table>
+
+</body>
+</html>

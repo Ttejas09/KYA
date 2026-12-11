@@ -1,13 +1,16 @@
 {% extends "base.html" %}
+{% from "macros.html" import icon %}
 {% block title %}Signed Out - KYA Synthetic Bank{% endblock %}
 {% block content %}
-<div class="card form-narrow" style="margin:24px auto;">
-  <h1>You've signed out</h1>
-  <p class="muted">Your banking visit has ended and your session log is saved.</p>
-  <div>
-    <div class="balance-label">Session ID (note this on your run sheet)</div>
-    <div class="session-box mono" id="logout-session-id">{{ session_id }}</div>
-  </div>
-  <a id="logout-to-login" class="btn" href="/login">Log in again</a>
+<div class="narrow">
+  <section class="panel confirm" aria-labelledby="logout-heading">
+    <span class="confirm-mark ok" aria-hidden="true">{{ icon("check-circle", 28) }}</span>
+    <h1 id="logout-heading">Your visit has ended</h1>
+    <p class="muted">Your session log is saved. You can close this window.</p>
+    <div class="side-label">Session ID (note this on your run sheet)</div>
+    {# Only the id inside this element: volunteers copy it, and the Selenium bot reads it. #}
+    <div class="session-box" id="logout-session-id">{{ session_id }}</div>
+    <a id="logout-to-login" class="btn" href="/login">Log in again</a>
+  </section>
 </div>
 {% endblock %}
