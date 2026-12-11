@@ -268,3 +268,25 @@ def test_times_are_read_as_india_time() -> None:
     # 10:00 in India is 04:30 in UTC (India is UTC+05:30 all year).
     utc = datetime(2026, 12, 9, 4, 30, tzinfo=UTC)
     assert india_time_ms("2026-12-09 10:00") == int(utc.timestamp()) * 1000
+
+
+def test_issuance_warns_the_customer_of_the_blast_radius(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # PLAN 3.17 (design p.16): the figure the authority lane cites, shown before signing.
+    from common.blast_radius import blast_radius
+    from common.reason_codes import format_inr
+
+    bound = tmp_path / "bound.json"
+    assert main(issue_args(bound)) == 0
+    assert "but only to the payees listed above" in capsys.readouterr().out
+
+    args = issue_args(tmp_path / "broad.json")
+    at = args.index("--payee")
+    del args[at : at + 2]  # no payee list: any payee in its categories
+    assert main(args) == 0
+    shown = capsys.readouterr().out
+    broad = json.loads((tmp_path / "broad.json").read_text(encoding="utf-8"))
+    figure = blast_radius(broad, broad["valid_from"]).at_risk_inr
+    assert figure > 0
+    assert f"If this agent were hijacked, ₹{format_inr(figure)} could go to anyone" in shown

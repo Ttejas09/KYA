@@ -644,10 +644,11 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Counts are smoothed, so a new agent starts near neutral. Reputation learns only from earlier sessions.
 - **Continuity:** the agent's timing and navigation fingerprint, compared with its own past sessions.
 
-### [ ] 3.17 Blast radius (L) (p.16)
+### [x] 3.17 Blast radius (L) (p.16)
 - Exposure = the smaller of (period cap × remaining periods) and (per-payment cap × daily count × remaining days). Bound payees shrink it.
 - A broad mandate lowers trust and earns the reason "Broad mandate: up to ₹X at risk". The customer also sees a warning at issuance.
 - **From 1.7:** the issuance warning goes in `python kya.py mandate issue` (`describe()` in `simulation/mandates/__main__.py`). The exposure figure itself belongs in `common/`, so the engine and the issuer compute it the same way.
+- **Done 2026-12-11** (`decisions/blast-radius.md`, B26): `common/blast_radius.py`, net of what the counters already hold; bound payees can move money but put ₹0 at risk; `BROAD_MANDATE` cites the figure; the issuer prints an "At risk" line.
 
 ### [ ] 3.18 Fusion v2 (L) (p.19–20)
 - Covers all lanes, with an EBM where non-linear shapes help, and monotone constraints.

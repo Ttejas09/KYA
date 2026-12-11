@@ -707,3 +707,17 @@ Template:
 - **Judge question → answer:**
   - *"You told the agent to trust the pages. Isn't the hijack built in?"*
   - Yes, the agent is a trusting one on purpose, and attack and clean twin get the very same agent. KYA never sees that prompt: it must catch the hijack from the session alone, the way a bank meets a badly built agent.
+
+## Step 3.17 — Blast radius (2026-12-11)
+
+- **What we built:** `common/blast_radius.py`, the most a hijacked agent could still move under a mandate before it expires: the smaller of the period cap over the periods left and the per-payment cap × the daily count over the days left, net of what the counters already hold. The authority lane's `BROAD_MANDATE` reason cites it, and `python kya.py mandate issue` warns the customer before signing.
+- **Decided:** bound payees can move money but put ₹0 at risk (B26, `decisions/blast-radius.md`).
+- **Why:** design p.16: a broad mandate is the weakness a hijack exploits, so the customer and the analyst should see its size in rupees.
+- **Key idea in one line:** one function in `common/`, so the number the customer saw at issuance is the number the scorer cites.
+- **Things worth remembering:**
+  - **The operating system's clock has an end date.** On Windows, `datetime.fromtimestamp` refuses times after the year 3000, and a mandate's expiry has no upper bound. The crash degraded the authority lane, which an older test existed precisely to catch. Day arithmetic has no such limit.
+  - **Two numbers beat one fudge.** "Movable" and "at risk" keep the design's formula intact and say plainly what a bound payee list changes.
+- **Judge question → answer:**
+  - *"Your reason says ₹30,000 at risk. Where does that number come from?"*
+  - G03's mandate allows ₹10,000 a month and has three calendar months left: ₹30,000. The other ceiling, 78 days × 2 payments × ₹5,000, is far larger, so the month cap wins. It's the same function the customer's phone used to warn them when they signed it.
+

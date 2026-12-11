@@ -25,6 +25,7 @@ from functools import cached_property
 from typing import Any
 
 from common import state_items as si
+from common.blast_radius import blast_radius
 from common.contracts import mandate_problems
 from common.ed25519 import mandate_signature_valid
 from common.reason_codes import format_inr
@@ -139,9 +140,12 @@ def authority(s: Session, view: StateView) -> list[dict]:
     out += counter_limits(s, view, m, ids)
     if not out:  # every limit was checked, the period and the day included
         out.append(item("MANDATE_WITHIN_SCOPE", ids))
-    if not rules.allowed_payees:
-        exposure = format_inr(m["max_amount_per_txn"])
-        out.append(item("BROAD_MANDATE", ids, exposure=exposure))
+    # Blast radius (p.16): what a hijacked agent could still move before expiry, net of what the
+    # counters already hold. Only a broad mandate (no payee list) puts it at risk.
+    paid_today, spent = si.mandate_counts(view, m, s.at_ms)
+    radius = blast_radius(m, s.at_ms, paid_today, spent)
+    if radius.at_risk_inr > 0:
+        out.append(item("BROAD_MANDATE", ids, exposure=format_inr(radius.at_risk_inr)))
     return out
 
 

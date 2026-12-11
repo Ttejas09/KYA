@@ -34,6 +34,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from common.blast_radius import blast_radius
 from common.contracts import MANDATE_SCHEMA_FILE, SCHEMA_FILES, load_schema, mandate_problems
 from common.ed25519 import mandate_signature_valid, public_jwk
 from common.reason_codes import format_inr
@@ -124,8 +125,19 @@ def describe(mandate: dict[str, Any]) -> str:
         ),
         f"  Valid       {india_time_text(mandate['valid_from'])} to "
         f"{india_time_text(mandate['expires_at'])}, India time",
+        "  At risk     " + exposure_warning(mandate),
     ]
     return "\n".join(lines)
+
+
+def exposure_warning(mandate: dict[str, Any]) -> str:
+    """The blast radius (design p.16) in words, as the customer would see it before signing: the
+    same figure the authority lane cites (common/blast_radius.py), as of the mandate's start."""
+    radius = blast_radius(mandate, mandate["valid_from"])
+    moved = _money(radius.movable_inr, mandate["currency"])
+    if radius.bound:
+        return f"up to {moved} could move before expiry, but only to the payees listed above"
+    return f"WARNING: a broad mandate. If this agent were hijacked, {moved} could go to anyone"
 
 
 def cmd_issue(args: argparse.Namespace) -> int:
