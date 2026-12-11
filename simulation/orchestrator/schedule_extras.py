@@ -81,7 +81,7 @@ class ExtrasMixin:
     def recruit(self) -> str | None:
         """A recruited mule (an existing customer), or None for a new mule account."""
         if self.rng.random() < RECRUITED_MULE_SHARE:
-            return self.rng.choice(sorted(self.world.customers))
+            return self.rng.choice(self.customers)
         return None
 
     def mule_account(self, recruited: str | None, at: int) -> tuple[str, str, str]:
@@ -125,7 +125,7 @@ class ExtrasMixin:
                 if how == "revoked_key":
                     cid, agent_id, at, key = self.revoked_victim(lo, hi)
                 else:
-                    cid = self.rng.choice(sorted(self.world.customers))
+                    cid = self.rng.choice(self.customers)
                     # The attacker's agent is registered (with its own operator); before that
                     # its key is merely unknown, which isn't the attack these runs are about.
                     registered = india_time_ms(self.entries[ATTACKER_AGENT].registered)
@@ -172,7 +172,7 @@ class ExtrasMixin:
         """A customer of a later-revoked agent, a moment after the revocation, and the mandate
         they granted that agent before it: the leaked key and the mandate it came with."""
         options = []
-        for cid in sorted(self.world.customers):
+        for cid in self.customers:
             for taken in self.world.customer(cid)["agents"]:
                 entry = self.entries[taken["agent_id"]]
                 if entry.revoked and taken["adopted_at"] < india_time_ms(entry.revoked) - DAY_MS:
@@ -188,7 +188,7 @@ class ExtrasMixin:
     def schedule_bots(self) -> None:
         total = math.ceil(BOT_RUNS_PER_SCENARIO * self.scale)
         windows = [w for w, _s, _e in WINDOWS]
-        customers = sorted(self.world.customers)
+        customers = self.customers
         for scenario in catalogue.bot_scenarios():
             for window, count in window_counts(total, windows).items():
                 lo, hi = window_bounds(window)
@@ -232,7 +232,7 @@ class ExtrasMixin:
                 "scrape_count": self.rng.randint(15, 30),
             }
         # Credential stuffing: a leaked list, mostly wrong; the victim's real password is in it.
-        others = self.rng.sample(sorted(c for c in self.world.customers if c != victim_id), 7)
+        others = self.rng.sample([c for c in self.customers if c != victim_id], 7)
         pairs = [
             [username(self.world.customer(o)), self.rng.choice(LEAKED_PASSWORDS)] for o in others
         ]

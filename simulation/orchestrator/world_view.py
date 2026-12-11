@@ -94,6 +94,25 @@ class WorldView:
         return dict(self._customer_names)
 
 
+HUMAN_CUSTOMER_COUNT = 40  # 50-100 volunteer sessions at 2-3 cards each: up to ~40 people
+HUMAN_BILLER = "citypower"  # card H02 pays a CityPower bill
+
+
+def human_customers(world: WorldView) -> list[str]:
+    """The customers kept for volunteers (PLAN 2.2): the last 40 who pay a CityPower bill.
+
+    The run plan never uses them. A volunteer's session happens on the real clock, outside the
+    plan, so if a planned run also acted for the same customer, the two banks would disagree
+    about that customer's payees and balance.
+    """
+    payers = [
+        cid
+        for cid in sorted(world.customers)
+        if any(b["biller_id"] == HUMAN_BILLER for b in world.customers[cid]["billers"])
+    ]
+    return payers[-HUMAN_CUSTOMER_COUNT:]
+
+
 def username(customer: dict[str, Any]) -> str:
     """The customer's login: their UPI handle's local part, e.g. kiran.kamath1001."""
     return customer["upi_id"].removeprefix("upi:").split("@", 1)[0]

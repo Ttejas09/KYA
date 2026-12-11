@@ -365,7 +365,9 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - **Still to do (the lead, by hand):** set `KYA_HASH_SALT` in `.env`, check `data/raw/` is empty, then `python kya.py plan --batch-seed <seed>` (it reads the cards, so not from an AI session) and `python kya.py run --plan data/plans/plan_local.json --only bots` for the ~400 bot sessions. Agent runs wait for 2.4's adapter.
   - **Flag:** about 780 LLM-agent runs in the plan against the design's "about 700" (420 are card runs); utility bills have a heavy tail (a few bill mandates above ₹1 lakh per payment).
 
-### [ ] 2.2 Human sessions (TEAM) (p.25)
+### [~] 2.2 Human sessions (LEAD) (p.25)
+- **Ready (2026-12-11):** `python kya.py human --person P-001 --card H01…H08` (`simulation/humans/`): one kept customer per volunteer (B25), a fresh bank seeded as of now, the sheet, labels per visit into `data/labels/`, logs into `data/raw/`, a row in `data/labels/humans/sessions.jsonl`; H08's message on the outside site, armed like any attack page. `.env` holds `KYA_HASH_SALT` and `kya.py` reads it (not for `test`/`lint`). Card H07 now asks for name and username, the fields the bank's sign-up form has.
+  - **Still to do:** the scam cards H09 and H10 (their text and payee come from the attack library, read only by code; the label's `is_fraud` from the submitted payment) and the made-up mobile number, PIN and code; try `--lan-ip` with one phone first (untested); 2.6 loads `sessions.jsonl` (`removed_payments`, `new_customers`, `device_known_before`).
 - Task cards, including scam-victim cards (APP scams with a human victim).
 - Desktop and mobile.
 - Screen-reader, switch-access, voice-control and password-manager users, where volunteers allow.

@@ -548,3 +548,17 @@ Template:
 - **Judge question → answer:**
   - *"Your labels say which sessions are fraud. How do we know they don't just copy what KYA decided?"*
   - They can't: every run is recorded in record mode, where the bank allows every payment and no scorer is called, and the label writer drops `payment_outcome` before it reads anything. Fraud is decided from the plan (which scenario, attack or twin) and from the payment the actor *submitted*: did it carry the attacker's payee, consumer number or inflated amount? A test labels the same session with no outcome, allow, block and hold, and gets the same label every time.
+
+## Step 2.2 (part 1) — Recording volunteer sessions (2026-12-11)
+
+- **What we built:** `python kya.py human --person P-001 --card H02` (`simulation/humans/`). It asks the consent and setup questions, starts a fresh bank for the volunteer's customer as of now (the same seed code as a planned run), prints the sheet, and after the volunteer logs out writes each visit's log to `data/raw/` and its label to `data/labels/`. `kya.py` now reads `.env`, which holds a random `KYA_HASH_SALT`. Cards H01–H08 are ready; the scam cards H09–H10 come next.
+- **Decided:** the lead now does every task alone, and has about 6 hours left. Volunteers' customers are kept out of the run plan (B25).
+- **Why:** brief p.7 asks for human sessions with informed consent; design p.25 for 50–100 of them, split by person. Without a tool, every session meant hand-copying a session id and slot values, which is where labels go wrong.
+- **Key idea in one line:** a volunteer's session is built exactly like a run's (same seed code, same label contract, same outside site), so humans and machines differ only in who drove the browser.
+- **Things worth remembering:**
+  - **A test for a path you haven't walked finds the gap.** The outside site refused H08's page because every page must carry the bank, customer name and date, attack or not; only the end-to-end test showed it.
+  - **The card has to match the form.** H07 asked for a date of birth, email and mobile that the bank's sign-up form doesn't have; the card now asks for a name and a username.
+  - **Tests must never read the real salt:** `.env` is read for data-making commands only, never for `test` or `lint`.
+- **Judge question → answer:**
+  - *"Your human data: how do you know the labels match what the volunteers did?"*
+  - Each session runs its own bank, so every log it writes belongs to that card and that pseudonymous volunteer; nobody copies a session id by hand. The label comes from the card and the volunteer's own answers, the card never appears in the log, and the label writer drops the payment outcome before reading anything.

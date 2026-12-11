@@ -21,6 +21,7 @@ Usage:
     python kya.py paysim    fetch PaySim from Kaggle (fetch), extract its shapes (profile),
                             or write its provenance report (report)
     python kya.py world     write the synthetic customers and their history, or check them
+    python kya.py human     record one volunteer session: human --person P-001 --card H02
 
 Why a Python script and not a Makefile: Windows has no `make`, and teammates who
 don't code should only ever need to type `python kya.py <command>`.
@@ -57,6 +58,27 @@ def venv_python() -> Path:
     if os.name == "nt":
         return VENV / "Scripts" / "python.exe"
     return VENV / "bin" / "python"
+
+
+# Commands that never read .env: tests must not see the real salt, and setup comes first.
+NO_ENV_FILE = {"setup", "test", "lint"}
+
+
+def load_env_file(path: Path = ROOT / ".env") -> None:
+    """Put .env's KEY=value lines into the environment, for this command and what it starts.
+
+    A variable already set in the shell wins, and an empty value is skipped, so `KYA_SCORER_URL=`
+    leaves record mode on. Values are never printed: KYA_HASH_SALT is a secret.
+    """
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = (part.strip() for part in line.split("=", 1))
+        if value:
+            os.environ.setdefault(key, value)
 
 
 def run(cmd: list[str | Path]) -> int:
@@ -189,6 +211,12 @@ def cmd_world(args: argparse.Namespace) -> int:
     return run([venv_python(), "-m", "simulation.principals.world_files", *args.passthrough])
 
 
+def cmd_human(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "simulation.humans", *args.passthrough])
+
+
 def cmd_bank(args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
@@ -268,6 +296,9 @@ def main() -> int:
         commands.add_parser(name, help=text).set_defaults(
             func=orchestrator(name), passes_through=True
         )
+    commands.add_parser(
+        "human", help="record one volunteer session: --person P-001 --card H02 [--lan-ip IP]"
+    ).set_defaults(func=cmd_human, passes_through=True)
     bank = commands.add_parser("bank", help="start the mock bank server")
     bank.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")
     bank.add_argument("--port", type=int, default=8000, help="bind port (default: 8000)")
@@ -287,6 +318,8 @@ def main() -> int:
     if passthrough and not getattr(args, "passes_through", False):
         parser.error(f"unrecognized arguments: {' '.join(passthrough)}")
     args.passthrough = passthrough
+    if args.command not in NO_ENV_FILE:
+        load_env_file()
     return args.func(args)
 
 

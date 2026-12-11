@@ -40,7 +40,7 @@ from simulation.orchestrator.plan import (
     window_bounds,
 )
 from simulation.orchestrator.schedule_extras import ExtrasMixin
-from simulation.orchestrator.world_view import WorldView
+from simulation.orchestrator.world_view import WorldView, human_customers
 from simulation.registry.roster import IST, ROSTER, india_time_ms
 
 AGENT_TARGETS = {"browser-use": 330, "playwright-mcp-loop": 270, "midscene": 100}
@@ -62,6 +62,9 @@ def card_window(card: CardInfo, batch_seed: str) -> str:
 class Scheduler(ExtrasMixin):
     def __init__(self, world: WorldView, batch_seed: str, scale: float = 1.0) -> None:
         self.world = world
+        # Customers kept for volunteers never appear in a planned run (human_customers).
+        kept = set(human_customers(world))
+        self.customers = [cid for cid in sorted(world.customers) if cid not in kept]
         self.batch_seed = batch_seed
         self.scale = scale
         self.rng = random.Random(f"{batch_seed}:plan")
@@ -85,7 +88,7 @@ class Scheduler(ExtrasMixin):
         """(customer, agent, from, until) for each customer's agent of this setup, active for
         some of [lo, hi)."""
         found = []
-        for cid in sorted(self.world.customers):
+        for cid in self.customers:
             for taken in self.world.customer(cid)["agents"]:
                 entry = self.entries[taken["agent_id"]]
                 if entry.declared_framework != framework or model not in (None, entry.model):

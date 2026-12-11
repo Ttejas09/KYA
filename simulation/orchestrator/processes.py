@@ -67,23 +67,29 @@ def wait_ready(server: Server, path: str, log: Path) -> None:
 
 
 def start_bank(
-    seed_file: Path, log_dir: Path, output: Path, port: int, python: str = sys.executable
+    seed_file: Path,
+    log_dir: Path,
+    output: Path,
+    port: int,
+    python: str = sys.executable,
+    host: str = "127.0.0.1",
 ) -> Server:
     """A bank with this seed, logging into log_dir, its control door behind a fresh token.
 
     The scorer address is removed from its environment: runs that make data record every
     payment as allowed (record mode), so what the bank does never depends on a model being
     trained on it. GET /api/time is the readiness check because it opens no visit and logs
-    nothing (bank/app/main.py).
+    nothing (bank/app/main.py). `host` is 127.0.0.1 for runs; a volunteer's phone needs the
+    laptop's Wi-Fi address (simulation/humans).
     """
     token = secrets.token_urlsafe(24)
     env = {k: v for k, v in os.environ.items() if k != "KYA_SCORER_URL"}
     env.update(KYA_BANK_SEED=str(seed_file), KYA_LOG_DIR=str(log_dir), KYA_BANK_CONTROL_TOKEN=token)
-    command = [python, "-m", "uvicorn", "bank.app.main:app", "--host", "127.0.0.1"]
+    command = [python, "-m", "uvicorn", "bank.app.main:app", "--host", host]
     command += ["--port", str(port)]
     with output.open("wb") as sink:
         process = subprocess.Popen(command, cwd=ROOT, env=env, stdout=sink, stderr=sink)
-    server = Server(process, f"http://127.0.0.1:{port}", token)
+    server = Server(process, f"http://{host}:{port}", token)
     wait_ready(server, "/api/time", output)
     return server
 
