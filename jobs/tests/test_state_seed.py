@@ -1,7 +1,8 @@
 """The store's seed and the profile updater, checked against the world's own answers.
 
 How these tests work: they seed a real store from data/state/ (the generated world, hash-pinned
-in simulation/tests/test_world.py, plus the committed agent registry), then ask views at chosen
+in simulation/tests/test_world.py, plus the committed agent registry; without the runs' edits,
+which have tests of their own on a tiny world), then ask views at chosen
 moments the same questions the world files or the registry already answer:
 - the profile of all 300 customers on 1 Nov equals `profiles.json` (simulation's `profile_of`);
 - every agent card read through the store equals `AgentRegistry` at the same moment;
@@ -31,8 +32,13 @@ needs_world = pytest.mark.skipif(
 
 
 @pytest.fixture(scope="module")
-def seed():
-    return world_writes(STATE)
+def seed(tmp_path_factory):
+    # The generated world on its own: profiles.json and customers.json are its answers before
+    # any run's edits. Once `kya.py merge` has written data/state/run_world.json, the real seed
+    # also applies those (consumer numbers renumbered by bill cards, history bills a run paid
+    # instead), so it no longer equals these files by design; test_the_runs_edits_reach_the_store
+    # checks the edits on a tiny world.
+    return world_writes(STATE, data_dir=tmp_path_factory.mktemp("nothing_merged"))
 
 
 def seeded(seed) -> StateStore:
