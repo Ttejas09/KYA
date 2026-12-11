@@ -811,3 +811,22 @@ Template:
   - *"You dropped 30 sessions. Did you drop the ones your model got wrong?"*
   - No model existed when the rules were written. Both rules come from the recording: a ₹0 account, where the bank refused everything, and an adapter bug with a fix time and a log signature on record. The manifest lists every dropped session and its reason.
 - **The independent review** (same day) found no wrong split or label in the real data, and four gaps in the code, all fixed with tests that fail on the old code: a frozen build re-approved edited files (it re-hashed them); `check` skipped dropped sessions and files added later; a volunteer who drove part of a run wasn't kept to one split; the held-out check ignored segments. **Lesson:** a hash pin only freezes something if nothing that writes the pin can run after the freeze without checking it first. Its two risks are recorded as known limits (`decisions/dataset-v1.md` §5): only 8 device hashes across all sessions, so device-keyed features can be a shortcut and carry memory across splits; and labels written one by one.
+
+## Steps 3.20, 2.15 (closed) and 2.8: the fitted generator, the frozen split, actor model A (2026-12-11)
+
+- **What:**
+  - `python kya.py dataset generate` (`simulation/generator/`): 633 same-customer copies of 298 train sessions (2 each, 4 per card run), placed just before their parent after the customer's last state change, their pace leaning part-way toward a real sibling of the same kind; `dataset build` checks each copy against its parent and hashes it. 515 real + 633 copies = 1,148 sessions;
+  - `python kya.py train realism`: a classifier can't tell copies from real train sessions (AUC 0.546; every class under 0.60);
+  - `python kya.py dataset shortcuts`, `data/DATASET_CARD.md`, then `dataset build --freeze`;
+  - `python kya.py train actor-a`: LightGBM on the 31 base features, one sample per decision, settings chosen for frameworks it never saw, temperature on validation (T = 1.0); validation 78/78; wired into the engine's actor lane (`engine/actor_model.py`), so `agent_class` is real and the bot-only goldens G08 and G11 are now decided.
+- **Why it took several tries:** a copy that only shifts in time is indistinguishable (AUC 0.518), but every way of changing its pace was visible at first, because a real actor's other habits move with its pace. Ten variants are recorded in `decisions/dataset-v1.md` §6; the kept one moves a quarter of the way (a tenth for scripts, whose waits are fixed).
+- **The second independent review** found no leakage and six gaps, all fixed with tests: copies were barely checked at the build (one moved 40 days later passed); `generate` could overwrite a frozen split's copies; the realism gate was pooled (bots passed at 0.608); one-sided shortcut markers escaped the AUC rule; a revoked key's thumbprint wasn't fenced; the manifest wasn't pinned.
+- **Lessons:**
+  - a pooled score hides a failing class: gate on every class you report;
+  - a "near-perfect" metric from one framework says little; leave-one-framework-out is the honest test, and its fold recalls (0.02 to 1.0) are too noisy to break a 0.008 tie;
+  - calibrating on a split the model gets entirely right pushes the temperature towards certainty; bound it so calibration can only soften;
+  - a golden written by hand (a naive headless bot with the automation flag on) caught what the recordings couldn't: every recorded bot ran in stealth mode, so the flag had become an "agent" tell;
+  - a background review agent and a full test run together ran the machine out of memory (exit 137): run suites in parts while agents work.
+- **Judge question → answer:**
+  - *"Half your training data is generated. Isn't the model just learning your generator?"*
+  - We tested exactly that before freezing: a classifier tried to tell copies from real sessions on the same features the model uses, with each parent and its copies kept in one fold, and scored 0.546 (0.5 is a coin toss; our limit was 0.60, overall and per class). Copies only exist in train, every validation and test number comes from real sessions, and results are reported with and without them.

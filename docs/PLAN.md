@@ -463,8 +463,9 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - **Environment:** automation flags, headless user agent, default viewport, timezone or locale mismatch.
 - **Stake-blindness:** humans slow down on a high-value confirmation screen; agents don't.
 
-### [ ] 2.8 Actor model A: LightGBM on base features only (L) (p.13)
+### [x] 2.8 Actor model A: LightGBM on base features only (L) (p.13)
 - Train on the train split; calibrate on the validation split.
+- **Done 2026-12-11** (`decisions/actor-model-a.md`; `python kya.py train actor-a` → `models/actor_a/`, `results/actor_a/metrics.json`): one sample per decision, class-balanced; settings chosen by grouped CV log loss on train, then unseen-framework recall (leave-one-framework-out, train + validation), near-ties broken by CV loss; temperature on validation bounded to [1, 8] (T = 1.0). Validation 78/78; frameworks left out: playwright 0.96, selenium 0.93, playwright-mcp-loop 0.70, httpx 0.69, browser-use 0.02 (the novelty score's case). Wired into the engine (`engine/actor_model.py`): `agent_class`, class probabilities, info findings with the strongest signal in words; all 11 goldens named right; G08 and G11 now decided.
 
 ### [x] 2.9 Authority lane (L) (p.15–16)
 - **Interim, 2026-12-11** (`decisions/scorer-before-training.md`): every per-payment check is built in plain Python (`engine/lanes.py` `authority`), the signature checked with the session's own customer's keys. **Kept by the lead:** plain Python, not Cedar (one less dependency; the checks are a dozen comparisons).
@@ -508,6 +509,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 ### [~] 2.13 Decision layer (L) (p.19–21)
 - **Interim, 2026-12-11** (`decisions/scorer-before-training.md`): wired (`engine/score.py`); all 9 goldens with a payment pass `decision_problems()`. Still to do: the agent class and mixed sessions (actor lane), real p_fraud (fusion).
+- **After 2.8:** the agent class comes from model A, and all 11 goldens pass `decision_problems()`. Still to do: mixed-session segments (change-point, 3.x), real p_fraud (fusion, 2.12).
 - **Already built in 0.6** (`common/decision_math.py`, tested against the p.20 threshold table and score examples): the expected cost of each action, the strictest-of-four rule and the trust score formula. What's left here is wiring them into the engine.
 - Every engine output must pass `decision_problems()`. Run it on every golden and validation session.
 - The agent class, with the mixed-session rule.
@@ -522,8 +524,10 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Runs on every change.
 - **Done 2026-12-11:** `evaluation/latency/` (`python kya.py latency [logs] [--repeat 50]` → `results/latency/latency.json`), `evaluation/tests/test_latency.py` in every test run. On the i7-13620H: 79 visits × 50, p50 1.06 ms, p95 1.99 ms, p99 2.39 ms, max 4.26 ms. Every p.21 row is within its target; "goal estimate and change-point" and "two GBMs plus fusion" are reported as not built. G04 padded to 10,000 and 30,000 events sends 3,000 and takes about 13 ms. The audit's input hash (a sort-keys dump of the log, about 0.9 ms at p95) is timed as its own line.
 - **Rerun after 2.8, 3.2, 3.8 and 3.9** (the models, fusion, goal drift and the change-point pass add the two missing rows).
+- **Rerun after 2.8 (2026-12-11):** 556 visits (goldens + every recorded log), p50 1.59 ms, p95 4.44 ms, max 8.65 ms; model A's row p95 0.81 ms ("model A only" noted). The mandate-rules row is 1.5 ms at p95 against "under 1 ms" now that agent recordings with real signatures are timed (not this step's lane). G04 padded to 10,000–30,000 events: 31–40 ms, where the actor lane overruns its budget and degrades to a step-up.
 
-### [~] 2.15 Dataset v1 and splits (L) (p.26)
+### [x] 2.15 Dataset v1 and splits (L) (p.26)
+- **Done and frozen 2026-12-11** (`decisions/dataset-v1.md` §6–8, `data/DATASET_CARD.md`): 515 real sessions + 633 fitted-generator copies (train only) = 1,148; shortcut checks (`kya.py dataset shortcuts`): nothing separates agent fraud from legitimate agents; support chats, the add-payee page and request notes mark card runs (all twins or resisted attacks, none fraud), a known limit for fusion; `kya.py dataset build --freeze`; a second independent review's six findings fixed with tests.
 - **Started 2026-12-11; the lead took every recommendation** (`decisions/dataset-v1.md`):
   - **cleaning:** drop the 7 runs on an emptied account (`orchestrator.md` §5) and the page-code runs whose agent died of the nested-reply bug (`agents-on-claude-haiku.md`); keep the ones that finished despite it, flagged; keep failed screenshot runs (PLAN 2.4);
   - **the split goes into each label's `split`** and into `data/splits/` (membership, hashes, folds), committed; `merge` compares labels ignoring `split`;
@@ -636,6 +640,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Legitimate mismatches (a child paying a parent's bill, a shop's trading name) are simulated.
 
 ### [ ] 3.15 Cross-session memory (L; a write-time job plus reads) (p.19)
+- **From 3.20 (the generator's review):** when device, payee-memory and reputation writes exist, add their moments to `simulation/generator/moments.py`, so a copy is never placed across one (117 copies have another session on the same device between copy and parent, 6 a payment to the same payee), then regenerate them as dataset v2 (a frozen split refuses new copies).
 - Distinct payers per payee per hour and per day, with HyperLogLog.
 - Payment counts per payee and per consumer number, with a count-min sketch.
 - Device and network fingerprints reused across sign-ups.
@@ -675,7 +680,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Population scenarios add thousands of cheap scripted sessions.
 - Each gets a page in `docs/typologies/`: the generator settings, the events produced, the signals that fired, and the results.
 
-### [ ] 3.20 Fitted generator (L) (p.26)
+### [x] 3.20 Fitted generator (L) (p.26)
+- **Done 2026-12-11** (`simulation/generator/`, `decisions/dataset-v1.md` §6): 633 copies of 298 train sessions; realism AUC 0.546 overall, people 0.532, bots 0.547, agents 0.557 (limit 0.60 overall and per class).
 - Adds sessions to the train split only.
 - **Pulled forward into 2.15 by the lead (2026-12-11)** to reach the brief's 1,000 labelled sessions (`decisions/dataset-v1.md` §4). Copies of kept train sessions only: 2 per session and 2 more per card session (attack and twin alike), so 300 × 2 + 23 × 2 = 646 copies and 1,161 sessions in all. **The lead chose same-customer copies:** the same customer, payees, amounts and mandate, moved to just before the parent (after the customer's previous session, after the mandate's issue and the agent's registration, never across a revocation); the pace drawn from the spread of real train sessions of the same framework (or humans), with small per-gap noise; key and pointer durations scaled alike; event order unchanged; a new session id of the usual shape. Label `origin: fitted_generator`, `split: train`, the rest as the parent's. Files in `data/generated/` (logs, labels, `copies.jsonl` naming each parent); `kya.py dataset generate`, then `dataset build` takes them in (each parent a kept train session). Copies read the state store but never write it (replays skip their observe and counter writes).
 - **Realism check:** a classifier telling real from generated on train actor features, folds keeping a parent with its copies; AUC at most 0.60, or the generator is fixed. Needs scikit-learn and LightGBM (approved list, needed by 2.8 too): add a `models` extra to `pyproject.toml`. Then `dataset build --freeze`.
