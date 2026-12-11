@@ -1,7 +1,7 @@
 # Consent form: KYA test sessions
 
 **Project:** KYA (Know Your Agent), a student entry to the Perfios × Techfest IIT Bombay hackathon, 2026.
-**Organiser:** ______________________ (name and contact go on the printed or Google Form copy only)
+**Organiser:** Tejas (name and contact go on the printed or Google Form copy only)
 
 ## What you'll do
 - Do 2 or 3 short tasks on our **test websites**: a pretend bank, plus a pretend shop and pretend messages we made. Each task takes about 5–10 minutes, on a laptop or a phone.
@@ -37,7 +37,7 @@
 
 ## Your choices
 - **Taking part is voluntary.** You can stop at any time, even in the middle of a task.
-- **Withdrawing:** you can withdraw your data until ______________ (the day the dataset is frozen). Tell the organiser, and we delete every session under your pseudonym.
+- **Withdrawing:** you can withdraw your data until 3 days (the day the dataset is frozen). Tell the organiser, and we delete every session under your pseudonym.
 - **After that date** we destroy the only list that links names to pseudonyms, so we can no longer find your sessions.
 - You must be **18 or older**.
 
@@ -55,4 +55,4 @@ We follow the spirit of India's Digital Personal Data Protection Act, 2023: one 
 - [ ] I agree that the recording is shared and released under a pseudonym, as described above.
 - [ ] *(Optional)* I agree that my answers to the optional questions are stored with my sessions.
 
-Name: ______________________  Signature: ______________________  Date: ____________
+Name: Shlok Signature: shlok  Date: today
