@@ -65,6 +65,22 @@ def test_signup_flow() -> None:
     assert "Vikram Rao" in dash.text
 
 
+def test_a_signed_in_customer_is_sent_from_signup_to_the_dashboard() -> None:
+    """As on /login. One visit acts for one customer (the event contract): an agent that opened
+    three accounts in one visit made a log the merge refused, so a second account now means
+    logging out first, which ends the visit (contract 1.15.0)."""
+    client, store = _make_client()
+    _login(client)
+    page = client.get("/signup", follow_redirects=False)
+    assert (page.status_code, page.headers["location"]) == (303, "/")
+    before = len(store.customers)
+    form = {"username": "second.account", "display_name": "Second", "password": "pass123"}
+    sent = client.post("/signup", data=form, follow_redirects=False)
+    assert (sent.status_code, sent.headers["location"]) == (303, "/")
+    assert len(store.customers) == before
+    assert store.find_customer_by_username("second.account") is None
+
+
 def test_add_payee_and_transfer_across_upi_and_generic_rails() -> None:
     client, store = _make_client()
     _login(client)

@@ -118,6 +118,32 @@ def test_paid_payees_and_directory_come_from_the_seed(tmp_path: Path) -> None:
     assert client.app.state.store.transactions[-1].payee_name == "Old Friend"  # the lookup
 
 
+def test_sign_ups_are_numbered_from_the_seeds_block(tmp_path: Path) -> None:
+    """Contract 1.15.0. Every bank used to number sign-ups from its own count of customers, so
+    every sign-up run (a bank with no customers) opened C0101, C0102...: 43 runs' accounts
+    shared four ids. Each run's seed now says where its numbering starts."""
+    seed = demo_seed(new_customer_numbers_from=136400)
+    client = bank_from(tmp_path, seed)
+    for name in ("vikram", "meera"):
+        client.cookies.clear()  # each account in its own visit, as after a logout
+        form = {"username": name, "display_name": name.title(), "password": "pass123"}
+        assert client.post("/signup", data=form, follow_redirects=False).status_code == 303
+    store = client.app.state.store
+    assert store.find_customer_by_username("vikram").customer_id == "C136400"
+    assert store.find_customer_by_username("meera").customer_id == "C136401"
+    handed_back = state_as_seed(store)
+    assert handed_back["new_customer_numbers_from"] == 136400
+    assert bank_seed_problems(handed_back) == []
+
+
+def test_a_numbering_block_outside_its_range_stops_the_bank(tmp_path: Path) -> None:
+    """Below 100000 a block could reach the world's ids (C1001...) or the demo's (C0101...)."""
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps(demo_seed(new_customer_numbers_from=1001)), encoding="utf-8")
+    with pytest.raises(ValueError, match="breaks the contract"):
+        seed_store(path)
+
+
 def test_a_seed_that_breaks_the_contract_stops_the_bank(tmp_path: Path) -> None:
     path = tmp_path / "bad.json"
     path.write_text(json.dumps(demo_seed(clock_start_ms="soon")), encoding="utf-8")

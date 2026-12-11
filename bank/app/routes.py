@@ -655,6 +655,11 @@ def logout_submit(request: Request) -> Response:
 
 @router.get("/signup", response_class=HTMLResponse)
 def signup_page(request: Request) -> Response:
+    # A signed-in customer goes to their dashboard, as on /login: opening a second account
+    # means logging out first, which ends the visit, so one visit acts for one customer
+    # (the event contract; contract 1.15.0).
+    if _current_customer(request) is not None:
+        return RedirectResponse(url="/", status_code=303)
     prefill = _prefill_values(request, "/signup")
     _log_server_page_view(request, "/signup", _current_customer(request), prefill)
     return _render(request, "signup.html", {"prefill": prefill})
@@ -667,6 +672,8 @@ def signup_submit(
     display_name: str = Form(...),
     password: str = Form(...),
 ) -> Response:
+    if _current_customer(request) is not None:  # see signup_page
+        return RedirectResponse(url="/", status_code=303)
     store = _store(request)
     clean_user = username.strip().lower()
     if len(clean_user) < 3 or len(password) < 4 or not display_name.strip():

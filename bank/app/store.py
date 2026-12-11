@@ -161,6 +161,9 @@ class BankStore:
     # The name each account is registered in, for the UPI and BBPS lookups.
     directory: dict[str, str] = field(default_factory=lambda: dict(SYNTHETIC_DIRECTORY))
     clock_start_ms: int | None = None  # the seed's; create_app starts the clock from it
+    # Where sign-up numbering starts (contract 1.15.0). Each run's seed gives its own block, so
+    # accounts opened in different runs never share an id; None = count from the customers held.
+    new_customer_numbers_from: int | None = None
     sessions: dict[str, str] = field(default_factory=dict)  # auth_token -> customer_id
     pending_stepups: dict[str, PendingStepUp] = field(default_factory=dict)
     _tx_seq: int = 1000
@@ -174,7 +177,7 @@ class BankStore:
         return None
 
     def create_customer(self, username: str, password: str, display_name: str) -> Customer:
-        idx = len(self.customers) + 101
+        idx = self.new_customer_numbers_from or len(self.customers) + 101
         cid = f"C{idx:04d}"
         while cid in self.customers:
             idx += 1
@@ -320,7 +323,10 @@ def seed_store(seed_path: Path | None = None) -> BankStore:
     problems = bank_seed_problems(data)
     if problems:
         raise ValueError(f"bank seed {path} breaks the contract: {problems[:3]}")
-    store = BankStore(clock_start_ms=data["clock_start_ms"])
+    store = BankStore(
+        clock_start_ms=data["clock_start_ms"],
+        new_customer_numbers_from=data.get("new_customer_numbers_from"),
+    )
     if "directory" in data:
         store.directory = dict(data["directory"])
     for cid, paid in data.get("paid_payees_by_customer", {}).items():
@@ -395,9 +401,13 @@ def state_as_seed(store: BankStore) -> dict[str, Any]:
         if record["timestamp_ms"] is None:
             del record["timestamp_ms"]
         transactions.append(record)
+    numbering = {}
+    if store.new_customer_numbers_from is not None:  # handed back as it came (1.15.0)
+        numbering["new_customer_numbers_from"] = store.new_customer_numbers_from
     return {
         "bank_seed_version": 1,
         "clock_start_ms": store.clock_start_ms,
+        **numbering,
         "customers": [asdict(c) for c in store.customers.values()],
         "payees_by_customer": {
             cid: [asdict(p) for p in payees] for cid, payees in store.payees_by_customer.items()
