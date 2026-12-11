@@ -32,11 +32,14 @@ def the_scorer_journals_to_a_temporary_file(
 ) -> Iterator[Path]:
     """Likewise the scorer's journal (data/state/journal.jsonl): a test's /observe must never
     become part of the real store's memory."""
-    journal = tmp_path_factory.mktemp("scorer") / "journal.jsonl"
-    previous = os.environ.get("KYA_JOURNAL")
-    os.environ["KYA_JOURNAL"] = str(journal)
-    yield journal
-    if previous is None:
-        os.environ.pop("KYA_JOURNAL", None)
-    else:
-        os.environ["KYA_JOURNAL"] = previous
+    folder = tmp_path_factory.mktemp("scorer")
+    names = {"KYA_JOURNAL": "journal.jsonl", "KYA_AUDIT": "audit.jsonl"}  # and the audit log
+    previous = {name: os.environ.get(name) for name in names}
+    for name, file in names.items():
+        os.environ[name] = str(folder / file)
+    yield folder / "journal.jsonl"
+    for name, value in previous.items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value

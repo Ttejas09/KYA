@@ -25,6 +25,7 @@ from common.reason_codes import format_inr, render
 from common.state_store import StateView
 from engine.evidence import CATALOGUE, item
 from engine.lanes import LANES, Session, customer_facts, norm
+from engine.runtime import LANE_BUDGET_MS, bounded, log_problem, over_budget
 
 ENGINE_VERSION = "0.1.0"
 NOT_BUILT = ["actor", "fusion"]  # PLAN 2.7-2.8: they need recorded sessions to train
@@ -134,20 +135,48 @@ def counterfactual(s: Session, ledger: list[dict]) -> str | None:
 
 
 def score(log: list[dict[str, Any]], view: StateView) -> dict[str, Any]:
+    return score_with_timings(log, view)[0]
+
+
+def score_with_timings(
+    log: list[dict[str, Any]], view: StateView, replay_overruns: list[str] | None = None
+) -> tuple[dict[str, Any], dict[str, float], list[str]]:
+    """The decision, each lane's time in ms, and the lanes that ran over their budget.
+
+    Live, a lane is over budget if it took longer than LANE_BUDGET_MS. A replay passes the
+    overruns its audit record logged (`replay_overruns`), so it gives the same answer however
+    fast the machine is (design p.21: every decision replays to the same output).
+    """
     started = time.perf_counter()
+    if (problem := log_problem(log)) is not None:
+        raise ValueError(f"unreadable log: {problem}")
     if view.as_of_ms > decision_time(log):  # a view from after the decision holds its future
         raise ValueError("the state view is from after the moment being decided")
-    s = session_of(log, view)
-    ledger, degraded = [], []
+    events, kept = bounded(decision_point(log))
+    s = session_of(events, view)
+    ledger, degraded, lane_ms, overruns = [], [], {}, []
     for lane, check in LANES.items():
+        lane_started = time.perf_counter()
         try:
-            ledger += check(s, view)
+            found = check(s, view)
         except Exception:  # fail safe: a broken lane forces a step-up, never an allow
             degraded.append(lane)
             if lane == "authority" and s.mandate is not None:
                 # A mandate check that can't be carried out counts as broken (the 1.11 rule),
                 # so a crafted mandate can't crash its way down from block to step-up.
                 ledger.append(item("MANDATE_MALFORMED", [s.tx["event_id"]], problem="unreadable"))
+            continue
+        lane_ms[lane] = round((time.perf_counter() - lane_started) * 1000, 3)
+        late = (
+            lane_ms[lane] > LANE_BUDGET_MS if replay_overruns is None else lane in replay_overruns
+        )
+        if late:  # degraded, but its rule findings stand (engine/runtime.py)
+            degraded.append(lane)
+            overruns.append(lane)
+            found = over_budget(found)
+        ledger += found
+    if kept is not None:
+        ledger.append(item("LOG_WINDOWED", [], events=kept))
     degraded += NOT_BUILT
     ledger.append(item("SCORING_DEGRADED", [], component=", ".join(degraded)))
     ledger.sort(key=lambda i: -abs(i["points"]))  # stable: ties keep lane order
@@ -171,7 +200,7 @@ def score(log: list[dict[str, Any]], view: StateView) -> dict[str, Any]:
         for lane in LANE_NAMES
     }
     agent_class = "human"  # the actor lane is degraded: equal odds, and the first class wins
-    return {
+    decision = {
         "agent_class": agent_class,
         "agent_trust_score": trust_score(p_fraud),
         "action": action,
@@ -208,3 +237,23 @@ def score(log: list[dict[str, Any]], view: StateView) -> dict[str, Any]:
             },
         },
     }
+    return decision, lane_ms, overruns
+
+
+def replay_problems(
+    record: dict[str, Any], log: list[dict[str, Any]], view: StateView
+) -> list[str]:
+    """How a replay differs from its audit record (empty: the same decision). `view` must be
+    the store as of the record's moment, rebuilt from the seed and the journal."""
+    decision, _, _ = score_with_timings(log, view, replay_overruns=record["overruns"])
+    d = decision["details"]
+    again = {
+        "input_sha256": d["input_sha256"],
+        "versions": d["versions"],
+        "action": decision["action"],
+        "agent_trust_score": decision["agent_trust_score"],
+        "reason_code_ids": d["reason_code_ids"],
+        "degraded": d["degraded"],
+    }
+    return [f"{name}: {record[name]!r} then, {value!r} now" for name, value in again.items()
+            if record[name] != value]  # fmt: skip

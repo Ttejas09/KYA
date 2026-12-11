@@ -136,3 +136,27 @@ def test_a_visit_with_no_customer_signed_in_changes_nothing(client):
     login = [{**golden_log("G08")[0], "principal_id": None}]
     assert client.post("/observe", json={"events": login}).json() == {"observed": True, "writes": 0}
     assert client.post("/observe", content=b"[]").status_code == 400
+
+
+@needs_world
+def test_every_decision_leaves_an_audit_line_that_replays(seed, tmp_path):
+    from engine.score import replay_problems
+
+    audit = tmp_path / "audit.jsonl"
+    app = create_app(STATE_DIR, journal=tmp_path / "journal.jsonl", seed=seed, audit=audit)
+    log = golden_log("G04")
+    decision = TestClient(app).post("/score", json={"events": log}).json()
+    (record,) = [json.loads(line) for line in audit.read_text("utf-8").splitlines()]
+    assert record["input_sha256"] == decision["details"]["input_sha256"]
+    assert record["action"] == decision["action"] and record["session_id"] == log[0]["session_id"]
+    # A replay rebuilds the store from the same seed and journal, as of the same moment.
+    fresh = create_app(STATE_DIR, journal=tmp_path / "journal.jsonl", seed=seed)
+    view = fresh.state.store.view(record["decided_at_ms"])
+    assert replay_problems(record, log, view) == []
+
+
+@needs_world
+def test_an_unreadable_log_is_refused(client):
+    log = golden_log("G04")
+    log[3]["timestamp_ms"] = "soon"
+    assert client.post("/score", json={"events": log}).status_code == 400
