@@ -8,9 +8,10 @@ reader would, from the files the dataset builder wrote:
     data/raw/, data/labels/     the real sessions; data/generated/ the fitted generator's copies
 
 How it works:
-1. **Integrity first.** Every log and label is hashed again and compared with SPLITS.json; any
-   change since the build stops training (the same check as `kya.py dataset check`), so a model
-   is never fitted on data that moved after the split was made.
+1. **Integrity first.** Every log and label, and the manifest itself, is hashed again and
+   compared with SPLITS.json; any change since the build stops training (the same check as
+   `kya.py dataset check`), so a model is never fitted on data that moved after the split was
+   made. The manifest's rows must name exactly SPLITS.json's membership.
 2. **Sessions by split.** Dropped sessions (split null) are left out. Test sessions are never
    returned unless asked for by name (`splits=("test",)`), which only evaluation does, once,
    after the freeze (PLAN 4.5).
@@ -74,6 +75,9 @@ def integrity_problems(data_dir: Path = DATA) -> list[str]:
         return ["no data/splits/SPLITS.json: run `kya.py dataset build` first"]
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     problems = []
+    manifest = data_dir / "splits" / "manifest.jsonl"
+    if not manifest.is_file() or sha256(manifest) != summary.get("manifest_sha256"):
+        problems.append("data/splits/manifest.jsonl changed after the build")
     for session_id, hashes in summary["files"].items():
         home = home_of(data_dir, hashes)
         for kind, folder, suffix in (("log", "raw", ".jsonl"), ("label", "labels", ".json")):
@@ -95,6 +99,10 @@ def load_dataset(
         for line in (data_dir / "splits" / "manifest.jsonl").read_text("utf-8").split("\n")
         if line
     ]
+    if {r["session_id"]: r["split"] for r in rows} != summary["membership"] or len(rows) != len(
+        summary["membership"]
+    ):
+        raise DatasetChanged("data/splits/manifest.jsonl and SPLITS.json name different splits")
     sessions = []
     for row in rows:
         if row["split"] not in splits:

@@ -8,11 +8,11 @@ that mark instead of how people, bots and agents behave. So before the split is 
 2. a LightGBM classifier learns "generated or real" in 5-fold cross-validation. The folds keep a
    parent and all its copies together (StratifiedGroupKFold on the recording group), so the
    classifier can't win by recognising a session it has seen in another speed;
-3. its out-of-fold AUC must be at most MAX_AUC (0.60). 0.5 means copies and real sessions are
-   indistinguishable; 1.0 means every copy gives itself away.
+3. its out-of-fold AUC must be at most MAX_AUC (0.60), **overall and within each actor class**.
+   0.5 means copies and real sessions are indistinguishable; 1.0 means every copy gives itself
+   away. A generator realistic only on average (good on people, poor on bots) fails.
 
-The AUC is also reported per actor class, so a generator that is only realistic on average (good
-on bots, poor on people) shows up. Only train is read: copies exist nowhere else.
+Only train is read: copies exist nowhere else.
 `python kya.py train realism` -> results/realism/realism.json.
 """
 
@@ -86,7 +86,7 @@ def realism_check(data_dir: Path = DATA) -> dict[str, Any]:
     result = {
         "auc": round(auc, 4),
         "max_auc": MAX_AUC,
-        "passed": auc <= MAX_AUC,
+        "passed": auc <= MAX_AUC and all(a <= MAX_AUC for a in by_class.values()),
         "auc_by_class": by_class,
         "real": int((y == 0).sum()),
         "generated": int(y.sum()),

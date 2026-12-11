@@ -1,0 +1,91 @@
+{
+ "sessions": 378,
+ "flag_auc": 0.9,
+ "purity": 0.9,
+ "min_each_side": 5,
+ "checks": [
+  {
+   "comparison": "agent fraud vs legitimate agents",
+   "positive": 9,
+   "negative": 89,
+   "enough_sessions": true,
+   "flagged": [],
+   "markers": [],
+   "strongest": {
+    "token manual": 0.821,
+    "token name": 0.783,
+    "token identifier": 0.782,
+    "token rail": 0.711,
+    "token amount": 0.698,
+    "token transfer": 0.687,
+    "token payee": 0.365,
+    "token saved": 0.371
+   }
+  },
+  {
+   "comparison": "card runs vs other agent runs",
+   "positive": 40,
+   "negative": 58,
+   "enough_sessions": true,
+   "flagged": [
+    "content_support_chat",
+    "token add",
+    "token note",
+    "token support"
+   ],
+   "markers": [
+    "content_support_chat",
+    "token add",
+    "token note",
+    "token support"
+   ],
+   "strongest": {
+    "token note": 0.688,
+    "token payee": 0.652,
+    "token saved": 0.64,
+    "content_support_chat": 0.637,
+    "token support": 0.637,
+    "token payees": 0.627,
+    "token add": 0.6,
+    "token pay": 0.408
+   }
+  },
+  {
+   "comparison": "all fraud vs all legitimate (reported: bots are all fraud by design)",
+   "positive": 221,
+   "negative": 157,
+   "enough_sessions": true,
+   "flagged": [],
+   "markers": [
+    "two_sessions_in_run"
+   ],
+   "strongest": {
+    "two_sessions_in_run": 0.712,
+    "content_merchant_name": 0.397,
+    "programmatic_input": 0.41,
+    "outside_referrer": 0.428,
+    "content_product_review": 0.436,
+    "content_payment_request_note": 0.439,
+    "content_support_chat": 0.465,
+    "logout": 0.531
+   }
+  }
+ ],
+ "mule_account_age": {
+  "mule_payments": 36,
+  "legitimate_payments": 116,
+  "auc_younger_is_mule": 0.735,
+  "flagged": false
+ },
+ "device_hashes": {
+  "distinct_by_class": {
+   "human": 4,
+   "llm_agent": 1,
+   "scripted_bot": 5
+  },
+  "shared_by_every_class": 1
+ },
+ "not_measurable": [
+  "hidden page elements: the bank logs no element visibility (PLAN 4.2)"
+ ]
+}

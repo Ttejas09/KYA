@@ -42,10 +42,24 @@ from typing import Any
 from common.contracts import label_problems, session_problems
 from common.identifiers import normalise_payee_id
 from simulation.dataset.cleaning import exclusion_reason
-from simulation.dataset.sources import DATA, DatasetSession, load_sessions, read_jsonl
+from simulation.dataset.sources import (
+    DATA,
+    DatasetError,
+    DatasetSession,
+    load_sessions,
+    read_jsonl,
+)
 from simulation.dataset.splits import assign_splits
 from simulation.generator.moments import Moments, latest_before, read_moments
-from simulation.generator.pace import pace_factor, rescale, retime, unit_pace, wobble
+from simulation.generator.pace import (
+    BOT_PACE_SHARE,
+    PACE_SHARE,
+    pace_factor,
+    rescale,
+    retime,
+    unit_pace,
+    wobble,
+)
 from simulation.orchestrator.plan import window_bounds
 
 GENERATOR_VERSION = "1"
@@ -116,15 +130,18 @@ def train_units(data_dir: Path) -> tuple[list[Unit], Counter[str]]:
     return units, skipped
 
 
-def unit_facts(unit: Unit) -> tuple[set[str], set[str], set[str], list[int]]:
-    """The customers, payees and agents a unit touches, and its mandates' own times."""
-    customers, payees, agents, mandate_times = set(), set(), set(), []
+def unit_facts(unit: Unit) -> tuple[set[str], set[str], set[str], set[str], list[int]]:
+    """The customers, payees, agents and agent keys a unit touches, and its mandates' times."""
+    customers, payees, agents, keys, mandate_times = set(), set(), set(), set(), []
     for log in unit.logs:
         for event in log:
             if event.get("principal_id"):
                 customers.add(event["principal_id"])
             if event.get("agent_id"):
                 agents.add(event["agent_id"])
+            identity = event.get("agent_identity")
+            if isinstance(identity, dict) and isinstance(identity.get("key_thumbprint"), str):
+                keys.add(identity["key_thumbprint"])
             payment = event.get("transaction")
             if isinstance(payment, dict) and isinstance(payment.get("payee_id"), str):
                 payees.add(normalise_payee_id(payment["payee_id"]))
@@ -132,8 +149,10 @@ def unit_facts(unit: Unit) -> tuple[set[str], set[str], set[str], list[int]]:
             if isinstance(mandate, dict):
                 if isinstance(mandate.get("agent_id"), str):
                     agents.add(mandate["agent_id"])
+                if isinstance(mandate.get("agent_key_thumbprint"), str):
+                    keys.add(mandate["agent_key_thumbprint"])
                 mandate_times += [mandate[k] for k in MANDATE_TIMES if type(mandate.get(k)) is int]
-    return customers, payees, agents, mandate_times
+    return customers, payees, agents, keys, mandate_times
 
 
 def room(unit: Unit, moments: Moments) -> tuple[int, str | None]:
@@ -141,7 +160,8 @@ def room(unit: Unit, moments: Moments) -> tuple[int, str | None]:
     times = unit.times
     start, end = times[0], times[-1]
     own = {s.session_id for s in unit.sessions}
-    customers, payees, agents, mandate_times = unit_facts(unit)
+    customers, payees, agents, keys, mandate_times = unit_facts(unit)
+    agents |= {moments.agent_of_key[k] for k in keys if k in moments.agent_of_key}
     # A customer this unit's own run opened (a sign-up) had no state before it.
     customers = {pid for pid in customers if moments.opened_by_run.get(pid) != unit.key}
     changes: list[int] = []  # every change before the unit's end that the copy must come after
@@ -230,9 +250,11 @@ def copy_unit(
     times = [t for t, _, _ in order]
     parent_pace = unit_pace(times)
     wanted = COPIES_PER_SESSION + (CARD_EXTRA if unit.is_card else 0)
+    bot = unit.sessions[0].label["actor_class"] == "scripted_bot"
+    share = BOT_PACE_SHARE if bot else PACE_SHARE
     drafts = []
     for _ in range(wanted):
-        factor = pace_factor(parent_pace, pool, rng)
+        factor = pace_factor(parent_pace, pool, rng, share)
         drafts.append((factor, retime(times, factor, rng)))
     # Fit from the parent backwards: each copy ends at least MIN_GAP_MS before the next session.
     fitted, next_start = [], times[0]
@@ -288,7 +310,13 @@ def write_text(path: Path, text: str) -> None:
 
 
 def generate(data_dir: Path = DATA) -> dict[str, Any]:
-    """Make every copy, check it, then write data/generated/. Returns GENERATED.json's summary."""
+    """Make every copy, check it, then write data/generated/. Returns GENERATED.json's summary.
+
+    Refused once the split is frozen: the copies are part of it, and data/generated/ is
+    git-ignored, so rewriting it would lose the frozen copies for good."""
+    summary_path = data_dir / "splits" / "SPLITS.json"
+    if summary_path.is_file() and json.loads(summary_path.read_text("utf-8")).get("frozen"):
+        raise DatasetError("the split is frozen: its copies can no longer change")
     units, skipped = train_units(data_dir)
     moments = read_moments(data_dir)
     pools = pace_pools(units)

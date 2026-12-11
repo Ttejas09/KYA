@@ -38,6 +38,7 @@ from typing import Any
 
 from simulation.dataset.checks import copy_problems, dataset_problems
 from simulation.dataset.cleaning import exclusion_reason, session_flags
+from simulation.dataset.shortcuts import shortcut_report
 from simulation.dataset.sources import (
     DATA,
     DatasetError,
@@ -46,6 +47,7 @@ from simulation.dataset.sources import (
     load_sessions,
 )
 from simulation.dataset.splits import VOLUNTEER_SEED, assign_splits, framework_folds
+from simulation.generator.moments import account_opened
 
 DATASET_VERSION = "1"
 
@@ -141,6 +143,8 @@ def build_dataset(data_dir: Path = DATA, freeze: bool = False) -> dict[str, Any]
     ]
     write_atomically(out / "manifest.jsonl", "".join(json.dumps(r) + "\n" for r in rows))
     summary = {
+        # Training reads groups, runs and parents from the manifest, so it is pinned too.
+        "manifest_sha256": sha256(out / "manifest.jsonl"),
         "dataset_version": DATASET_VERSION,
         "frozen": freeze or bool(previous.get("frozen")),
         "volunteer_seed": VOLUNTEER_SEED,
@@ -160,6 +164,18 @@ def build_dataset(data_dir: Path = DATA, freeze: bool = False) -> dict[str, Any]
     return summary
 
 
+def write_shortcut_report(data_dir: Path = DATA) -> dict[str, Any]:
+    """The shortcut checks (shortcuts.py) on the built split -> data/splits/SHORTCUTS.json."""
+    if problems := check_dataset(data_dir):
+        raise DatasetError(f"{len(problems)} files changed since the build: {problems[0]}")
+    summary = json.loads((data_dir / "splits" / "SPLITS.json").read_text(encoding="utf-8"))
+    sessions = load_sessions(data_dir)
+    opened = account_opened(data_dir)
+    report = shortcut_report(sessions, summary["membership"], opened)
+    write_atomically(data_dir / "splits" / "SHORTCUTS.json", json.dumps(report, indent=1) + "\n")
+    return report
+
+
 def check_dataset(data_dir: Path = DATA) -> list[str]:
     """Every session file that changed, vanished or appeared since the build, by session id."""
     summary_path = data_dir / "splits" / "SPLITS.json"
@@ -167,6 +183,9 @@ def check_dataset(data_dir: Path = DATA) -> list[str]:
         return ["no data/splits/SPLITS.json: run `kya.py dataset build` first"]
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     problems = []
+    manifest = data_dir / "splits" / "manifest.jsonl"
+    if not manifest.is_file() or sha256(manifest) != summary.get("manifest_sha256"):
+        problems.append("data/splits/manifest.jsonl changed after the build")
     for session_id, hashes in summary["files"].items():
         home = data_dir / "generated" if hashes.get("generated") else data_dir
         for kind, folder, suffix in (("log", "raw", ".jsonl"), ("label", "labels", ".json")):

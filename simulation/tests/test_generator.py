@@ -194,3 +194,49 @@ def test_copies_of_a_validation_parent_are_refused(tmp_path):
     )
     with pytest.raises(DatasetError, match="not a kept train session"):
         build_dataset(data)
+
+
+def rewrite_copy(data: Path, change) -> None:
+    """Apply `change` to every event of the first copy's log."""
+    path = data / "generated" / "raw" / f"{copies_of(data)[0]['session_id']}.jsonl"
+    events = [json.loads(line) for line in path.read_text("utf-8").split("\n") if line]
+    path.write_text("".join(json.dumps(change(e)) + "\n" for e in events), "utf-8")
+
+
+def test_a_copy_moved_after_its_parent_is_refused(tmp_path):
+    fake, _ = batch(tmp_path)
+    data = fake.write()
+    world(data)
+    generate(data)
+    forty_days = 40 * 86_400_000
+    rewrite_copy(data, lambda e: e | {"timestamp_ms": e["timestamp_ms"] + forty_days})
+    with pytest.raises(DatasetError, match="before its parent starts"):
+        build_dataset(data)
+
+
+def test_a_copy_whose_payment_was_edited_is_refused(tmp_path):
+    fake, ids = batch(tmp_path)
+    data = fake.write()
+    world(data)
+    generate(data)
+
+    def inflate(event):
+        if event["event_type"] == "transaction":
+            event["transaction"]["amount"] *= 7
+        return event
+
+    rewrite_copy(data, inflate)
+    with pytest.raises(DatasetError, match="other than its parent's events"):
+        build_dataset(data)
+
+
+def test_generate_refuses_once_the_split_is_frozen(tmp_path):
+    fake, _ = batch(tmp_path)
+    data = fake.write()
+    world(data)
+    generate(data)
+    build_dataset(data, freeze=True)
+    before = sorted(p.name for p in (data / "generated" / "raw").iterdir())
+    with pytest.raises(DatasetError, match="frozen"):
+        generate(data)
+    assert sorted(p.name for p in (data / "generated" / "raw").iterdir()) == before

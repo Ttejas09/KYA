@@ -6,6 +6,8 @@ build     clean, split and check the merged batch in data/ and the copies in dat
 check     confirm no session's log or label changed since the build.
 generate  copy the kept train sessions into data/generated/ (the fitted generator, PLAN 3.20);
           run `build` afterwards to take them in.
+shortcuts look for a single fact that gives the answer away, in train and validation only
+          -> data/splits/SHORTCUTS.json
 
 Both print counts, ids and short reasons only, never text from a log, a page or a card.
 """
@@ -15,7 +17,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from simulation.dataset.build import build_dataset, check_dataset
+from simulation.dataset.build import build_dataset, check_dataset, write_shortcut_report
 from simulation.dataset.sources import DatasetError
 from simulation.generator.copies import generate
 
@@ -37,7 +39,22 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("--freeze", action="store_true", help="mark the split final")
     commands.add_parser("check", help="confirm nothing changed since the build")
     commands.add_parser("generate", help="copy train sessions into data/generated/")
+    commands.add_parser("shortcuts", help="look for shortcuts in train and validation")
     args = parser.parse_args(argv)
+
+    if args.command == "shortcuts":
+        report = write_shortcut_report()
+        for check in report["checks"]:
+            print(f"{check['comparison']}: {check['positive']} vs {check['negative']}")
+            print("  flagged   ", ", ".join(check["flagged"]) or "none")
+            if check["markers"] and not check["flagged"]:
+                print("  markers   ", ", ".join(check["markers"]), "(reported, not flagged)")
+            strongest = ", ".join(f"{k} {v}" for k, v in list(check["strongest"].items())[:5])
+            print("  strongest ", strongest)
+        mule = report["mule_account_age"]
+        print(f"mule account age: AUC {mule['auc_younger_is_mule']}, flagged {mule['flagged']}")
+        print("device hashes:", report["device_hashes"])
+        return 1 if any(c["flagged"] for c in report["checks"][:2]) or mule["flagged"] else 0
 
     if args.command == "generate":
         try:

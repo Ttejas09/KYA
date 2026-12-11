@@ -10,7 +10,8 @@ copy and the parent. So the copy must start after the latest such change before 
   updates are written then);
 - **payee:** the payee's account opening (people, mule accounts, sign-ups);
 - **agent:** its registration and its revocation (design p.14: a revoked agent is blocked, so a
-  copy may never cross one).
+  copy may never cross one), found by the agent's id or by any of its keys' thumbprints (a
+  revoked key's signature check names only the key).
 
 A customer a sign-up run opened has no state before that run, so the run's copies (the same
 sign-up again) are not fenced in by it. The mandate's own times (issued, valid from, expires) are
@@ -37,6 +38,8 @@ class Moments:
     customer: dict[str, list[int]] = field(default_factory=lambda: defaultdict(list))
     payee: dict[str, list[int]] = field(default_factory=lambda: defaultdict(list))
     agent: dict[str, list[int]] = field(default_factory=lambda: defaultdict(list))
+    # Each registered key's thumbprint: its agent. A failed signature check names only the key.
+    agent_of_key: dict[str, str] = field(default_factory=dict)
     # Customers a run opened (sign-ups): run id. Their account opening is the run's own doing.
     opened_by_run: dict[str, str] = field(default_factory=dict)
     # Each recorded session's customers and end, so a unit can leave its own sessions out.
@@ -117,9 +120,31 @@ def run_moments(moments: Moments, data_dir: Path) -> None:
 
 def registry_moments(moments: Moments, registry: Path) -> None:
     for card in json.loads(registry.read_text("utf-8")):
+        for key in card["keys"]:
+            moments.agent_of_key[key["kid"]] = card["agent_id"]
         moments.agent[card["agent_id"]].append(card["registered_at"])
         if card["revoked_at"] is not None:
             moments.agent[card["agent_id"]].append(card["revoked_at"])
+
+
+def account_opened(data_dir: Path) -> dict[str, int]:
+    """When each customer's account opened: the world's, the mule accounts, the sign-ups."""
+    world = data_dir / "state" / "world"
+    out = {
+        c["principal_id"]: c["account_opened_at"]
+        for c in json.loads((world / "customers.json").read_text("utf-8"))
+    }
+    run_world = data_dir / "state" / "run_world.json"
+    if run_world.is_file():
+        for mule in (
+            json.loads(run_world.read_text("utf-8")).get("plan", {}).get("mule_accounts", [])
+        ):
+            out[mule["principal_id"]] = mule["account_opened_at"]
+    runs = data_dir / "runs.jsonl"
+    for run in read_jsonl(runs) if runs.is_file() else []:
+        for new in run.get("new_customers", []):
+            out[new["customer_id"]] = run["at_ms"]
+    return out
 
 
 def read_moments(data_dir: Path) -> Moments:

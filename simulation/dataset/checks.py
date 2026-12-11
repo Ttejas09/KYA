@@ -15,7 +15,9 @@ Per session:
 
 Per fitted-generator copy (copy_problems): its parent is a kept train session; it is marked
 fitted_generator in train; its label is the parent's but for its id, origin, split and segment
-times; its log passes the contract and holds the parent's events in the parent's order.
+times; its log passes the contract and holds the parent's events in the parent's order, each
+the same but for its session, moment and rescaled durations; it runs forwards, ends before its
+parent starts and starts inside its run's window.
 
 Across sessions:
 - every session of one attack card (attack and twin, both agent setups) sits in one split;
@@ -26,10 +28,12 @@ Across sessions:
 from __future__ import annotations
 
 from collections import defaultdict
+from copy import deepcopy
 from typing import Any
 
 from common.contracts import Event, label_problems, read_log, session_problems
 from simulation.dataset.sources import DatasetSession
+from simulation.orchestrator.plan import window_bounds
 
 HELD_OUT_FRAMEWORKS = frozenset({"midscene"})
 HELD_OUT_STYLES = frozenset({"sleeper", "encoded_text"})
@@ -100,6 +104,37 @@ def together_problems(kept: list[DatasetSession], splits: dict[str, str]) -> lis
 COPY_CHANGES = ("session_id", "origin", "split", "segments")
 
 
+def comparable(event: Event) -> Event:
+    """An event as a copy must keep it: everything but its session, its moment and the
+    durations the generator rescales (how long a key was held, the gap since the last key, the
+    times inside a batch of pointer samples)."""
+    out = deepcopy(event)
+    out.pop("session_id", None)
+    out.pop("timestamp_ms", None)
+    if isinstance(out.get("keystroke"), dict):
+        for name in ("dwell_ms", "flight_ms"):
+            out["keystroke"].pop(name, None)
+    if isinstance(out.get("mouse_move"), dict):
+        for point in out["mouse_move"].get("points", []):
+            point.pop("dt_ms", None)
+    return out
+
+
+def copy_timing_problems(
+    copy: DatasetSession, events: list[Event], parent_events: list[Event]
+) -> list[str]:
+    """A copy runs forwards, ends before its parent starts, and stays inside its run's window."""
+    times = [e["timestamp_ms"] for e in events]
+    problems = []
+    if times != sorted(times):
+        problems.append("its events run backwards in time")
+    if times and parent_events and times[-1] >= parent_events[0]["timestamp_ms"]:
+        problems.append("it doesn't end before its parent starts")
+    if times and copy.window and times[0] < window_bounds(copy.window)[0]:
+        problems.append("it starts before its run's window")
+    return problems
+
+
 def copy_problems(
     copy: DatasetSession, parent: DatasetSession, parent_split: str | None
 ) -> list[str]:
@@ -126,6 +161,9 @@ def copy_problems(
     ]
     if not same:
         problems.append("its events are not its parent's events in the parent's order")
+    elif [comparable(e) for e in events] != [comparable(e) for e in parent_events]:
+        problems.append("its events say something other than its parent's events")
+    problems += copy_timing_problems(copy, events, parent_events)
     return [f"{copy.session_id}: {p}" for p in problems]
 
 

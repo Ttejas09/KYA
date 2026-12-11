@@ -16,7 +16,10 @@ How it works:
    its own small wobble (lognormal, NOISE_SIGMA), so a copy is never a stretched replay.
    Moving all the way (factor = drawn / parent) failed the realism check (AUC about 0.60 against
    a limit of 0.60): real actors' other habits go with their pace, and a transplanted pace
-   breaks that link (docs/decisions/dataset-v1.md §6 lists every variant tried).
+   breaks that link (docs/decisions/dataset-v1.md §6 lists every variant tried). A scripted
+   bot's copy leans only BOT_PACE_SHARE (a tenth) of the way: a script's waits are fixed, so its
+   real runs differ far less than people's or agents' do, and a quarter made bot copies
+   recognisable (bots' own AUC 0.61).
 4. Key and pointer durations (how long a key was held, the gap since the last key, the times
    inside a batch of mouse samples) are rescaled the same way, so they stay in step with the
    event times around them.
@@ -33,6 +36,7 @@ import statistics
 FLOOR_MS = 30  # of every gap: the bank and the browser reacting, not the actor
 NOISE_SIGMA = 0.05  # each gap's own wobble around the new pace (lognormal)
 PACE_SHARE = 0.25  # how far, in log terms, a copy's pace moves toward the drawn real pace
+BOT_PACE_SHARE = 0.1  # the same for a scripted bot's copy: a script's waits are fixed
 FACTOR_RANGE = (0.5, 2.0)  # no copy runs more than twice as fast or twice as slow as its parent
 MIN_GAPS = 3  # a pace needs at least this many gaps with an actor share
 
@@ -49,12 +53,15 @@ def unit_pace(times: list[int]) -> float | None:
     return statistics.median(shares) if len(shares) >= MIN_GAPS else None
 
 
-def pace_factor(parent_pace: float | None, pool: list[float], rng: random.Random) -> float:
-    """How much to stretch the parent's actor time: part-way toward a real pace from the pool."""
+def pace_factor(
+    parent_pace: float | None, pool: list[float], rng: random.Random, share: float = PACE_SHARE
+) -> float:
+    """How much to stretch the parent's actor time: `share` of the way (in log terms) toward a
+    real pace from the pool."""
     if parent_pace is None or parent_pace <= 0 or not pool:
         return 1.0  # nothing to scale by: the copy keeps the parent's pace, with its wobble
     low, high = FACTOR_RANGE
-    return min(high, max(low, (rng.choice(pool) / parent_pace) ** PACE_SHARE))
+    return min(high, max(low, (rng.choice(pool) / parent_pace) ** share))
 
 
 def rescale(ms: float, factor: float, wobble: float = 1.0) -> float:
