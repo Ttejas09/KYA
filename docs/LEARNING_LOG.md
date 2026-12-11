@@ -641,3 +641,19 @@ Template:
 - **Judge question → answer:**
   - *"You claim 100% of out-of-mandate payments are stopped. How did you test that?"*
   - With property tests: the test generator writes hundreds of genuine, signed mandates and payments that break exactly one rule, and every one must cite that rule and get at least its minimum action. The claim covers the rules as written in the mandate; the period and daily counters get the same properties when they're built.
+
+## Step 2.9 — The mandate's period and daily counters, and its compiled rules (2026-12-11)
+
+- **What we built:** store item 6, the mandate counters: after each visit, `jobs/mandate_counters` counts its executed and pending payments on the exact signed mandate that carried them, on the payment's own India-time day and calendar period. The authority lane adds them up with the visit's own earlier payments and this one, and holds a payment that passes the period total or the daily count. The mandate is now compiled into rule functions (`engine/mandate_rules.py`), cached on the same key. The authority proof (2.10) covers every floor in the catalogue.
+- **Decided:** counters are keyed on the hash of the signed document plus its signature, never the mandate's id; a visit's earlier payments count as if they went through; any well-formed mandate of the visit's own customer is counted, since the key already keeps forgeries apart (`decisions/mandate-counters.md`).
+- **Why:** design p.15–16: the mandate's limits per period and per day, each with a minimum action.
+- **Key idea in one line:** a counter belongs to one exact signed document, so a forgery that copies the mandate's name can't touch it.
+- **Things worth remembering:**
+  - **An id is a name, not an identity.** Anything that can be copied into a forgery (a mandate id) must never key a cache or a counter; key on what only the signer could make.
+  - **Count money in whole numbers.** Rupee floats summed in a different order differ in the last digit, and a replay must rebuild the store exactly; paise are integers.
+  - **The visit being decided isn't in the store yet.** Its earlier payments are counted from the log itself, as if they went through: the scorer never reads outcomes, and the stricter reading catches a retried duplicate.
+  - **A property test also tests the generator.** Hypothesis found that lowering the per-payment limit after signing could put it under the step-up threshold, a malformed mandate, so the "signature" case was testing the wrong rule. The tamper now changes the purpose text.
+  - **Change a guard test when its reason goes away, and say so.** "Within every limit is never claimed" guarded unchecked counters; with counters checked, the claim is right, and the test now says when it's made.
+- **Judge question → answer:**
+  - *"An agent splits a ₹20,000 payment into ten of ₹2,000 to stay under the per-payment limit. Does KYA notice?"*
+  - Yes, if the mandate's daily count or period total is passed. Every payment that moved, or may still move, money under that exact signed mandate is counted per India-time day and calendar period, including earlier payments in the same visit. The payment that crosses either limit is held (the rule's minimum), and the reason says which limit and by how much.

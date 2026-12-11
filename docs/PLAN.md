@@ -464,8 +464,9 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 ### [ ] 2.8 Actor model A: LightGBM on base features only (L) (p.13)
 - Train on the train split; calibrate on the validation split.
 
-### [~] 2.9 Authority lane (L) (p.15–16)
-- **Interim, 2026-12-11** (`decisions/scorer-before-training.md`): every per-payment check is built in plain Python (`engine/lanes.py` `authority`), the signature checked with the session's own customer's keys. **Kept by the lead:** plain Python, not Cedar (one less dependency; the checks are a dozen comparisons). Still to do: period and daily counters (need the store), compile-and-cache per mandate.
+### [x] 2.9 Authority lane (L) (p.15–16)
+- **Interim, 2026-12-11** (`decisions/scorer-before-training.md`): every per-payment check is built in plain Python (`engine/lanes.py` `authority`), the signature checked with the session's own customer's keys. **Kept by the lead:** plain Python, not Cedar (one less dependency; the checks are a dozen comparisons).
+- **Done 2026-12-11** (`decisions/mandate-counters.md`, contract 1.13.0): period and daily counters in store item 6, keyed on the signed document plus its signature (`mandate_key`), never `mandate_id`; written after each visit by `jobs/mandate_counters` (executed and pending, India-time calendar periods); the lane adds the visit's own earlier payments as if they went through. The mandate compiled into rule functions (`engine/mandate_rules.py`), cached on the same key. One change from the wording below: payments are counted for any well-formed mandate issued to the visit's customer, not only "verified" ones, because the key already stops a forgery touching the genuine counters (§3 of the record).
 - Each mandate is compiled into rule functions when it's issued, cached by `mandate_id`, and run on every transaction event.
 - Every check in the table on p.15–16, each with its minimum action.
 - Per-mandate period and daily counters, read from the state store as of the session's time.
@@ -478,8 +479,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - A device key counts only if, at the decision time, it had been added and not yet revoked (state store item 1). **Decide here:** does revoking a phone's key also void mandates it signed *before* the revocation? Recommended: yes. They may be the thief's, and the customer can re-issue from the new phone.
   - **Never key the compiled-rule cache or the period and day counters on `mandate_id` alone.** Anyone can write a forged mandate with a genuine mandate's id. Keyed by id alone, a forgery seen first could leave its own broad rules in the cache for the genuine mandate, and its payments could fill the genuine one's counters. Key them on the signature (or the hash of the canonical bytes), and count only payments under mandates that verified (found by the 1.7 review).
 
-### [~] 2.10 Authority proof (L) (p.16)
-- **Built 2026-12-11** (`engine/tests/test_authority_proof.py`, Hypothesis, 400 generated cases per property): every per-payment breach cites its code and gets at least its floor; failed request signatures and a mandate bound to another agent's key always block; a test ties the proof to every authority floor in the catalogue. **Waits for 2.9:** the period and daily counters' properties.
+### [x] 2.10 Authority proof (L) (p.16)
+- **Done 2026-12-11** (`engine/tests/test_authority_proof.py`, Hypothesis, 400 generated cases per run): every breach, the period total and daily count included (with the store's earlier counts planted), cites its code and gets at least its floor; failed request signatures and a mandate bound to another agent's key always block; a same-visit retry and a forged copy of the id are tested; a test ties the proof to every authority floor in the catalogue. Unit tests per rule: `engine/tests/test_mandate_rules.py` and the goldens.
 - A unit test per rule.
 - Hypothesis property tests: for any generated mandate and any transaction that breaks it, the action is at least that rule's minimum.
 - This suite is the evidence behind the 100% claim.
