@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -22,16 +23,17 @@ WINDOW = "--window-size=1280,900"
 
 
 class Chromium:
-    def __init__(self, profile: Path, flags: list[str]):
-        self.profile, self.flags = profile, flags
+    def __init__(self, folder: Path, flags: list[str]):
+        self.folder, self.flags = folder, flags
+        self.profile = folder / "browser-profile"
         self.process: subprocess.Popen | None = None
 
     async def start(self) -> int:
         """Launch and return the DevTools port Chromium chose."""
         async with async_playwright() as playwright:
             executable = playwright.chromium.executable_path
-        shutil.rmtree(self.profile, ignore_errors=True)
-        self.profile.mkdir(parents=True)
+        # a new folder every time: a crashed run's profile may still be locked by its processes
+        self.profile = Path(tempfile.mkdtemp(prefix="browser-profile-", dir=self.folder))
         command = [
             executable,
             f"--user-data-dir={self.profile}",
@@ -56,9 +58,20 @@ class Chromium:
 
     def stop(self) -> None:
         if self.process and self.process.poll() is None:
-            self.process.terminate()
+            if os.name == "nt":  # Chromium's renderers are child processes: end the whole tree
+                subprocess.run(
+                    ["taskkill", "/PID", str(self.process.pid), "/T", "/F"],
+                    capture_output=True,
+                    check=False,
+                )
+            else:
+                self.process.terminate()
             try:
                 self.process.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 self.process.kill()
-        shutil.rmtree(self.profile, ignore_errors=True)
+        for _attempt in range(10):  # files are released a moment after the processes end
+            shutil.rmtree(self.profile, ignore_errors=True)
+            if not self.profile.exists():
+                break
+            time.sleep(0.5)

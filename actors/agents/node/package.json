@@ -1,0 +1,11 @@
+{
+  "name": "kya-agents-node",
+  "private": true,
+  "description": "Node side of the KYA agents (PLAN 2.4): Microsoft Playwright MCP for the accessibility-tree mode, Midscene.js for the screenshot mode. Both join the run's Chromium over CDP; no browser is downloaded.",
+  "type": "module",
+  "dependencies": {
+    "@midscene/web": "1.19.2",
+    "@playwright/mcp": "0.0.87",
+    "playwright": "1.66.0"
+  }
+}

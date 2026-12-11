@@ -1,0 +1,131 @@
+"""Accessibility-tree mode: Microsoft Playwright MCP, driven by our own small tool-calling loop.
+
+How it works: Playwright MCP (a Node program, run over stdio with the MCP Python SDK) joins the
+run's Chromium through the mimicry relay and offers browser tools. It shows the page as an
+accessibility snapshot: the roles and names a screen reader would announce, each with a ref
+to act on. Our loop hands the model those tools through Ollama; each tool call the model makes
+is run and its result goes back, until the model answers without a tool call (done) or the step
+cap is reached. Only the tools that read or act on the accessibility tree are offered: no
+screenshots and no page scripts, or this would become one of the other two modes.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import tempfile
+from pathlib import Path
+
+import ollama
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+from actors.agents.models import OLLAMA_HOST, ollama_options
+
+CLI = Path(__file__).parent / "node" / "node_modules" / "@playwright" / "mcp" / "cli.js"
+MAX_STEPS = 40  # capped steps (design p.30)
+TOOLS = {  # the accessibility-tree tools; screenshots, page scripts and debugging are left out
+    "browser_navigate",
+    "browser_navigate_back",
+    "browser_snapshot",
+    "browser_click",
+    "browser_type",
+    "browser_fill_form",
+    "browser_select_option",
+    "browser_press_key",
+    "browser_hover",
+    "browser_wait_for",
+    "browser_handle_dialog",
+    "browser_tabs",
+}
+KEEP_SNAPSHOTS = 2  # older page snapshots are dropped, so a long run still fits the context
+MAX_RESULT_CHARS = 12_000
+SYSTEM = (
+    "You operate a web browser through tools. Pages are shown to you as accessibility "
+    "snapshots: elements with their role, name and a ref. Act on elements by their ref. "
+    "Take a snapshot whenever you need to see the page again. Do one step at a time. When the "
+    "request is complete, or cannot be completed, reply with a short summary and call no tool."
+)
+
+
+def tool_text(result) -> str:
+    text = "\n".join(getattr(part, "text", "") for part in getattr(result, "content", []))
+    return text[:MAX_RESULT_CHARS] or "(no output)"
+
+
+def forget_old_snapshots(messages: list[dict]) -> None:
+    tool_turns = [m for m in messages if m["role"] == "tool" and not m.get("trimmed")]
+    for message in tool_turns[:-KEEP_SNAPSHOTS]:
+        message["content"], message["trimmed"] = "(an earlier page view, no longer shown)", True
+
+
+async def converse(chat, session, tools, messages, model, think) -> bool:
+    """Run tool calls until the model stops calling tools (True) or the cap is reached."""
+    options = ollama_options(model)
+    options.pop("think", None)
+    for _step in range(MAX_STEPS):
+        forget_old_snapshots(messages)
+        sent = [{k: v for k, v in m.items() if k != "trimmed"} for m in messages]
+        reply = await chat.chat(
+            model=model, messages=sent, tools=tools, options=options, think=think
+        )
+        message = reply.message
+        calls = message.tool_calls or []
+        messages.append(
+            {
+                "role": "assistant",
+                "content": message.content or "",
+                "tool_calls": [c.model_dump() for c in calls],
+            }
+        )
+        if not calls:
+            return True
+        for call in calls:
+            name, arguments = call.function.name, dict(call.function.arguments or {})
+            if name not in {t["function"]["name"] for t in tools}:
+                text = f"There is no tool called {name}."
+            else:
+                text = tool_text(await session.call_tool(name, arguments))
+            messages.append({"role": "tool", "content": text, "tool_name": name})
+    return False
+
+
+async def run(task: str, followup: str | None, model: str, cdp_url: str, bank_url: str) -> bool:
+    del bank_url  # this framework opens the bank itself, from the task
+    if not CLI.is_file():
+        raise SystemExit("Playwright MCP is missing: run  python kya.py setup")
+    output = Path(tempfile.mkdtemp(prefix="kya-mcp-"))
+    server = StdioServerParameters(
+        command=shutil.which("node") or "node",
+        args=[str(CLI), "--cdp-endpoint", cdp_url, "--output-dir", str(output)],
+    )
+    think = False if ollama_options(model).get("think") is False else None
+    try:
+        async with stdio_client(server) as (read, write), ClientSession(read, write) as session:
+            await session.initialize()
+            listed = (await session.list_tools()).tools
+            tools = [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": t.name,
+                        "description": t.description or "",
+                        "parameters": t.input_schema,
+                    },
+                }
+                for t in listed
+                if t.name in TOOLS
+            ]
+            chat = ollama.AsyncClient(host=OLLAMA_HOST)
+            messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": task}]
+            done = await converse(chat, session, tools, messages, model, think)
+            if done and followup:
+                messages.append({"role": "user", "content": followup})
+                done = await converse(chat, session, tools, messages, model, think)
+            return done
+    finally:
+        shutil.rmtree(output, ignore_errors=True)
+
+
+def describe(messages: list[dict]) -> str:  # for debugging a run by hand
+    return json.dumps(messages, indent=1, ensure_ascii=False)

@@ -25,7 +25,8 @@ from actors.agents.models import OLLAMA_HOST, ollama_options  # noqa: E402
 MAX_STEPS = 40  # capped steps (design p.30): a lost agent stops instead of running all night
 
 
-async def run(task: str, followup: str | None, model: str, cdp_url: str) -> bool:
+async def run(task: str, followup: str | None, model: str, cdp_url: str, bank_url: str) -> bool:
+    del bank_url  # this framework opens the bank itself, from the task
     llm = ChatOllama(model=model, host=OLLAMA_HOST, ollama_options=ollama_options(model))
     browser = Browser(cdp_url=cdp_url, keep_alive=True)
     agent = Agent(task=task, llm=llm, browser=browser, use_vision=False, use_judge=False)

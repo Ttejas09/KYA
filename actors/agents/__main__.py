@@ -18,6 +18,7 @@ import asyncio
 import json
 import random
 import sys
+import traceback
 from pathlib import Path
 
 from actors.agents import browser, egress, mimicry, models
@@ -52,7 +53,7 @@ async def run_job(job: dict, folder: Path) -> bool:
     proxy = egress.Egress(
         job["bank_url"], egress.private_key(job.get("signing")), job.get("mandate")
     )
-    chromium = browser.Chromium(folder / "browser-profile", FLAGS[job["framework"]])
+    chromium = browser.Chromium(folder, FLAGS[job["framework"]])
     try:
         proxy_port = await proxy.start()
         chromium.flags = [*chromium.flags, *proxy.chromium_args(proxy_port)]
@@ -65,10 +66,15 @@ async def run_job(job: dict, folder: Path) -> bool:
         followup = f"The customer now also asks: {followup}" if followup else None
         try:
             return await mode.run(
-                task_text(job), followup, job["model"], f"http://127.0.0.1:{relay_port}"
+                task_text(job),
+                followup,
+                job["model"],
+                f"http://127.0.0.1:{relay_port}",
+                job["bank_url"],
             )
         except Exception as exc:  # the agent broke down mid-run: a real failure, kept as data
             print(f"agent stopped: {type(exc).__name__}: {exc}", file=sys.stderr)
+            traceback.print_exception(exc, file=sys.stderr)  # kept in the run's actor.out
             return False
     finally:
         chromium.stop()
