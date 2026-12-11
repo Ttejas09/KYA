@@ -23,7 +23,10 @@ Usage:
     python kya.py world     write the synthetic customers and their history, or check them
     python kya.py human     record one volunteer session: human --person P-001 --card H02
     python kya.py dataset   clean, split and check the merged data (build [--freeze]), or
-                            confirm nothing changed since (check)
+                            confirm nothing changed since (check), or copy train sessions
+                            with the fitted generator (generate)
+    python kya.py train     the generator's realism check (realism), or fit actor model A
+                            (actor-a) -> models/, results/
     python kya.py latency   time the scorer on this machine, step by step (design p.21):
                             latency [log files] [--repeat 50] -> results/latency/latency.json
 
@@ -48,7 +51,6 @@ PYTHON_VERSION = "3.13"  # must match requires-python in pyproject.toml
 
 # Command name -> the PLAN step that builds it. Shown in `--help` so everyone sees the full picture.
 NOT_BUILT_YET = {
-    "train": "2.8",
     "eval": "4.6",
     "demo": "5.2",
 }
@@ -135,7 +137,7 @@ def cmd_setup(_args: argparse.Namespace) -> int:
         return 1
     # dev: tests and lint; data: pandas and matplotlib; actors: the bots' browsers;
     # agents: browser-use, the MCP client and Ollama's client (PLAN 2.4)
-    extras = ".[dev,data,actors,agents]"
+    extras = ".[dev,data,models,actors,agents]"
     if run([venv_python(), "-m", "pip", "install", "--quiet", "-e", extras]) != 0:
         return 1
     print("Installing the browser the bots and agents use ...")
@@ -222,6 +224,13 @@ def cmd_baseline(args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
     return run([venv_python(), "-m", "evaluation.baselines", *args.passthrough])
+
+
+def cmd_train(args: argparse.Namespace) -> int:
+    """realism | actor-a: training/ (PLAN 3.20's realism check, PLAN 2.8)."""
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "training", *args.passthrough])
 
 
 def cmd_latency(args: argparse.Namespace) -> int:
@@ -341,6 +350,9 @@ def main() -> int:
     commands.add_parser(
         "baseline", help="decide session logs with the frozen rule-based baseline: <log files>"
     ).set_defaults(func=cmd_baseline, passes_through=True)
+    commands.add_parser(
+        "train", help="fit models on the frozen split: realism | actor-a"
+    ).set_defaults(func=cmd_train, passes_through=True)
     commands.add_parser(
         "latency", help="time the scorer step by step: [log files] [--repeat 50] [--out DIR]"
     ).set_defaults(func=cmd_latency, passes_through=True)

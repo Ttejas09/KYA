@@ -10,7 +10,8 @@ build_dataset() runs in four stages, and writes nothing until the first three ha
    nothing else in the file, line endings included; then write data/splits/:
 
        manifest.jsonl  one line per session: its split, why it was dropped, its flags, its run,
-                       the agent's operator version, the volunteer group
+                       the agent's operator version, the volunteer group, and for a
+                       fitted-generator copy (data/generated/, PLAN 3.20) its parent
        SPLITS.json     counts per split, class and verdict; the framework folds; and the SHA-256
                        of every session's log and label, so any later change is caught
 
@@ -35,9 +36,15 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from simulation.dataset.checks import dataset_problems
+from simulation.dataset.checks import copy_problems, dataset_problems
 from simulation.dataset.cleaning import exclusion_reason, session_flags
-from simulation.dataset.sources import DATA, DatasetError, DatasetSession, load_sessions
+from simulation.dataset.sources import (
+    DATA,
+    DatasetError,
+    DatasetSession,
+    load_copies,
+    load_sessions,
+)
 from simulation.dataset.splits import VOLUNTEER_SEED, assign_splits, framework_folds
 
 DATASET_VERSION = "1"
@@ -76,7 +83,8 @@ def manifest_row(
         "flags": session_flags(session) if reason is None else [],
         "run_id": session.run_id,
         "operator_version": session.operator_version,
-        "volunteer_group": groups.get(session.session_id),
+        "volunteer_group": groups.get(session.parent_id or session.session_id),
+        "parent_session_id": session.parent_id,
     }
 
 
@@ -84,6 +92,8 @@ def counts(kept: list[DatasetSession], splits: dict[str, str]) -> dict[str, Any]
     """How many sessions of each class and verdict each split holds."""
     table: dict[str, Counter[str]] = {split: Counter() for split in ("train", "validation", "test")}
     for session in kept:
+        if session.session_id not in splits:
+            continue
         verdict = "fraud" if session.label["is_fraud"] else "legitimate"
         table[splits[session.session_id]][f"{session.label['actor_class']} {verdict}"] += 1
     return {split: dict(sorted(c.items())) for split, c in table.items()}
@@ -96,6 +106,14 @@ def build_dataset(data_dir: Path = DATA, freeze: bool = False) -> dict[str, Any]
     kept = [s for s in sessions if reasons[s.session_id] is None]
     splits, groups = assign_splits(kept)
     problems = dataset_problems(kept, splits)
+    # The fitted generator's copies (PLAN 3.20) join train after the real split is dealt, so
+    # they can never change where a real session goes.
+    real = {s.session_id: s for s in sessions}
+    copies = load_copies(data_dir, real)
+    for copy in copies:
+        problems += copy_problems(copy, real[copy.parent_id], splits.get(copy.parent_id))
+        splits[copy.session_id] = "train"
+        reasons[copy.session_id] = None
     if problems:
         raise DatasetError(f"{len(problems)} problems, nothing written; first: {problems[0]}")
 
@@ -117,22 +135,25 @@ def build_dataset(data_dir: Path = DATA, freeze: bool = False) -> dict[str, Any]
         data = label_with_split(session.label_path, splits.get(session.session_id))
         if session.label_path.read_bytes() != data:
             session.label_path.write_bytes(data)
+    everything = sessions + copies
     rows = [
-        manifest_row(s, splits.get(s.session_id), reasons[s.session_id], groups) for s in sessions
+        manifest_row(s, splits.get(s.session_id), reasons[s.session_id], groups) for s in everything
     ]
     write_atomically(out / "manifest.jsonl", "".join(json.dumps(r) + "\n" for r in rows))
     summary = {
         "dataset_version": DATASET_VERSION,
         "frozen": freeze or bool(previous.get("frozen")),
         "volunteer_seed": VOLUNTEER_SEED,
-        "counts": counts(kept, splits),
+        "counts": counts(kept, splits),  # real sessions only
+        "generated": counts(copies, splits)["train"],  # the fitted generator's, train only
         "excluded": dict(sorted(Counter(r for r in reasons.values() if r).items())),
-        "folds": framework_folds(kept, splits),
+        "folds": framework_folds(kept + copies, splits),
         "membership": membership,
         # Every session, dropped ones too: a dropped label edited to say "train" must be caught.
         "files": {
             s.session_id: {"log": sha256(s.log_path), "label": sha256(s.label_path)}
-            for s in sessions
+            | ({"generated": True} if s.parent_id else {})
+            for s in everything
         },
     }
     write_atomically(before, json.dumps(summary, indent=1) + "\n")
@@ -147,12 +168,15 @@ def check_dataset(data_dir: Path = DATA) -> list[str]:
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     problems = []
     for session_id, hashes in summary["files"].items():
+        home = data_dir / "generated" if hashes.get("generated") else data_dir
         for kind, folder, suffix in (("log", "raw", ".jsonl"), ("label", "labels", ".json")):
-            path = data_dir / folder / f"{session_id}{suffix}"
+            path = home / folder / f"{session_id}{suffix}"
             if not path.is_file() or sha256(path) != hashes[kind]:
                 problems.append(f"{session_id}: its {kind} changed after the build")
-    on_disk = {p.stem for p in (data_dir / "labels").glob("S-*.json")}
-    on_disk |= {p.name.removesuffix(".jsonl") for p in (data_dir / "raw").glob("S-*.jsonl")}
+    on_disk: set[str] = set()
+    for home in (data_dir, data_dir / "generated"):
+        on_disk |= {p.stem for p in (home / "labels").glob("S-*.json")}
+        on_disk |= {p.name.removesuffix(".jsonl") for p in (home / "raw").glob("S-*.jsonl")}
     for session_id in sorted(on_disk - summary["files"].keys()):
         problems.append(f"{session_id}: not in the split (added after the build)")
     return problems

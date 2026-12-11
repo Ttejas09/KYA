@@ -13,6 +13,10 @@ Per session:
   submitted the payment (the label contract can't see the log, so it can't check this);
 - the held-out framework, attack styles and mimicry level appear only in test (design p.26).
 
+Per fitted-generator copy (copy_problems): its parent is a kept train session; it is marked
+fitted_generator in train; its label is the parent's but for its id, origin, split and segment
+times; its log passes the contract and holds the parent's events in the parent's order.
+
 Across sessions:
 - every session of one attack card (attack and twin, both agent setups) sits in one split;
 - every volunteer (in their own visits and in any run they drove), and every kept customer shared
@@ -90,6 +94,39 @@ def together_problems(kept: list[DatasetSession], splits: dict[str, str]) -> lis
     return [
         f"{what}: in more than one split" for what, seen in sorted(places.items()) if len(seen) > 1
     ]
+
+
+# A copy's label is its parent's but for these (simulation/generator/copies.py).
+COPY_CHANGES = ("session_id", "origin", "split", "segments")
+
+
+def copy_problems(
+    copy: DatasetSession, parent: DatasetSession, parent_split: str | None
+) -> list[str]:
+    """Everything wrong with one fitted-generator copy (PLAN 3.20): train only, true to its
+    parent."""
+    problems = []
+    if parent_split != "train":
+        problems.append("its parent is not a kept train session")
+    label = copy.label
+    if label.get("origin") != "fitted_generator" or label.get("split") != "train":
+        problems.append("not marked fitted_generator in train")
+    problems += [f"label: {p}" for p in label_problems(label)]
+    differs = [k for k in parent.label if k not in COPY_CHANGES and label.get(k) != parent.label[k]]
+    if differs or label.keys() != parent.label.keys():
+        problems.append(f"its label differs from its parent's: {', '.join(differs) or 'fields'}")
+    segments = [{**s, "from_ms": None} for s in label["segments"]]
+    if segments != [{**s, "from_ms": None} for s in parent.label["segments"]]:
+        problems.append("its segments differ from its parent's")
+    events, parent_events = read_log(copy.log_path), read_log(parent.log_path)
+    if log_problems := session_problems(events):
+        problems.append(f"log: {len(log_problems)} event-contract problems (kya.py validate)")
+    same = [(e["event_id"], e["event_type"]) for e in events] == [
+        (e["event_id"], e["event_type"]) for e in parent_events
+    ]
+    if not same:
+        problems.append("its events are not its parent's events in the parent's order")
+    return [f"{copy.session_id}: {p}" for p in problems]
 
 
 def dataset_problems(kept: list[DatasetSession], splits: dict[str, str]) -> list[str]:

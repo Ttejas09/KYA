@@ -13,6 +13,9 @@ splitting work on one record each and never go back to the files. It refuses a b
 log has no label, a session belongs to no run and no visit, or a session is listed twice:
 every session of the dataset must have exactly one known origin.
 
+`load_copies` adds the fitted generator's copies (data/generated/, PLAN 3.20), each carrying its
+parent's run facts, so the checks treat a copy like the session it came from.
+
 It never opens the attack cards. Of an agent's `actor.out` it reads only two fixed markers
 (`run_markers`), because that output can quote the pages the agent saw, attack text included.
 """
@@ -21,7 +24,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -53,8 +56,10 @@ class DatasetSession:
     card_id: str | None = None  # the attack card; a card's attack and twin share it
     run_is_fraud: bool | None = None  # the run record's own verdict, checked against the label
     customer_id: str | None = None  # a volunteer's kept customer (assumption B25)
+    visit_id: str | None = None  # a volunteer's visit: the first session id of its row
     nested_reply_rejected: bool = False  # hit by the browser-use bug above
     operator_version: str | None = None  # Claude runs only: "1" or "2"
+    parent_id: str | None = None  # a fitted-generator copy's parent (PLAN 3.20); None if real
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -115,7 +120,8 @@ def session_origins(data_dir: Path, labelled: set[str]) -> dict[str, dict[str, A
     visits = data_dir / "labels" / "humans" / "sessions.jsonl"
     for visit in read_jsonl(visits) if visits.is_file() else []:
         for session_id in visit["session_ids"]:
-            claim(session_id, {"customer_id": visit["customer_id"]})
+            facts = {"customer_id": visit["customer_id"], "visit_id": visit["session_ids"][0]}
+            claim(session_id, facts)
 
     unclaimed = sorted(labelled - origins.keys())
     if unclaimed:
@@ -154,3 +160,33 @@ def load_sessions(data_dir: Path = DATA) -> list[DatasetSession]:
             )
         )
     return sessions
+
+
+def load_copies(data_dir: Path, real: dict[str, DatasetSession]) -> list[DatasetSession]:
+    """The fitted generator's copies in data/generated/, each joined to its real parent."""
+    rows_file = data_dir / "generated" / "copies.jsonl"
+    if not rows_file.is_file():
+        return []
+    copies = []
+    for row in read_jsonl(rows_file):
+        session_id, parent = row["session_id"], real.get(row["parent_session_id"])
+        if parent is None:
+            raise DatasetError(f"{session_id}: its parent is not a recorded session")
+        if session_id in real:
+            raise DatasetError(f"{session_id}: a copy with a recorded session's id")
+        label_path = data_dir / "generated" / "labels" / f"{session_id}.json"
+        log_path = data_dir / "generated" / "raw" / f"{session_id}.jsonl"
+        if not label_path.is_file() or not log_path.is_file():
+            raise DatasetError(f"{session_id}: a copy without its log or label")
+        label = json.loads(label_path.read_text(encoding="utf-8"))
+        copies.append(
+            replace(
+                parent,
+                session_id=session_id,
+                label=label,
+                log_path=log_path,
+                label_path=label_path,
+                parent_id=parent.session_id,
+            )
+        )
+    return copies

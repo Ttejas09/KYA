@@ -16,6 +16,8 @@ node_modules/
 
 # Generated data too big or too personal for git (shared separately, see PLAN 2.15)
 data/raw/
+# The fitted generator's copies (PLAN 3.20): copies of raw logs, rebuilt by `kya.py dataset generate`
+data/generated/
 # Downloaded public datasets (PaySim): never committed; their source records are
 # (simulation/principals/paysim_source.json) so anyone can fetch the same bytes again
 data/external/

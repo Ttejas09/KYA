@@ -1,8 +1,11 @@
-"""`python kya.py dataset build [--freeze] | check` (PLAN 2.15).
+"""`python kya.py dataset build [--freeze] | check | generate` (PLAN 2.15, 3.20).
 
-build   clean, split and check the merged batch in data/, then write each label's split and
-        data/splits/ (manifest.jsonl, SPLITS.json). --freeze marks the split final.
-check   confirm no kept session's log or label changed since the build.
+build     clean, split and check the merged batch in data/ and the copies in data/generated/,
+          then write each label's split and data/splits/ (manifest.jsonl, SPLITS.json).
+          --freeze marks the split final.
+check     confirm no session's log or label changed since the build.
+generate  copy the kept train sessions into data/generated/ (the fitted generator, PLAN 3.20);
+          run `build` afterwards to take them in.
 
 Both print counts, ids and short reasons only, never text from a log, a page or a card.
 """
@@ -14,6 +17,7 @@ import sys
 
 from simulation.dataset.build import build_dataset, check_dataset
 from simulation.dataset.sources import DatasetError
+from simulation.generator.copies import generate
 
 
 def print_summary(summary: dict) -> None:
@@ -32,7 +36,21 @@ def main(argv: list[str] | None = None) -> int:
     build = commands.add_parser("build", help="clean, split, check and write the dataset")
     build.add_argument("--freeze", action="store_true", help="mark the split final")
     commands.add_parser("check", help="confirm nothing changed since the build")
+    commands.add_parser("generate", help="copy train sessions into data/generated/")
     args = parser.parse_args(argv)
+
+    if args.command == "generate":
+        try:
+            summary = generate()
+        except (DatasetError, ValueError) as error:
+            print(f"nothing generated: {error}")
+            return 1
+        print(f"copies     {summary['copies']} of {summary['parents']} train sessions")
+        print("by class   ", ", ".join(f"{k} {n}" for k, n in summary["by_class"].items()))
+        print("no room    ", summary["copies_without_room"], "copies")
+        not_copied = summary["units_not_copied"]
+        print("not copied ", ", ".join(f"{k}: {n}" for k, n in not_copied.items()) or "none")
+        return 0
 
     if args.command == "build":
         try:

@@ -32,6 +32,13 @@ data = [
     "pandas>=2.2",
     "matplotlib>=3.9",
 ]
+# Model fitting and scoring (AGENTS.md §8, design p.13 and p.19): the actor models (PLAN 2.8),
+# the generator's realism check (PLAN 3.20), later fusion and novelty. First used in 2.15.
+models = [
+    "numpy>=2.1",
+    "scikit-learn>=1.6",
+    "lightgbm>=4.5",
+]
 actors = [
     "selenium>=4.25",
     # Pinned: Playwright brings its own Chromium, whose version is in every agent's and
