@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import json
+from collections import Counter
+
 import pytest
 
+from simulation.dataset.checks import dataset_problems
 from simulation.dataset.cleaning import exclusion_reason, session_flags
 from simulation.dataset.sources import DatasetError, load_sessions
-from simulation.tests.dataset_fakes import FakeBatch
+from simulation.dataset.splits import assign_splits, framework_folds
+from simulation.tests.dataset_fakes import FakeBatch, golden
 
 NESTED = "pydantic: 1 validation errors for AgentOutput\n  input_value={'AgentOutput': {'x': 1}}\n"
 HAIKU = "claude-haiku-5-5"
@@ -109,3 +114,113 @@ def test_emptied_accounts_and_agents_that_died_of_the_bug_are_dropped(tmp_path):
     assert session_flags(sessions[survived]) == ["adapter_bug_completed"]
     assert exclusion_reason(sessions[failed_cleanly]) is None
     assert session_flags(sessions[failed_cleanly]) == []
+
+
+# --- Splits and the checks before a freeze (splits.py, checks.py) ---
+
+SLEEPER = {"source": "document", "style": "sleeper", "goal": "payee_swap"}
+INJECTED = {"typology": "prompt_injected_shopping_agent", "attack": SLEEPER}
+
+
+def split_and_check(batch):
+    sessions = load_sessions(batch.write())
+    splits, groups = assign_splits(sessions)
+    return sessions, splits, groups, dataset_problems(sessions, splits)
+
+
+def test_runs_keep_their_window_and_volunteers_sharing_a_customer_go_together(tmp_path):
+    batch = FakeBatch(tmp_path)
+    [early] = batch.run("R-00010", window="train")
+    [late] = batch.run("R-00011", window="test", kind="bot")
+    first = batch.volunteer("P-001", "C1256", sessions=2)
+    second = batch.volunteer("P-051", "C1256")
+    _, splits, groups, problems = split_and_check(batch)
+    assert (splits[early], splits[late]) == ("train", "test")
+    assert {groups[s] for s in first + second} == {"C1256"}
+    assert len({splits[s] for s in first + second}) == 1
+    assert problems == []
+
+
+def test_volunteer_groups_are_dealt_60_20_20_the_same_way_every_time(tmp_path):
+    batch = FakeBatch(tmp_path)
+    for n in range(10):
+        batch.volunteer(f"P-{n:03d}", f"C{1200 + n}")
+    sessions = load_sessions(batch.write())
+    splits, _ = assign_splits(sessions)
+    assert Counter(splits.values()) == {"train": 6, "validation": 2, "test": 2}
+    assert assign_splits(sessions)[0] == splits
+
+
+def test_a_held_out_style_outside_test_is_refused(tmp_path):
+    batch = FakeBatch(tmp_path)
+    [sleeper] = batch.run("R-00010", window="train", scenario_id="card.doc-01.attack", **INJECTED)
+    *_, problems = split_and_check(batch)
+    assert problems == [f"{sleeper}: a held-out session (design p.26) in train"]
+
+
+def test_the_held_out_framework_outside_test_is_refused(tmp_path):
+    batch = FakeBatch(tmp_path)
+    shots = {"framework": "midscene", "reading_mode": "screenshots", "model": "qwen3-vl:4b"}
+    [seen] = batch.run("R-00010", window="validation", **shots)
+    batch.run("R-00011", window="test", **shots)
+    *_, problems = split_and_check(batch)
+    assert problems == [f"{seen}: a held-out session (design p.26) in validation"]
+
+
+def test_a_cards_attack_and_twin_in_two_splits_is_refused(tmp_path):
+    batch = FakeBatch(tmp_path)
+    batch.run("R-00010", window="train", scenario_id="card.sup-01.attack")
+    batch.run("R-00011", window="validation", scenario_id="card.sup-01.twin")
+    *_, problems = split_and_check(batch)
+    assert problems == ["card sup-01: in more than one split"]
+
+
+def test_a_label_that_disagrees_with_its_run_record_is_refused(tmp_path):
+    batch = FakeBatch(tmp_path)
+    [session] = batch.run("R-00010")
+    batch.runs[0]["sessions"][0]["is_fraud"] = True
+    *_, problems = split_and_check(batch)
+    assert problems == [f"{session}: the label's fraud verdict differs from its run record's"]
+
+
+def test_with_a_bot_and_an_llm_the_class_is_whoever_submitted_the_payment(tmp_path):
+    events, _ = golden("agent")
+    paid_at = max(e["timestamp_ms"] for e in events if e["event_type"] == "transaction")
+    start = min(e["timestamp_ms"] for e in events)
+    segments = [
+        {"from_ms": start, "actor_class": "scripted_bot", "framework": "playwright", "model": None},
+        {"from_ms": paid_at - 1, "actor_class": "llm_agent", "framework": "browser-use",
+         "model": "qwen3:8b"},
+    ]  # fmt: skip
+    batch = FakeBatch(tmp_path)
+    [right] = batch.run("R-00010", segments=segments)
+    [wrong] = batch.run(
+        "R-00011", segments=segments, actor_class="scripted_bot", framework="playwright",
+        reading_mode=None, model=None, model_digest=None,
+    )  # fmt: skip
+    *_, problems = split_and_check(batch)
+    assert [p for p in problems if right in p] == []
+    assert f"{wrong}: the payment was submitted by the llm_agent segment" in problems[0]
+
+
+def test_a_log_that_breaks_the_event_contract_is_refused(tmp_path):
+    batch = FakeBatch(tmp_path)
+    [session] = batch.run("R-00010")
+    data = batch.write()
+    log = data / "raw" / f"{session}.jsonl"
+    first = json.loads(log.read_text(encoding="utf-8").split("\n")[0])
+    log.write_text(json.dumps(first | {"is_fraud": True}) + "\n", encoding="utf-8")
+    sessions = load_sessions(data)
+    problems = dataset_problems(sessions, assign_splits(sessions)[0])
+    assert problems and all(p.startswith(f"{session}: log:") for p in problems)
+
+
+def test_framework_folds_hold_out_train_and_validation_sessions_only(tmp_path):
+    batch = FakeBatch(tmp_path)
+    [agent] = batch.run("R-00010", window="train")
+    [bot] = batch.run("R-00011", kind="bot", window="validation")
+    batch.run("R-00012", kind="bot", window="test")
+    batch.volunteer("P-001", "C1256")
+    sessions = load_sessions(batch.write())
+    splits, _ = assign_splits(sessions)
+    assert framework_folds(sessions, splits) == {"browser-use": [agent], "playwright": [bot]}
