@@ -54,6 +54,7 @@ Install these in order. **Restart the laptop when you've finished.**
 1. **Set the context length** (how much of a web page the AI can read at once):
    - Open the Ollama app → **Settings** → move the **Context length** slider to **32k**.
    - If your graphics card has 8 GB or less, or you're a light agent runner, choose **16k** instead.
+   - **Never lower it below 16k:** the screenshot agent needs it.
    - Can't find the slider? Tell the lead, who can set it another way.
 2. **Open a command window:**
    - Windows: Start menu → type **PowerShell** → press Enter.
@@ -101,6 +102,8 @@ python kya.py setup
 
 This installs everything else, including the browser the bots and agents use. It takes about 10 minutes and finishes with **Setup OK**.
 
+**Then copy the `.env` file the lead sends you** (privately, never in the team chat) into the KYA folder, next to `kya.py`. It holds the secret that hides device ids in the logs. Every laptop must use the same one, or your data can't be combined. Never post it or commit it.
+
 If you see *"can't open file kya.py"*, you don't have the lead's latest version yet. In GitHub Desktop, click **Fetch origin**, then **Pull**, and try again.
 
 ---
@@ -131,7 +134,7 @@ This runs one bot and, for agent runners, one session of each AI agent. Then it 
    It starts the fake bank, then runs the sessions one by one and shows progress, such as `Run 37 of 120 — done`. You can leave it overnight.
 4. **Don't click or type in any browser window that opens.** The agents and bots are using those windows, and your clicks would ruin the data.
 5. **If it stops** (an error, a restart, a power cut), run the **same command again**. It carries on from where it stopped.
-6. **When it finishes,** it prints **Batch complete** and creates a zip file in the `outbox` folder, for example `upload_priya_2026-12-11.zip`. **Upload that zip** to the shared drive folder the lead gives you. Don't open, edit or rename anything inside it.
+6. **When it finishes,** it prints the counts and the line `outbox: data\runs\<your laptop>\outbox_<your laptop>.zip`. **Upload that zip** to the shared drive folder the lead gives you. Don't open, edit or rename anything inside it.
 
 **Bot runners** follow Steps 4–6 only, with the same commands. Your plan simply contains bot runs.
 
@@ -190,4 +193,4 @@ These are requirements for PLAN steps 0.1, 2.1 and 2.4:
   - starts the bank locally and runs the plan in order;
   - shows progress, and **resumes** after a crash or restart;
   - writes logs and labels, plus machine info (CPU, GPU, Ollama version, model digests);
-  - packs everything into `outbox/upload_<name>_<date>.zip`.
+  - packs everything into `data/runs/<laptop>/outbox_<laptop>.zip`.

@@ -579,3 +579,19 @@ Template:
 - **Judge question → answer:**
   - *"Your models aren't trained. What does KYA do today if I send it a payment?"*
   - It runs every rule lane exactly: a payment outside the mandate or signed by the wrong key is blocked for that reason, whatever the score. For the rest, the decision says that the actor lane and fusion are degraded, so the probability is 0.5 and the action is at least step-up; it never allows on missing evidence. Scoring takes about 0.2 ms.
+
+## Step 2.4 — The LLM agent adapters (2026-12-11)
+
+- **What we built:** `python -m actors.agents --job <file>`, which the run orchestrator calls for every agent run, with the three page-reading modes (browser-use page code, Playwright MCP accessibility tree, Midscene screenshots), a signing egress proxy, and mimicry levels 0–3; plus `python kya.py smoke-test`. Ollama lives on D: on the lead's laptop.
+- **Decided:** one signing proxy for all frameworks; mimicry built now for all levels (the lead); browser-use pinned to 0.13 (`decisions/agent-adapters.md`).
+- **Why:** brief p.7 and design p.25 need LLM-agent sessions of each kind; p.13 the mimicry dial.
+- **Key idea in one line:** put the shared behaviour (signing, mimicry) on the channels every framework already uses, the HTTP proxy and the DevTools connection, so three frameworks behave the same way and are tested once.
+- **Things worth remembering:**
+  - **Read a dependency's new major version before taking it.** browser-use 1.0 turned into a code-writing agent that runs Python on the host and fetches pages outside the browser: wrong mode, and a security hole on a teammate's laptop.
+  - **Libraries phone home.** browser-use sends telemetry, syncs to its cloud and checks PyPI unless switched off; the runs must touch only local services.
+  - **An OpenAI-compatible endpoint isn't the native one.** Ollama's `/v1` ignores per-request options (the context length) and reloads the model at the server default; thinking is switched off only by `think` in the body.
+  - **Chromium skips the proxy for loopback** unless `--proxy-bypass-list=<-loopback>`, and both of our sites are on loopback.
+  - **On Windows, stop the whole browser tree.** Chromium's child processes kept the profile locked, so the next run couldn't create it; each run now gets a new folder and `taskkill /T`.
+- **Judge question → answer:**
+  - *"How do your agents sign their requests, and could they leak the mandate to the attacker's site?"*
+  - Every agent browser goes through one local egress proxy, like an operator's gateway. It adds the mandate and a fresh RFC 9421 signature only to requests for the bank's origin, at the moment each is sent, on the bank's clock; requests to any other site leave with neither, and a test checks both against the real bank's gateway.

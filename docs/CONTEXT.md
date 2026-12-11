@@ -78,7 +78,11 @@
     - mandate rules in plain Python, not Cedar (PLAN 2.9; kept by the lead);
     - `AGENT_UNSIGNED` ("the agent did not sign") is cited on human and bot visits too (info, 0 points); the wording assumes an agent;
   - an independent review found 8 problems: 6 fixed with tests (a crafted mandate crashing a block down to step-up, a forged mandate's payee as support, "within every limit" with counters unchecked, the 409 gate bypassed by a late event, a false counterfactual, outside-link prefill never matched), 2 known (p = 0.5; `agent_class` always `human`);
-  - **Tests:** 1291 pass (after the scoring-core review fixes); earlier 1241 pass and 17 browser tests are skipped (`python kya.py test`, after 2.1). With `KYA_BROWSER_TESTS=1`, all 1258 pass (after 2.1, which changed the bank's clock and the bots' CLI). Lint is clean.
+  - **Step 2.4, the LLM agent adapters** (2026-12-11, `decisions/agent-adapters.md`; commits `7961569`, `dbaeed9`): `python -m actors.agents --job <file>` (page code = browser-use **0.13.14**, accessibility = Playwright MCP + our Ollama loop, screenshots = Midscene + Qwen3-VL), a signing egress proxy (mandate + signature on bank requests only), mimicry levels 0–3 (a CDP relay), `python kya.py smoke-test`; setup installs the actors and agents extras, Chromium and the Node packages (`actors/agents/node/`). All three modes checked live, every bank request verified;
+    - **Ollama on the lead's laptop lives on D:** `D:\Ollama\app\ollama.exe` (start it with `D:\Ollama\app\ollama.exe serve`), models in `D:\Ollama\models` (user variables `OLLAMA_MODELS` and `OLLAMA_CONTEXT_LENGTH=16384` set); `qwen3:4b` and `qwen3-vl:4b` pulled;
+    - Ollama's context must be 16k or more for the screenshot mode (its OpenAI endpoint ignores per-request settings);
+    - the plan still schedules every agent run at level 0: hard mode (4.1) schedules levels 1–3;
+  - **Tests:** 1297 pass (after 2.4); earlier 1291 pass (after the scoring-core review fixes); earlier 1241 pass and 17 browser tests are skipped (`python kya.py test`, after 2.1). With `KYA_BROWSER_TESTS=1`, all 1258 pass (after 2.1, which changed the bank's clock and the bots' CLI). Lint is clean.
   - **After pulling,** rerun `python kya.py setup`: 1.1 added `cryptography` (51.0.1 installed).
 - **Actions for a human, from 0.11:**
   1. Request access to **Llama Prompt Guard 2** on Hugging Face (gated, manual approval; needed by 3.6).

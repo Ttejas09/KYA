@@ -137,7 +137,8 @@ All commands go through one cross-platform script, `kya.py`. Teammates use Windo
 
 ```
 setup:       python kya.py setup                 # makes .venv with Python 3.13; see docs/guides/RUN_AGENTS_LOCALLY.md
-smoke test:  (todo) python kya.py smoke-test
+smoke test:  python kya.py smoke-test        # one bot + one run per agent mode on a throwaway bank; prints a table
+agent job:   python -m actors.agents --job <run folder>/job.json   # what kya.py run calls for each agent run (2.4)
 plan a batch: python kya.py plan --batch-seed B1 [--scale 0.1] [--only bots] [--machines m.json]
              # -> data/plans/plan_<laptop>.json; reads the attack cards, so only the lead runs it, never an AI session (2.1)
 run a batch: python kya.py run --plan data/plans/plan_<laptop>.json [--only bots|agents]   # needs KYA_HASH_SALT;

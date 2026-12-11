@@ -389,7 +389,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - **Still to do:** the ~400 sessions are produced by the orchestrator's runs (2.1). All 16 browser tests pass on the lead's machine (2026-12-09). Stealth bots were fixed to present a real browser identity (`automation_flag` false, Chrome's reduced user agent with the real version), and tests now check it.
 - Why these three: see `docs/decisions/agents-bots-and-models.md`.
 
-### [ ] 2.4 LLM agents (L builds the adapters; TEAM runs the batches) (p.25)
+### [x] 2.4 LLM agents (L builds the adapters; TEAM runs the batches) (p.25)
+- **Done 2026-12-11** (`decisions/agent-adapters.md`): `python -m actors.agents --job <file>` with all three modes, the signing egress proxy and mimicry levels 0–3; `python kya.py smoke-test`. Each mode checked live; every bank request verified. Batches: the teammate runs `python kya.py run --plan <file>`. Left for later: hard-mode scheduling (4.1), the challenge responder (3.10).
 - Three page-reading modes (decided in `docs/decisions/agents-bots-and-models.md`):
 
   | Mode | Framework | Target runs | Split |
@@ -669,6 +670,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 ## Stage 4: Prove it (design "Week 4") → Gate 3
 
 ### [ ] 4.1 Hard mode (L + TEAM) (p.13)
+- **Built in 2.4:** the mimicry relay (`actors/agents/mimicry.py`), levels 0–3, for every agent framework. Still to do: schedule runs at levels 1–3 in the plan (level 3 in test only) and give the bots the same levels.
 - Mimicry levels 0–3: curved paths, human-like pauses, typos. Level 3 appears in the test set only.
 
 ### [ ] 4.2 Active probes (TEAM builds the bank side; L builds the features) (p.13–14)
