@@ -24,6 +24,7 @@ dependencies = [
 dev = [
     "pytest>=8",
     "ruff>=0.6",
+    "hypothesis>=6.100",  # property tests behind the authority lane's "100%" claim (step 2.10)
 ]
 # Data and charts, for simulation/, training/ and evaluation/ only (AGENTS.md §8).
 # First used to read PaySim's 6 million rows and chart its shapes (step 1.12).
