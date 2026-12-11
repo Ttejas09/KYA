@@ -610,3 +610,33 @@ Template:
 - **Judge question → answer:**
   - *"Your data came from three laptops. How do you know it's one consistent dataset?"*
   - Every plan names the world digest, the cards digest and the batch seed, and each laptop's runner refuses a plan that doesn't match its own files. Every outbox records a fingerprint of the salt (never the salt itself), and the merge refuses mixed salts, batches or worlds before it writes anything.
+
+## Step 2.6 — The state store, the engine's runtime and the service (2026-12-11)
+
+- **What we built:** the point-in-time state store (`common/state_store.py`): every write has a time, a view is as of a moment and is refused if the store holds anything at or after it. It is seeded with 557,074 timed writes from the world, the agent registry and the runs' edits (`jobs/state_seed/`), and grows through `POST /observe` (`jobs/profile_update/`), journalled first. The engine now reads only a view. Around it: readable and bounded input, a 10 ms budget per lane, and an audit line per decision that replays to the same output. Contract 1.12.0 adds arrival order.
+- **Decided:** the lead accepted the four recommendations: replays use the bank's arrival numbers; overruns degrade a lane but keep its rule floors; pointer samples capped at 1,000 and long logs scored on their last 3,000 events plus every server event; seeding and updaters in `jobs/` (`decisions/engine-runtime.md`).
+- **Why:** design p.5 (the scorer sees only what was true at the session's time), p.21–22 (fast, bounded, fail safe, replayable); invariants 4, 8, 9 and 11.
+- **Key idea in one line:** the store can't hand the scorer the future, because asking for a view after the store has moved past that moment is an error, not a stale answer.
+- **Things worth remembering:**
+  - **Rebuild the reference answer through the new path.** Every profile rebuilt through the store equals `profile_of` for all 300 customers, so the store's seed and updater are checked against the code that wrote the world.
+  - **Order-independent writes make replay simple.** Only `set` depends on order; counts, sets, minimums and maximums come out the same whatever order equal-time writes arrive in.
+  - **A missing record must stay missing.** `paid_payees` returning `None` (unknown) made `payee in None` raise inside a lane, which then degraded silently on 7 goldens. Unknown is never "empty", but the code using it must say what it does with unknown.
+  - **Sorted isn't what the scorer saw.** 81 events in 85 recorded visits arrived after a payment that sorts later; a naive replay would have shown the scorer telemetry it never had.
+  - **Schema validation is a write-time job.** `jsonschema` takes about 168 ms on a 408-event log, five times the whole budget; the scoring path runs a fast readability check instead.
+  - **A slow lane must not soften a rule.** An overrun drops a lane's points, but its rule-floor items stand, so a slow laptop can't turn a block into a step-up.
+- **Judge question → answer:**
+  - *"How do you know the scorer never sees the future when you replay your dataset?"*
+  - Every fact in the store carries the moment it became true, and a view is asked for as of the decision's moment. If the store already holds anything at or after that moment, the request is refused, not answered. Replays feed seed facts and observed sessions in time order, and the scorer sees only the events that had arrived when the live payment was scored.
+
+## Step 2.10 — The authority proof (2026-12-11)
+
+- **What we built:** `engine/tests/test_authority_proof.py`. Hypothesis generates signed mandates and payments, breaks one rule at a time (amount, payee, category, action, currency, expiry, start date, principal, signature, step-up threshold) and checks that the decision cites that rule's code and is at least its floor, in both `hard_floor` and the final action, over 400 cases per property. Failed request signatures and a mandate bound to another agent's key always block. A last test lists every authority code with a floor in the catalogue and fails if one is neither proved here nor waiting for its step.
+- **Decided:** hypothesis joins the dev extra (MPL-2.0, already cleared in `decisions/licences.md`).
+- **Why:** design p.16: "100% of out-of-mandate actions are blocked or stepped up" needs evidence, not examples.
+- **Key idea in one line:** a property test states the claim itself ("any breach gets at least its floor") and searches for a counter-example, instead of checking the cases we thought of.
+- **Things worth remembering:**
+  - **A generated case must be valid in every way but the one you break.** The first version left the period limits empty, so the schema check fired first and a tampered signature was reported as a malformed mandate; the property failed for the wrong reason.
+  - **Tie the proof to the catalogue,** so a new floored code can't be added without a property behind it.
+- **Judge question → answer:**
+  - *"You claim 100% of out-of-mandate payments are stopped. How did you test that?"*
+  - With property tests: the test generator writes hundreds of genuine, signed mandates and payments that break exactly one rule, and every one must cite that rule and get at least its minimum action. The claim covers the rules as written in the mandate; the period and daily counters get the same properties when they're built.

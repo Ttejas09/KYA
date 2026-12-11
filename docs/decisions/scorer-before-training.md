@@ -17,8 +17,8 @@
 | `POST /score`, wired to the bank (`KYA_SCORER_URL`) | built |
 | actor lane (two LightGBM models, probes, novelty, segments) | **not built**: needs recorded sessions (PLAN 2.7) |
 | fusion and calibration | **not built**: needs labelled sessions (PLAN 2.8) |
-| period and day counters of the mandate | **not built**: need the state store's counters (PLAN 2.6) |
-| the point-in-time state store and `POST /observe` | **not built** (PLAN 2.6): `/observe` answers `{"observed": false}` |
+| period and day counters of the mandate | **not built**: the store exists now; the counters are PLAN 2.9 |
+| the point-in-time state store and `POST /observe` | **built 2026-12-11** (PLAN 2.6, `decisions/engine-runtime.md`) |
 
 ## How "not built" shows in every decision
 
@@ -29,6 +29,8 @@
 - Bot-only visits with no payment (G08, G11) need actor-lane reasons, so the engine refuses to decide on fewer than 3 (invariant 5). The service answers 503, and the bank fails safe to step-up.
 
 ## The interim state
+
+> **Superseded 2026-12-11** by the state store (`decisions/engine-runtime.md`): the service now seeds a point-in-time store and asks it for a view as of each decision, so sessions from 1 Nov onwards no longer need the 409, and November and December payments are replayed in time order. Kept below as the record of what ran before.
 
 Until the store exists, `service/app.py` builds one state at start-up from `data/state/world/` as of the profiles' date (**1 Nov 2026**): device keys live then, saved payees, payees paid before then (from the history), registered billers, median amounts per kind, and when each account opened (so a payee's age is computed as of the session).
 

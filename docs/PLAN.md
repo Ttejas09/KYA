@@ -425,8 +425,9 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - **Built by a blind author** (2026-12-10, `decisions/attack-authorship.md`): a separate, locked Claude Code session that never saw the defence. Tools in `actors/attacks/blind_author/` (`python kya.py attacks …`); the brief and the pages it was given are in `actors/attacks/`.
 - **Never edit a card by hand:** a change goes back through the author (`FIX.md`) and the checker, or the library is no longer blind.
 
-### [~] 2.6 Engine runtime, state store and service (L) (p.21–22, p.5)
-- **Interim, 2026-12-11** (`decisions/scorer-before-training.md`): `POST /score` built and wired to the bank (`python kya.py service`), on a snapshot of the world as of 1 Nov (sessions at or before it refused, 409). Still to do: the store, views, journal, `/observe`, log validation.
+### [x] 2.6 Engine runtime, state store and service (L) (p.21–22, p.5)
+- **Built 2026-12-11** (`decisions/engine-runtime.md`, contract 1.12.0): the point-in-time store with views and the journal (`common/state_store.py`, the five contract tests), seeded with timed writes from the world, the registry and the runs' edits (`jobs/state_seed/`; every profile equals `profile_of`); `POST /observe` through `jobs/profile_update/`; the engine reads only a view; replays use arrival order (`events_seen_by_scorer`); readable and bounded input (1,000 pointer samples, last 3,000 events plus every server event, `LOG_WINDOWED`); 10 ms per lane, overruns degrade but keep rule floors; an audit line per decision that replays (`replay_problems`). p95 1.72 ms on 71 recorded visits.
+- **Left, as known limits** (`decisions/engine-runtime.md`): volunteers' edits and `mule_received` in the seed (3.15); device hashes known only after a customer's first observed visit; add-payee success not logged by the bank; balances not in the store; the goldens' `client.automation_flag` on server events (regenerating them re-pins the frozen baseline's answers).
 - `common/state_store.py`: the store, read-only views and the write journal, exactly as `contracts/STATE_STORE.md` specifies, with its five listed tests.
 - `service/`:
   - `POST /score`, which takes a view as of the decision time, calls the engine and measures latency;
@@ -477,7 +478,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - A device key counts only if, at the decision time, it had been added and not yet revoked (state store item 1). **Decide here:** does revoking a phone's key also void mandates it signed *before* the revocation? Recommended: yes. They may be the thief's, and the customer can re-issue from the new phone.
   - **Never key the compiled-rule cache or the period and day counters on `mandate_id` alone.** Anyone can write a forged mandate with a genuine mandate's id. Keyed by id alone, a forgery seen first could leave its own broad rules in the cache for the genuine mandate, and its payments could fill the genuine one's counters. Key them on the signature (or the hash of the canonical bytes), and count only payments under mandates that verified (found by the 1.7 review).
 
-### [ ] 2.10 Authority proof (L) (p.16)
+### [~] 2.10 Authority proof (L) (p.16)
+- **Built 2026-12-11** (`engine/tests/test_authority_proof.py`, Hypothesis, 400 generated cases per property): every per-payment breach cites its code and gets at least its floor; failed request signatures and a mandate bound to another agent's key always block; a test ties the proof to every authority floor in the catalogue. **Waits for 2.9:** the period and daily counters' properties.
 - A unit test per rule.
 - Hypothesis property tests: for any generated mandate and any transaction that breaks it, the action is at least that rule's minimum.
 - This suite is the evidence behind the 100% claim.
