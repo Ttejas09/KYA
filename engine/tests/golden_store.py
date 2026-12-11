@@ -7,8 +7,9 @@ agent registry's cards go in at their own times. The test then scores the golden
 as of its decision moment, exactly as the service does.
 
 Facts are known "from the start of time" (0 ms), except an account's age, which is turned into
-an opening moment that many days before the decision. Facts the built lanes don't read
-(usual hours, agents used, a balance) are left out.
+an opening moment that many days before the decision. Usual hours ("18:00-22:00") become five
+past sessions in each of those hours; agents used become one past session each. Facts the
+built lanes don't read (a balance) are left out.
 """
 
 from __future__ import annotations
@@ -44,6 +45,14 @@ def golden_writes(facts: dict[str, Any], at_ms: int) -> list[Write]:
                 put("principal_keys", key, si.KEYS, "include", jwk["x"])
             for device in fact.get("known_devices", []):
                 put("profile", key, si.DEVICE_HASHES, "include", device)
+            if "usual_hours_ist" in fact:  # "18:00-22:00": sessions started from 18 to 21
+                start, end = (int(t.split(":")[0]) for t in fact["usual_hours_ist"].split("-"))
+                hours = range(start, end) if start < end else [*range(start, 24), *range(end)]
+                for hour in hours:
+                    put("profile", key, f"{si.HOUR}/{hour}", "add", 5)
+                put("profile", key, si.SESSIONS, "add", 5 * len(hours))
+            for agent in fact.get("agents_used", []):
+                put("profile", key, f"{si.AGENT_SESSIONS}/{agent}", "add", 1)
             for biller in fact.get("registered_billers", []):
                 put("beneficiaries", key, si.BILLERS, "include", biller)
             for name, kind in (

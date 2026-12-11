@@ -112,6 +112,22 @@ def known_devices(view: StateView, principal_id: str) -> frozenset[str] | None:
     return None if seen is None else frozenset(seen)
 
 
+def session_hours(view: StateView, principal_id: str) -> tuple[dict[int, int], int]:
+    """How many of the customer's past sessions started in each India-time hour, and how many
+    sessions there were in all (both zero when the bank has no record)."""
+    hours = view.submap("profile", principal_id, HOUR)
+    return {int(h): n for h, n in hours.items()}, view.field("profile", principal_id, SESSIONS, 0)
+
+
+def agents_used(view: StateView, principal_id: str) -> frozenset[str] | None:
+    """The agents this customer's earlier visits came through; None if the bank keeps no record
+    of their habits at all (then no agent can be called new for them)."""
+    agents = view.submap("profile", principal_id, AGENT_SESSIONS)
+    if not agents and view.field("profile", principal_id, SINCE) is None:
+        return None
+    return frozenset(agents)
+
+
 def payee_facts(view: StateView, payee_id: str) -> dict[str, Any]:
     """What the bank knows about a payee: its account opening and the cross-session counts."""
     facts = dict(view.record("payee_history", payee_id) or {})

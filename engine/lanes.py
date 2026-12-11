@@ -20,7 +20,7 @@ safe (invariant 3): it produces no evidence.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from functools import cached_property
 from typing import Any
 
@@ -36,6 +36,10 @@ from engine.mandate_rules import Payment, breaches, compiled, day, norm, words
 IST = timezone(timedelta(hours=5, minutes=30))  # dates read as Indian customers see them
 UNUSUAL_MULTIPLE = 2.0  # an amount twice the customer's usual for its kind
 MEMORY_COUNT = 3  # payers, sign-ups or near-copies from 3 on are a pattern, not chance
+# An hour is unusual for a customer with at least 20 past sessions when that hour, with one hour
+# either side, holds under 2% of them (fewer than 1 in 50): decisions/principal-profile.md.
+HOUR_HISTORY_SESSIONS = 20
+UNUSUAL_HOUR_SHARE = 0.02
 GATEWAY_FAILURES = {
     "malformed": "AGENT_SIGNATURE_INVALID",
     "bad_signature": "AGENT_SIGNATURE_INVALID",
@@ -101,7 +105,22 @@ def customer_facts(view: StateView, principal_id: str | None) -> dict[str, Any]:
         "paid_payees": si.paid_payees(view, principal_id),
         "billers": si.billers(view, principal_id),
         "median_inr": si.median_inr(view, principal_id),
+        "session_hours": si.session_hours(view, principal_id),
+        "agents_used": si.agents_used(view, principal_id),
     }
+
+
+def unusual_hour(session_hours: tuple[dict[int, int], int] | None, at_ms: int) -> bool:
+    """The payment's India-time hour, with one hour either side, held under 2% of the customer's
+    past sessions, given enough of them to know (missing history is never unusual: invariant 3)."""
+    if not session_hours:
+        return False
+    hours, sessions = session_hours
+    if sessions < HOUR_HISTORY_SESSIONS:
+        return False
+    hour = si.india_hour_and_weekday(at_ms)[0]
+    near = sum(hours.get((hour + d) % 24, 0) for d in (-1, 0, 1))
+    return near / sessions < UNUSUAL_HOUR_SHARE
 
 
 def same_payee(value: object, payee: str) -> bool:
@@ -309,9 +328,17 @@ def context(s: Session, view: StateView) -> list[dict]:
         if memory.get("near_identical_sessions", 0) >= MEMORY_COUNT:
             count = memory["near_identical_sessions"]
             out.append(item("NEAR_DUPLICATE_SESSIONS", ids, count=count))
+    agent = s.identity.get("agent_id") if s.identity else None
+    agents = cust.get("agents_used")
+    verified = s.identity and s.identity["agent_identity"]["signature"] == "verified"
+    if verified and agent and agents is not None and agent not in agents:
+        out.append(item("NEW_AGENT_FOR_CUSTOMER", [s.identity["event_id"]]))
     if s.tx is None:
         return out
     pay, tx_id = s.tx["transaction"], s.tx["event_id"]
+    if unusual_hour(cust.get("session_hours"), s.at_ms):
+        moment = datetime.fromtimestamp(s.at_ms / 1000, IST)
+        out.append(item("UNUSUAL_HOUR", [tx_id], time=moment.strftime("%H:%M")))
     payee_memory = si.payee_facts(view, s.payee)
     if "account_opened_ms" in payee_memory:  # the world records the opening; age as of now
         age = (s.at_ms - payee_memory["account_opened_ms"]) // 86_400_000

@@ -721,3 +721,15 @@ Template:
   - *"Your reason says ₹30,000 at risk. Where does that number come from?"*
   - G03's mandate allows ₹10,000 a month and has three calendar months left: ₹30,000. The other ceiling, 78 days × 2 payments × ₹5,000, is far larger, so the month cap wins. It's the same function the customer's phone used to warn them when they signed it.
 
+## Step 3.12 — The principal profile's last two features (2026-12-11)
+
+- **What we built:** two more context-lane reasons from the customer's profile: `UNUSUAL_HOUR` (a payment at an hour this customer almost never uses) and `NEW_AGENT_FOR_CUSTOMER` (an agent their record has never seen). The other three PLAN 3.12 features were already in the lane.
+- **Decided:** at least 20 past sessions, and under 2% of them within an hour of the payment (`decisions/principal-profile.md`). Fixed before looking at any recorded data.
+- **Why:** design p.18: what is normal for this customer is the context against which a payment is judged.
+- **Key idea in one line:** no history means "don't know", never "unusual" and never "fine".
+- **Things worth remembering:**
+  - **A test helper that skips facts hides features.** The golden store builder left out usual hours and agents used because no lane read them; the first lane to read them had to teach the builder too.
+- **Judge question → answer:**
+  - *"Doesn't 'unusual hour' just punish night owls?"*
+  - Only against their own history: a customer who often pays at 2 a.m. has sessions near 2 a.m., so it never fires for them. It needs 20 past sessions before it says anything, and it's a mild risk signal with no floor of its own; fusion decides its weight.
+

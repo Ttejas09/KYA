@@ -597,8 +597,9 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Shows the amount, the payee's name when a lookup returned one, how the payment differs from the mandate and history, and where the payee came from.
 - Goes over a device-bound approval channel the agent can't read.
 
-### [ ] 3.12 Principal profile features (L) (p.18)
+### [x] 3.12 Principal profile features (L) (p.18)
 - Amount against the category norm, first-time payee, unusual hour, new device, and a new agent for this customer.
+- **Done 2026-12-11** (`decisions/principal-profile.md`): the first three came with the scoring core; `UNUSUAL_HOUR` (at least 20 past sessions, under 2% of them within an hour of the payment) and `NEW_AGENT_FOR_CUSTOMER` (a verified agent the customer's record has never seen) added to the context lane.
 
 ### [ ] 3.13 Payee assurance (L; the name normaliser is TEAM-ready) (p.18)
 - **Name lookup job:** returns match, close match, no match or unavailable.
