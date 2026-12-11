@@ -194,7 +194,7 @@ template = "A signed request was replayed: its one-time value was used before"
 lane = "authenticity"
 direction = "info"
 design = "p.14"
-template = "No request carried an agent signature, so no agent identity is verified"
+template = "Not every request was signed by an agent, so no agent identity is verified"
 
 [codes.AGENT_NEW]
 lane = "authenticity"

@@ -6,7 +6,7 @@ Every change to `contracts/` gets an entry here, a version bump, and updated exa
 
 - **`reason_codes.toml` 1.2.0, two sentences reworded** (codes, lanes and floors unchanged):
   - `AGENT_KEY_MISMATCH`: "The request was not signed by the key the mandate names (a stolen mandate)". It now also covers a genuine mandate presented on an unsigned request, the same p.14 row: no key signed, so not the key the mandate names.
-  - `AGENT_UNSIGNED`: "No request carried an agent signature, so no agent identity is verified". It is cited on every unsigned visit, a person's own included, where "the agent did not sign" was untrue.
+  - `AGENT_UNSIGNED`: "Not every request was signed by an agent, so no agent identity is verified". It is cited on every visit whose payment an unsigned request may have sent: a person's own (where "the agent did not sign" was untrue), and an agent visit with one unsigned request among signed ones.
 - **Golden G06 has no `agent_identity` event:** the bank's gateway logs one only for a request that is signed or carries a mandate (1.9), and an agent in the customer's own browser does neither. Its "no mandate" floor now comes from the actor lane alone, as its `why` always said. The other ten goldens are byte-identical; the frozen baseline's answer on G06 is unchanged.
 - `examples/decision.example.json` names the current versions (contract 1.16.0, catalogue 1.2.0).
 - No schema rule changed; the version moves in every schema.
