@@ -657,3 +657,17 @@ Template:
 - **Judge question → answer:**
   - *"An agent splits a ₹20,000 payment into ten of ₹2,000 to stay under the per-payment limit. Does KYA notice?"*
   - Yes, if the mandate's daily count or period total is passed. Every payment that moved, or may still move, money under that exact signed mandate is counted per India-time day and calendar period, including earlier payments in the same visit. The payment that crosses either limit is held (the rule's minimum), and the reason says which limit and by how much.
+
+## Step 2.7 — The actor lane's base features (2026-12-11)
+
+- **What we built:** `engine/actor_features.py`, 31 behavioural features from the brief's six event types: timing (how gaps spread, pausing before clicks), forms (time per keystroke, forms sent with no typing), navigation (pages reached with no click, retries, API rate), environment (automation flag, headless user agent, default window sizes, timezone) and stake-blindness (time on the payment page against the amount). They feed model A in 2.8.
+- **Decided:** the thresholds in `decisions/actor-base-features.md`; recorded volunteers' visits check the code, never tune it.
+- **Why:** design p.12–13: the actor lane must say who is driving from base logs alone; invariant 7: behaviour, never identity.
+- **Key idea in one line:** cut the log down to the base fields before computing anything, so identity can't leak into a feature and base and extended logs agree.
+- **Things worth remembering:**
+  - **Look at real data for bugs, not for tuning.** The volunteers' visits showed a rate of 4,800 API calls a minute on a 20 ms visit (a near-zero divisor, now floored at one second). Changing a feature because of how those people behaved would leak the test split into the design.
+  - **Missing is not zero.** An agent that never types has no typing speed; a speed of 0 would look like the fastest typist alive.
+  - **Test the invariant, not just the output.** Changing every identity field and getting identical features is a stronger guarantee than checking a list of feature names.
+- **Judge question → answer:**
+  - *"Couldn't your model just learn the agent's id and look accurate?"*
+  - It never sees it. The feature code first cuts the log down to the brief's base fields, so the agent id, mandate, signature check, device and network hashes, customer and payee never reach it. A test rewrites all of them and gets identical features, and another fails if the feature file even names one.

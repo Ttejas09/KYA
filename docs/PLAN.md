@@ -454,7 +454,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - **From 2.1:** seed the store from the world **plus the runs' edits** in `data/state/run_world.json` (written by `kya.py merge`): consumer numbers renumbered by bill cards (whole history), payees and past payments grafted by cards, the history's bill payments a run replaced (removed), mule accounts C1301 onwards, victims' money paid to recruited mules (`mule_received`), and the customers the sign-up runs created (`new_customers` in each run record). Balances follow B22. Replay `data/runs.jsonl` in simulated-time order.
 - **From 1.8:** item 5 (the agent registry) is seeded from the file `python kya.py registry write` produces. Turn each card into a **registration write at `registered_at`** and, for a revoked card, a **revocation write at `revoked_at`**. Never load a card with a future `revoked_at` as one write: the store refuses a view once it holds any write at or after T, so a replay would be refused (or, without that rule, would see the future). Reads follow `card_as_of` in `common/agent_registry.py`: what happened at T is visible only after T.
 
-### [ ] 2.7 Actor lane: base features (L) (p.12–13)
+### [x] 2.7 Actor lane: base features (L) (p.12–13)
+- **Done 2026-12-11** (`decisions/actor-base-features.md`; `engine/actor_features.py`): 31 features from the base event types only, the same on base and extended logs, None when the log can't support one, identity fields never read (tested). Checked on the goldens and the 85 recorded visits (finite, ~0.6 ms each), never tuned on them. They reach the lane with model A (2.8).
 - **Timing:** spread and entropy of the gaps between events, and the burst-then-pause rhythm.
 - **Forms:** fill time against field length, and keystrokes per field.
 - **Navigation:** direct URL jumps, page-order regularity, API-call regularity, retry and error patterns.
