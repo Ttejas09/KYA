@@ -35,6 +35,12 @@ data/runs/
 data/runs.jsonl
 data/state/run_world.json
 outbox/
+# Teammates' volunteer sessions as handed over (logs and labels; merged into data/ already,
+# see data/labels/humans/MERGE_NOTES.md): personal data, never committed
+human_sessions_from_team/
+# The scorer's journal and audit log (PLAN 2.6): written by every live run of the service
+data/state/journal.jsonl
+data/state/audit.jsonl
 
 # Personal editor and agent settings
 .claude/settings.local.json

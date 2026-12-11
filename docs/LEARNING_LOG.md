@@ -744,3 +744,14 @@ Template:
 - **Judge question → answer:**
   - *"Some of your agents failed. Did they resist the attacks, or just break?"*
   - We checked. Early page-code runs mostly broke on a parsing bug between browser-use and Claude, so those runs are flagged and dropped. Every run's output is kept, so a failure can be traced to the agent or to our harness.
+
+## Fix: an account a run emptied went below zero, and the bank refused to start (2026-12-11)
+
+- **What:** `RunWorld.balance_at` (`simulation/orchestrator/edits.py`) now walks the customer's money in time order (victims' money received, the history's own payments, earlier runs' payments, in whole paise) and **declines a history payment the balance no longer covers**, as the bank's rails would. `bank_seed()` hands it the runs' payments instead of subtracting them afterwards. Test: `test_an_account_a_run_emptied_never_goes_below_zero`.
+- **Why:** found in the real batch's `errors.jsonl`: five runs on three laptops (R-00341, R-00389, R-00143, R-00215, R-00229) stopped with "the server stopped while starting". Each seed had one customer below ₹0 (−₹53.94 to −₹60,672.03), which the bank-seed contract refuses. In every case a recruited mule's forwarding run had sent the whole balance on (the bot keeps a small remainder), and the history, generated without our runs, kept spending afterwards. The runner then held back **every later run of that customer**, and a resume recomputed the same negative number, so they were stuck for good.
+- **How it was found without reading card text:** only the traceback's frame lines and exception class from `bank.out`; only where the seed broke the schema (path and keyword, values masked); then each balance split into world-only parts and the runs' amount sums. The remainder was positive in every case (money received), so no card edit was involved.
+- **Applied when:** the runner has the old code loaded, so the fix takes effect when each `kya.py run` is restarted (resumable). Runs already recorded are unchanged: when nothing is declined the walk gives exactly the old figure.
+- **Lesson:** B22's test budgeted only what agents were asked to pay; a bot that drains an account was outside its sum. A cushion argument needs a floor, not just a big enough number.
+- **Judge question → answer:**
+  - *"Your mule account sent its whole balance away. What happened to that customer's later bills?"*
+  - The ones the balance could no longer cover were declined, as a real bank would decline them; the balance stops at zero. Victims' money arriving later is available again. The scorer's history still lists those background payments as made, a known limit of a world generated before the runs.

@@ -172,6 +172,27 @@ def test_a_customers_later_run_starts_from_what_the_earlier_one_did(world, batch
     assert bank_seed_problems(after) == []
 
 
+def test_an_account_a_run_emptied_never_goes_below_zero(world, batch):
+    """A mule-forwarding run sends the whole balance on (the bot keeps a small remainder), but
+    the history's background payments keep coming. The bank's rails would decline the ones the
+    balance no longer covers, so the next run's seed must hold the account at or above zero
+    (found on the real batch: five runs refused by the bank, each blocking its customer)."""
+    runs, _m, edits = batch
+    first = next(r for r in runs if not r.card and r.intent and r.principal_id)
+    cid = first.principal_id
+    balance = seed_for(world, edits, first)["customers"][0]["balance_inr"]
+    drain = made_payment(cid, first.at_ms, 1, "transfer", "upi:fake.mule9@okfake", balance - 10)
+    carried = {cid: {"transactions": [drain]}}
+    later = copy.deepcopy(first)
+    later.at_ms = first.at_ms + 25 * DAY_MS
+    rw = run_world(world, edits, {})
+    background = sum(p["amount_inr"] for p in rw.payments_between(cid, first.at_ms, later.at_ms))
+    assert background > 10  # the history spends after the drain, so the old sum went negative
+    after = seed_for(world, edits, later, carried)
+    assert bank_seed_problems(after) == []
+    assert 0 <= after["customers"][0]["balance_inr"] <= 10
+
+
 def customer_with(world, biller_id):
     return next(
         cid

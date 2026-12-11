@@ -22,6 +22,7 @@ saw, so the state store is seeded from the same facts as the bank.
 from __future__ import annotations
 
 import random
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -31,6 +32,11 @@ from simulation.principals.world import HISTORY_END
 
 DAY_MS = 86_400_000
 KNOWN_PAYEE_DAYS = 45  # a card's true payee was saved this long before the run
+
+
+def paise(amount_inr: float) -> int:
+    """A rupee amount in whole paise (amounts carry at most two decimals)."""
+    return round(amount_inr * 100)
 
 
 @dataclass
@@ -97,14 +103,37 @@ class RunWorld:
             return self.mules[principal_id]["balance_inr"]
         return self.world.opening_balance(principal_id)
 
-    def balance_at(self, principal_id: str, at_ms: int) -> float:
-        """B22: the opening balance less what the customer paid in the runs window before at_ms
-        outside our recorded runs (the history's own payments, and added ones), plus victims'
-        money a recruited mule received before at_ms."""
-        since_start = self.payments_between(principal_id, HISTORY_END, at_ms)
-        spent = sum(p["amount_inr"] for p in since_start)
-        got = sum(r["amount_inr"] for r in self.received.get(principal_id, []) if r["ms"] < at_ms)
-        return round(self.opening_balance(principal_id) - spent + got, 2)
+    def balance_at(
+        self,
+        principal_id: str,
+        at_ms: int,
+        run_payments: Iterable[tuple[int, float]] = (),
+    ) -> float:
+        """B22: the opening balance, then, in time order up to at_ms: what the customer paid
+        outside our recorded runs (the history's own payments, and added ones), victims' money a
+        recruited mule received, and what earlier recorded runs paid (`run_payments`: time and
+        amount of each executed payment).
+
+        An account never goes below zero. A history payment the balance no longer covers is
+        declined, as the bank's rails would decline it: the history was generated without our
+        runs, so it keeps spending after a mule-forwarding run has sent the whole balance on.
+        Without the floor the next run's seed broke the contract and the bank refused to start
+        (found on the real batch). When nothing is declined this is exactly the old sum.
+        Counted in whole paise, so the order of the additions can't move a rupee figure.
+        """
+        moves = [(r["ms"], 0, paise(r["amount_inr"]))
+                 for r in self.received.get(principal_id, []) if r["ms"] < at_ms]  # fmt: skip
+        moves += [(p["ms"], 1, -paise(p["amount_inr"]))
+                  for p in self.payments_between(principal_id, HISTORY_END, at_ms)]  # fmt: skip
+        # Runs' payments happened on a bank that checked the balance, so they always apply; the
+        # floor covers history payments made while that run was still going.
+        moves += [(ms, 2, -paise(amount)) for ms, amount in run_payments]
+        balance = paise(self.opening_balance(principal_id))
+        for _ms, kind, change in sorted(moves):
+            if kind == 1 and balance + change < 0:
+                continue  # declined: the history's payment never left the account
+            balance = max(0, balance + change)
+        return balance / 100
 
 
 def run_world(world: WorldView, plan_edits: dict[str, Any], card_edits: dict[str, Any]) -> RunWorld:

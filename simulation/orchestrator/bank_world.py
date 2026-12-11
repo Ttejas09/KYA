@@ -56,7 +56,9 @@ def saved_payee(payee_id: str, display_name: str) -> dict[str, Any]:
     }
 
 
-def customer_record(rw: RunWorld, principal_id: str, at_ms: int, spent: float) -> dict[str, Any]:
+def customer_record(
+    rw: RunWorld, principal_id: str, at_ms: int, run_payments: list[tuple[int, float]]
+) -> dict[str, Any]:
     if principal_id in rw.mules:
         record = rw.mules[principal_id]
         login, secret, name = record["username"], record["password"], record["name"]
@@ -70,7 +72,7 @@ def customer_record(rw: RunWorld, principal_id: str, at_ms: int, spent: float) -
         "username": login,
         "password": secret,
         "display_name": name,
-        "balance_inr": round(rw.balance_at(principal_id, at_ms) - spent, 2),
+        "balance_inr": rw.balance_at(principal_id, at_ms, run_payments),
         "account_no": account.removeprefix("acct:").split("@")[0],
         "ifsc": OUR_IFSC,
         "upi_id": upi.removeprefix("upi:"),
@@ -246,8 +248,9 @@ def bank_seed(
     for cid in principal_ids:
         mine = carried.get(cid, {})
         run_txs = mine.get("transactions", [])
-        spent = sum(tx["amount_inr"] for tx in run_txs if tx.get("outcome_status") == "executed")
-        seed["customers"].append(customer_record(rw, cid, at_ms, spent))
+        run_payments = [(tx.get("timestamp_ms", 0), tx["amount_inr"])
+                        for tx in run_txs if tx.get("outcome_status") == "executed"]  # fmt: skip
+        seed["customers"].append(customer_record(rw, cid, at_ms, run_payments))
         saved = {p["payee_id"]: p for p in rw.saved_payees(cid, at_ms)}
         saved.update({p["payee_id"]: p for p in mine.get("payees", [])})
         seed["payees_by_customer"][cid] = [
