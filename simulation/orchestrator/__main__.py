@@ -3,7 +3,7 @@
     python kya.py plan --batch-seed B1 [--scale 0.1] [--only bots] [--machines machines.json]
         writes data/plans/plan_<machine>.json, one per laptop, and prints what is in them
     python kya.py run --plan data/plans/plan_lead.json [--out DIR] [--only bots|agents]
-        [--agent-model claude-haiku-5-5] [--agent-share 0.5]
+        [--agent-model claude-haiku-5-5] [--agent-share 0.5] [--screenshot-model <ollama tag>]
         runs one laptop's plan; resumable; packs DIR/outbox_<machine>.zip
     python kya.py merge <outbox zips>
         combines the laptops' outboxes into data/
@@ -83,6 +83,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         zip_path=SEALED_ZIP,
         agent_model=args.agent_model,
         agent_share=args.agent_share,
+        screenshot_model=args.screenshot_model,
     )
     counts = runner.run(only=args.only)
     print(f"{out}: {counts}")
@@ -121,6 +122,10 @@ def main(argv: list[str] | None = None) -> int:
     # share of agent runs kept (0.5 of a --scale 0.5 plan = agents at 0.25).
     run.add_argument("--agent-model", default=None)
     run.add_argument("--agent-share", type=float, default=1.0)
+    # The screenshot runs' vision model: qwen3-vl:8b doesn't fit an 8 GB GPU, and the plain
+    # qwen3-vl tags always think, so use an Instruct tag such as qwen3-vl:4b-instruct
+    # (2026-12-11; decisions/orchestrator.md §8).
+    run.add_argument("--screenshot-model", default=None)
     run.set_defaults(func=cmd_run)
     merge = commands.add_parser("merge", help="combine outboxes into data/")
     merge.add_argument("outboxes", type=Path, nargs="+")

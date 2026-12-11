@@ -64,8 +64,10 @@ RUNNER_VERSION = 1
 BOT_TIMEOUT_S = 15 * 60
 AGENT_TIMEOUT_S = 45 * 60
 ADAPTER = ROOT / "actors" / "agents" / "__main__.py"  # PLAN 2.4 builds it
-# The modes whose model `--agent-model` replaces; screenshot runs keep their vision model.
+# The modes whose model `--agent-model` replaces; screenshot runs keep their vision model,
+# unless `--screenshot-model` names another one.
 MODEL_SWAPPED = ("browser-use", "playwright-mcp-loop")
+SCREENSHOT_FRAMEWORK = "midscene"
 
 
 def say(line: str) -> None:
@@ -88,6 +90,7 @@ class Runner:
         adapter: list[str] | None = None,
         agent_model: str | None = None,
         agent_share: float = 1.0,
+        screenshot_model: str | None = None,
     ) -> None:
         """`adapter` is the command that runs an agent job (the job file's path is added). By
         default it is PLAN 2.4's `python -m actors.agents --job`, used once that file exists.
@@ -95,12 +98,17 @@ class Runner:
         `agent_model` replaces the planned model of page-code and accessibility-tree runs, and
         `agent_share` keeps only that share of the agent runs not yet done (both from the lead,
         2026-12-11; decisions/agents-on-claude-haiku.md). The plan file itself never changes:
-        its hash ties the runs already done to it, so they stay valid."""
+        its hash ties the runs already done to it, so they stay valid.
+
+        `screenshot_model` replaces the planned vision model of screenshot runs (the lead,
+        2026-12-11): Qwen3-VL 8B doesn't fit the laptop's 8 GB GPU, so its requests ran past
+        Midscene's three-minute limit and every screenshot run failed."""
         if not 0.0 < agent_share <= 1.0:
             raise ValueError("agent_share must be in (0, 1]")
         self.plan: Plan = read_plan(plan_path)
         self.adapter = adapter
         self.agent_model, self.agent_share = agent_model, agent_share
+        self.screenshot_model = screenshot_model
         self.plan_sha = hashlib.sha256(plan_path.read_bytes()).hexdigest()
         self.out = out_dir
         self.world = world or load_world()
@@ -141,12 +149,18 @@ class Runner:
         return int(digest[:8], 16) / 0xFFFFFFFF < self.agent_share
 
     def as_run(self, run: RunSpec) -> RunSpec:
-        """The run as it really happens: with `--agent-model`, the model the agent actually ran,
-        so the job and the label both name it."""
+        """The run as it really happens: with `--agent-model` or `--screenshot-model`, the model
+        the agent actually ran, so the job and the label both name it."""
         agent = run.agent
-        if agent is None or not self.agent_model or agent.framework not in MODEL_SWAPPED:
+        if agent is None:
             return run
-        return dataclasses.replace(run, agent=dataclasses.replace(agent, model=self.agent_model))
+        if agent.framework in MODEL_SWAPPED:
+            model = self.agent_model
+        else:
+            model = self.screenshot_model if agent.framework == SCREENSHOT_FRAMEWORK else None
+        if not model:
+            return run
+        return dataclasses.replace(run, agent=dataclasses.replace(agent, model=model))
 
     def progress_path(self) -> Path:
         return self.out / "progress.json"
@@ -507,4 +521,5 @@ class Runner:
             "salt_fingerprint": hashlib.sha256(self.salt.encode()).hexdigest()[:12],
             "agent_model": self.agent_model,
             "agent_share": self.agent_share,
+            "screenshot_model": self.screenshot_model,
         }

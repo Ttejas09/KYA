@@ -29,6 +29,11 @@ def midscene_env(model: str, workdir: Path) -> dict[str, str]:
         "MIDSCENE_MODEL_FAMILY": "qwen3-vl",
         # Qwen3 thinking off (PLAN 2.4). Ollama's OpenAI endpoint takes it only as "think" in the
         # body; without it the answer is left empty and Midscene reads the thinking instead.
+        # This only shortens the thinking of Ollama's plain qwen3-vl tags (Qwen's Thinking
+        # release, which always thinks: checked on Ollama 0.40, 2026-12-11). When the thinking
+        # uses up the answer, Midscene gets a plan with no action and the run stops. Use the
+        # Instruct tag, which has no thinking (`kya.py run --screenshot-model qwen3-vl:4b-instruct`;
+        # decisions/orchestrator.md §8).
         "MIDSCENE_MODEL_REASONING_ENABLED": "false",
         "MIDSCENE_MODEL_EXTRA_BODY_JSON": json.dumps({"think": False}),
         "MIDSCENE_RUN_DIR": str(workdir),  # its logs and cache stay out of the repo

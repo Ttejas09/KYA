@@ -79,6 +79,24 @@ def test_screenshot_runs_and_bots_keep_what_the_plan_says(world, plan_parts, tmp
     assert swapped.agent.model == HAIKU and page_code.agent.model != HAIKU  # plan untouched
 
 
+def test_the_screenshot_switch_swaps_only_screenshot_runs(world, plan_parts, tmp_path):
+    """--screenshot-model (the lead, 2026-12-11): Qwen3-VL 8B doesn't fit the laptop's 8 GB GPU,
+    so its requests ran past Midscene's limit, and the plain 4B tag always thinks, so its answers
+    came back with no action; the Instruct tag has no thinking."""
+    runs = plan_parts[0]
+    plan = write(world, plan_parts, runs[:1], tmp_path)
+    small = "qwen3-vl:4b-instruct"
+    runner = Runner(plan, tmp_path / "out", world=world, agent_model=HAIKU,
+                    screenshot_model=small, **NO_CARDS(tmp_path))  # fmt: skip
+    screenshot = next(r for r in runs if r.agent and r.agent.framework == "midscene")
+    page_code = next(r for r in runs if r.agent and r.agent.framework == "browser-use")
+    bot = next(r for r in runs if r.bot)
+    assert runner.as_run(screenshot).agent.model == small
+    assert runner.as_run(page_code).agent.model == HAIKU
+    assert runner.as_run(bot) is bot
+    assert runner.machine_note()["screenshot_model"] == small
+
+
 def test_the_share_keeps_about_half_the_agents_every_bot_and_whole_cards(
     world, plan_parts, tmp_path
 ):
