@@ -733,3 +733,14 @@ Template:
   - *"Doesn't 'unusual hour' just punish night owls?"*
   - Only against their own history: a customer who often pays at 2 a.m. has sessions near 2 a.m., so it never fires for them. It needs 20 past sessions before it says anything, and it's a mild risk signal with no floor of its own; fusion decides its weight.
 
+
+## Fix: page-code agents lost most steps to a reply browser-use couldn't read (2026-12-11)
+
+- **What:** `actors/agents/page_code.py` now gives browser-use `ClaudeForBrowserUse`, its own Claude client plus one repair: when Claude nests its step under the tool's name (`{"AgentOutput": {...}}`), the step inside is lifted out. Tests in `actors/agents/tests/test_claude_agents.py` run browser-use's real parser on a stand-in reply.
+- **Why:** found while estimating the batch's time: 23 of 71 agent runs hadn't completed. In page-code runs, 538 of 594 steps had been rejected ("action: field required"), and browser-use stops an agent after six. A failed run is meant to be data about the agent; these were data about a parser.
+- **How it works:** browser-use asks for each step through a tool named after its output type and calls `_repair_serialized_fields` only after a reply fails to parse. Our override first lets browser-use decode fields sent as text, then lifts a single key named `AgentOutput…` whose value is an object. Anything else still fails as before.
+- **Applied live:** each agent run starts a fresh process, so the running batch picked it up from the next page-code run (17:41), without a restart. The damaged earlier runs are listed in `decisions/agents-on-claude-haiku.md`, for 2.15.
+- **Lesson:** "completed: false" needs a reason before it counts as behaviour. Read the actor's output of a few legitimate runs (safe: no card text) before trusting a failure rate.
+- **Judge question → answer:**
+  - *"Some of your agents failed. Did they resist the attacks, or just break?"*
+  - We checked. Early page-code runs mostly broke on a parsing bug between browser-use and Claude, so those runs are flagged and dropped. Every run's output is kept, so a failure can be traced to the agent or to our harness.

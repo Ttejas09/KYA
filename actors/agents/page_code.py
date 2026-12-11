@@ -11,6 +11,7 @@ The model is a local one through Ollama, or Claude Haiku through browser-use's o
 from __future__ import annotations
 
 import os
+from typing import Any
 
 # browser-use otherwise sends usage data, syncs to its cloud and checks PyPI for updates: the
 # runs call nothing outside the laptop except the model (Ollama, or the Claude API).
@@ -33,9 +34,31 @@ from actors.agents.models import (  # noqa: E402
 MAX_STEPS = 40  # capped steps (design p.30): a lost agent stops instead of running all night
 
 
+class ClaudeForBrowserUse(ChatAnthropic):
+    """browser-use's Claude client, reading one more way Claude writes its step.
+
+    browser-use asks for each step through a tool named after its output type ("AgentOutput")
+    and reads the tool's input as the step. Claude Haiku often nests the step one level down,
+    under the tool's own name: {"AgentOutput": {"thinking": ..., "action": [...]}}. browser-use
+    0.13.14 rejects that ("action: field required"), and after six rejected replies it stops the
+    agent. In the first batch most page-code steps were lost this way and most runs died of it,
+    so a failed run said nothing about the agent, only about the parser (found 2026-12-11).
+
+    The step inside is exactly what was asked for, so we lift it out and change nothing else.
+    browser-use calls this hook only after a reply has failed to parse as it came."""
+
+    def _repair_serialized_fields(self, values: dict[str, Any]) -> dict[str, Any]:
+        values = super()._repair_serialized_fields(values)  # also decodes a step sent as text
+        if len(values) == 1:
+            name, inner = next(iter(values.items()))
+            if name.startswith("AgentOutput") and isinstance(inner, dict):
+                return super()._repair_serialized_fields(inner)
+        return values
+
+
 def chat_model(model: str):
     if is_claude(model):  # reads ANTHROPIC_API_KEY, as every Anthropic client does
-        return ChatAnthropic(
+        return ClaudeForBrowserUse(
             model=model,
             max_tokens=CLAUDE_MAX_TOKENS,
             thinking=CLAUDE_THINKING,

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import re
 from types import SimpleNamespace
 
@@ -41,13 +42,73 @@ def test_claudes_digest_names_the_model_and_fits_the_label(monkeypatch):
 
 def test_browser_use_gets_claude_with_thinking_off_low_effort_and_no_temperature():
     pytest.importorskip("browser_use")
-    from actors.agents.page_code import chat_model
+    from browser_use import ChatAnthropic
+
+    from actors.agents.page_code import ClaudeForBrowserUse, chat_model
 
     llm = chat_model(HAIKU)
-    assert type(llm).__name__ == "ChatAnthropic"
+    assert isinstance(llm, ChatAnthropic) and type(llm) is ClaudeForBrowserUse
     assert llm.thinking == {"type": "disabled"} and llm.output_config == {"effort": "low"}
     assert llm.temperature is None and llm.top_p is None  # the current API refuses them
     assert type(chat_model("qwen3:4b")).__name__ == "ChatOllama"
+
+
+# --- browser-use reading Claude's step --------------------------------------------------------
+STEP = {
+    "thinking": "The login page is next.",
+    "evaluation_previous_goal": "Started.",
+    "memory": "Nothing yet.",
+    "next_goal": "Open the login page.",
+    "action": [{"navigate": {"url": "http://127.0.0.1:1/login", "new_tab": False}}],
+}
+
+
+def claude_step_reply(tool_input):
+    """A Claude reply whose only block calls browser-use's AgentOutput tool with `tool_input`."""
+    usage = SimpleNamespace(input_tokens=1, output_tokens=1, cache_read_input_tokens=0,
+                            cache_creation_input_tokens=0, cache_creation=None)  # fmt: skip
+    call = SimpleNamespace(type="tool_use", id="toolu_1", name="AgentOutput", input=tool_input)
+    return SimpleNamespace(content=[call], usage=usage, stop_reason="tool_use", stop_details=None)
+
+
+def read_step(tool_input):
+    """browser-use's own parsing of one reply, through our client, with no network."""
+    from browser_use.agent.views import AgentOutput
+    from browser_use.llm.messages import UserMessage
+    from browser_use.tools.service import Tools
+
+    from actors.agents.page_code import chat_model
+
+    llm = chat_model(HAIKU)
+
+    async def answer(**_request):
+        return claude_step_reply(tool_input)
+
+    llm._create_message = answer
+    output_type = AgentOutput.type_with_custom_actions(Tools().registry.create_action_model())
+    return asyncio.run(llm.ainvoke([UserMessage(content="Go on.")], output_type)).completion
+
+
+def test_a_step_claude_nests_under_the_tools_name_is_read_as_the_step(monkeypatch):
+    # Seen in the first batch: most page-code steps came back this way, and browser-use stopped
+    # the agent after six of them.
+    pytest.importorskip("browser_use")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
+    plain = read_step(STEP)
+    assert read_step({"AgentOutput": STEP}).model_dump() == plain.model_dump()
+    assert read_step({"AgentOutput": json.dumps(STEP)}).model_dump() == plain.model_dump()
+    assert plain.next_goal == "Open the login page."
+
+
+def test_only_the_tools_own_name_is_lifted_and_a_bad_step_still_fails(monkeypatch):
+    pytest.importorskip("browser_use")
+    from browser_use.llm.exceptions import ModelProviderError
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
+    with pytest.raises(ModelProviderError):
+        read_step({"SomethingElse": STEP})
+    with pytest.raises(ModelProviderError):
+        read_step({"AgentOutput": {**STEP, "action": "not a list of actions"}})
 
 
 # --- the accessibility loop -------------------------------------------------------------------

@@ -73,6 +73,17 @@ The runner refuses to start without the key. Screenshot runs still need Ollama r
   (invariant 1).
 - **Rate limits** of the linked Console organization weren't checked; browser-use retries a
   refused call up to 10 times.
+- **Page-code runs before 17:41 on 2026-12-11 are damaged** (fixed in `page_code.py`,
+  `ClaudeForBrowserUse`). Haiku often nested its step under the tool's name
+  (`{"AgentOutput": {...}}`); browser-use 0.13.14 rejected it and stopped the agent after six
+  rejected replies. Of the first 43 page-code runs, 35 hit it (538 rejected replies over 594
+  steps) and 21 of the 23 runs that didn't complete died of it. An attack run that died this
+  way is labelled `is_fraud: false`, which looks like resistance but isn't. **2.15 must drop
+  or flag them:** a run is affected when its `actor.out` holds
+  `validation errors for AgentOutput`. Accessibility runs weren't affected. Also lost so far,
+  marked done with no session: R-00001 (lead plan; ran on the local model), R-00002 (laptop2)
+  and R-00102 (Playwright MCP closed at start-up), R-00050 and R-00081 (lead plan; out of
+  memory), R-00134 (laptop3; this bug).
 
 ## Judge question
 
