@@ -523,7 +523,12 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - **Done 2026-12-11:** `evaluation/latency/` (`python kya.py latency [logs] [--repeat 50]` → `results/latency/latency.json`), `evaluation/tests/test_latency.py` in every test run. On the i7-13620H: 79 visits × 50, p50 1.06 ms, p95 1.99 ms, p99 2.39 ms, max 4.26 ms. Every p.21 row is within its target; "goal estimate and change-point" and "two GBMs plus fusion" are reported as not built. G04 padded to 10,000 and 30,000 events sends 3,000 and takes about 13 ms. The audit's input hash (a sort-keys dump of the log, about 0.9 ms at p95) is timed as its own line.
 - **Rerun after 2.8, 3.2, 3.8 and 3.9** (the models, fusion, goal drift and the change-point pass add the two missing rows).
 
-### [ ] 2.15 Dataset v1 and splits (L) (p.26)
+### [~] 2.15 Dataset v1 and splits (L) (p.26)
+- **Started 2026-12-11; the lead took every recommendation** (`decisions/dataset-v1.md`):
+  - **cleaning:** drop the 7 runs on an emptied account (`orchestrator.md` §5) and the page-code runs whose agent died of the nested-reply bug (`agents-on-claude-haiku.md`); keep the ones that finished despite it, flagged; keep failed screenshot runs (PLAN 2.4);
+  - **the split goes into each label's `split`** and into `data/splits/` (membership, hashes, folds), committed; `merge` compares labels ignoring `split`;
+  - **shortcut checks read train and validation only;** integrity checks (contracts, label against log) read all three;
+  - **size:** brief p.5 asks for at least 1,000 labelled sessions; we have 545 real (515 after cleaning). The fitted generator (3.20) is pulled forward to fill train, declared as `fitted_generator`; the split is frozen only after it exists.
 - Merge the logs and labels, and validate them.
 - Check each label against its log. For example, in a mixed session with both a bot and an LLM, the class must belong to whoever submitted the payment (design p.6). `label_problems()` can't check this alone.
 - Split 60/20/20 along the simulated timeline, with test last. Volunteers are split by person.
@@ -672,6 +677,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 ### [ ] 3.20 Fitted generator (L) (p.26)
 - Adds sessions to the train split only.
+- **Pulled forward into 2.15 by the lead (2026-12-11)** to reach the brief's 1,000 labelled sessions: copies of real train sessions only (2 per session, 2 more per card run, attack and twin alike), moved to another customer and moment in the train window, with re-filled payees and amounts and jittered timing; label `origin: fitted_generator`; copies read the state store but never write it; a real-versus-generated classifier on train must not tell them apart easily.
 
 **Gate 2, feature freeze:** only fixes after this point.
 
