@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import pytest
 
+import evaluation.latency as latency
 from common.scoring_input import POINTER_CAP, WINDOW_EVENTS
 from evaluation.latency import GOLDEN, LIMIT_MS, STEPS, TARGET_P95_MS, padded_g04, run
 
@@ -43,14 +44,27 @@ def test_the_report_names_its_machine(result):
     assert result["machine"]["cpu"] and result["machine"]["python"]
 
 
-def test_a_refused_visit_is_listed_with_its_reason_not_dropped(result):
-    # G08, G10 and G11 have no payment: until the actor lane exists they have too few reasons.
-    assert {row["visit"] for row in result["skipped"]} == {
-        "G08_credential_stuffing",
-        "G10_synthetic_identity_signup",
-        "G11_balance_scraping",
-    }
-    assert all("fewer than 3 reasons" in row["why"] for row in result["skipped"])
+def test_every_golden_is_decided_now_the_actor_lane_exists(result):
+    # G08, G10 and G11 have no payment: before model A (PLAN 2.8) they had too few reasons.
+    assert result["skipped"] == []
+    assert result["visits"] == len(GOLDEN_LOGS)
+
+
+def test_a_refused_visit_is_listed_with_its_reason_not_dropped(monkeypatch):
+    real = latency.score_with_timings
+
+    def refuse_g08(events, view, *args, **kwargs):
+        if events[0]["session_id"] == "G-0008":
+            raise ValueError("fewer than 3 reasons for this decision")
+        return real(events, view, *args, **kwargs)
+
+    monkeypatch.setattr(latency, "score_with_timings", refuse_g08)
+    logs = [p for p in GOLDEN_LOGS if p.parent.name[:3] in ("G04", "G08")]
+    report = run(logs, repeat=1)
+    assert report["skipped"] == [
+        {"visit": "G08_credential_stuffing", "why": "fewer than 3 reasons for this decision"}
+    ]
+    assert report["visits"] == 1
 
 
 def test_a_huge_visit_is_cut_to_the_input_bound(result):

@@ -5,9 +5,11 @@ How it works:
    `payment_outcome`, which is written after the decision. What the bank knew before then comes
    from a read-only state-store view as of that moment (`decision_time`).
 2. Run each lane. A lane that raises is marked degraded; it never lets a payment through.
-3. Rank the evidence by size. Lanes not built yet (the actor models, fusion) are listed as
-   degraded, so fusion's probability is 0.5 (contracts/DECISION.md) and the action is at least
-   a step-up. Novelty is unknown until the conformal score exists, so it counts as novel.
+   The actor lane runs first (engine/actor_model.py, model A): its class probabilities give
+   `agent_class` and the segment; its findings are info, never points (p.12).
+3. Rank the evidence by size. Components not built yet (fusion) are listed as degraded, so
+   fusion's probability is 0.5 (contracts/DECISION.md) and the action is at least a step-up.
+   Novelty is unknown until the conformal score exists, so it counts as novel.
 4. Final action = the strictest of four: the cheapest under the brief's cost matrix, the rule
    floor (authority and authenticity), the novelty floor and the degraded floor.
 """
@@ -23,12 +25,14 @@ from typing import Any
 from common.decision_math import cost_optimal_action, expected_costs, strictest, trust_score
 from common.reason_codes import format_inr, render
 from common.state_store import StateView
+from engine.actor_model import ACTOR_MODEL, actor_estimate
 from engine.evidence import CATALOGUE, item
 from engine.lanes import LANES, Session, customer_facts, norm
 from engine.runtime import LANE_BUDGET_MS, bounded, log_problem, over_budget
 
 ENGINE_VERSION = "0.1.0"
-NOT_BUILT = ["actor", "fusion"]  # PLAN 2.7-2.8: they need recorded sessions to train
+NOT_BUILT = ["fusion"]  # PLAN 2.12: trained on the lanes' outputs over recorded sessions
+EQUAL_ODDS = {"human": 1 / 3, "scripted_bot": 1 / 3, "llm_agent": 1 / 3}
 LANE_NAMES = ("actor", "authenticity", "authority", "allegiance", "context")
 SIGNUP_EXPOSURE_INR = 93_629  # decisions/: ₹22,495 crore over 24,02,579 NCRP complaints, 2025
 CONTRACT_VERSION = json.loads(
@@ -166,6 +170,23 @@ def score_with_timings(
     events, kept = bounded(decision_point(log))
     s = session_of(events, view)
     ledger, degraded, lane_ms, overruns = [], [], {}, []
+    actor = None
+    lane_started = time.perf_counter()
+    try:
+        actor = actor_estimate(s.events)
+    except Exception:  # fail safe: no model, or a broken one, degrades the lane, never allows
+        degraded.append("actor")
+    else:
+        lane_ms["actor"] = round((time.perf_counter() - lane_started) * 1000, 3)
+        late = (
+            lane_ms["actor"] > LANE_BUDGET_MS
+            if replay_overruns is None
+            else "actor" in replay_overruns
+        )
+        if late:  # degraded: its class is not used, its (info) findings stand
+            degraded.append("actor")
+            overruns.append("actor")
+        ledger += actor.evidence
     for lane, check in LANES.items():
         lane_started = time.perf_counter()
         try:
@@ -210,7 +231,10 @@ def score_with_timings(
         lane: None if lane in degraded else sum(i["points"] for i in ledger if i["lane"] == lane)
         for lane in LANE_NAMES
     }
-    agent_class = "human"  # the actor lane is degraded: equal odds, and the first class wins
+    if actor is not None and "actor" not in degraded:
+        agent_class, class_probabilities = actor.agent_class, actor.probabilities
+    else:  # degraded: equal odds, and the first class wins
+        agent_class, class_probabilities = "human", EQUAL_ODDS
     decision = {
         "agent_class": agent_class,
         "agent_trust_score": trust_score(p_fraud),
@@ -219,7 +243,7 @@ def score_with_timings(
         "scoring_latency_ms": round((time.perf_counter() - started) * 1000, 2),
         "details": {
             "p_fraud": p_fraud,
-            "class_probabilities": {"human": 1 / 3, "scripted_bot": 1 / 3, "llm_agent": 1 / 3},
+            "class_probabilities": class_probabilities,
             "novelty": 1.0,
             "segments": [{"from_ms": s.events[0]["timestamp_ms"], "actor_class": agent_class}],
             "scored_event_id": s.events[-1]["event_id"],
@@ -242,7 +266,7 @@ def score_with_timings(
             "versions": {
                 "contract": CONTRACT_VERSION,
                 "engine": ENGINE_VERSION,
-                "models": "not built",
+                "models": ACTOR_MODEL.version if ACTOR_MODEL is not None else "not built",
                 "rules": ENGINE_VERSION,
                 "catalogue": CATALOGUE["version"],
             },

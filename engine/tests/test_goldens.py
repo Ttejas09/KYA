@@ -36,13 +36,12 @@ def case(folder: Path):
     return expected, score(log, golden_view(expected.get("store_facts", {}), log))
 
 
-# Bot-only sessions with no payment: every reason they need comes from the actor lane
-# (LOGIN_FAILURE_BURST, SCRAPING_PATTERN ...), which is trained on recorded sessions (PLAN 2.7).
-NEEDS_ACTOR_LANE = ("G08", "G11")
-SCORED_NOW = [f for f in GOLDEN if not f.name.startswith(NEEDS_ACTOR_LANE)]
+# Bot-only sessions with no payment: before the actor lane (model A, PLAN 2.8) they had fewer
+# than 3 honest reasons and the scorer refused them; now the actor lane's findings decide them.
+BOT_ONLY = ("G08", "G11")
 
 
-@pytest.mark.parametrize("folder", SCORED_NOW, ids=lambda f: f.name[:3])
+@pytest.mark.parametrize("folder", GOLDEN, ids=lambda f: f.name[:3])
 def test_every_golden_decision_keeps_the_contract_and_cites_what_it_must(folder):
     expected, decision = case(folder)
     assert decision_problems(decision) == []
@@ -61,10 +60,20 @@ def test_rule_floors_block_the_mandate_breaches(golden_id):
     assert decision["details"]["hard_floor"] == "block"
 
 
-@pytest.mark.parametrize("golden_id", NEEDS_ACTOR_LANE)
-def test_bot_only_sessions_refuse_to_decide_on_fewer_than_three_reasons(golden_id):
-    """Until the actor lane exists, these can't have 3 honest reasons, so the scorer refuses
-    (the service then answers an error, and the bank fails safe) instead of inventing some."""
+@pytest.mark.parametrize("golden_id", BOT_ONLY)
+def test_bot_only_sessions_are_decided_on_the_actor_lanes_findings(golden_id):
     folder = next(f for f in GOLDEN if f.name.startswith(golden_id))
-    with pytest.raises(ValueError, match="fewer than 3 reasons"):
-        case(folder)
+    expected, decision = case(folder)
+    assert decision_problems(decision) == []
+    assert "ACTOR_SCRIPTED_BOT" in decision["details"]["reason_code_ids"]
+    assert STRICTNESS[decision["action"]] >= STRICTNESS[expected["min_action"]]
+
+
+@pytest.mark.parametrize("folder", GOLDEN, ids=lambda f: f.name[:3])
+def test_model_a_names_every_goldens_actor(folder):
+    """A regression check on the trained model: each golden's class, as its script says."""
+    expected, decision = case(folder)
+    assert decision["agent_class"] == expected["agent_class"]
+    assert "actor" not in decision["details"]["degraded"]
+    probabilities = decision["details"]["class_probabilities"]
+    assert max(probabilities, key=probabilities.__getitem__) == expected["agent_class"]

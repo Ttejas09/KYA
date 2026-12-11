@@ -51,17 +51,19 @@ GOLDEN = ROOT / "contracts" / "golden"
 TARGET_P95_MS = 30.0  # design p.21: p95 at or under 30 ms
 LIMIT_MS = 100.0  # the brief's budget
 LENGTH_BINS = (50, 100, 200, 400, 1_000, 3_000, 10_000)
+PARTLY_BUILT = {"models": "model A only; model B (PLAN 3.2) and fusion (PLAN 2.12) not built"}
 PADDED_LENGTHS = (1_000, 3_000, 10_000, 30_000)
 
 # The p.21 table: each step, the ms its p95 must stay within, the target as the design writes it,
 # and the timing key that measures it (None = not built yet, listed so the table is complete).
+# A row only partly built says what it measures in PARTLY_BUILT.
 STEPS = (
     ("Parse and validate the JSON log", 5.0, "a few ms", "parse"),
     ("One feature pass over events", 5.0, "a few ms", "features"),
     ("Mandate rules and signature check (Ed25519 verify)", 1.0, "under 1 ms", "rules"),
     ("State-store and counter lookups (in memory)", 1.0, "under 1 ms", "store"),
     ("Goal estimate and change-point pass", 1.0, "about 1 ms", None),
-    ("Two gradient-boosted models plus the fusion model", 3.0, "1-3 ms", None),
+    ("Two gradient-boosted models plus the fusion model", 3.0, "1-3 ms", "models"),
     ("Decision and reason-code text", 1.0, "under 1 ms", "decision"),
 )
 
@@ -160,7 +162,8 @@ def time_one(store: StateStore, visit: Visit) -> dict[str, float]:
     t3 = time.perf_counter()
     # Timed again on their own, outside the answer's time, so the engine's total can be split:
     # its own second check of the log, the bounding and session set-up, the customer's facts it
-    # reads from the view before any lane runs, and the features model A will read (not wired).
+    # reads from the view before any lane runs, and the features model A reads (inside the
+    # actor lane's time too, so the models' own share is that time less the features').
     log_problem(events)
     t4 = time.perf_counter()
     sent, _ = bounded(decision_point(events))
@@ -187,6 +190,7 @@ def time_one(store: StateStore, visit: Visit) -> dict[str, float]:
         # What is left: the ledger, costs, floors and reason text, and the mandate count.
         "decision": max((t3 - t2) * 1000 - lanes - recheck_ms - setup_ms - hash_ms, 0.0),
         "features": (t7 - t6) * 1000,
+        "models": max(lane_ms.get("actor", 0.0) - (t7 - t6) * 1000, 0.0),
         "action": decision["action"],
     }
 
@@ -239,15 +243,16 @@ def report(
             steps.append({"step": name, "target": written, "measured": "not built"})
             continue
         p = percentiles([t[key] for t in every])
-        steps.append(
-            {
-                "step": name,
-                "target": written,
-                "p50_ms": p["p50"],
-                "p95_ms": p["p95"],
-                "within": p["p95"] <= target,
-            }
-        )
+        row = {
+            "step": name,
+            "target": written,
+            "p50_ms": p["p50"],
+            "p95_ms": p["p95"],
+            "within": p["p95"] <= target,
+        }
+        if key in PARTLY_BUILT:
+            row["note"] = PARTLY_BUILT[key]
+        steps.append(row)
     payee = percentiles([t["payee"] for t in every])
     setup = percentiles([t["setup"] for t in every])
     input_hash = percentiles([t["input_hash"] for t in every])

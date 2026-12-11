@@ -14,6 +14,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
+import service.app as service_app
 from common.contracts import decision_problems
 from service.app import ROOT, create_app
 
@@ -76,7 +77,17 @@ def test_errors_are_http_errors_never_decisions(client):
     assert client.post("/score", json={"log": []}).status_code == 400
     assert client.post("/score", json={"events": []}).status_code == 400
     assert client.post("/score", content=b"x" * (3 * 1024 * 1024)).status_code == 413
-    # a bot-only visit has fewer than 3 honest reasons until the actor lane exists
+    # a bot-only visit is decided now the actor lane exists (model A, PLAN 2.8) ...
+    assert client.post("/score", json={"events": golden_log("G08")}).status_code == 200
+
+
+@needs_world
+def test_a_decision_the_engine_cant_explain_is_a_503_never_a_decision(client, monkeypatch):
+    # ... and a decision with fewer than 3 honest reasons is still refused, never invented.
+    def no_reasons(*_args, **_kwargs):
+        raise ValueError("fewer than 3 reasons for this decision")
+
+    monkeypatch.setattr(service_app, "score_with_timings", no_reasons)
     assert client.post("/score", json={"events": golden_log("G08")}).status_code == 503
 
 
