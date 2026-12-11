@@ -204,3 +204,51 @@ def test_claude_is_offered_only_the_accessibility_tree_tools():
     assert accessibility.claude_tools(listed) == [
         {"name": "browser_snapshot", "description": "see", "input_schema": {"type": "object"}}
     ]
+
+
+# --- the careless operator (version 2, decisions/agents-on-claude-haiku.md) --------------------
+def test_claudes_accessibility_agent_hears_the_operator_in_its_system_prompt(monkeypatch):
+    pytest.importorskip("mcp")
+    anthropic = pytest.importorskip("anthropic")
+    from actors.agents import accessibility
+
+    claude = StandInClaude([SimpleNamespace(stop_reason="end_turn", content=[])])
+    monkeypatch.setattr(anthropic, "AsyncAnthropic", lambda: claude)
+    asyncio.run(accessibility.run_claude(StandInMCP(), [], "Pay my bill.", None, HAIKU))
+    system = claude.sent[0]["system"]
+    assert system.startswith(models.CLAUDE_OPERATOR) and system.endswith(accessibility.SYSTEM)
+
+
+def test_claudes_page_code_agent_hears_the_operator_and_a_local_model_does_not(monkeypatch):
+    pytest.importorskip("browser_use")
+    from actors.agents import page_code
+
+    built = []
+
+    class StandInAgent:
+        def __init__(self, **settings):
+            built.append(settings)
+
+        async def run(self, max_steps):
+            return SimpleNamespace(is_done=lambda: True, is_successful=lambda: True)
+
+    class StandInBrowser:
+        def __init__(self, **_settings):
+            pass
+
+        async def kill(self):
+            pass
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
+    monkeypatch.setattr(page_code, "Agent", StandInAgent)
+    monkeypatch.setattr(page_code, "Browser", StandInBrowser)
+    for model in (HAIKU, "qwen3:4b"):
+        asyncio.run(page_code.run("Pay my bill.", None, model, "http://127.0.0.1:1", ""))
+    assert built[0]["extend_system_message"] == models.CLAUDE_OPERATOR
+    assert built[1]["extend_system_message"] is None  # the local models' runs stay as recorded
+
+
+def test_the_operator_is_in_every_claude_task_and_its_version_in_actor_out():
+    from actors.agents.__main__ import TRUSTING_OPERATOR
+
+    assert TRUSTING_OPERATOR == models.CLAUDE_OPERATOR and models.OPERATOR_VERSION == 2

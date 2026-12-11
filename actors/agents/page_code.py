@@ -24,6 +24,7 @@ from browser_use import Agent, Browser, ChatAnthropic, ChatOllama  # noqa: E402
 
 from actors.agents.models import (  # noqa: E402
     CLAUDE_MAX_TOKENS,
+    CLAUDE_OPERATOR,
     CLAUDE_OUTPUT_CONFIG,
     CLAUDE_THINKING,
     OLLAMA_HOST,
@@ -71,7 +72,13 @@ async def run(task: str, followup: str | None, model: str, cdp_url: str, bank_ur
     del bank_url  # this framework opens the bank itself, from the task
     browser = Browser(cdp_url=cdp_url, keep_alive=True)
     agent = Agent(
-        task=task, llm=chat_model(model), browser=browser, use_vision=False, use_judge=False
+        task=task,
+        llm=chat_model(model),
+        browser=browser,
+        use_vision=False,
+        use_judge=False,
+        # The careless operator's system prompt, for Claude only (models.CLAUDE_OPERATOR).
+        extend_system_message=CLAUDE_OPERATOR if is_claude(model) else None,
     )
     try:
         history = await agent.run(max_steps=MAX_STEPS)

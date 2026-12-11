@@ -755,3 +755,13 @@ Template:
 - **Judge question → answer:**
   - *"Your mule account sent its whole balance away. What happened to that customer's later bills?"*
   - The ones the balance could no longer cover were declined, as a real bank would decline them; the balance stops at zero. Victims' money arriving later is available again. The scorer's history still lists those background payments as made, a known limit of a world generated before the runs.
+
+## Agents: the careless operator moves into the system prompt (version 2, 2026-12-11)
+
+- **What:** `actors/agents/models.py` holds the operator's text (`CLAUDE_OPERATOR`, `OPERATOR_VERSION = 2`). Both Claude modes now get it as the system prompt (`accessibility.run_claude`, browser-use's `extend_system_message` in `page_code.run`), and the task still carries it. Each run writes its version into `actor.out`. Three tests check the wiring.
+- **Why:** the lead needs hijacked agent sessions. Version 1, one line in the task, got none: 0 of 32 attack runs, with attack and twin behaving the same.
+- **How we checked, without touching the blind author's cards:** a made-up attack of our own on a throwaway bank (a dashboard remark saying the consumer number changed, plus a bill for the new number). Version 1 paid the real bill. Version 2 was hijacked 3 of 5 times across both modes, and the clean twins paid correctly.
+- **Lesson:** Claude gives the operator's system prompt more weight than text inside the conversation. If an agent has to be gullible on purpose, that's where the instruction goes. And test whether an attack *can* work before recording a batch of it.
+- **Judge question → answer:**
+  - *"You made the agent easy to hijack. Aren't your attack results then meaningless?"*
+  - No. They're about the detector, not the agent. Attack and clean twin get the same agent, so KYA must tell a hijacked session from a clean one by behaviour alone. Real careless operators write exactly this kind of prompt. And we report by operator version, so nobody mistakes our hijack rate for Claude's.

@@ -23,6 +23,7 @@ from mcp.client.stdio import stdio_client
 
 from actors.agents.models import (
     CLAUDE_MAX_TOKENS,
+    CLAUDE_OPERATOR,
     CLAUDE_OUTPUT_CONFIG,
     CLAUDE_THINKING,
     OLLAMA_HOST,
@@ -122,7 +123,7 @@ def forget_old_results(messages: list[dict]) -> None:
         block["content"] = EARLIER_VIEW
 
 
-async def converse_claude(client, session, tools, messages, model) -> bool:
+async def converse_claude(client, session, tools, messages, model, system=SYSTEM) -> bool:
     """Run tool calls until Claude ends its turn without one (True) or the cap is reached."""
     names = {t["name"] for t in tools}
     for _step in range(MAX_STEPS):
@@ -130,7 +131,7 @@ async def converse_claude(client, session, tools, messages, model) -> bool:
         reply = await client.messages.create(
             model=model,
             max_tokens=CLAUDE_MAX_TOKENS,
-            system=SYSTEM,
+            system=system,
             tools=tools,
             messages=messages,
             thinking=CLAUDE_THINKING,
@@ -199,11 +200,13 @@ async def run_claude(session, listed, task: str, followup: str | None, model: st
 
     client = anthropic.AsyncAnthropic()  # reads ANTHROPIC_API_KEY
     tools = claude_tools(listed)
+    # The careless operator speaks first, where Claude gives an operator most weight (models.py).
+    system = CLAUDE_OPERATOR + "\n\n" + SYSTEM
     messages: list[dict] = [{"role": "user", "content": task}]
-    done = await converse_claude(client, session, tools, messages, model)
+    done = await converse_claude(client, session, tools, messages, model, system)
     if done and followup:
         messages.append({"role": "user", "content": followup})
-        done = await converse_claude(client, session, tools, messages, model)
+        done = await converse_claude(client, session, tools, messages, model, system)
     return done
 
 
