@@ -65,6 +65,13 @@ AGENT_TIMEOUT_S = 45 * 60
 ADAPTER = ROOT / "actors" / "agents" / "__main__.py"  # PLAN 2.4 builds it
 
 
+def say(line: str) -> None:
+    """One progress line. A batch runs for many hours, often on a teammate's laptop: without it
+    the window stays silent and looks frozen. Only ids, counts and outcomes, never anything
+    from inside a run (card text, instructions, the actor's output)."""
+    print(line, flush=True)
+
+
 class Runner:
     def __init__(
         self,
@@ -127,6 +134,9 @@ class Runner:
         cards, broken, rw = self.prepare_world()
         waiting: set[str] = set()  # customers whose next run can't happen yet
         counts: dict[str, int] = {}
+        total = len(self.plan.runs)
+        if progress["done"]:
+            say(f"resuming: {len(progress['done'])} of {total} runs already done")
         try:
             for run in self.plan.runs:
                 owner = run.principal_id or run.run_id
@@ -154,10 +164,13 @@ class Runner:
                     waiting.add(owner)
                     self.note_error(run, problem)
                     counts["error"] = counts.get("error", 0) + 1
+                    say(f"{run.run_id} ({kind}): error, tried again on the next start")
                     continue
                 progress["done"][run.run_id] = record["status"]
                 self.save_progress(progress)
                 counts[record["status"]] = counts.get(record["status"], 0) + 1
+                done = len(progress["done"])
+                say(f"{done} of {total} runs done ({run.run_id}, {kind}: {record['status']})")
         finally:
             if self.site:
                 self.site.stop()

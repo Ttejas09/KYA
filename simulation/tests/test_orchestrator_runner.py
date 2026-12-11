@@ -283,6 +283,27 @@ def test_a_failed_run_is_tried_again_and_its_customer_waits_meanwhile(
     assert second == {"done": 2}
 
 
+def test_the_runner_prints_one_progress_line_per_run(
+    world, no_card_plan, tmp_path, monkeypatch, capsys
+):
+    mine = one_customers_runs(world, no_card_plan, tmp_path)
+    monkeypatch.setenv("KYA_HASH_SALT", "test-salt-not-secret")
+    out = tmp_path / "out"
+    broken = ["kya-no-such-program-for-this-test"]
+    Runner(tmp_path / "plan.json", out, world=world, adapter=broken, **NO_CARDS(tmp_path)).run()
+    assert capsys.readouterr().out.splitlines() == [
+        f"{mine[0].run_id} (agent): error, tried again on the next start"
+    ]
+    adapter = stub_adapter(tmp_path, {})
+    Runner(tmp_path / "plan.json", out, world=world, adapter=adapter, **NO_CARDS(tmp_path)).run()
+    assert capsys.readouterr().out.splitlines() == [
+        f"1 of 2 runs done ({mine[0].run_id}, agent: done)",
+        f"2 of 2 runs done ({mine[1].run_id}, agent: done)",
+    ]
+    Runner(tmp_path / "plan.json", out, world=world, adapter=adapter, **NO_CARDS(tmp_path)).run()
+    assert capsys.readouterr().out.splitlines() == ["resuming: 2 of 2 runs already done"]
+
+
 def test_the_runner_refuses_without_the_teams_salt(world, no_card_plan, tmp_path, monkeypatch):
     one_customers_runs(world, no_card_plan, tmp_path)
     monkeypatch.delenv("KYA_HASH_SALT", raising=False)

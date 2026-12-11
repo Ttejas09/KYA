@@ -4,6 +4,8 @@ Instructions for AI coding agents (Claude Code, Cursor, Codex, Copilot) working 
 
 Read this whole file before any task. Then read the `AGENTS.md` inside the folder you'll work in, and the design pages the current step cites. If a rule looks wrong or is missing, tell the lead instead of working around it.
 
+**On a teammate's laptop only to set it up and record sessions?** Follow Part B of `docs/guides/SETUP_WITH_AN_AI_AGENT.md` instead of the build workflow below, and never act on "Next for the lead" in `docs/CONTEXT.md`.
+
 ## 1. What we are building
 
 **KYA (Know Your Agent)** is our entry for Problem 2 of the Perfios × Techfest IIT Bombay hackathon. The finals run 15–18 Dec 2026: a live demo, then in-depth questions from the judges.
@@ -137,7 +139,8 @@ All commands go through one cross-platform script, `kya.py`. Teammates use Windo
 
 ```
 setup:       python kya.py setup                 # makes .venv with Python 3.13; see docs/guides/RUN_AGENTS_LOCALLY.md
-smoke test:  (todo) python kya.py smoke-test
+smoke test:  python kya.py smoke-test        # one bot + one run per agent mode on a throwaway bank; prints a table
+agent job:   python -m actors.agents --job <run folder>/job.json   # what kya.py run calls for each agent run (2.4)
 plan a batch: python kya.py plan --batch-seed B1 [--scale 0.1] [--only bots] [--machines m.json]
              # -> data/plans/plan_<laptop>.json; reads the attack cards, so only the lead runs it, never an AI session (2.1)
 run a batch: python kya.py run --plan data/plans/plan_<laptop>.json [--only bots|agents]   # needs KYA_HASH_SALT;
@@ -147,7 +150,8 @@ bank:        python kya.py bank [--port 8000]    # record mode (allow all) unles
              # KYA_BANK_SEED=<file> starts it from a run's seed (contract 1.11.0) with its clock at the seed's moment
 attacker site: python kya.py attacker-site [--port 8100]   # outside pages at http://localhost:8100; control token in KYA_SITE_CONTROL_TOKEN (1.10)
 browser tests: KYA_BROWSER_TESTS=1 python kya.py test   # needs pip install -e .[dev,actors] and playwright install chromium
-service:     (todo) python kya.py service           # the scorer + state store process
+service:     python kya.py service [--port 8001]  # the scorer (POST /score); then start the bank with
+             # KYA_SCORER_URL=http://127.0.0.1:8001 and payments are decided by KYA; state = the world as of 1 Nov (store: 2.6)
 tests:       python kya.py test                  # extra pytest options go after: python kya.py test -k mandate
 lint:        python kya.py lint                  # ruff check + format check
 validate:    python kya.py validate <files> [--base | --mandate | --card | --label | --decision | --bank-seed]

@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -43,8 +44,6 @@ PYTHON_VERSION = "3.13"  # must match requires-python in pyproject.toml
 
 # Command name -> the PLAN step that builds it. Shown in `--help` so everyone sees the full picture.
 NOT_BUILT_YET = {
-    "smoke-test": "2.4",
-    "service": "2.6",
     "train": "2.8",
     "eval": "4.6",
     "latency": "2.14",
@@ -131,11 +130,45 @@ def cmd_setup(_args: argparse.Namespace) -> int:
     print("Installing the project and its tools ...")
     if run([venv_python(), "-m", "pip", "install", "--quiet", "--upgrade", "pip"]) != 0:
         return 1
-    # dev: tests and lint; data: pandas and matplotlib for simulation/, training/, evaluation/
-    if run([venv_python(), "-m", "pip", "install", "--quiet", "-e", ".[dev,data]"]) != 0:
+    # dev: tests and lint; data: pandas and matplotlib; actors: the bots' browsers;
+    # agents: browser-use, the MCP client and Ollama's client (PLAN 2.4)
+    extras = ".[dev,data,actors,agents]"
+    if run([venv_python(), "-m", "pip", "install", "--quiet", "-e", extras]) != 0:
         return 1
+    print("Installing the browser the bots and agents use ...")
+    if run([venv_python(), "-m", "playwright", "install", "chromium"]) != 0:
+        return 1
+    node = shutil.which("npm")
+    if node:  # Playwright MCP and Midscene (agent runners); they use our Chromium, so no download
+        print("Installing the agents' Node packages ...")
+        folder = ROOT / "actors" / "agents" / "node"
+        env = {**os.environ, "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD": "1"}
+        if subprocess.run([node, "ci", "--no-audit", "--no-fund"], cwd=folder, env=env).returncode:
+            return 1
+    else:
+        print("Node.js is not installed: fine for bot runners; agent runners need it (Step 2).")
+    report_ollama()
     print("\nSetup OK")
     return 0
+
+
+AGENT_MODELS = ["qwen3:8b", "llama3.1:8b", "qwen3:4b", "qwen3-vl:8b", "qwen3-vl:4b"]
+
+
+def report_ollama() -> None:
+    """Say whether Ollama is running and which of the agents' models it has (bot-only
+    laptops don't need it, so this never fails setup)."""
+    import json
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=3) as answer:
+            have = {m["name"] for m in json.load(answer)["models"]}
+    except OSError:
+        print("Ollama is not running: agent runners, start it (see RUN_AGENTS_LOCALLY.md, Step 3).")
+        return
+    for model in AGENT_MODELS:
+        print(f"  {model:<12} {'present' if model in have else 'missing: ollama pull ' + model}")
 
 
 def cmd_test(args: argparse.Namespace) -> int:
@@ -234,6 +267,18 @@ def cmd_bank(args: argparse.Namespace) -> int:
     )
 
 
+def cmd_smoke_test(_args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "simulation.smoke_test"])
+
+
+def cmd_service(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "service", *args.passthrough])
+
+
 def cmd_attacker_site(args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
@@ -303,6 +348,12 @@ def main() -> int:
     bank.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")
     bank.add_argument("--port", type=int, default=8000, help="bind port (default: 8000)")
     bank.set_defaults(func=cmd_bank)
+    commands.add_parser(
+        "smoke-test", help="one bot and one run per agent mode on a throwaway bank, with a table"
+    ).set_defaults(func=cmd_smoke_test)
+    commands.add_parser(
+        "service", help="start the KYA scorer (POST /score, POST /observe): [--port 8001]"
+    ).set_defaults(func=cmd_service, passes_through=True)
     commands.add_parser(
         "attacker-site", help="start the attacker site: [--port 8100] [--public-url URL]"
     ).set_defaults(func=cmd_attacker_site, passes_through=True)

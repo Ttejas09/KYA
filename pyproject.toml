@@ -36,6 +36,13 @@ actors = [
     "playwright>=1.48",
     "httpx>=0.27",
 ]
+# The LLM agents (PLAN 2.4), in actors/agents/ only. browser-use is pinned to 0.13: 1.0 is a
+# different agent (the model writes Python run on the laptop), not the page-code reader.
+agents = [
+    "browser-use==0.13.14",
+    "mcp==2.3.0",
+    "ollama==0.6.5",
+]
 
 [tool.setuptools.packages.find]
 # Only the area folders are Python packages; docs/, data/, models/ and tests/ are not.
@@ -58,6 +65,7 @@ testpaths = [
     "tests",
     "common",
     "engine",
+    "service",
     "jobs",
     "bank",
     "attacker_site",

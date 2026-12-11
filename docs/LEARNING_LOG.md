@@ -562,3 +562,51 @@ Template:
 - **Judge question → answer:**
   - *"Your human data: how do you know the labels match what the volunteers did?"*
   - Each session runs its own bank, so every log it writes belongs to that card and that pseudonymous volunteer; nobody copies a session id by hand. The label comes from the card and the volunteer's own answers, the card never appears in the log, and the label writer drops the payment outcome before reading anything.
+
+## Scoring core, before training (2026-12-11)
+
+- **What we built:** the four rule lanes (authority, authenticity, allegiance, context), the evidence ledger, the decision (costs, four floors, trust score, reasons, decision line, counterfactual) in `engine/`, and `python kya.py service`, whose `POST /score` the bank now calls when `KYA_SCORER_URL` is set. The actor lane and fusion need recorded sessions, so they are reported as degraded: p_fraud = 0.5, at least step-up.
+- **Decided:** the lead asked for every part that needs no session data, as fast as possible, with unbuilt parts marked "not built" (`decisions/scorer-before-training.md`).
+- **Why:** brief p.4 asks for a score, an action and reasons per session within a latency budget; design p.12–21 says how. The rule lanes don't need data, so they can be exact now.
+- **Key idea in one line:** an unbuilt part is a degraded part: it lowers confidence and raises the floor, and it never lets a payment through.
+- **Things worth remembering:**
+  - **A snapshot is point-in-time only for what comes after it.** The service's state is the world as of 1 Nov, so it refuses any session at or before that moment (409) instead of showing it the future.
+  - **Leave out what you can't know.** The snapshot can't map the bank's hashed device ids, so it gives no device evidence at all, rather than calling every device new or known.
+  - **An age is a fact about a moment.** Payee account age is computed from the opening date as of each session, not stored as a number of days.
+  - **A test folder not in `testpaths` never runs.** `service/` was missing from `pyproject.toml`, so its tests were silently skipped by `python kya.py test`.
+  - **Check that the reason makes sense, not just that it's valid.** `AGENT_UNSIGNED` ("the agent did not sign") is cited on plain human and bot visits; it is info (0 points), so it changes nothing, but the wording assumes an agent.
+- **What the independent review found** (8 problems; 6 fixed with tests that fail on the old code, 2 known and reported): a crafted mandate (a number where text goes, dates past the calendar) crashed the authority lane and turned a block into step-up; a forged mandate's payee counted as support; "within every limit" claimed with counters unchecked and beside an expiry; the 409 gate bypassed by one late event; a counterfactual promising what another rule still blocks; outside-link prefill never matched in the bank's spelling. Known: p = 0.5 holds or blocks legitimate payments; `agent_class` is always `human` until the actor lane. Open for the lead: a genuine mandate on an unsigned request.
+- **Judge question → answer:**
+  - *"Your models aren't trained. What does KYA do today if I send it a payment?"*
+  - It runs every rule lane exactly: a payment outside the mandate or signed by the wrong key is blocked for that reason, whatever the score. For the rest, the decision says that the actor lane and fusion are degraded, so the probability is 0.5 and the action is at least step-up; it never allows on missing evidence. Scoring takes about 0.2 ms.
+
+## Step 2.4 — The LLM agent adapters (2026-12-11)
+
+- **What we built:** `python -m actors.agents --job <file>`, which the run orchestrator calls for every agent run, with the three page-reading modes (browser-use page code, Playwright MCP accessibility tree, Midscene screenshots), a signing egress proxy, and mimicry levels 0–3; plus `python kya.py smoke-test`. Ollama lives on D: on the lead's laptop.
+- **Decided:** one signing proxy for all frameworks; mimicry built now for all levels (the lead); browser-use pinned to 0.13 (`decisions/agent-adapters.md`).
+- **Why:** brief p.7 and design p.25 need LLM-agent sessions of each kind; p.13 the mimicry dial.
+- **Key idea in one line:** put the shared behaviour (signing, mimicry) on the channels every framework already uses, the HTTP proxy and the DevTools connection, so three frameworks behave the same way and are tested once.
+- **Things worth remembering:**
+  - **Read a dependency's new major version before taking it.** browser-use 1.0 turned into a code-writing agent that runs Python on the host and fetches pages outside the browser: wrong mode, and a security hole on a teammate's laptop.
+  - **Libraries phone home.** browser-use sends telemetry, syncs to its cloud and checks PyPI unless switched off; the runs must touch only local services.
+  - **An OpenAI-compatible endpoint isn't the native one.** Ollama's `/v1` ignores per-request options (the context length) and reloads the model at the server default; thinking is switched off only by `think` in the body.
+  - **Chromium skips the proxy for loopback** unless `--proxy-bypass-list=<-loopback>`, and both of our sites are on loopback.
+  - **On Windows, stop the whole browser tree.** Chromium's child processes kept the profile locked, so the next run couldn't create it; each run now gets a new folder and `taskkill /T`.
+- **Judge question → answer:**
+  - *"How do your agents sign their requests, and could they leak the mandate to the attacker's site?"*
+  - Every agent browser goes through one local egress proxy, like an operator's gateway. It adds the mandate and a fresh RFC 9421 signature only to requests for the bank's origin, at the moment each is sent, on the bank's clock; requests to any other site leave with neither, and a test checks both against the real bank's gateway.
+
+## Three recording laptops: setup guides and runner progress (2026-12-11)
+
+- **What we built:** `docs/guides/SETUP_WITH_AN_AI_AGENT.md`, a setup guide a teammate's AI coding agent follows on their laptop (Part A for the person, Part B for the agent); fixes to `RUN_AGENTS_LOCALLY.md`; one progress line per run from `kya.py run` (`simulation/orchestrator/runner.py`, `say()`), with a test.
+- **Decided:** the lead chose three laptops (theirs plus two teammates') to make the full batch in about a third of the time; teammates only set up and record, which the lead approved.
+- **Why:** about 780 agent runs at 3–6 minutes each is 39–78 hours on one laptop.
+- **Key idea in one line:** a guide is only as good as its first fresh laptop, so check every step against the code, not against what the guide says.
+- **Things worth remembering:**
+  - **`setup` doesn't build the world.** A fresh laptop must run `kya.py world write`, or the runner refuses the plan (world digest). The guide never said so.
+  - **Every laptop that runs agents needs all five models.** The fleet uses the 4b models too, so a laptop with only the 8b ones can't take any customer with a 4b agent; the guide had listed only the 8b ones.
+  - **The guide promised progress the runner never printed.** A silent window for 20 hours looks frozen to someone who doesn't code; one line per run (ids, counts and outcomes only) fixes it.
+  - **A helper agent near attack content is a target.** The cards are written to hijack AI agents, so the teammate's agent is told never to read the cards, the plan or the run folders, only to run the commands that do.
+- **Judge question → answer:**
+  - *"Your data came from three laptops. How do you know it's one consistent dataset?"*
+  - Every plan names the world digest, the cards digest and the batch seed, and each laptop's runner refuses a plan that doesn't match its own files. Every outbox records a fingerprint of the salt (never the salt itself), and the merge refuses mixed salts, batches or worlds before it writes anything.
