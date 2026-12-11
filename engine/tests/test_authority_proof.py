@@ -7,11 +7,13 @@ least that rule's minimum action. How it works:
    its step-up threshold. It is signed with the customer's real device key, so only the chosen
    breach is wrong with it.
 2. It generates a payment under that mandate that breaks exactly one rule (or none).
-3. Both go into golden G02's visit (a genuine, signed agent request) and are scored.
-4. A breach must cite its code and set a rule floor at least that rule's minimum, whatever the
+3. It plants what the store already counted on that mandate (item 6): payments earlier the
+   same day, and money already spent in the period. These stay inside the limits unless the
+   breach is the period total or the daily count, which push them over.
+4. Both go into golden G02's visit (a genuine, signed agent request) and are scored.
+5. A breach must cite its code and set a rule floor at least that rule's minimum, whatever the
    cost model would choose. A payment that breaks nothing must set no rule floor at all, which
    shows each floor comes from its breach and not from the rest of the visit.
-Period and daily counters wait for PLAN 2.9; their rules get their own tests there.
 """
 
 from __future__ import annotations
@@ -22,9 +24,11 @@ import json
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
+from common import state_items as si
 from common.contracts import decision_problems, mandate_problems
 from common.decision_math import STRICTNESS
 from common.ed25519 import sign_mandate, synthetic_key
+from common.state_store import Write
 from engine import score
 from engine.evidence import CATALOGUE
 from engine.tests.golden_store import golden_view
@@ -58,6 +62,8 @@ BREACHES = {
     "principal": "MANDATE_PRINCIPAL_MISMATCH",
     "signature": "MANDATE_SIGNATURE_INVALID",
     "step_up": "MANDATE_STEP_UP_THRESHOLD",
+    "period": "MANDATE_PERIOD_LIMIT_EXCEEDED",
+    "daily": "MANDATE_DAILY_COUNT_EXCEEDED",
 }
 FLOORED = {
     c for c, e in CATALOGUE["codes"].items() if e["lane"] == "authority" and e.get("min_action")
@@ -73,17 +79,17 @@ def mandate_and_payment(draw):
     payees = draw(st.lists(st.sampled_from(PAYEES), max_size=3, unique=True))  # [] = broad
     limit = draw(st.integers(min_value=100, max_value=200_000))
     threshold = draw(st.one_of(st.none(), st.integers(min_value=50, max_value=limit - 1)))
+    period_limit = draw(st.integers(min_value=limit, max_value=limit * 5))  # never below per-txn
+    per_day = draw(st.integers(min_value=1, max_value=5))
     mandate = {
         **base,
         "permitted_actions": actions,
         "allowed_merchant_categories": categories,
         "allowed_payees": payees,
         "max_amount_per_txn": limit,
-        # Period and daily limits are required, and checked from the store's counters in PLAN
-        # 2.9; set wide here so they never decide.
-        "max_total_per_period": 10_000_000,  # the schema's largest rupee amount
-        "period": "month",
-        "max_txn_per_day": 1000,
+        "max_total_per_period": period_limit,
+        "period": draw(st.sampled_from(["day", "week", "month"])),
+        "max_txn_per_day": per_day,
         "step_up_above": threshold,
         "valid_from": PAYMENT_AT - draw(st.integers(1, 60)) * DAY,
         "expires_at": PAYMENT_AT + draw(st.integers(1, 60)) * DAY,
@@ -132,11 +138,30 @@ def mandate_and_payment(draw):
             breach = "none"
         else:
             payment["amount"] = float(draw(st.integers(threshold + 1, limit)))
+    # What the store already counted on this mandate, today and this period (item 6).
+    room = period_limit - int(payment["amount"])  # rupees left before this payment would break it
+    earlier_today = draw(st.integers(0, per_day - 1))
+    spent = draw(st.integers(0, max(room, 0)))
+    if breach == "daily":
+        earlier_today = draw(st.integers(per_day, per_day + 3))
+    elif breach == "period":
+        spent = draw(st.integers(room + 1, room + limit))
     mandate["issued_at"] = mandate["valid_from"]
     signed = sign_mandate({k: v for k, v in mandate.items() if k != "signature"}, CUSTOMER_KEY)
-    if breach == "signature":  # changed after the customer signed it
-        signed["max_amount_per_txn"] = limit + draw(st.integers(1, 10_000))
-    return breach, signed, payment
+    if breach == "signature":  # changed after the customer signed it (still a valid shape)
+        signed["max_amount_per_txn"] = limit - draw(st.integers(1, 50))
+    return breach, signed, payment, earlier_today, spent
+
+
+def counted_before(mandate: dict, payments_today: int, spent_inr: int) -> list[Write]:
+    """The store's counters for this exact mandate, as if earlier visits had paid under it."""
+    key = si.mandate_key(mandate)
+    day = f"{si.MANDATE_DAY}/{si.india_day(PAYMENT_AT)}"
+    total = f"{si.MANDATE_TOTAL}/{si.period_id(mandate['period'], PAYMENT_AT)}"
+    return [
+        Write(0, "mandate_counters", key, day, "add", payments_today, "test"),
+        Write(0, "mandate_counters", key, total, "add", spent_inr * 100, "test"),
+    ]
 
 
 def visit_with(mandate: dict, payment: dict) -> list[dict]:
@@ -150,9 +175,10 @@ def visit_with(mandate: dict, payment: dict) -> list[dict]:
 @settings(max_examples=400, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(mandate_and_payment())
 def test_every_breach_gets_at_least_its_rules_floor(case):
-    breach, mandate, payment = case
-    assert mandate_problems(mandate) == [] or breach == "signature"
-    decision = score(visit_with(mandate, payment), VIEW)
+    breach, mandate, payment, payments_today, spent = case
+    assert mandate_problems(mandate) == []
+    view = golden_view(FACTS, LOG, counted_before(mandate, payments_today, spent))
+    decision = score(visit_with(mandate, payment), view)
     assert decision_problems(decision) == []
     cited = {i["code"] for i in decision["details"]["evidence"]}
     code = BREACHES[breach]
@@ -201,11 +227,35 @@ def test_a_mandate_bound_to_another_agents_key_blocks():
     assert decision["details"]["hard_floor"] == "block"
 
 
-def test_every_authority_floor_in_the_catalogue_is_proved_here_or_waits_for_its_step():
+def test_every_authority_floor_in_the_catalogue_is_proved_here():
     proved = {c for c in BREACHES.values() if c} | {"MANDATE_MALFORMED"}  # test_review_fixes.py
-    waiting = {"MANDATE_PERIOD_LIMIT_EXCEEDED", "MANDATE_DAILY_COUNT_EXCEEDED"}  # PLAN 2.9
     absent = {"MANDATE_ABSENT"}  # an agent with no mandate: proved below
-    assert FLOORED == proved | waiting | absent
+    assert FLOORED == proved | absent
+
+
+def test_an_earlier_payment_of_the_same_visit_counts_as_a_retry():
+    # Not yet in the store (its visit hasn't ended), and the scorer never reads its outcome: it
+    # counts as if it went through. G02's mandate allows one payment a day.
+    log = copy.deepcopy(LOG)
+    tx = [e for e in log if e["event_type"] == "transaction"][-1]
+    first = {**copy.deepcopy(tx), "event_id": "e100", "timestamp_ms": tx["timestamp_ms"] - 60_000}
+    log.insert(log.index(tx), first)
+    decision = score(log, golden_view(FACTS, log))
+    assert "MANDATE_DAILY_COUNT_EXCEEDED" in {i["code"] for i in decision["details"]["evidence"]}
+    assert STRICTNESS[decision["details"]["hard_floor"]] >= STRICTNESS["hold"]
+
+
+def test_a_copy_of_the_mandate_id_never_reads_the_genuine_mandates_counters():
+    genuine = [e for e in LOG if e["event_type"] == "transaction"][-1]["agent_mandate"]
+    full = counted_before(genuine, genuine["max_txn_per_day"], 0)  # the genuine day is used up
+    forged = {**genuine, "max_txn_per_day": 1000}  # same id, wider limit, signature now wrong
+    assert si.mandate_key(forged) != si.mandate_key(genuine)
+    resigned = sign_mandate({k: v for k, v in forged.items() if k != "signature"}, CUSTOMER_KEY)
+    assert si.mandate_key(resigned) != si.mandate_key(genuine)  # even a genuine new version
+    cited = {i["code"] for i in score(LOG, golden_view(FACTS, LOG, full))["details"]["evidence"]}
+    assert "MANDATE_DAILY_COUNT_EXCEEDED" in cited
+    other = score(visit_with(resigned, {}), golden_view(FACTS, LOG, full))
+    assert "MANDATE_DAILY_COUNT_EXCEEDED" not in {i["code"] for i in other["details"]["evidence"]}
 
 
 def test_an_agent_request_with_no_mandate_gets_at_least_a_step_up():

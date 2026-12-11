@@ -12,11 +12,13 @@ the engine then treats that evidence as unavailable, never as safe.
 
 from __future__ import annotations
 
+import hashlib
 import statistics
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from common.agent_registry import card_as_of
+from common.canonical import mandate_signing_bytes
 from common.state_store import StateView, Write
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -47,6 +49,10 @@ BILLERS = "billers"  # include: registered biller payee ids
 # Item 4, payee_directory (key: payee id, or "bbps:<biller id>" for a biller)
 PAYEE_TYPE = "payee_type"
 CATEGORY = "category"
+
+# Item 6, mandate_counters (key: `mandate_key`, never the mandate's id alone; PLAN 2.9)
+MANDATE_DAY = "day"  # "day/<YYYY-MM-DD>": add 1 per counted payment that India-time day
+MANDATE_TOTAL = "total"  # "total/<period id>": add the payment's amount in paise (whole numbers)
 
 # Item 7, payee_history (key: payee id)
 ACCOUNT_OPENED = "account_opened_ms"  # set, at the opening itself
@@ -173,3 +179,72 @@ def profile(view: StateView, principal_id: str) -> dict[str, Any] | None:
 def india_hour_and_weekday(ms: int) -> tuple[int, int]:
     moment = datetime.fromtimestamp(ms / 1000, IST)
     return moment.hour, moment.weekday()
+
+
+# --- item 6: the mandate's own counters -----------------------------------------------------------
+# A mandate's id is only a name that anyone can copy into a forgery. If counters were keyed on it,
+# a forged mandate's payments could fill the genuine one's limits (or the genuine one's be read
+# under the forgery's broader rules). So a counter belongs to one exact signed document: the hash of
+# the bytes the customer's key signed, plus the signature itself. A forgery that changes one field
+# or one signature character gets counters of its own, which no genuine mandate ever reads.
+def mandate_key(mandate: dict[str, Any]) -> str | None:
+    """The counters' key for a well-formed mandate (check `mandate_problems` first). None if the
+    document can't even be put in signed form (a forged date written as 9e15, say): no key could
+    have signed it, so it has no counters, and the authority lane already blocks it."""
+    try:
+        signed = mandate_signing_bytes(mandate)
+    except (ValueError, TypeError):
+        return None
+    digest = hashlib.sha256(signed)
+    digest.update(b"\n" + str(mandate["signature"]).encode("utf-8"))
+    return "m:" + digest.hexdigest()
+
+
+def india_day(ms: int) -> str:
+    return datetime.fromtimestamp(ms / 1000, IST).strftime("%Y-%m-%d")
+
+
+def period_id(period: str, ms: int) -> str:
+    """Which calendar period (contracts/MANDATE.md: India time) a moment falls in: a day, the
+    Monday that starts its week, or its month."""
+    moment = datetime.fromtimestamp(ms / 1000, IST)
+    if period == "day":
+        return "day:" + moment.strftime("%Y-%m-%d")
+    if period == "week":
+        return "week:" + (moment - timedelta(days=moment.weekday())).strftime("%Y-%m-%d")
+    if period == "month":
+        return "month:" + moment.strftime("%Y-%m")
+    raise ValueError(f"unknown mandate period {period!r}")
+
+
+def paise(amount: float) -> int:
+    # Counters add whole numbers only (an exact sum in any order), so money is counted in paise.
+    return round(amount * 100)
+
+
+def mandate_counts(view: StateView, mandate: dict[str, Any], at_ms: int) -> tuple[int, int]:
+    """(payments already counted on this mandate's day, paise already counted in its period),
+    as of the view: payments that executed or were pending in sessions that had ended."""
+    key = mandate_key(mandate)
+    if key is None:
+        return 0, 0
+    today = view.field("mandate_counters", key, f"{MANDATE_DAY}/{india_day(at_ms)}", 0)
+    period = period_id(mandate["period"], at_ms)
+    total = view.field("mandate_counters", key, f"{MANDATE_TOTAL}/{period}", 0)
+    return today, total
+
+
+def mandate_counter_writes(
+    mandate: dict[str, Any], amount: float, paid_ms: int, at_ms: int, source: str
+) -> list[Write]:
+    """One counted payment: one more on its day, its amount on its period. The day and period are
+    the payment's own; the writes take effect at `at_ms`, when its session ended."""
+    key = mandate_key(mandate)
+    if key is None:
+        return []
+    day_field = f"{MANDATE_DAY}/{india_day(paid_ms)}"
+    total_field = f"{MANDATE_TOTAL}/{period_id(mandate['period'], paid_ms)}"
+    return [
+        Write(at_ms, "mandate_counters", key, day_field, "add", 1, source),
+        Write(at_ms, "mandate_counters", key, total_field, "add", paise(amount), source),
+    ]

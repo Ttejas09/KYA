@@ -180,14 +180,48 @@ def authority(s: Session, view: StateView) -> list[dict]:
                 threshold=format_inr(threshold),
             )
         )
-    # "Within every limit" is claimed only when every limit was checked: period totals and
-    # daily counts need the store's counters (PLAN 2.6), so a mandate with them gets no claim.
-    counted = m.get("max_total_per_period") is not None or m.get("max_txn_per_day") is not None
-    if not out and not counted:
+    out += counter_limits(s, view, m, ids)
+    if not out:  # every limit was checked, the period and the day included
         out.append(item("MANDATE_WITHIN_SCOPE", ids))
     if not allowed:
         exposure = format_inr(m["max_amount_per_txn"])
         out.append(item("BROAD_MANDATE", ids, exposure=exposure))
+    return out
+
+
+PERIOD_WORDS = {"day": "daily", "week": "weekly", "month": "monthly"}
+
+
+def counter_limits(s: Session, view: StateView, m: dict[str, Any], ids: list[str]) -> list[dict]:
+    """The mandate's period total and daily count, with this payment included (p.15).
+
+    The store's counters (item 6) hold the payments of visits that had ended before this one,
+    counted on this exact signed mandate (`mandate_key`, never its id alone). Earlier payments of
+    this same visit aren't there yet, and the scorer never reads their outcomes, so each counts
+    as if it went through: the stricter reading (a retried duplicate is the case the daily count
+    exists for).
+    """
+    count, total = si.mandate_counts(view, m, s.at_ms)
+    today, period = si.india_day(s.at_ms), si.period_id(m["period"], s.at_ms)
+    for e in s.events[:-1]:
+        if e["event_type"] == "transaction" and e.get("agent_mandate") == m:
+            count += si.india_day(e["timestamp_ms"]) == today
+            if si.period_id(m["period"], e["timestamp_ms"]) == period:
+                total += si.paise(e["transaction"]["amount"])
+    count, total = count + 1, total + si.paise(s.tx["transaction"]["amount"])
+    out = []
+    if total > m["max_total_per_period"] * 100:
+        out.append(
+            item(
+                "MANDATE_PERIOD_LIMIT_EXCEEDED",
+                ids,
+                period=PERIOD_WORDS[m["period"]],
+                total=format_inr(total / 100),
+                limit=format_inr(m["max_total_per_period"]),
+            )
+        )
+    if count > (limit := m["max_txn_per_day"]):
+        out.append(item("MANDATE_DAILY_COUNT_EXCEEDED", ids, count=count, limit=limit))
     return out
 
 

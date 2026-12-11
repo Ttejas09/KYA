@@ -148,3 +148,17 @@ def test_an_unreadable_log_is_refused(client):
     log = golden_log("G04")
     log[3]["timestamp_ms"] = "soon"
     assert client.post("/score", json={"events": log}).status_code == 400
+
+
+@needs_world
+def test_observe_counts_the_payment_on_its_mandate(seed, tmp_path):
+    # Item 6 (PLAN 2.9): the counter updater runs beside the profile updater, journalled first.
+    journal = tmp_path / "journal.jsonl"
+    app = TestClient(create_app(STATE_DIR, journal=journal, seed=seed, audit=tmp_path / "a"))
+    visit = golden_log("G02")
+    for e in visit:
+        if e["event_type"] == "payment_outcome":
+            e["payment_outcome"].update(decided_action="allow", status="executed")
+    assert app.post("/observe", json={"events": visit}).status_code == 200
+    items = [json.loads(line)["item"] for line in journal.read_text("utf-8").split("\n") if line]
+    assert items.count("mandate_counters") == 2  # one more payment today, ₹1,840 this month

@@ -82,9 +82,11 @@ def test_a_forged_mandate_lends_no_support_to_its_payee():
     assert "PAYEE_FROM_MANDATE" not in codes(decision)
 
 
-def test_within_every_limit_is_never_claimed_while_counters_are_unchecked_or_a_rule_fired():
+def test_within_every_limit_is_claimed_only_once_every_limit_was_checked_and_none_fired():
+    # Before PLAN 2.9 the period and daily counters went unchecked, so the claim was never made;
+    # now the authority lane checks them against the store (item 6), and G02 is within all.
     log, state = golden("G02")  # its mandate has period and daily limits
-    assert "MANDATE_WITHIN_SCOPE" not in codes(score(log, state))
+    assert "MANDATE_WITHIN_SCOPE" in codes(score(log, state))
     expired = copy.deepcopy(log)
     m = payment(expired)["agent_mandate"]
     for e in expired:

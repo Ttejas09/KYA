@@ -18,7 +18,8 @@ How it works:
    hash, the versions, each lane's time and any overrun, and the answer, so it can be replayed
    (`engine.score.replay_problems`), written before the answer leaves, so a crash can't lose it.
 3. **POST /observe**: the bank sends each finished visit. The profile updater
-   (jobs/profile_update) turns it into writes at the visit's end, which are journalled and then
+   (jobs/profile_update) and the mandate counter updater (jobs/mandate_counters) turn it into
+   writes at the visit's end, which are journalled and then
    applied, so the next decision knows about it. A visit that finished after later payments
    were decided takes effect from the latest decided moment instead (the store's rule), so
    those decisions replay as they were made. Not in the scoring path.
@@ -43,6 +44,7 @@ from common.state_store import FutureWriteError, StateStore, Write, rebuild
 from engine import decision_time
 from engine.runtime import audit_record, log_problem
 from engine.score import score_with_timings
+from jobs.mandate_counters import counter_writes
 from jobs.profile_update import profile_writes, visit_of_bank_log
 from jobs.state_seed import runs_start_ms, world_writes
 
@@ -171,6 +173,7 @@ def create_app(
                 raise ValueError(problem)
             visit = visit_of_bank_log(events)
             writes = profile_writes(visit) if visit is not None else []
+            writes += counter_writes(events)  # item 6: the mandates this visit paid under
         except (ValueError, KeyError, TypeError) as exc:
             return JSONResponse({"error": f"unreadable visit: {type(exc).__name__}"}, 400)
         applied = store.apply(writes)
