@@ -33,15 +33,19 @@ data = [
 ]
 actors = [
     "selenium>=4.25",
-    "playwright>=1.48",
+    # Pinned: Playwright brings its own Chromium, whose version is in every agent's and
+    # Playwright bot's browser identity. Every recording laptop must show the same one.
+    "playwright==1.65.3",
     "httpx>=0.27",
 ]
 # The LLM agents (PLAN 2.4), in actors/agents/ only. browser-use is pinned to 0.13: 1.0 is a
 # different agent (the model writes Python run on the laptop), not the page-code reader.
+# mcp and ollama are the exact versions browser-use 0.13.14 itself requires; any other pin makes
+# a fresh install impossible (pip: ResolutionImpossible).
 agents = [
     "browser-use==0.13.14",
-    "mcp==2.3.0",
-    "ollama==0.6.5",
+    "mcp==2.1.1",
+    "ollama==0.6.1",
 ]
 
 [tool.setuptools.packages.find]
