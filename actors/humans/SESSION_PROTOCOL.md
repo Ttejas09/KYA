@@ -52,6 +52,11 @@ python kya.py human --person P-001 --card H02
 4. When the volunteer has logged out (or stopped), press **Enter**, then say whether they finished the task.
 5. It saves each visit's log in `data/raw/`, a label for it in `data/labels/`, and one row in `data/labels/humans/sessions.jsonl`. Nothing else to write down.
 
+- **P-numbers decide the customer:** the lead's laptop uses **P-100 to P-119**, a second laptop **P-120 to P-139**, so two laptops never give two people one customer.
+- **A second laptop** needs the lead's `.env` (copied privately, never by chat or email in plain text): the command refuses the public placeholder salt.
+- **After "Saved…", close the private window** (Ctrl + Shift + W) before the next session. An open tab keeps sending mouse moves; the command keeps such scraps out of the data, but closing it is cleaner.
+- `python kya.py human clean` moves scraps that older sessions put into `data/raw/` and `data/labels/` into the session's work folder. Safe to run twice.
+
 A phone on the same Wi-Fi: add `--lan-ip <this laptop's Wi-Fi address>` (from `ipconfig`) and open `http://<that address>:8000` on the phone. Windows may ask once to let Python through the firewall: allow it on private networks only. H08's message page lives on the laptop, so H08 is done on the laptop. H07 (sign-up) needs the volunteer's own device, so it needs `--lan-ip`.
 
 ## Pseudonyms (needed to split by person, design p.26)

@@ -33,7 +33,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from common.contracts import bank_seed_problems, label_problems
+from common.contracts import bank_seed_problems, label_problems, read_log
 from common.reason_codes import format_inr
 from simulation.orchestrator.bank_world import bank_seed
 from simulation.orchestrator.card_setup import today
@@ -111,16 +111,58 @@ def read_people(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
+FIRST_PERSON = 100  # P-100 gets the first kept customer, P-101 the second ...
+
+
 def customer_for(people: dict[str, Any], person_id: str, world: WorldView) -> str:
-    """The volunteer's customer: theirs from before, or the next one nobody has."""
+    """The volunteer's customer, fixed by their number: P-100 gets the first kept customer,
+    P-101 the second, and so on round the 40. Two laptops that use different numbers (the lead
+    P-100 to P-119, a teammate P-120 to P-139) never give two people one customer."""
     if person_id in people:
         return people[person_id]["customer_id"]
-    taken = {p["customer_id"] for p in people.values()}
-    free = [cid for cid in human_customers(world) if cid not in taken]
-    if not free:
-        raise SystemExit("every customer kept for volunteers is taken (raise HUMAN_CUSTOMER_COUNT)")
-    people[person_id] = {"customer_id": free[0], "carried": {}, "removed": [], "cards": []}
-    return free[0]
+    kept = human_customers(world)
+    cid = kept[(int(person_id.removeprefix("P-")) - FIRST_PERSON) % len(kept)]
+    other = next((p for p, rec in people.items() if rec["customer_id"] == cid), None)
+    if other:
+        raise SystemExit(f"{person_id} would share {other}'s customer: use another P-number")
+    people[person_id] = {"customer_id": cid, "carried": {}, "removed": [], "cards": []}
+    return cid
+
+
+def is_visit(events: list[dict[str, Any]]) -> bool:
+    """A real visit shows at least one page. After logout, an open tab keeps sending mouse
+    moves; the bank has closed that visit, so each batch opens a 'visit' of one event. Those
+    scraps are kept aside, never labelled: a one-event 'human session' would teach the actor
+    model that tiny sessions are human."""
+    return any(e["event_type"] == "page_view" for e in events)
+
+
+def clean(humans_dir: Path, data_dir: Path) -> int:
+    """Move scraps that earlier sessions put in data/raw and data/labels into each session's
+    work folder (work/<name>/scraps/), and drop them from sessions.jsonl. Safe to run twice."""
+    rows_file = humans_dir / "sessions.jsonl"
+    if not rows_file.exists():
+        return 0
+    rows = [json.loads(line) for line in rows_file.read_text("utf-8").splitlines() if line]
+    moved = 0
+    for row in rows:
+        keep = []
+        for sid in row["session_ids"]:
+            raw = data_dir / "raw" / f"{sid}.jsonl"
+            if not raw.exists() or is_visit(read_log(raw)):
+                keep.append(sid)
+                continue
+            scraps = humans_dir / "work" / row["name"] / "scraps"
+            scraps.mkdir(parents=True, exist_ok=True)
+            os.replace(raw, scraps / raw.name)
+            label = data_dir / "labels" / f"{sid}.json"
+            if label.exists():
+                os.replace(label, scraps / label.name)
+            row.setdefault("scraps", []).append(sid)
+            moved += 1
+        row["session_ids"] = keep
+    write_atomically(rows_file, "".join(json.dumps(r) + "\n" for r in rows))
+    return moved
 
 
 # --- the card's values and set-up ------------------------------------------------------------

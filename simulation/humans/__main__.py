@@ -29,6 +29,7 @@ from simulation.orchestrator.world_view import load_world
 from simulation.registry.roster import IST
 
 PERSON = re.compile(r"P-[0-9]{3}")
+PUBLIC_SALT = "kya-dev-salt-change-me"  # .env.example's placeholder: everyone knows it
 
 
 def ask(question: str, choices: dict[str, object]) -> object:
@@ -70,6 +71,10 @@ def ask_setup() -> session.Setup:
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # ₹ on Windows consoles
+    if sys.argv[1:] == ["clean"]:
+        moved = session.clean(session.HUMANS_DIR, session.ROOT / "data")
+        print(f"Moved {moved} scrap log(s) out of data/raw and data/labels.")
+        return 0
     parser = argparse.ArgumentParser(prog="python kya.py human")
     parser.add_argument("--person", required=True, help="the volunteer's pseudonym, P-001 ...")
     parser.add_argument("--card", required=True, help="H01 ... H08")
@@ -80,8 +85,11 @@ def main() -> int:
     args = parser.parse_args()
     card_id = args.card.upper()
 
-    if not os.environ.get("KYA_HASH_SALT", "").strip():
-        raise SystemExit("set KYA_HASH_SALT in .env first (device ids are hashed with it)")
+    salt = os.environ.get("KYA_HASH_SALT", "").strip()
+    if not salt or salt == PUBLIC_SALT:
+        raise SystemExit(
+            "put the lead's KYA_HASH_SALT in .env first (device ids are hashed with it)"
+        )
     if not PERSON.fullmatch(args.person):
         raise SystemExit("--person must look like P-001 (a pseudonym, never a name)")
     cards = session.load_cards()
@@ -135,10 +143,13 @@ def main() -> int:
             bank.stop()
 
     run_changes = changes(prep.bank_seed, final)
-    session_ids = []
+    session_ids, scraps = [], []
     for log_file in sorted(log_dir.glob("*.jsonl")):
         events = read_log(log_file)
         if not events:
+            continue
+        if not session.is_visit(events):  # mouse moves after logout: kept in work/, unlabelled
+            scraps.append(log_file.stem)
             continue
         label = session.human_label(
             events, prep.card, args.person, setup, bool(completed), prep.seed_number,
@@ -168,6 +179,7 @@ def main() -> int:
         "own_device": setup.own_device,
         "human_setup": setup.label_part(),
         "completed": bool(completed),
+        "scraps": scraps,  # their logs stay in work/<name>/logs/
         # For the state store (2.6): history payments this session took the place of, accounts
         # it opened, and the rule that the volunteer's device was already the customer's.
         "removed_payments": prep.removed,
