@@ -2,6 +2,14 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.13.0 (2026-12-11, PLAN step 2.9 and the 2.6 review)
+
+- **Mandate counters (item 6) are keyed on the signed document,** never on `mandate_id` alone: SHA-256 of the signed bytes plus the signature (`mandate_key` in `common/state_items.py`). Fields `day/<date>` and `total/<period id>` (paise), on the payment's own India-time day and calendar period; they count executed and pending payments under a well-formed mandate issued to the visit's customer (`jobs/mandate_counters`).
+- **The profile (item 2) counts only executed payments,** so a held payee isn't "paid before" next time.
+- **The bank sends `scorer_input(...)`** (`common/scoring_input.py`, `EVENTS.md`): the events up to the payment's arrival number, bounded as the engine bounds them. Replays call the same function.
+- **The store:** a late after-session write takes effect from the latest decided moment; the seed is let in at start-up (`KYA_STATE_AS_OF`); a torn last journal line is cut off; `/observe` refuses unreadable logs (400).
+- No schema rule changed; the version moves in every schema.
+
 ## 1.12.0 (2026-12-11, PLAN step 2.6)
 
 - **Arrival order** (`EVENTS.md`): event ids number a visit's events as they reach the bank (`e0001` …). What the scorer saw for a payment is the visit's events numbered up to its `transaction` event: `events_seen_by_scorer()` in `common/contracts.py`, for every replay. Already true of every log the bank wrote; no schema rule changed.

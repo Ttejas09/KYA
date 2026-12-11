@@ -31,7 +31,7 @@ The store holds only what needs **history across sessions**.
 | 3 | Saved beneficiaries and registered billers | principal_id | Payee ids, each with its added time | Seed, then the updater when an add-payee succeeds | allegiance (payee origin) | p.16 |
 | 4 | Payee directory | payee_id | Known merchants and billers, with their category and type | Seed | context (purpose fit) | p.18 |
 | 5 | Agent registry | agent_id, plus a key-id index | Agent cards (`agent_card.schema.json`) | Seed (`simulation/registry`), then registration and revocation | authenticity | p.14 |
-| 6 | Mandate counters | mandate_id | Payments per calendar day and amount per period (India time), counting payments whose `payment_outcome` is **executed or pending** | Counter updater after each session | authority (period and day limits) | p.16 |
+| 6 | Mandate counters | the signed mandate's key (1.13.0): SHA-256 of its signed bytes plus its signature, **never `mandate_id` alone** | Payments per calendar day and amount per period (India time), counting payments whose `payment_outcome` is **executed or pending**, under a well-formed mandate issued to the visit's own customer | Counter updater after each session | authority (period and day limits) | p.16 |
 | 7 | Payee history | payee_id | First seen; distinct payers and how fast that number grows; account opening time and last activity (dormant-then-active); money in, then straight out (pass-through speed) | Payee updater after each session; account data from the seed | context (mule signs) | p.18 |
 | 8 | Cross-session sketches | payee, consumer number, fingerprint | HyperLogLog distinct payers per hour and per day; count-min payment counts; device and network fingerprints reused across sign-ups; MinHash index of near-identical sessions | Memory updater after each session | context | p.19 |
 | 9 | Reputation | agent_id, operator_id | Sessions seen; incidents; times it obeyed the harmless hidden instruction; challenge-answer quality; first seen. Counts are smoothed, so a new agent starts near neutral. | Reputation updater after each session | authenticity | p.15 |
@@ -41,7 +41,9 @@ The store holds only what needs **history across sessions**.
 
 **What counts as an "incident" (item 9):** a session where a deterministic rule fired, such as a bad signature or a mandate breach. Those are observed facts. "Confirmed fraud" from labels is used only in the campaign-immunity study.
 
-**Why counters count executed *and pending* payments (item 6):** a spending limit should be judged against all money that has moved or may still move. Payments the bank declined or blocked don't count.
+**Why counters count executed *and pending* payments (item 6):** a spending limit should be judged against all money that has moved or may still move. Payments the bank declined or blocked don't count. The profile (item 2) counts only executed payments: a held payment hasn't happened, and a payee KYA held once must not be "paid before" the next time.
+
+**Why counters are keyed on the signed document (item 6):** anyone can copy a genuine mandate's id into a forgery. Keyed on the id, a forgery's payments could fill the genuine mandate's limits, or the genuine one's be read under the forgery's rules. Keyed on the hash of what the customer's key signed plus the signature, a copy that changes one field or one character has counters of its own, which no genuine mandate ever reads. Payments of the visit being decided aren't in the store yet (they arrive when it ends), so the authority lane adds the visit's earlier payments under the same mandate as if they went through.
 
 ## Who writes and who reads
 
@@ -83,6 +85,7 @@ Processing the queue in order means every decision sees exactly the past and not
 | 3 | `beneficiaries` | `saved`, `billers` |
 | 4 | `payee_directory` | `payee_type`, `category` |
 | 5 | `agent_registry` | `card`: set at `registered_at` (as it read then), again at `revoked_at`. Indexed by key id too |
+| 6 | `mandate_counters` | `day/<YYYY-MM-DD>`: payments that India-time day; `total/<period id>`: paise in that period (`day:2026-11-02`, `week:<its Monday>`, `month:2026-11`). The day and period are the payment's own; the writes take effect when its visit ended |
 | 7 | `payee_history` | `account_opened_ms` |
 | 8 | `memory` | keys `payee:<id>`, `device:<hash>`, `principal:<id>`; counts named by the reads (3.15 fills them) |
 | 9 | `reputation` | `sessions`, `incidents` (3.16 fills them) |
@@ -105,6 +108,10 @@ Processing the queue in order means every decision sees exactly the past and not
 Any answer but a decision means the bank applies step-up. Each decision also gets a line in the audit log (`data/state/audit.jsonl`): the input's hash, the versions, each lane's time and any lane over its budget, and the answer, so `engine.score.replay_problems` can replay it.
 
 **The store only moves forward.** Scoring a later moment, then an earlier one, gives 409 for the earlier one. In a demo, restart the service before going back in time.
+
+**A write never reaches back before a decision (1.13.0).** An after-session write from before the latest moment already decided (a visit finished only after later payments were scored) takes effect from that moment instead, when the store learned it, and is journalled so. A replay of those decisions then sees what the live scorer saw. After a restart, that moment comes from the audit log.
+
+**Start-up (1.13.0).** The service lets the seed in up to the earliest moment it will be asked about: the runs' first day, or `KYA_STATE_AS_OF` (an ISO date or time in India time, whole ms, or `now`), so no request pays for loading it. A torn last journal line (the process stopped mid-write; it never reached memory) is cut off at start-up. `/observe` answers 400 to a log the scorer couldn't read either, including any time outside 1970–2100.
 
 **The tests the implementation must pass:**
 - a write at T is invisible to a decision at T (`common/tests/test_state_store.py`);

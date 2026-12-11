@@ -69,7 +69,8 @@ Timestamps are milliseconds since 1970 on the **bank server's clock**. When a pa
 
 - **The bank numbers each visit's events as they reach it:** `event_id` is `e` and a number (`e0001`, `e0002` …), counting up in arrival order. The goldens' `e001` … follow the same rule.
 - The log is sorted by **timestamp**, not arrival. A telemetry batch can arrive after a payment was scored and still sort before it (81 events in the first 85 recorded visits did).
-- **What the scorer saw for a payment** is exactly the visit's events numbered up to the payment's own `transaction` event: the bank writes that event, then sends everything that has arrived. `events_seen_by_scorer(log, transaction_event_id)` in `common/contracts.py` gives that list. Replays for training and evaluation must use it, never "the log up to the payment".
+- **What the scorer saw for a payment** is exactly the visit's events numbered up to the payment's own `transaction` event: the bank writes that event, then sends what had arrived by then. `events_seen_by_scorer(log, transaction_event_id)` in `common/contracts.py` gives that list. Replays for training and evaluation must use it, never "the log up to the payment".
+- **Bounded (1.13.0).** The bank sends that list bounded: `scorer_input(log, transaction_event_id)` in `common/scoring_input.py` thins mouse samples to 1,000 per visit and keeps a long visit's last 3,000 events plus every event the server wrote. The engine applies the same bounds again, which changes nothing. Replays call `scorer_input` on the finished log, so they read the same events and carry the same input hash. Without the bound, a visit padded with telemetry grew past the service's body limit, and a block fell back to the bank's step-up.
 
 ## For the bank team (PLAN 1.5 and 1.6)
 
@@ -80,6 +81,6 @@ Timestamps are milliseconds since 1970 on the **bank server's clock**. When a pa
    - step-up → executed if the customer approves, declined if not;
    - hold → pending.
 3. **When a session ends, send the finished log to the service's `POST /observe`.** That's how the scorer's memory learns (`STATE_STORE.md`).
-   - **Both endpoints take the body `{"events": [...]}`** (frozen in 1.12.0): `/score` gets every event of the visit that has arrived so far, `/observe` the finished visit, `payment_outcome` included. The answers are listed in `STATE_STORE.md`; any answer but a decision means step-up.
+   - **Both endpoints take the body `{"events": [...]}`** (frozen in 1.12.0): `/score` gets `scorer_input(...)` for the payment (above), `/observe` the finished visit, `payment_outcome` included. The answers are listed in `STATE_STORE.md`; any answer but a decision means step-up.
 4. Write one `.jsonl` file per session to `data/raw/`.
 5. Check every file with `python kya.py validate data/raw/<file>.jsonl`.
