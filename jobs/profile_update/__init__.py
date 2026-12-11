@@ -1,0 +1,118 @@
+"""The profile updater: one finished session -> the writes that update the customer's profile.
+
+Store item 2 (contracts/STATE_STORE.md; design p.18). How it works:
+1. A session is first put in one plain shape, a "visit": who, when it started and ended, on which
+   device, through which agent, and the payments it made. `visit_of_bank_log` builds one from a
+   bank log; the synthetic world's history lines (data/state/world/history.jsonl) already have it.
+2. `profile_writes(visit)` turns the visit into counts and amounts, every write stamped with the
+   moment the session ended. A session never sees itself: its own updates arrive after it.
+3. The view adds them back up into the profile (`common/state_items.profile`), which equals
+   `profile_of` in simulation/principals/history.py, the reference answer (tested).
+
+Only payments that moved or may still move money count: `payment_outcome` executed or pending.
+A declined or blocked payment isn't part of the customer's habits. (Updaters may read
+`payment_outcome`; the scorer never does.)
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from common import state_items as si
+from common.identifiers import normalise_payee_id
+from common.state_store import Write
+
+COUNTED = {"executed", "pending"}
+PERSON_TO_PERSON = {"transfer", "request_payment"}
+
+
+def profile_writes(visit: dict[str, Any]) -> list[Write]:
+    pid, end, src = visit["principal_id"], visit["end_ms"], visit["session_id"]
+
+    def write(field: str, op: str, value: Any) -> Write:
+        return Write(end, "profile", pid, field, op, value, src)
+
+    # The session itself: one more session, at this hour and weekday, on this device.
+    hour, weekday = si.india_hour_and_weekday(visit["start_ms"])
+    out = [
+        write(si.SESSIONS, "add", 1),
+        write(f"{si.HOUR}/{hour}", "add", 1),
+        write(f"{si.WEEKDAY}/{weekday}", "add", 1),
+    ]
+    if visit.get("device") is not None:
+        out.append(write(si.DEVICES, "include", visit["device"]))
+    if visit.get("device_hash"):
+        out.append(write(si.DEVICE_HASHES, "include", visit["device_hash"]))
+    if visit.get("agent_id"):
+        agent, start = visit["agent_id"], visit["start_ms"]
+        out += [
+            write(f"{si.AGENT_SESSIONS}/{agent}", "add", 1),
+            write(f"{si.AGENT_FIRST}/{agent}", "min", start),
+            write(f"{si.AGENT_LAST}/{agent}", "max", start),
+        ]
+    # Each payment: who was paid, and how much for its kind (merchant category, or transfer).
+    for p in visit["payments"]:
+        out += [
+            write(si.PAYMENTS, "add", 1),
+            write(f"{si.PAID}/{p['payee_id']}", "add", 1),
+            write(f"{si.AMOUNTS}/{p['category'] or 'transfer'}", "append", p["amount_inr"]),
+        ]
+        if p["action"] in PERSON_TO_PERSON:
+            out.append(write(si.TRANSFERS, "append", p["amount_inr"]))
+    return out
+
+
+def visit_of_bank_log(log: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """A finished bank visit in the updater's shape; None if no customer was signed in."""
+    events = sorted(log, key=lambda e: e["timestamp_ms"])
+    principal = next((e["principal_id"] for e in reversed(events) if e.get("principal_id")), None)
+    if principal is None or not events:
+        return None
+    outcomes = {
+        e["payment_outcome"]["transaction_event_id"]: e["payment_outcome"]["status"]
+        for e in events
+        if e["event_type"] == "payment_outcome"
+    }
+    payments = []
+    for e in events:
+        if e["event_type"] == "transaction" and outcomes.get(e["event_id"]) in COUNTED:
+            pay = e["transaction"]
+            payments.append(
+                {
+                    "payee_id": _normalised(pay["payee_id"]),
+                    "category": pay.get("merchant_category"),
+                    "amount_inr": float(pay["amount"]),
+                    "action": pay["action"],
+                }
+            )
+    device = next((e["device"]["device_hash"] for e in events if _device_hash(e)), None)
+    agent = next(
+        (
+            e["agent_identity"].get("agent_id")
+            for e in events
+            if e["event_type"] == "agent_identity"
+            and e["agent_identity"].get("signature") == "verified"
+        ),
+        None,
+    )
+    return {
+        "session_id": events[0]["session_id"],
+        "principal_id": principal,
+        "start_ms": events[0]["timestamp_ms"],
+        "end_ms": events[-1]["timestamp_ms"],
+        "device": None,  # the history's device numbers; a bank visit has a hashed id instead
+        "device_hash": device,
+        "agent_id": agent,
+        "payments": payments,
+    }
+
+
+def _device_hash(event: dict[str, Any]) -> bool:
+    return bool(isinstance(event.get("device"), dict) and event["device"].get("device_hash"))
+
+
+def _normalised(payee_id: str) -> str:
+    try:
+        return normalise_payee_id(payee_id)
+    except ValueError:
+        return payee_id
