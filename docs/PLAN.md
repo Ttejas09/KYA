@@ -488,8 +488,9 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Hypothesis property tests: for any generated mandate and any transaction that breaks it, the action is at least that rule's minimum.
 - This suite is the evidence behind the 100% claim.
 
-### [~] 2.11 Authenticity lane checks (L) (p.14)
-- **Interim, 2026-12-11** (`decisions/scorer-before-training.md`): the gateway result, key/agent match with the mandate, revocation date, reputation when the state has it (`engine/lanes.py` `authenticity`). Still to do: behavioural continuity, reputation counts from the store.
+### [x] 2.11 Authenticity lane checks (L) (p.14)
+- **Interim, 2026-12-11** (`decisions/scorer-before-training.md`): the gateway result, key/agent match with the mandate, revocation date, reputation when the state has it (`engine/lanes.py` `authenticity`). Behavioural continuity and reputation counts are PLAN 3.16 (the lead, 2026-12-12).
+- **Done 2026-12-12** (`decisions/authenticity-lane.md`, B27, contract 1.16.0): an unsigned agent or bot paying with no mandate gets `MANDATE_ABSENT` (step-up) from the actor lane's class; a genuine mandate on an unsigned request is `AGENT_KEY_MISMATCH` (block); the visit's worst signature check speaks for its payments (failed, then unsigned, then verified: the 1.9 race, closed with no contract field), and every verified check is re-checked in the store's registry as of the decision and against the mandate's key; a check the gateway never writes counts as malformed; a broken lane blocks a signed visit; golden G06 logs no signature check, as the real bank. `engine/tests/test_authenticity.py` scores all 1,040 combinations of verdicts × mandate × class, each with exactly the table's floor. On train + validation: 36 unsigned agent and 35 bot payments get the step-up, no human payment does. An independent review's four fixes and one wording fix are in; its fifth point is a note on 2.12.
 
 | Check | If it fails |
 |---|---|
@@ -503,6 +504,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - **From 1.9:** a payment's own signature check is **the last `agent_identity` event before its `transaction`** in the same visit (the gateway logs it before the request's own events). `failed` with any reason → block; `absent` → no credit (with a mandate, the key check fails too). Only a `verified` event carries `agent_id`. Decide here whether to close the race between two concurrent requests of one visit with a contract field linking a request's events (`decisions/gateway-signatures.md`, known limits).
 
 ### [ ] 2.12 Evidence ledger and fusion v1 (L) (p.19)
+- **From 2.11 (the review):** `MANDATE_ABSENT` can now be set by the actor class alone (an unsigned agent or bot with no mandate), and it carries −12 points in the authority lane, while the class's probabilities are a fusion input too. Use the class once in fusion's features, and add a test that the class alone, everything else neutral, can't make a block the cheapest action (p.14: "the actor class alone can never trigger a block").
 - Ledger items from every lane built so far.
 - Logistic regression, with monotone constraints where the direction is known.
 - Isotonic calibration on the validation split produces `p_fraud`.

@@ -830,3 +830,25 @@ Template:
 - **Judge question → answer:**
   - *"Half your training data is generated. Isn't the model just learning your generator?"*
   - We tested exactly that before freezing: a classifier tried to tell copies from real sessions on the same features the model uses, with each parent and its copies kept in one fold, and scored 0.546 (0.5 is a coin toss; our limit was 0.60, overall and per class). Copies only exist in train, every validation and test number comes from real sessions, and results are reported with and without them.
+
+## Step 2.11: the authenticity lane's checks (2026-12-12)
+
+- **What:** every row of the design's p.14 table now sets its floor (`engine/lanes.py`, `decisions/authenticity-lane.md`, B27, contract 1.16.0):
+  - an agent in the customer's own browser, which neither signs nor presents a mandate, gets the "no mandate" step-up from the actor lane's class (`MANDATE_ABSENT`); bots too, by the lead's choice;
+  - a genuine mandate on an unsigned request is a stolen mandate: block;
+  - the visit's worst signature check speaks for its payments (failed, then unsigned, then verified), and every verified check is re-checked in the store's registry as of the decision and against the mandate's key;
+  - a check the gateway never writes counts as malformed, and a broken lane blocks a signed visit;
+  - golden G06 no longer carries a signature check the real bank never writes.
+- **Why:** the brief's "delegation validity" and "agent provenance"; the block rows back the 100% claim. G06 passed only because its log was tidier than the bank's: on the recordings, 36 unsigned agent payments had no check at all, so none got the floor.
+- **Key idea:** a payment is only as trustworthy as the weakest request in its visit, because they all share one cookie.
+- **On train + validation (378 visits):** 36 unsigned agent and 35 bot payments get the step-up, no human payment does; the registry re-check finds nothing new on genuine agents; every visit scores. The proof scores all 1,040 combinations of verdicts × mandate × class.
+- **The independent review** found no leak and no genuine agent wrongly blocked, and four gaps, all fixed with tests: the race fix covered only failed checks (unsigned software or a second agent could still hide behind the owner's check); a check with no details crashed outside every lane, turning a block into the service's 503 step-up; the lane had no block guard; `failed`/`absent` set no floor. Its fifth point (the class-only floor's points) is a note on 2.12.
+- **Lessons:**
+  - check which events the real bank writes before trusting a golden's floor;
+  - an info item can be what keeps a decision at 3 reasons: dropping `AGENT_UNSIGNED` from human visits left 13 below the minimum; count on every recorded visit before removing one;
+  - when closing a race, list every way the hidden request could differ (failed, unsigned, another key, a revoked agent), not only the one you had in mind;
+  - read a record once, safely, into a small type, and let the lanes use only that: an indexed event field outside a lane's guard turns a crafted log into a 503;
+  - the Write tool keeps an existing file's byte-order mark, and PowerShell's `Set-Content -Encoding utf8` adds one; a commit message file needs plain UTF-8.
+- **Judge question → answer:**
+  - *"An AI agent in my own browser doesn't sign anything. How do you know it's there, and what do you do?"*
+  - Only from behaviour: model A reads timing, navigation and form-filling, never identity. If it names an agent or a bot and there's no mandate, the payment gets at least a step-up, so the customer confirms it. It can never block on the class alone. The step-up is only as good as the model, so we report its rate, and an unseen framework is the novelty floor's job.

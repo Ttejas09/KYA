@@ -7,13 +7,13 @@
   "visits": 556,
   "repeat": 50,
   "decisions_timed": 27800,
-  "seed_load_s": 1.49,
+  "seed_load_s": 1.54,
   "skipped": [],
   "total_ms": {
-    "p50": 1.59,
-    "p95": 4.439,
-    "p99": 5.598,
-    "max": 8.647
+    "p50": 1.711,
+    "p95": 5.073,
+    "p99": 6.563,
+    "max": 33.626
   },
   "target_p95_ms": 30.0,
   "limit_ms": 100.0,
@@ -22,29 +22,29 @@
     {
       "step": "Parse and validate the JSON log",
       "target": "a few ms",
-      "p50_ms": 0.229,
-      "p95_ms": 1.028,
+      "p50_ms": 0.233,
+      "p95_ms": 1.065,
       "within": true
     },
     {
       "step": "One feature pass over events",
       "target": "a few ms",
-      "p50_ms": 0.253,
-      "p95_ms": 0.642,
+      "p50_ms": 0.265,
+      "p95_ms": 0.677,
       "within": true
     },
     {
       "step": "Mandate rules and signature check (Ed25519 verify)",
       "target": "under 1 ms",
-      "p50_ms": 0.005,
-      "p95_ms": 1.514,
+      "p50_ms": 0.01,
+      "p95_ms": 1.728,
       "within": false
     },
     {
       "step": "State-store and counter lookups (in memory)",
       "target": "under 1 ms",
-      "p50_ms": 0.086,
-      "p95_ms": 0.144,
+      "p50_ms": 0.088,
+      "p95_ms": 0.151,
       "within": true
     },
     {
@@ -55,114 +55,114 @@
     {
       "step": "Two gradient-boosted models plus the fusion model",
       "target": "1-3 ms",
-      "p50_ms": 0.642,
-      "p95_ms": 0.811,
+      "p50_ms": 0.694,
+      "p95_ms": 1.039,
       "within": true,
       "note": "model A only; model B (PLAN 3.2) and fusion (PLAN 2.12) not built"
     },
     {
       "step": "Decision and reason-code text",
       "target": "under 1 ms",
-      "p50_ms": 0.069,
-      "p95_ms": 0.2,
+      "p50_ms": 0.073,
+      "p95_ms": 0.298,
       "within": true
     }
   ],
   "allegiance_and_context_lanes": {
     "note": "payee origin, name check, purpose fit, memory reads; not a p.21 row",
-    "p50": 0.006,
-    "p95": 0.151,
-    "p99": 0.201,
-    "max": 0.341
+    "p50": 0.007,
+    "p95": 0.164,
+    "p99": 0.221,
+    "max": 1.952
   },
   "input_setup": {
     "note": "bounding the input, finding the payment; not a p.21 row",
-    "p50": 0.044,
-    "p95": 0.146,
-    "p99": 0.2,
-    "max": 0.287
+    "p50": 0.049,
+    "p95": 0.174,
+    "p99": 0.232,
+    "max": 2.18
   },
   "input_hash": {
     "note": "the audit's SHA-256 of the log (invariant 9); not a p.21 row",
-    "p50": 0.241,
-    "p95": 1.159,
-    "p99": 1.387,
-    "max": 3.508
+    "p50": 0.248,
+    "p95": 1.191,
+    "p99": 1.503,
+    "max": 3.443
   },
   "by_length": [
     {
       "events": "0-49",
       "decisions": 12650,
-      "p50": 1.071,
-      "p95": 2.576,
-      "p99": 3.404,
-      "max": 7.839
+      "p50": 1.161,
+      "p95": 2.889,
+      "p99": 3.971,
+      "max": 33.626
     },
     {
       "events": "50-99",
       "decisions": 5350,
-      "p50": 1.608,
-      "p95": 1.938,
-      "p99": 3.786,
-      "max": 4.825
+      "p50": 1.725,
+      "p95": 2.435,
+      "p99": 4.074,
+      "max": 13.186
     },
     {
       "events": "100-199",
       "decisions": 6050,
-      "p50": 2.563,
-      "p95": 4.516,
-      "p99": 4.821,
-      "max": 7.739
+      "p50": 2.779,
+      "p95": 5.22,
+      "p99": 6.151,
+      "max": 22.086
     },
     {
       "events": "200-399",
       "decisions": 2750,
-      "p50": 3.825,
-      "p95": 5.125,
-      "p99": 6.435,
-      "max": 8.647
+      "p50": 4.054,
+      "p95": 5.795,
+      "p99": 7.027,
+      "max": 14.751
     },
     {
       "events": "400-999",
       "decisions": 1000,
-      "p50": 4.382,
-      "p95": 6.348,
-      "p99": 6.606,
-      "max": 7.566
+      "p50": 4.829,
+      "p95": 7.687,
+      "p99": 9.496,
+      "max": 15.084
     }
   ],
   "padded": [
     {
       "visit": "G04 padded to 1,000 events",
       "events_sent": 1015,
-      "p50": 11.468,
-      "p95": 11.701,
-      "p99": 11.811,
-      "max": 11.838
+      "p50": 12.218,
+      "p95": 12.938,
+      "p99": 13.07,
+      "max": 13.103
     },
     {
       "visit": "G04 padded to 3,000 events",
       "events_sent": 2515,
-      "p50": 23.242,
-      "p95": 24.18,
-      "p99": 24.316,
-      "max": 24.35
+      "p50": 24.954,
+      "p95": 25.292,
+      "p99": 25.347,
+      "max": 25.361
     },
     {
       "visit": "G04 padded to 10,000 events",
       "events_sent": 3000,
-      "p50": 31.051,
-      "p95": 32.934,
-      "p99": 33.561,
-      "max": 33.718
+      "p50": 30.491,
+      "p95": 34.414,
+      "p99": 36.281,
+      "max": 36.747
     },
     {
       "visit": "G04 padded to 30,000 events",
       "events_sent": 3000,
-      "p50": 30.906,
-      "p95": 36.413,
-      "p99": 39.275,
-      "max": 39.991
+      "p50": 32.058,
+      "p95": 33.7,
+      "p99": 33.891,
+      "max": 33.938
     }
   ]
 }

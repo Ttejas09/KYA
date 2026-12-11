@@ -33,6 +33,7 @@ Decided so far:
 - [synthetic-world.md](synthetic-world.md): the synthetic world (PLAN 1.12): 300 customers with six months of history across every kind of payment, each anchored on its official Indian average (UPI, IMPS, NEFT, BBPS); payees shared like PaySim's receivers; a fleet of 24 agents across every framework and model, 3 revoked part-way
 - [rule-baseline.md](rule-baseline.md): the rule-based baseline (PLAN 1.11), frozen before any data: block on a mandate amount, payee or category breach; step up on an automation flag or a new payee above ₹10,000 (RBI discussion paper, April 2026); a mandate check it can't carry out counts as broken
 - [dataset-v1.md](dataset-v1.md): the dataset (PLAN 2.15): 30 broken sessions dropped by rules fixed before any model, runs split by the plan's window and volunteers by customer group, the split in each label and in `data/splits/`, and the fitted generator pulled forward to reach the brief's 1,000
+- [authenticity-lane.md](authenticity-lane.md): the authenticity lane's table (PLAN 2.11): an unsigned agent with no mandate gets a step-up from the actor lane's class; a genuine mandate on an unsigned request blocks; the registry re-checked as of the decision; any failed signature check in a visit speaks for its payments
 - [licences.md](licences.md): every reused standard, model, tool, library and dataset, with its verified licence and any obligations, plus every citation checked against its source.
 
 Still to write: one file for each remaining builder choice as it gets decided.
