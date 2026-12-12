@@ -1,0 +1,15 @@
+{
+ "commit": "faca1c003391128f88112d36e30e0c8d60db4148",
+ "models": {
+  "models/actor_a/model.json": "da409e6fe3e3e87ef9b5287e135b4e0f29ca1e098a9fb211341ce6752fd429ec",
+  "models/actor_a/model.txt": "40df433e4107802deb5679c4967b8ba021169bd29f0a09e8c20da511032e4ddb",
+  "models/actor_b/model.json": "d73f4e4f60391ad4b8876d96ee8ea960008762dacdd7ea9cf3428da684ad7af2",
+  "models/actor_b/model.txt": "6249e84ee01500ccff394ebb913e4ca418a1013fe3d191a0318f7108d9e03623",
+  "models/fusion/model.json": "5017b854729bc4a696c1ff8ed6b750ff14eeac9a5d7a0d21f9e9dca40d90cfa2",
+  "models/goals/model.json": "deb8372403dc6125fa5975c846f74084f0fc594277ef89525d8c3ad80b5acb3a",
+  "models/novelty/model.json": "dd83ec503b8242e9ff5460db9263b8a006af303f72c46916cbfd503ba8542a8a"
+ },
+ "splits": "25a5cff695c5b9b5e3dc6b832486601131addb8b764e9b1f1fc66f72a0a9cc9f",
+ "manifest": "5995524334b91cd7c2e891c45265f9e8b55951aea3cc18f9d4aa61f8b22f1b60",
+ "catalogue": "a0d3e6e0bea5b9e570059cce0568b80bc5315237bb4abb56e44505abe17fc48b"
+}
