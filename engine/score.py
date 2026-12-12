@@ -32,6 +32,7 @@ from common.decision_math import cost_optimal_action, expected_costs, strictest,
 from common.reason_codes import format_inr, render
 from common.state_store import StateView
 from engine.actor_model import ACTOR_MODEL, ActorEstimate, actor_estimate
+from engine.bot_patterns import bot_patterns
 from engine.evidence import CATALOGUE, item
 from engine.fusion import FUSION_MODEL, FusionUnavailable, decision_kind, fuse
 from engine.lanes import LANES, Session, check_of, customer_facts, norm
@@ -221,6 +222,11 @@ def ledger_of(
             degraded.append("actor")
             overruns.append("actor")
         ledger += actor.evidence
+    try:  # what the visit did, whoever drove it: facts that stand even without model A
+        ledger += bot_patterns(s.events)
+    except Exception:
+        if "actor" not in degraded:
+            degraded.append("actor")
     if actor is not None and "actor" not in degraded:
         # The one documented input from the actor lane to the rule lanes: who is driving, so an
         # unsigned agent paying with no mandate still gets the step-up (p.14 last row).

@@ -22,6 +22,7 @@ from engine.tests.golden_store import golden_view
 ROOT = Path(__file__).resolve().parents[2]
 GOLDEN = sorted((ROOT / "contracts" / "golden").glob("G*"))
 BUILT_LANES = {"authority", "authenticity", "allegiance", "context", "runtime"}
+BUILT_ACTOR_CODES = {"LOGIN_FAILURE_BURST", "SCRAPING_PATTERN"}  # engine/bot_patterns.py (2.12)
 NOT_BUILT_CODES = {
     "GOAL_DRIFT",  # trained Markov and change-point models (PLAN 3.7-3.8)
     "GOAL_CONSISTENT",
@@ -47,7 +48,11 @@ def test_every_golden_decision_keeps_the_contract_and_cites_what_it_must(folder)
     assert decision_problems(decision) == []
     cited = {i["code"] for i in decision["details"]["evidence"]}
     assert not cited & set(expected["must_not_cite"])
-    built = {c for c in expected["must_cite"] if CATALOGUE["codes"][c]["lane"] in BUILT_LANES}
+    built = {
+        c
+        for c in expected["must_cite"]
+        if CATALOGUE["codes"][c]["lane"] in BUILT_LANES or c in BUILT_ACTOR_CODES
+    }
     assert built - NOT_BUILT_CODES <= cited, sorted(built - NOT_BUILT_CODES - cited)
     assert STRICTNESS[decision["action"]] >= STRICTNESS["step_up"]  # degraded: never allow yet
 
