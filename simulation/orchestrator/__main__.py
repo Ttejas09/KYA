@@ -144,7 +144,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     )
     counts = runner.run(only=args.only)
     print(f"{out}: {counts}")
-    print(f"outbox: {out / f'outbox_{plan_name}.zip'}")
+    print(f"outbox: {out / f'outbox_{runner.plan.machine}.zip'}")  # named after the machine
     return 0 if not counts.get("error") else 1
 
 
