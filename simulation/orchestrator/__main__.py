@@ -2,6 +2,12 @@
 
     python kya.py plan --batch-seed B1 [--scale 0.1] [--only bots] [--machines machines.json]
         writes data/plans/plan_<machine>.json, one per laptop, and prints what is in them
+    python kya.py plan --batch-seed B2 --after B1 [--attack-repeats 2] [--probes]
+        [--pilot 20 --part pilot|rest] [--operator 2|3|mix]
+        B2, the card batch (decisions/batch-b2.md): cards only, on B2's timeline, each card in
+        B1's window. --part pilot writes the pilot's cards only; --part rest every other card.
+        Both parts come from one build, so build them with the same flags (only --operator and
+        --part may differ): then their customers, times and run ids never clash.
     python kya.py run --plan data/plans/plan_lead.json [--out DIR] [--only bots|agents]
         [--agent-model claude-haiku-5-5] [--agent-share 0.5] [--screenshot-model <ollama tag>]
         runs one laptop's plan; resumable; packs DIR/outbox_<machine>.zip
@@ -36,12 +42,23 @@ def cmd_plan(args: argparse.Namespace) -> int:
         cards_digest,
     )
     from simulation.orchestrator.plan import Plan, split_by_machine, write_plan
-    from simulation.orchestrator.schedule import build_plan
+    from simulation.orchestrator.schedule import (
+        build_plan,
+        chosen_cards,
+        pilot_card_ids,
+    )
     from simulation.orchestrator.world_view import load_world
 
+    options = batch_options(args)
     world = load_world()
     cards: list[CardInfo] = [] if args.only == "bots" else card_index(CARDS_DIR, SEALED_ZIP)
-    runs, mandates, edits = build_plan(world, cards, args.batch_seed, args.scale, args.hard_mode)
+    runs, mandates, edits = build_plan(
+        world, cards, args.batch_seed, args.scale, args.hard_mode, options
+    )
+    if args.part != "all":
+        pilot = pilot_card_ids(chosen_cards(cards, args.scale), options, args.batch_seed)
+        runs = [r for r in runs if (r.card is not None and r.card["card_id"] in pilot)
+                == (args.part == "pilot")]  # fmt: skip
     if args.only != "all":
         runs = [r for r in runs if (r.bot is not None) == (args.only == "bots")]
     machines = EVERYTHING
@@ -61,6 +78,8 @@ def cmd_plan(args: argparse.Namespace) -> int:
             runs=share,
             mandates={k: v for k, v in mandates.items() if k in used},
             edits=edits,
+            timeline=options.timeline,
+            probes=args.probes,
         )
         path = args.out / f"plan_{machine}.json"
         write_plan(plan, path)
@@ -68,6 +87,26 @@ def cmd_plan(args: argparse.Namespace) -> int:
         windows = Counter(r.window for r in share)
         print(f"{path}: {len(share)} runs {dict(families)} {dict(windows)}")
     return 0
+
+
+def batch_options(args: argparse.Namespace):
+    """B1's defaults, or (--after B1) B2's card batch with the lead's repeats and operator."""
+    from dataclasses import replace
+
+    from simulation.orchestrator.schedule import AFTER, BatchOptions
+
+    if not args.after:
+        if args.part != "all" or args.pilot or args.operator or args.attack_repeats != 1:
+            raise SystemExit("--pilot, --part, --operator and --attack-repeats need --after")
+        return BatchOptions()
+    if args.part != "all" and not args.pilot:
+        raise SystemExit("--part needs --pilot")
+    return replace(
+        AFTER[args.after],
+        attack_repeats=args.attack_repeats,
+        operator=args.operator,
+        pilot_cards=args.pilot,
+    )
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -112,6 +151,13 @@ def main(argv: list[str] | None = None) -> int:
     plan.add_argument("--scale", type=float, default=1.0)
     # PLAN 4.1: mimicry levels 0-2 (level 3 in test only); off, so B1 replans byte for byte.
     plan.add_argument("--hard-mode", action="store_true")
+    # B2, the card batch (decisions/batch-b2.md); all off by default, so B1 replans as recorded.
+    plan.add_argument("--after", choices=("B1",), default=None)
+    plan.add_argument("--attack-repeats", type=int, default=1)
+    plan.add_argument("--operator", choices=("2", "3", "mix"), default=None)
+    plan.add_argument("--pilot", type=int, default=0)
+    plan.add_argument("--part", choices=("all", "pilot", "rest"), default="all")
+    plan.add_argument("--probes", action="store_true")
     plan.add_argument("--only", choices=("all", "bots", "agents"), default="all")
     plan.add_argument("--machines", type=Path, default=None)
     plan.add_argument("--out", type=Path, default=ROOT / "data" / "plans")

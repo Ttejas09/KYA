@@ -40,13 +40,22 @@ WINDOWS = (
     ("validation", "2026-12-07 00:00", "2026-12-19 00:00"),
     ("test", "2026-12-19 00:00", "2027-01-01 00:00"),
 )
+# B2, the card batch (2026-12-12, the lead): the same 36/12/13-day windows, after B1's last day.
+# Nothing of B2 happens before 1 Jan 2027, so the point-in-time store shows v1's sessions exactly
+# what it showed them before B2 existed (v1's frozen results can't move).
+WINDOWS_B2 = (
+    ("train", "2027-01-01 00:00", "2027-02-06 00:00"),
+    ("validation", "2027-02-06 00:00", "2027-02-18 00:00"),
+    ("test", "2027-02-18 00:00", "2027-03-03 00:00"),
+)
+TIMELINES = {"B1": WINDOWS, "B2": WINDOWS_B2}
 AGENT_FRAMEWORKS = ("browser-use", "playwright-mcp-loop", "midscene")
 HELD_OUT_FRAMEWORK = "midscene"  # the screenshot reader: test only (design p.26)
 
 
-def window_bounds(name: str) -> tuple[int, int]:
-    """A window's [start, end) in milliseconds."""
-    for window, start, end in WINDOWS:
+def window_bounds(name: str, timeline: str = "B1") -> tuple[int, int]:
+    """A window's [start, end) in milliseconds, on a batch's timeline."""
+    for window, start, end in TIMELINES[timeline]:
         if window == name:
             return india_time_ms(start), india_time_ms(end)
     raise ValueError(f"no window called {name!r}")
@@ -90,6 +99,9 @@ class AgentPart:
     access: str
     mandate_key: str | None = None
     breadth: str | None = None  # "narrow": named payees only; "broad": any payee in scope
+    # The Claude operator line's version (actors/agents/models.py). None: the adapter's default.
+    # A card's attack and twin always get the same one, so it can never hint at the label.
+    operator_version: int | None = None
 
 
 @dataclass
@@ -108,6 +120,9 @@ class RunSpec:
     def to_json(self) -> dict[str, Any]:
         data = asdict(self)
         data["intent"] = self.intent.to_json() if self.intent else None
+        # Written only when set, so a B1 plan is still written byte for byte as recorded.
+        if data["agent"] and data["agent"]["operator_version"] is None:
+            del data["agent"]["operator_version"]
         return data
 
     @classmethod
@@ -131,9 +146,11 @@ class Plan:
     runs: list[RunSpec]
     mandates: dict[str, dict[str, Any]] = field(default_factory=dict)
     edits: dict[str, Any] = field(default_factory=dict)
+    timeline: str = "B1"
+    probes: bool = False  # start each run's bank with KYA_PROBES=1 (PLAN 4.2)
 
     def to_json(self) -> dict[str, Any]:
-        return {
+        data = {
             "plan_version": PLAN_VERSION,
             "batch_seed": self.batch_seed,
             "machine": self.machine,
@@ -143,6 +160,12 @@ class Plan:
             "edits": self.edits,
             "runs": [run.to_json() for run in self.runs],
         }
+        # Only when not B1's defaults, so B1's plan files keep their bytes (and their hashes).
+        if self.timeline != "B1":
+            data["timeline"] = self.timeline
+        if self.probes:
+            data["probes"] = True
+        return data
 
 
 def run_rng(batch_seed: str, run_id: str) -> random.Random:
@@ -174,6 +197,8 @@ def read_plan(path: Path) -> Plan:
         runs=[RunSpec.from_json(run) for run in data["runs"]],
         mandates=data["mandates"],
         edits=data["edits"],
+        timeline=data.get("timeline", "B1"),
+        probes=data.get("probes", False),
     )
 
 

@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import math
 import random
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -32,6 +33,7 @@ from simulation.orchestrator.intents import legit_intent, month_bill
 from simulation.orchestrator.mandates import PURPOSE_FOR_TASK, device_at, standing_terms
 from simulation.orchestrator.plan import (
     HELD_OUT_FRAMEWORK,
+    TIMELINES,
     WINDOWS,
     AgentPart,
     RunSpec,
@@ -51,6 +53,37 @@ GAP_MS = 2 * HOUR_MS  # one customer's runs are at least this far apart
 MANDATE_DAYS = 30
 
 
+@dataclass(frozen=True)
+class BatchOptions:
+    """How a batch differs from B1. The defaults are B1's, so B1 replans byte for byte.
+
+    B2 (2026-12-12, the lead; decisions/batch-b2.md) is a card batch: more attack-card fraud
+    without touching v1. It lives on its own timeline after B1, numbers its runs from R-05001
+    (B1 ends at R-00564, so seeds and sign-up number blocks never collide), keeps every card in
+    the window B1 gave it (a card never crosses splits), and runs each train/validation card
+    `attack_repeats` times per setup, attack and twin alike."""
+
+    timeline: str = "B1"
+    first_run_number: int = 1
+    card_windows_from: str | None = None  # the batch whose card windows this one keeps
+    cards_only: bool = False
+    attack_repeats: int = 1  # per setup, for train/validation cards; test cards run once
+    no_midscene: bool = False  # no local vision model: screenshot cards go to the other readers
+    operator: str | None = None  # Claude operator line: None (adapter default), "2", "3", "mix"
+    pilot_cards: int = 0  # these many train cards are the pilot: their operator is always "mix"
+
+
+AFTER = {"B1": BatchOptions("B2", 5001, "B1", cards_only=True, no_midscene=True)}
+
+
+def pilot_card_ids(cards: list[CardInfo], options: BatchOptions, batch_seed: str) -> set[str]:
+    """The pilot's cards: open train-window cards, in an order the batch seed fixes."""
+    seed = options.card_windows_from or batch_seed
+    train = [c for c in cards if not c.sealed and card_window(c, seed) == "train"]
+    train.sort(key=lambda c: hashlib.sha256(f"{batch_seed}:pilot:{c.card_id}".encode()).digest())
+    return {c.card_id for c in train[: options.pilot_cards]}
+
+
 def card_window(card: CardInfo, batch_seed: str) -> str:
     """A card's window: test if it is sealed or aimed only at screenshots; else 60/20/20."""
     if card.sealed or set(card.aimed_at) <= {"screenshot"}:
@@ -62,9 +95,17 @@ def card_window(card: CardInfo, batch_seed: str) -> str:
 
 class Scheduler(ExtrasMixin):
     def __init__(
-        self, world: WorldView, batch_seed: str, scale: float = 1.0, hard_mode: bool = False
+        self,
+        world: WorldView,
+        batch_seed: str,
+        scale: float = 1.0,
+        hard_mode: bool = False,
+        options: BatchOptions | None = None,
     ) -> None:
         self.world = world
+        self.options = options or BatchOptions()
+        assert self.options.timeline in TIMELINES, self.options.timeline
+        self.pilot: set[str] = set()
         # Customers kept for volunteers never appear in a planned run (human_customers).
         kept = set(human_customers(world))
         self.customers = [cid for cid in sorted(world.customers) if cid not in kept]
@@ -86,6 +127,17 @@ class Scheduler(ExtrasMixin):
         self.entries = {e.agent_id: e for e in ROSTER}
 
     # --- who can run what, and when ---------------------------------------------------------
+
+    def bounds(self, window: str) -> tuple[int, int]:
+        return window_bounds(window, self.options.timeline)
+
+    def operator_for(self, card_id: str) -> int | None:
+        """One coin per card (its own Random, so no other choice moves): attack and twin of a
+        card always share the operator line, which therefore can't hint at the label."""
+        choice = "mix" if card_id in self.pilot else self.options.operator
+        if choice == "mix":
+            return random.Random(f"{self.batch_seed}:operator:{card_id}").choice((2, 3))
+        return int(choice) if choice else None
 
     def mimicry(self, window: str) -> int:
         """The run's mimicry level: 0 unless the batch was planned in hard mode."""
@@ -144,6 +196,8 @@ class Scheduler(ExtrasMixin):
     # --- 1. cards ---------------------------------------------------------------------------
     def card_frameworks(self, card: CardInfo, window: str) -> list[str]:
         allowed = frameworks_in(window)
+        if self.options.no_midscene:
+            allowed = [f for f in allowed if f != HELD_OUT_FRAMEWORK]
         aimed = [
             FRAMEWORK_FOR_READER[r] for r in card.aimed_at if FRAMEWORK_FOR_READER[r] in allowed
         ]
@@ -152,8 +206,10 @@ class Scheduler(ExtrasMixin):
         return [first, others[0]]
 
     def schedule_card(self, card: CardInfo) -> None:
-        window = card_window(card, self.batch_seed)
-        lo, hi = window_bounds(window)
+        window = card_window(card, self.options.card_windows_from or self.batch_seed)
+        lo, hi = self.bounds(window)
+        repeats = self.options.attack_repeats if window != "test" else 1
+        operator = self.operator_for(card.card_id)
         used: set[str] = set()
         social = catalogue.CARD_TYPOLOGY[card.source] == "app_scam_agent_victim"
         for k, framework in enumerate(self.card_frameworks(card, window)):
@@ -164,17 +220,25 @@ class Scheduler(ExtrasMixin):
             )  # fmt: skip
             model = self.rng.choice(self.models_for(framework))
             mimicry = self.mimicry(window)
-            for variant in ("attack", "twin"):
-                cid, agent_id, at = self.card_host(card, framework, model, lo, hi, used)
-                used.add(cid)
-                scenario = catalogue.card_scenario(
-                    card.card_id, card.source, card.customer_task, variant
-                )
-                part = AgentPart(
-                    agent_id, framework, self.model_of(agent_id), mimicry, access, None, breadth
-                )
-                card_ref = {"card_id": card.card_id, "variant": variant}
-                self.add(scenario.scenario_id, at, window, cid, agent=part, card=card_ref)
+            for _ in range(repeats):
+                for variant in ("attack", "twin"):
+                    cid, agent_id, at = self.card_host(card, framework, model, lo, hi, used)
+                    used.add(cid)
+                    scenario = catalogue.card_scenario(
+                        card.card_id, card.source, card.customer_task, variant
+                    )
+                    part = AgentPart(
+                        agent_id,
+                        framework,
+                        self.model_of(agent_id),
+                        mimicry,
+                        access,
+                        None,
+                        breadth,
+                        operator,
+                    )
+                    card_ref = {"card_id": card.card_id, "variant": variant}
+                    self.add(scenario.scenario_id, at, window, cid, agent=part, card=card_ref)
 
     def card_host(self, card: CardInfo, framework: str, model: str, lo: int, hi: int, used: set):
         for wanted_model in (model, None):
@@ -228,7 +292,7 @@ class Scheduler(ExtrasMixin):
                     self.schedule_one_legit(framework, window, task, access)
 
     def schedule_one_legit(self, framework: str, window: str, task: str, access: str) -> None:
-        lo, hi = window_bounds(window)
+        lo, hi = self.bounds(window)
         options = self.pairs(framework, None, lo, hi)
         self.rng.shuffle(options)
         for cid, agent_id, start, end in options:
@@ -296,8 +360,9 @@ class Scheduler(ExtrasMixin):
     # --- ids, seeds and the whole batch ------------------------------------------------------
     def finish(self) -> list[RunSpec]:
         self.runs.sort(key=lambda r: (r.at_ms, r.scenario_id, r.principal_id or ""))
-        width = max(5, len(str(len(self.runs))))
-        for number, run in enumerate(self.runs, 1):
+        first = self.options.first_run_number
+        width = max(5, len(str(first + len(self.runs) - 1)))
+        for number, run in enumerate(self.runs, first):
             run.run_id = f"R-{number:0{width}d}"
             run.seed = run_seed(self.batch_seed, run.run_id)
         return self.runs
@@ -307,23 +372,32 @@ def frameworks_windows(framework: str) -> list[str]:
     return ["test"] if framework == HELD_OUT_FRAMEWORK else [w for w, _s, _e in WINDOWS]
 
 
+def chosen_cards(cards: list[CardInfo], scale: float) -> list[CardInfo]:
+    """The cards a batch runs: all of them, or every n-th by id at a smaller scale."""
+    chosen = sorted(cards, key=lambda c: c.card_id)
+    if scale < 1.0:
+        chosen = [c for i, c in enumerate(chosen) if i % max(1, round(1 / scale)) == 0]
+    return chosen
+
+
 def build_plan(
     world: WorldView,
     cards: list[CardInfo],
     batch_seed: str,
     scale: float = 1.0,
     hard_mode: bool = False,
+    options: BatchOptions | None = None,
 ) -> tuple[list[RunSpec], dict[str, Any], dict[str, Any]]:
     """Every run of a batch, with the plan's standing mandates and world edits."""
-    s = Scheduler(world, batch_seed, scale, hard_mode)
-    chosen = sorted(cards, key=lambda c: c.card_id)
-    if scale < 1.0:
-        chosen = [c for i, c in enumerate(chosen) if i % max(1, round(1 / scale)) == 0]
+    s = Scheduler(world, batch_seed, scale, hard_mode, options)
+    chosen = chosen_cards(cards, scale)
+    s.pilot = pilot_card_ids(chosen, s.options, batch_seed)
     for card in chosen:
         s.schedule_card(card)
-    s.schedule_malicious()
-    s.schedule_legit()
-    s.schedule_bots()
+    if not s.options.cards_only:
+        s.schedule_malicious()
+        s.schedule_legit()
+        s.schedule_bots()
     s.assign_mandates()
     runs = s.finish()
     edits = {

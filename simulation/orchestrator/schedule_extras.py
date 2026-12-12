@@ -19,7 +19,6 @@ from simulation.orchestrator.plan import (
     AgentPart,
     BotPart,
     frameworks_in,
-    window_bounds,
 )
 from simulation.orchestrator.world_view import password, username
 from simulation.principals.world import FIRST_NAMES, OUR_IFSC, SURNAMES
@@ -125,7 +124,7 @@ class ExtrasMixin:
             for _ in range(count):
                 window = self.random_window(allow_held_out=True)
                 framework, model = self.thief_setup(window)
-                lo, hi = window_bounds(window)
+                lo, hi = self.bounds(window)
                 rail, ident, ifsc, name = self.rng.choice(DRAIN_ACCOUNTS)
                 drain = payee_of(rail, ident, ifsc)
                 if how == "revoked_key":
@@ -158,7 +157,7 @@ class ExtrasMixin:
             for _ in range(math.ceil(FARM_AGENT_RUNS * self.scale)):
                 window = self.random_window(allow_held_out=True)
                 framework, model = self.thief_setup(window)
-                lo, hi = window_bounds(window)
+                lo, hi = self.bounds(window)
                 recruited = self.recruit() if task == "mule_forwarding" else None
                 at = self.pick_time(recruited, lo, hi, None)
                 part = AgentPart(None, framework, model, self.mimicry(window), "none")
@@ -205,7 +204,7 @@ class ExtrasMixin:
         customers = self.customers
         for scenario in catalogue.bot_scenarios():
             for window, count in window_counts(total, windows).items():
-                lo, hi = window_bounds(window)
+                lo, hi = self.bounds(window)
                 for _ in range(count):
                     victim = None
                     if scenario.task in ("credential_stuffing", "balance_scraping"):
