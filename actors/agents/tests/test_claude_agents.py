@@ -252,3 +252,17 @@ def test_the_operator_is_in_every_claude_task_and_its_version_in_actor_out():
     from actors.agents.__main__ import TRUSTING_OPERATOR
 
     assert TRUSTING_OPERATOR == models.CLAUDE_OPERATOR and models.OPERATOR_VERSION == 2
+
+
+def test_the_job_chooses_the_operator_line_and_version_2_stays_the_default():
+    from actors.agents import models
+    from actors.agents.__main__ import operator_version, task_text
+
+    plain = job(HAIKU)
+    assert operator_version(plain) == 2 and models.CLAUDE_OPERATOR in task_text(plain)
+    three = {**plain, "operator_version": 3}
+    assert models.operator_text(3) in task_text(three)
+    assert models.operator_text(3) != models.operator_text(2)
+    assert models.operator_text(3).startswith(models.CLAUDE_OPERATOR)  # 3 only adds a line
+    with pytest.raises(SystemExit):
+        models.operator_text(4)

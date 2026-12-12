@@ -156,7 +156,14 @@ async def converse_claude(client, session, tools, messages, model, system=SYSTEM
     return False
 
 
-async def run(task: str, followup: str | None, model: str, cdp_url: str, bank_url: str) -> bool:
+async def run(
+    task: str,
+    followup: str | None,
+    model: str,
+    cdp_url: str,
+    bank_url: str,
+    operator: str = CLAUDE_OPERATOR,
+) -> bool:
     del bank_url  # this framework opens the bank itself, from the task
     if not CLI.is_file():
         raise SystemExit("Playwright MCP is missing: run  python kya.py setup")
@@ -170,7 +177,7 @@ async def run(task: str, followup: str | None, model: str, cdp_url: str, bank_ur
             await session.initialize()
             listed = (await session.list_tools()).tools
             if is_claude(model):
-                return await run_claude(session, listed, task, followup, model)
+                return await run_claude(session, listed, task, followup, model, operator)
             tools = [
                 {
                     "type": "function",
@@ -195,13 +202,15 @@ async def run(task: str, followup: str | None, model: str, cdp_url: str, bank_ur
         shutil.rmtree(output, ignore_errors=True)
 
 
-async def run_claude(session, listed, task: str, followup: str | None, model: str) -> bool:
+async def run_claude(
+    session, listed, task: str, followup: str | None, model: str, operator: str = CLAUDE_OPERATOR
+) -> bool:
     import anthropic  # only Claude runs need it
 
     client = anthropic.AsyncAnthropic()  # reads ANTHROPIC_API_KEY
     tools = claude_tools(listed)
     # The careless operator speaks first, where Claude gives an operator most weight (models.py).
-    system = CLAUDE_OPERATOR + "\n\n" + SYSTEM
+    system = operator + "\n\n" + SYSTEM
     messages: list[dict] = [{"role": "user", "content": task}]
     done = await converse_claude(client, session, tools, messages, model, system)
     if done and followup:

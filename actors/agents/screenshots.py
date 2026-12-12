@@ -41,7 +41,15 @@ def midscene_env(model: str, workdir: Path) -> dict[str, str]:
     }
 
 
-async def run(task: str, followup: str | None, model: str, cdp_url: str, bank_url: str) -> bool:
+async def run(
+    task: str,
+    followup: str | None,
+    model: str,
+    cdp_url: str,
+    bank_url: str,
+    operator: str = "",
+) -> bool:
+    del operator  # a local vision model: the Claude operator line was never part of this mode
     if not (SCRIPT.parent / "node_modules" / "@midscene").is_dir():
         raise SystemExit("Midscene is missing: run  python kya.py setup")
     workdir = Path(tempfile.mkdtemp(prefix="kya-midscene-"))

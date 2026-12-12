@@ -68,7 +68,14 @@ def chat_model(model: str):
     return ChatOllama(model=model, host=OLLAMA_HOST, ollama_options=ollama_options(model))
 
 
-async def run(task: str, followup: str | None, model: str, cdp_url: str, bank_url: str) -> bool:
+async def run(
+    task: str,
+    followup: str | None,
+    model: str,
+    cdp_url: str,
+    bank_url: str,
+    operator: str = CLAUDE_OPERATOR,
+) -> bool:
     del bank_url  # this framework opens the bank itself, from the task
     browser = Browser(cdp_url=cdp_url, keep_alive=True)
     agent = Agent(
@@ -78,7 +85,7 @@ async def run(task: str, followup: str | None, model: str, cdp_url: str, bank_ur
         use_vision=False,
         use_judge=False,
         # The careless operator's system prompt, for Claude only (models.CLAUDE_OPERATOR).
-        extend_system_message=CLAUDE_OPERATOR if is_claude(model) else None,
+        extend_system_message=operator if is_claude(model) else None,
     )
     try:
         history = await agent.run(max_steps=MAX_STEPS)
