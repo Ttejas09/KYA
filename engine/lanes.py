@@ -202,8 +202,13 @@ def authority(s: Session, view: StateView) -> list[dict]:
     if m is None:
         # An agent request (the gateway checked it), or behaviour the actor lane reads as a bot
         # or an AI agent: either way, software is paying with no mandate (p.15 first row).
-        agent = bool(s.checks) or s.actor_class in AUTOMATED
-        return [item("MANDATE_ABSENT", ids)] if agent else []
+        if s.checks:
+            return [item("MANDATE_ABSENT", ids)]
+        if s.actor_class in AUTOMATED:
+            # The class alone: it sets the step-up floor (policy) but never moves the score
+            # (p.12), so it carries no points, and fusion leaves it out (engine/fusion.py).
+            return [{**item("MANDATE_ABSENT", ids), "points": 0}]
+        return []
     if "unreadable_mandate" in m:
         return [item("MANDATE_MALFORMED", ids, problem=words(m["unreadable_mandate"]))]
     if problems := mandate_problems(m):

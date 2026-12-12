@@ -1,0 +1,289 @@
+"""Fusion in the engine (design p.19-20, PLAN 2.12), with a small hand-made model.
+
+The trained model (models/fusion/, `kya.py train fusion`) is checked on real data by
+training/tests/test_fusion_training.py. Here a model is written by hand so every rule can be
+tested whatever was trained: the bounds a model must obey to be loaded, what counts as an input,
+calibration and its limits, the points, and, on the 11 goldens, that the actor class never moves
+p_fraud (p.12, p.14) and that every decision still keeps the contract.
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from common.contracts import decision_problems
+from common.decision_math import cost_optimal_action
+from common.reason_codes import placeholders
+from engine import fusion
+from engine.actor_model import CLASS_CODES, ActorEstimate
+from engine.evidence import CATALOGUE, item
+from engine.fusion import (
+    MIN_RULE_WEIGHT,
+    POINTS_PER_NAT,
+    FusionUnavailable,
+    content_hash,
+    counts_in_fusion,
+    decision_kind,
+    fuse,
+    load_fusion_model,
+    model_problems,
+    weight_bounds,
+    weighted_codes,
+)
+from engine.tests.golden_store import golden_view
+
+# engine/__init__.py exports the function score(), which hides the module of the same name.
+engine_score = importlib.import_module("engine.score")
+
+ROOT = Path(__file__).resolve().parents[2]
+GOLDEN = sorted((ROOT / "contracts" / "golden").glob("G*"))
+CLASSES = ("human", "scripted_bot", "llm_agent")
+
+
+def finding(code: str, ids: tuple[str, ...] = ("e",)) -> dict:
+    """An evidence item with every placeholder of its sentence filled with a stand-in."""
+    words = {name: "1" for name in placeholders(CATALOGUE["codes"][code]["template"])}
+    return item(code, list(ids), **words)
+
+
+def hand_weight(entry: dict) -> float:
+    """A risk adds 0.7 log-odds, a support takes 0.7 away, a rule finding weighs its minimum."""
+    low, high = weight_bounds(entry)
+    if entry["direction"] == "learned":
+        return 0.2
+    if entry["direction"] == "support":
+        return -0.7
+    return max(low, 0.7)
+
+
+def hand_meta() -> dict:
+    x = np.linspace(-10, 10, 41)
+    meta = {
+        "model_version": "fusion-test",
+        "baselines": {"payment": -1.0, "other": -2.0},
+        "weights": {code: hand_weight(e) for code, e in weighted_codes().items()},
+        "calibration": {"x": x.tolist(), "y": (1 / (1 + np.exp(-x))).tolist()},
+        "p_bounds": [0.0125, 0.9875],
+    }
+    meta["content_sha256"] = content_hash(meta)
+    return meta
+
+
+def rehash(meta: dict) -> dict:
+    meta["content_sha256"] = content_hash(meta)
+    return meta
+
+
+@pytest.fixture
+def model(tmp_path):
+    path = tmp_path / "model.json"
+    path.write_text(json.dumps(hand_meta()), encoding="utf-8")
+    return load_fusion_model(path)
+
+
+# --- what a model must obey to be loaded ----------------------------------------------------
+
+
+def test_a_hand_made_model_within_every_bound_loads(model):
+    assert model_problems(hand_meta()) == []
+    assert model.weights["MANDATE_AMOUNT_EXCEEDED"] == pytest.approx(MIN_RULE_WEIGHT["block"])
+
+
+def test_a_rule_finding_weighs_at_least_its_floors_old_points():
+    """Invariant 2: the model can make a rule weigh more, never less."""
+    assert MIN_RULE_WEIGHT["block"] * POINTS_PER_NAT == pytest.approx(30)
+    assert MIN_RULE_WEIGHT["hold"] * POINTS_PER_NAT == pytest.approx(20)
+    assert MIN_RULE_WEIGHT["step_up"] * POINTS_PER_NAT == pytest.approx(12)
+    meta = hand_meta()
+    meta["weights"]["MANDATE_PERIOD_LIMIT_EXCEEDED"] = MIN_RULE_WEIGHT["hold"] - 0.01
+    assert any("MANDATE_PERIOD_LIMIT_EXCEEDED" in p for p in model_problems(rehash(meta)))
+
+
+@pytest.mark.parametrize(
+    ("code", "weight"),
+    [
+        ("FIRST_TIME_PAYEE", -0.1),  # a risk that would make a payment look safer
+        ("PAYEE_SAVED_BENEFICIARY", 0.1),  # a support that would make it look riskier
+        ("AMOUNT_UNUSUAL", math.inf),
+        ("AMOUNT_TYPICAL", float("nan")),
+    ],
+)
+def test_a_weight_against_its_codes_direction_is_refused(code, weight):
+    meta = hand_meta()
+    meta["weights"][code] = weight
+    assert any(code in p for p in model_problems(rehash(meta)))
+
+
+def test_every_weighed_code_needs_a_weight_and_info_codes_have_none():
+    meta = hand_meta()
+    del meta["weights"]["NAME_CLOSE_MATCH"]
+    meta["weights"]["ACTOR_SCRIPTED_BOT"] = 0.5  # info: the class is never a fusion input
+    problems = model_problems(rehash(meta))
+    assert any("NAME_CLOSE_MATCH" in p and "ACTOR_SCRIPTED_BOT" in p for p in problems)
+    assert all(CATALOGUE["codes"][c]["direction"] != "info" for c in weighted_codes())
+
+
+def test_an_edited_model_file_is_refused(tmp_path):
+    meta = hand_meta()
+    meta["weights"]["FIRST_TIME_PAYEE"] = 5.0  # edited by hand, hash not updated
+    path = tmp_path / "model.json"
+    path.write_text(json.dumps(meta), encoding="utf-8")
+    with pytest.raises(FusionUnavailable, match="content_sha256"):
+        load_fusion_model(path)
+    with pytest.raises(FusionUnavailable, match="missing"):
+        load_fusion_model(tmp_path / "absent.json")
+
+
+@pytest.mark.parametrize(
+    "calibration",
+    [
+        {"x": [0.0, 0.0, 1.0], "y": [0.1, 0.2, 0.3]},  # x not strictly increasing
+        {"x": [0.0, 1.0], "y": [0.5, 0.4]},  # y decreasing
+        {"x": [0.0, 1.0], "y": [0.5, 1.2]},  # not a probability
+        {"x": [0.0], "y": [0.5]},
+    ],
+)
+def test_a_broken_calibration_is_refused(calibration):
+    meta = hand_meta()
+    meta["calibration"] = calibration
+    assert any("calibration" in p for p in model_problems(rehash(meta)))
+
+
+# --- inputs, calibration, points ------------------------------------------------------------
+
+
+def test_the_class_alone_adds_nothing_while_a_signed_requests_missing_mandate_does(model):
+    """MANDATE_ABSENT set by the class alone (no gateway check) is policy, not score (p.12)."""
+    absent = item("MANDATE_ABSENT", ["e1"])
+    assert not counts_in_fusion(absent, signed_requests=False)
+    assert counts_in_fusion(absent, signed_requests=True)
+    neutral = fuse(model, "payment", [], signed_requests=False)
+    class_only = fuse(model, "payment", [absent, item("ACTOR_SCRIPTED_BOT", [], signal="x")], False)
+    assert class_only.p_fraud == neutral.p_fraud and class_only.points == {}
+    signed = fuse(model, "payment", [absent], signed_requests=True)
+    assert signed.p_fraud > neutral.p_fraud
+
+
+def test_unavailable_and_info_items_are_not_inputs(model):
+    missing = {**item("FIRST_TIME_PAYEE", ["e1"]), "available": False, "points": 0}
+    info = item("NAME_LOOKUP_UNAVAILABLE", ["e2"])
+    assert fuse(model, "payment", [missing, info], False).points == {}
+
+
+def test_points_are_the_weight_on_the_trust_score_scale(model):
+    fused = fuse(model, "payment", [item("FIRST_TIME_PAYEE", ["e1"])], False)
+    assert fused.points == {"FIRST_TIME_PAYEE": round(-0.7 * POINTS_PER_NAT, 2)}
+    assert fused.baseline_points == round(1.0 * POINTS_PER_NAT, 2)
+    assert fused.raw_log_odds == pytest.approx(-1.0 + 0.7)
+    assert fused.p_fraud == pytest.approx(1 / (1 + math.exp(0.3)), abs=1e-3)
+
+
+def test_calibration_never_says_certainly_safe_or_certainly_fraud(model):
+    """D4: with n validation decisions, p stays within [1/(n+2), (n+1)/(n+2)]."""
+    supports = [finding(c) for c in ("PAYEE_SAVED_BENEFICIARY", "AMOUNT_TYPICAL", "KNOWN_DEVICE")]
+    safe = fuse(model, "other", supports * 1, False)
+    assert safe.p_fraud >= model.p_low
+    huge = [finding(c) for c in ("MANDATE_AMOUNT_EXCEEDED", "MANDATE_PAYEE_NOT_ALLOWED")]
+    assert fuse(model, "payment", huge, False).p_fraud <= model.p_high
+    assert fusion.calibrated(model, -1e9) == model.p_low
+    assert fusion.calibrated(model, 1e9) == model.p_high
+
+
+def test_a_kind_of_decision_with_no_baseline_is_degraded(model):
+    """Sign-ups wait for cross-session memory (PLAN 3.15): their only evidence is the class."""
+    with pytest.raises(FusionUnavailable, match="signup"):
+        fuse(model, "signup", [], False)
+    with pytest.raises(FusionUnavailable):
+        fuse(None, "payment", [], False)
+
+
+def test_decision_kind():
+    assert decision_kind({"event_id": "t"}, []) == "payment"
+    assert decision_kind(None, [{"page": "/signup"}]) == "signup"
+    assert decision_kind(None, [{"page": "/"}]) == "other"
+
+
+# --- the goldens through the scorer, with the hand-made model --------------------------------
+
+
+def golden(folder: Path):
+    expected = json.loads((folder / "expected.json").read_text("utf-8"))
+    log = json.loads((folder / "log.json").read_text("utf-8"))
+    return expected, log
+
+
+def score_golden(folder: Path):
+    expected, log = golden(folder)
+    return engine_score.score(log, golden_view(expected.get("store_facts", {}), log))
+
+
+@pytest.fixture
+def with_model(model, monkeypatch):
+    monkeypatch.setattr(engine_score, "FUSION_MODEL", model)
+    return model
+
+
+@pytest.mark.parametrize("folder", GOLDEN, ids=lambda f: f.name[:3])
+def test_every_golden_keeps_the_contract_with_fusion(with_model, folder):
+    decision = score_golden(folder)
+    assert decision_problems(decision) == []
+    details = decision["details"]
+    kind = "signup" if details["exposure_basis"] == "signup_default" else "fused"
+    assert ("fusion" in details["degraded"]) == (kind == "signup")
+    assert "novelty" in details["degraded"]  # not built (PLAN 3.3): never claimed as measured
+    for entry in details["evidence"]:
+        if CATALOGUE["codes"][entry["code"]]["direction"] == "info":
+            assert entry["points"] == 0, entry["code"]
+
+
+@pytest.mark.parametrize("folder", GOLDEN, ids=lambda f: f.name[:3])
+def test_the_actor_class_never_moves_p_fraud(with_model, monkeypatch, folder):
+    """p.14: the actor class alone can never trigger a block. Each golden is scored three times,
+    the actor lane answering each class in turn, everything else as logged: p_fraud and the
+    cheapest action never change, and the class adds at most a step-up floor."""
+    answers = []
+    for actor_class in CLASSES:
+
+        def estimate(events, actor_class=actor_class):
+            cited = [events[-1]["event_id"]]
+            probabilities = {c: (0.98 if c == actor_class else 0.01) for c in CLASSES}
+            finding = item(CLASS_CODES[actor_class], cited, signal="a test")
+            return ActorEstimate(probabilities, actor_class, [finding])
+
+        monkeypatch.setattr(engine_score, "actor_estimate", estimate)
+        decision = score_golden(folder)
+        assert decision_problems(decision) == []
+        answers.append(decision)
+    details = [d["details"] for d in answers]
+    assert len({d["p_fraud"] for d in details}) == 1
+    assert len({d["action_candidates"]["cost_optimal"] for d in details}) == 1
+    p, exposure = details[0]["p_fraud"], details[0]["exposure_inr"]
+    assert details[0]["action_candidates"]["cost_optimal"] == cost_optimal_action(p, exposure)
+    human_floor = details[0]["action_candidates"]["rule_floor"]
+    for d in details[1:]:  # software drivers: the floor rises to a step-up at most
+        floor = d["action_candidates"]["rule_floor"]
+        assert floor == human_floor or (human_floor is None and floor == "step_up")
+
+
+def test_a_rule_floors_reason_is_shown_even_when_smaller_reasons_crowd_it_out():
+    ledger = [{**finding(c), "points": -9.0} for c in (
+        "FIRST_TIME_PAYEE", "AMOUNT_UNUSUAL", "UNUSUAL_HOUR", "NEW_AGENT_FOR_CUSTOMER", "AGENT_NEW",
+        "PAYEE_NEW_ACCOUNT")]  # fmt: skip
+    ledger.append({**item("MANDATE_ABSENT", ["e"]), "points": 0})
+    shown = engine_score.shown_reasons(ledger, "step_up", "step_up")
+    assert len(shown) == 5 and shown[-1]["code"] == "MANDATE_ABSENT"
+    assert engine_score.shown_reasons(ledger, "hold", "step_up") == ledger[:5]
+
+
+def test_without_a_model_fusion_is_degraded_as_before(monkeypatch):
+    monkeypatch.setattr(engine_score, "FUSION_MODEL", None)
+    decision = score_golden(next(f for f in GOLDEN if f.name.startswith("G04")))
+    assert decision_problems(decision) == []
+    assert decision["details"]["p_fraud"] == 0.5
+    assert decision["details"]["degraded"][-2:] == ["fusion", "novelty"]

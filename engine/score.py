@@ -4,15 +4,19 @@ How it works:
 1. Cut the log at the decision point, the last payment (or the last event), dropping
    `payment_outcome`, which is written after the decision. What the bank knew before then comes
    from a read-only state-store view as of that moment (`decision_time`).
-2. Run each lane. A lane that raises is marked degraded; it never lets a payment through.
-   The actor lane runs first (engine/actor_model.py, model A): its class probabilities give
-   `agent_class` and the segment; its findings are info, never points (p.12). Its class also
-   reaches the rule lanes, so software paying with no mandate gets a step-up (p.14-15).
-3. Rank the evidence by size. Components not built yet (fusion) are listed as degraded, so
-   fusion's probability is 0.5 (contracts/DECISION.md) and the action is at least a step-up.
-   Novelty is unknown until the conformal score exists, so it counts as novel.
+2. Run each lane (`ledger_of`). A lane that raises is marked degraded; it never lets a payment
+   through. The actor lane runs first (engine/actor_model.py, model A): its class probabilities
+   give `agent_class` and the segment; its class findings are info, never points (p.12). Its
+   class also reaches the rule lanes, so software paying with no mandate gets a step-up (p.14-15).
+   Training calls `ledger_of` too, so fusion learns from exactly the ledger it later reads.
+3. Fusion (engine/fusion.py) turns the ledger into a calibrated p_fraud and gives each item its
+   learned points. With no model, or none for this kind of decision (sign-ups until PLAN 3.15),
+   fusion is degraded: p_fraud is 0.5 (contracts/DECISION.md) and the items keep the fixed
+   points of engine/evidence.py, which only rank them. Components not built yet (novelty, PLAN
+   3.3) are listed as degraded too, so the decision is at least a step-up and says why.
 4. Final action = the strictest of four: the cheapest under the brief's cost matrix, the rule
-   floor (authority and authenticity), the novelty floor and the degraded floor.
+   floor (authority and authenticity), the novelty floor and the degraded floor. When the rule
+   floor decides, its own reason is always among those shown.
 """
 
 from __future__ import annotations
@@ -20,19 +24,21 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from common.decision_math import cost_optimal_action, expected_costs, strictest, trust_score
 from common.reason_codes import format_inr, render
 from common.state_store import StateView
-from engine.actor_model import ACTOR_MODEL, actor_estimate
+from engine.actor_model import ACTOR_MODEL, ActorEstimate, actor_estimate
 from engine.evidence import CATALOGUE, item
+from engine.fusion import FUSION_MODEL, FusionUnavailable, decision_kind, fuse
 from engine.lanes import LANES, Session, check_of, customer_facts, norm
 from engine.runtime import LANE_BUDGET_MS, bounded, log_problem, over_budget
 
-ENGINE_VERSION = "0.1.0"
-NOT_BUILT = ["fusion"]  # PLAN 2.12: trained on the lanes' outputs over recorded sessions
+ENGINE_VERSION = "0.2.0"
+NOT_BUILT = ["novelty"]  # PLAN 3.3: the conformal novelty score (contract 1.17.0)
 EQUAL_ODDS = {"human": 1 / 3, "scripted_bot": 1 / 3, "llm_agent": 1 / 3}
 LANE_NAMES = ("actor", "authenticity", "authority", "allegiance", "context")
 SIGNUP_EXPOSURE_INR = 93_629  # decisions/: ₹22,495 crore over 24,02,579 NCRP complaints, 2025
@@ -149,20 +155,48 @@ def counterfactual(s: Session, ledger: list[dict]) -> str | None:
     return render(template, {"conditions": " and ".join(conditions)})
 
 
+def models_version() -> str:
+    """The trained models behind a decision, each named or "not built"."""
+    actor = ACTOR_MODEL.version if ACTOR_MODEL is not None else "actor not built"
+    fusion = FUSION_MODEL.version if FUSION_MODEL is not None else "fusion not built"
+    return f"{actor} + {fusion}"
+
+
 def score(log: list[dict[str, Any]], view: StateView) -> dict[str, Any]:
     return score_with_timings(log, view)[0]
 
 
-def score_with_timings(
+@dataclass
+class Lanes:
+    """What the lanes found for one decision, before fusion."""
+
+    session: Session
+    ledger: list[dict[str, Any]]  # in lane order, unranked; points are still the fixed ones
+    degraded: list[str]
+    lane_ms: dict[str, float]
+    overruns: list[str]
+    actor: ActorEstimate | None  # None if the actor lane degraded
+    kept: int | None  # how many events were kept, if the log was cut to its last window
+
+    @property
+    def kind(self) -> str:
+        return decision_kind(self.session.tx, self.session.events)
+
+    @property
+    def signed_requests(self) -> bool:
+        """Whether the gateway checked any request of this visit (an agent request)."""
+        return bool(self.session.checks)
+
+
+def ledger_of(
     log: list[dict[str, Any]], view: StateView, replay_overruns: list[str] | None = None
-) -> tuple[dict[str, Any], dict[str, float], list[str]]:
-    """The decision, each lane's time in ms, and the lanes that ran over their budget.
+) -> Lanes:
+    """Every lane's evidence for the decision this log ends in (steps 1-2 of the docstring).
 
     Live, a lane is over budget if it took longer than LANE_BUDGET_MS. A replay passes the
     overruns its audit record logged (`replay_overruns`), so it gives the same answer however
     fast the machine is (design p.21: every decision replays to the same output).
     """
-    started = time.perf_counter()
     if (problem := log_problem(log)) is not None:
         raise ValueError(f"unreadable log: {problem}")
     if view.as_of_ms > decision_time(log):  # a view from after the decision holds its future
@@ -216,13 +250,47 @@ def score_with_timings(
             overruns.append(lane)
             found = over_budget(found)
         ledger += found
-    if kept is not None:
-        ledger.append(item("LOG_WINDOWED", [], events=kept))
+    usable = actor if "actor" not in degraded else None  # a late actor lane lends no class
+    return Lanes(s, ledger, degraded, lane_ms, overruns, usable, kept)
+
+
+def with_points(ledger: list[dict[str, Any]], points: dict[str, float]) -> list[dict[str, Any]]:
+    """Each item with its learned points; an item fusion doesn't weigh (info, unavailable, the
+    actor class) moves the score by nothing, so it shows 0."""
+    return [{**i, "points": points.get(i["code"], 0.0)} for i in ledger]
+
+
+def shown_reasons(ledger: list[dict[str, Any]], action: str, floor: str | None) -> list[dict]:
+    """The reasons shown: the five largest (an allow shows only its support). When the rule floor
+    sets the action, its own reason is shown even if smaller ones would crowd it out."""
+    reasons = [i for i in ledger if action != "allow" or i["points"] >= 0][:5]
+    if floor is not None and floor == action and all(i["min_action"] != floor for i in reasons):
+        reasons = reasons[:4] + [next(i for i in ledger if i["min_action"] == floor)]
+    return reasons
+
+
+def score_with_timings(
+    log: list[dict[str, Any]], view: StateView, replay_overruns: list[str] | None = None
+) -> tuple[dict[str, Any], dict[str, float], list[str]]:
+    """The decision, each lane's time in ms, and the lanes that ran over their budget."""
+    started = time.perf_counter()
+    lanes = ledger_of(log, view, replay_overruns)
+    s, ledger, degraded = lanes.session, list(lanes.ledger), list(lanes.degraded)
+    lane_ms, overruns, actor = lanes.lane_ms, lanes.overruns, lanes.actor
+    try:
+        fused = fuse(FUSION_MODEL, lanes.kind, ledger, lanes.signed_requests)
+    except FusionUnavailable:  # no model, or none for this kind: p 0.5, at least a step-up
+        fused = None
+        degraded.append("fusion")
+    else:
+        ledger = with_points(ledger, fused.points)
+    if lanes.kept is not None:
+        ledger.append(item("LOG_WINDOWED", [], events=lanes.kept))
     degraded += NOT_BUILT
     ledger.append(item("SCORING_DEGRADED", [], component=", ".join(degraded)))
     ledger.sort(key=lambda i: -abs(i["points"]))  # stable: ties keep lane order
 
-    p_fraud = 0.5  # fusion degraded (contracts/DECISION.md)
+    p_fraud = fused.p_fraud if fused else 0.5  # degraded fusion: 0.5 (contracts/DECISION.md)
     exposure, basis = exposure_of(s)
     costs = {a: round(c, 2) for a, c in expected_costs(p_fraud, exposure).items()}
     floors = [i["min_action"] for i in ledger if i["min_action"]]
@@ -233,7 +301,7 @@ def score_with_timings(
         "degraded_floor": "step_up" if degraded else None,
     }
     action = strictest(*candidates.values())
-    reasons = [i for i in ledger if action != "allow" or i["points"] >= 0][:5]
+    reasons = shown_reasons(ledger, action, candidates["rule_floor"])
     if len(reasons) < 3:
         raise ValueError("fewer than 3 reasons for this decision")
     lane_scores = {
@@ -265,7 +333,10 @@ def score_with_timings(
             "counterfactual": counterfactual(s, ledger),
             "reason_code_ids": [i["code"] for i in reasons],
             "evidence": ledger,
-            "points": {"baseline": 0.0, "evidence_total": sum(i["points"] for i in ledger)},
+            "points": {
+                "baseline": fused.baseline_points if fused else 0.0,
+                "evidence_total": sum(i["points"] for i in ledger),
+            },
             "lane_scores": lane_scores,
             "degraded": degraded,
             "agent_challenge": None,
@@ -275,7 +346,7 @@ def score_with_timings(
             "versions": {
                 "contract": CONTRACT_VERSION,
                 "engine": ENGINE_VERSION,
-                "models": ACTOR_MODEL.version if ACTOR_MODEL is not None else "not built",
+                "models": models_version(),
                 "rules": ENGINE_VERSION,
                 "catalogue": CATALOGUE["version"],
             },
