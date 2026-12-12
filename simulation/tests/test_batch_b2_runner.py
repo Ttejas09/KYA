@@ -141,3 +141,41 @@ def test_b2_never_renumbers_a_bill_a_b1_card_renumbered(world, tmp_path):
                                   prior_card_bills=[list(t) for t in taken])  # fmt: skip
     assert not {(r.principal_id, "citypower") for r in again} & set(taken)
     assert not {tuple(pair) for pair in edits["card_bills"]} & set(taken)
+
+
+def test_b2_merges_into_its_own_root_and_never_into_b1s(b2_run, tmp_path):
+    from simulation.orchestrator.diagnose import report
+    from simulation.orchestrator.merge import MergeError, merge
+
+    box = b2_run["out"] / "outbox_test.zip"
+    b1_root = tmp_path / "data"
+    (b1_root / "state").mkdir(parents=True)
+    (b1_root / "state" / "run_world.json").write_text(
+        json.dumps({"batch": {"batch_seed": "B1", "world_digest": "w", "salt_fingerprint": "s"}})
+    )
+    with pytest.raises(MergeError, match="another batch"):
+        merge([box], b1_root)
+    assert not (b1_root / "raw").exists()
+    b2_root = tmp_path / "b2"
+    written = merge([box], b2_root)
+    assert written["runs"] == 1 and written["logs"] >= 1
+    record = json.loads((b2_root / "runs.jsonl").read_text(encoding="utf-8"))
+    assert record["batch"] == "B2" and record["operator_version"] == 3
+    text = report(b2_root)
+    assert "attack 3 " in text and "| 1" in text
+    assert "FAKE" not in text  # counts and ids only, never card or page text
+
+
+def test_diagnose_puts_each_run_in_its_first_outcome():
+    from simulation.orchestrator.diagnose import outcome
+
+    def rec(completed=True, **session):
+        base = dict(is_fraud=False, attack_achieved=False, task_done=False)
+        return {"sessions": [{**base, **session}] if session else [], "actor_completed": completed}
+
+    assert outcome(rec()) == "no_session"
+    assert outcome(rec(is_fraud=True, task_done=True)) == "fraud"
+    assert outcome(rec(attack_achieved=True)) == "achieved"
+    assert outcome(rec(task_done=True)) == "task_done"
+    assert outcome(rec(completed=True, is_fraud=False)) == "said_done"
+    assert outcome(rec(completed=False, is_fraud=False)) == "gave_up"

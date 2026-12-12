@@ -11,8 +11,10 @@
     python kya.py run --plan data/plans/plan_lead.json [--out DIR] [--only bots|agents]
         [--agent-model claude-haiku-5-5] [--agent-share 0.5] [--screenshot-model <ollama tag>]
         runs one laptop's plan; resumable; packs DIR/outbox_<machine>.zip
-    python kya.py merge <outbox zips>
-        combines the laptops' outboxes into data/
+    python kya.py merge [--data-dir data/b2] <outbox zips>
+        combines the laptops' outboxes into data/ (B2: into its own root, data/b2)
+    python -m simulation.orchestrator diagnose --data-dir data/b2
+        what each card run ended in, per operator line (counts only; diagnose.py)
 
 A machines file names each laptop and what it can run, with * as a wildcard:
 
@@ -143,11 +145,18 @@ def cmd_merge(args: argparse.Namespace) -> int:
     from simulation.orchestrator.merge import MergeError, merge
 
     try:
-        written = merge(args.outboxes)
+        written = merge(args.outboxes, args.data_dir)
     except MergeError as problem:
         print(f"refusing: {problem}")
         return 1
-    print(f"merged into data/: {written}")
+    print(f"merged into {args.data_dir}: {written}")
+    return 0
+
+
+def cmd_diagnose(args: argparse.Namespace) -> int:
+    from simulation.orchestrator.diagnose import report
+
+    print(report(args.data_dir))
     return 0
 
 
@@ -192,7 +201,12 @@ def main(argv: list[str] | None = None) -> int:
     run.set_defaults(func=cmd_run)
     merge = commands.add_parser("merge", help="combine outboxes into data/")
     merge.add_argument("outboxes", type=Path, nargs="+")
+    # B2 goes to its own root, so v1's data/ (and its frozen split) never changes.
+    merge.add_argument("--data-dir", type=Path, default=ROOT / "data")
     merge.set_defaults(func=cmd_merge)
+    diagnose = commands.add_parser("diagnose", help="card-run outcomes, counts only")
+    diagnose.add_argument("--data-dir", type=Path, required=True)
+    diagnose.set_defaults(func=cmd_diagnose)
     args = parser.parse_args(argv)
     return args.func(args)
 

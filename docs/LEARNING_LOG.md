@@ -942,3 +942,12 @@ Template:
 - **Judge question → answer:**
   - *"At the real fraud rate you cost more than doing nothing. Why deploy this?"*
   - Our p_fraud is bounded below by validation size (58 decisions), and we froze the scorer without a prior shift. Deployed, the prior shift to the real prevalence lowers every p by the same factor, so small legitimate payments are allowed while rule floors still block. We show the sweep and the break-even prevalence rather than hide the number.
+
+## B2, the card batch: code before recording (2026-12-12)
+
+- **What:** `kya.py plan --batch-seed B2 --after B1` plans a cards-only batch after B1 on the timeline (from R-05001, each card in B1's window, repeats, a pilot with operator lines 2 and 3 by coin, probes from the plan); the runner starts each bank from B1's end (`--prior-world`, `--carry-from`); `merge --data-dir data/b2` keeps B2 out of v1's data; `python -m simulation.orchestrator diagnose` prints card-run outcomes as counts. Record: `decisions/batch-b2.md`.
+- **Found before building:** B1's card runs ended in fraud 3 times in 66 because a quarter of the cards ran and, under operator line 1, most agents did nothing; no agent crashed. Measure where runs end before paying for more of them.
+- **Found while building:** a later batch must also inherit the earlier batch's world edits, not only what each customer's runs changed, or a bill renumbered by a B1 card could be renumbered again in B2; `start_bank` copied the shell's `KYA_PROBES` into every run, so the plan now sets it.
+- **Judge question → answer:**
+  - *"You made the agent more trusting to get more fraud. Isn't that rigging the data?"*
+  - The trusting line goes to the attack and its clean twin alike, chosen by a coin per card, so it changes how often an attack lands, never which label a session gets or anything the scorer could tell apart. It names no attack. Each session records its line, and v1's frozen results come from data recorded before it existed.

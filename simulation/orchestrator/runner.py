@@ -350,6 +350,8 @@ class Runner:
         (run_dir / "changes.json").write_text(json.dumps(run_changes, indent=1), encoding="utf-8")
         record = self.record(run, run_dir, card, intent, result, run_changes, seed["directory"])
         record["batch"] = self.plan.batch_seed
+        if run.agent and run.agent.operator_version is not None:
+            record["operator_version"] = run.agent.operator_version
         record["wall_s"] = round(time.monotonic() - started, 1)
         (run_dir / "run.json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
         # Only now: a run that fails before this point is retried, and its changes must not

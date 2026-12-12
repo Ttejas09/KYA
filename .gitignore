@@ -36,6 +36,8 @@ data/plans/
 data/runs/
 data/runs.jsonl
 data/state/run_world.json
+# B2, the card batch (decisions/batch-b2.md): its own merged root, never committed
+data/b2/
 outbox/
 # Teammates' volunteer sessions as handed over (logs and labels; merged into data/ already,
 # see data/labels/humans/MERGE_NOTES.md): personal data, never committed
