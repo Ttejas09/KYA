@@ -69,7 +69,7 @@ Points show how strongly each piece of evidence pushed **before calibration**. C
 2. **The expected costs follow from the brief's cost matrix**, and `cost_optimal` really is the cheapest.
 3. **The final action is the strictest of the four candidates**, so a model can never relax a rule.
 4. **The rule floor is the strictest `min_action` in the ledger**, and only authority or authenticity evidence may set one. `hard_floor` is the same value.
-5. **Anything degraded forces at least a step-up**, and a degraded lane has no score.
+5. **Anything degraded forces at least a step-up**, and a degraded lane has no score. A component that isn't built yet (for example `novelty`, until PLAN 3.3) is listed as degraded too: unknown is never safe.
 6. **The ledger is ranked by size**, the lane scores are sums of their evidence, and unavailable evidence is worth 0.
 7. **Every reason shown is the ledger's own sentence** for a code in the ledger, with at least 3 reasons. An allow decision lists supporting evidence, never risks.
 8. **Classes:** probabilities add up to 1, and mixed sessions follow the design p.6 rule.

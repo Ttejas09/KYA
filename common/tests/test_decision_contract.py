@@ -206,6 +206,16 @@ def test_degraded_forces_a_step_up(allowed):
     assert decision_problems(degraded)
 
 
+def test_a_component_not_built_yet_is_listed_as_degraded_and_forces_a_step_up(allowed):
+    """Contract 1.17.0: until the novelty score exists (PLAN 3.3) it is reported as unavailable,
+    never claimed as measured; an unknown component is not one the schema accepts."""
+    degraded = make_decision(0.001, 1840, allowed["details"]["evidence"], degraded=["novelty"])
+    assert degraded["action"] == "step_up"
+    assert decision_problems(degraded) == []
+    degraded["details"]["degraded"] = ["probes"]
+    assert decision_problems(degraded)
+
+
 def test_a_degraded_lane_has_no_score(allowed):
     degraded = make_decision(0.001, 1840, allowed["details"]["evidence"], degraded=["context"])
     degraded["details"]["lane_scores"]["context"] = 9.0

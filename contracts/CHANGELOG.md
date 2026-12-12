@@ -2,6 +2,12 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.17.0 (2026-12-12, PLAN step 2.12)
+
+- **`details.degraded` may list `novelty`:** a component that is not built yet is reported as unavailable, like one that failed. Until the conformal novelty score exists (PLAN 3.3), every decision lists `novelty`, so the degraded floor (step-up) and the sentence "Scoring degraded: novelty unavailable" say what is true. Before, fusion's own "not built" entry covered it, and once fusion was trained the novelty floor's line ("this session is unlike anything seen in training") would have been claimed of every session without being measured.
+- `details.novelty` stays 1.0 while the score is unavailable (unknown counts as novel); its description says so.
+- The version moves in every schema; `examples/decision.example.json` names it.
+
 ## 1.16.0 (2026-12-12, PLAN step 2.11)
 
 - **`reason_codes.toml` 1.2.0, two sentences reworded** (codes, lanes and floors unchanged):
