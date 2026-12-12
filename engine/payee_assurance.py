@@ -51,6 +51,9 @@ def payee_history_evidence(
     view: StateView, payee: str, at_ms: int, tx_id: str
 ) -> list[dict[str, Any]]:
     facts, out = si.payee_history(view, payee), []
+    # Item 12: written only by the campaign-immunity study (PLAN 4.8), never in headline runs.
+    if view.field("hot_list", payee, si.HOT_LISTED) is not None:
+        out.append(item("PAYEE_ON_HOT_LIST", [tx_id]))
     if facts["listed_ms"] is not None:
         out.append(item("PAYEE_ON_WATCHLIST", [tx_id]))
     if facts["holder"] is None:  # dormancy and pass-through are seen only at our own bank

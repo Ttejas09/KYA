@@ -1,0 +1,319 @@
+{
+ "headline": {
+  "sessions": {
+   "value": 78,
+   "ci95": [
+    78.0,
+    78.0
+   ]
+  },
+  "fraud": {
+   "value": 41,
+   "ci95": [
+    33.0,
+    49.0
+   ]
+  },
+  "macro_f1": {
+   "value": 1.0,
+   "ci95": [
+    1.0,
+    1.0
+   ]
+  },
+  "recall/human": {
+   "value": 1.0,
+   "ci95": [
+    1.0,
+    1.0
+   ]
+  },
+  "recall/scripted_bot": {
+   "value": 1.0,
+   "ci95": [
+    1.0,
+    1.0
+   ]
+  },
+  "recall/llm_agent": {
+   "value": 1.0,
+   "ci95": [
+    1.0,
+    1.0
+   ]
+  },
+  "roc_auc/full": {
+   "value": 0.9796,
+   "ci95": [
+    0.9394,
+    0.9993
+   ]
+  },
+  "pr_auc/full": {
+   "value": 0.9769,
+   "ci95": [
+    0.938,
+    0.999
+   ]
+  },
+  "roc_auc/unseen framework": {
+   "value": null,
+   "ci95": null
+  },
+  "pr_auc/unseen framework": {
+   "value": null,
+   "ci95": null
+  },
+  "roc_auc/unseen styles": {
+   "value": null,
+   "ci95": null
+  },
+  "pr_auc/unseen styles": {
+   "value": null,
+   "ci95": null
+  },
+  "cost_per_1000/KYA/dataset": {
+   "value": 2477153.8462,
+   "ci95": [
+    1625140.3846,
+    3421512.1795
+   ]
+  },
+  "cost_per_1000/KYA/real": {
+   "value": 161111.0432,
+   "ci95": [
+    105672.511,
+    224199.0077
+   ]
+  },
+  "cost_per_1000/allow-all/dataset": {
+   "value": 69013462.4359,
+   "ci95": [
+    46451758.375,
+    98383222.8782
+   ]
+  },
+  "cost_per_1000/allow-all/real": {
+   "value": 892.7985,
+   "ci95": [
+    668.6749,
+    1195.3257
+   ]
+  },
+  "cost_per_1000/rule baseline (v1.0.0)/dataset": {
+   "value": 38345824.6282,
+   "ci95": [
+    28084525.9772,
+    49086422.9891
+   ]
+  },
+  "cost_per_1000/rule baseline (v1.0.0)/real": {
+   "value": 11306.735,
+   "ci95": [
+    8186.6587,
+    14755.0983
+   ]
+  },
+  "cost_per_1000/block every agent/dataset": {
+   "value": 58839656.0256,
+   "ci95": [
+    39042168.5353,
+    83975874.9615
+   ]
+  },
+  "cost_per_1000/block every agent/real": {
+   "value": 271027.9581,
+   "ci95": [
+    193015.5989,
+    357762.9412
+   ]
+  },
+  "reason_coverage": {
+   "value": 1.0,
+   "ci95": [
+    1.0,
+    1.0
+   ]
+  }
+ },
+ "mimicry_dial": {
+  "0": {
+   "sessions": 61,
+   "detected_as_software": 1.0,
+   "class_right": 1.0,
+   "cost_per_1000": 3154557.37704918
+  }
+ },
+ "ablation_ladder": {
+  "allow-all": {
+   "dataset": 69013462.43589744,
+   "real": 892.798548195122
+  },
+  "rules": {
+   "dataset": 38345824.62820513,
+   "real": 11306.734989560713
+  },
+  "actor lane": {
+   "dataset": 6493920.243589744,
+   "real": 183324.8818549746
+  },
+  "+ authority": {
+   "dataset": 2474461.5384615385,
+   "real": 155435.4060730389
+  },
+  "+ allegiance": {
+   "dataset": 2464205.128205128,
+   "real": 133813.93147844428
+  },
+  "full system": {
+   "dataset": 2477153.846153846,
+   "real": 161111.04315411998
+  }
+ },
+ "leave_one_framework_out": {
+  "actor_a": {
+   "browser-use": 0.0196,
+   "httpx": 0.6933,
+   "playwright": 0.9559,
+   "playwright-mcp-loop": 0.7021,
+   "selenium": 0.9275
+  },
+  "actor_b": {
+   "browser-use": 0.6471,
+   "playwright": 0.6912,
+   "playwright-mcp-loop": 1.0,
+   "selenium": 1.0
+  },
+  "novelty (A)": {
+   "browser-use": {
+    "flagged_novel": 0.8627,
+    "caught": 0.8627
+   },
+   "httpx": {
+    "flagged_novel": 1.0,
+    "caught": 1.0
+   },
+   "playwright": {
+    "flagged_novel": 0.9706,
+    "caught": 1.0
+   },
+   "playwright-mcp-loop": {
+    "flagged_novel": 0.9787,
+    "caught": 0.9787
+   },
+   "selenium": {
+    "flagged_novel": 0.8406,
+    "caught": 1.0
+   }
+  },
+  "novelty (B)": {
+   "browser-use": {
+    "flagged_novel": 1.0,
+    "caught": 1.0
+   },
+   "playwright": {
+    "flagged_novel": 0.7206,
+    "caught": 1.0
+   },
+   "playwright-mcp-loop": {
+    "flagged_novel": 1.0,
+    "caught": 1.0
+   },
+   "selenium": {
+    "flagged_novel": 1.0,
+    "caught": 1.0
+   }
+  }
+ },
+ "schema_stress": {
+  "extended (as recorded)": {
+   "roc_auc": 0.979564930784443,
+   "pr_auc": 0.9768675410933625,
+   "cost_per_1000": 2477153.846153846
+  },
+  "base": {
+   "roc_auc": 0.6516150296638101,
+   "pr_auc": 0.7015426308109235,
+   "cost_per_1000": 2526256.4102564105
+  },
+  "extended, no name lookup": {
+   "roc_auc": 0.9624258404746211,
+   "pr_auc": 0.9510770211838767,
+   "cost_per_1000": 2475743.5897435895
+  },
+  "base, no name lookup": {
+   "roc_auc": 0.6516150296638101,
+   "pr_auc": 0.7015426308109235,
+   "cost_per_1000": 2526256.4102564105
+  },
+  "automation flag lost by to_base()": {
+   "sessions": 21,
+   "of": 78
+  }
+ },
+ "cost_sensitivity": {
+  "default matrix": 2477153.846153846,
+  "challenge cost (labelled variant)": {
+   "₹0": 2477153.846153846,
+   "₹5": 2477153.846153846,
+   "₹10": 2477153.846153846,
+   "₹20": 2477153.846153846
+  },
+  "fraud prevalence": {
+   "dataset": {
+    "KYA": 2477153.846153846,
+    "allow-all": 69013462.43589744,
+    "rule baseline (v1.0.0)": 38345824.62820513,
+    "block every agent": 58839656.025641024
+   },
+   "1.00000%": {
+    "KYA": 205142.95319709953,
+    "allow-all": 1312939.0414634147,
+    "rule baseline (v1.0.0)": 740111.0736783126,
+    "block every agent": 1384517.1212261042
+   },
+   "0.10000%": {
+    "KYA": 165487.26829268294,
+    "allow-all": 131293.90414634146,
+    "rule baseline (v1.0.0)": 83740.83709756099,
+    "block every agent": 381694.9553658537
+   },
+   "0.01000%": {
+    "KYA": 161521.69980224126,
+    "allow-all": 13129.390414634147,
+    "rule baseline (v1.0.0)": 18103.813439485828,
+    "block every agent": 281412.7387798286
+   },
+   "0.00068%": {
+    "KYA": 161111.04315411998,
+    "allow-all": 892.798548195122,
+    "rule baseline (v1.0.0)": 11306.734989560713,
+    "block every agent": 271027.95812892023
+   }
+  },
+  "non-monetary exposure": {
+   "x0.5": 1276782.0512820513,
+   "x1": 2477153.846153846,
+   "x2": 4877897.435897436
+  }
+ },
+ "fairness": {
+  "assistive technology": {
+   "sessions": 0
+  },
+  "password manager": {
+   "sessions": 0
+  },
+  "neither": {
+   "sessions": 17,
+   "false_positive_hold_or_block": 0.11764705882352941,
+   "step_up": 0.4117647058823529
+  },
+  "all legitimate people": {
+   "sessions": 17,
+   "false_positive_hold_or_block": 0.11764705882352941,
+   "step_up": 0.4117647058823529
+  }
+ },
+ "frozen_at": null
+}

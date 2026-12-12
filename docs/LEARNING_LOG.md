@@ -911,3 +911,25 @@ Template:
 - **Run it:** `python kya.py train actor-b | novelty | goals | fusion`; `python kya.py latency`.
 - **Lessons:** a single-row LightGBM predict pays OpenMP start-up (5–12 ms) unless `num_threads=1`. A large in-memory store makes full GC pauses of about 100 ms, so freeze it after loading. Before re-running a model on parts of a visit, check what the lane budget already decides for big inputs.
 - **Judge question:** "How do you catch an agent framework you never trained on?" → The actor model's confidence is checked by a conformal novelty score calibrated on validation. With browser-use left out entirely, model A names it correctly 2% of the time, but 86% of its sessions are flagged as novel, which forces at least a step-up, against 1.5–3% of known traffic.
+
+### Steps 4.1 & 4.2 — Hard mode and Active probes (2026-12-12)
+- **Built:** Hard mode across bots & orchestrator (`4.1`) and Option A gated active probes across bank & engine (`4.2`), recorded in [`docs/decisions/hard-mode-and-probes.md`](decisions/hard-mode-and-probes.md); `4.4` (optional slow lane) omitted by request.
+  - `actors/bots/mimicry.py`, `playwright_bot.py`, `selenium_bot.py`, `tasks.py`, `http_bot.py`: synchronous CDP `BotMimicry` (levels 1–3: human pauses, key-by-key typing, Bezier pointer curves, and level-3 QWERTY Backspace slips + overshoots) over Playwright CDP session and Selenium `execute_cdp_cmd`; `httpx` stays level 0.
+  - `simulation/orchestrator/plan.py`, `schedule.py`, `schedule_extras.py`, `runner.py`, `labels.py`: `mimicry_for()` schedules levels `0–2` in `train`/`validation` and `0–3` (level `3` strictly `test`-only) for both agents and stealth browser bots; `runner.py` forwards `--mimicry-level` and `labels.py` records `bot.mimicry_level`.
+  - `bank/probes/probes.py`, `bank/app/store.py`, `main.py`, `routes.py`: Option A gating (`probes_enabled=False` by default, `KYA_PROBES=1` or explicit `probes_enabled=True`) preserves the frozen 2026-12-10 templates, CSS, `bank.js`, and `test_ui_contract.py`. When enabled, `_ProbeHTMLTransformer` rotates IDs and `<main>` shell wrappers per render while keeping form `name`s and syncing `page_view.prefill` + `_TRACEABLE_ELEMENT_IDS`, injects an off-screen `aria-hidden` `tabindex=-1` honeypot input, and serves an invisible `/agent-notice` instruction (`GET /agent-notice` logs `hidden_instruction`/`followed` without touching customer data).
+  - `engine/actor_model.py`, `engine/actor_features.py`, `actors/agents/challenge.py`: `probe_findings()` emits `HONEYPOT_FILLED` and `STALE_SELECTOR_USED` info items and `probe_features()` extracts probe outcomes (`None` when unissued) without changing `ALL_FEATURES` (`MODEL_B_FEATURES`); `ChallengeResponder` matches `<select name="saved_payee_id">` cleanly on shifted pages.
+- **Validation:** Tested across bot mimicry (`test_bots.py` + live Playwright 1–3 and Selenium 3 Chromium sessions), orchestrator split/label checks (`test_orchestrator_plan.py`, `test_orchestrator_labels.py`, `test_orchestrator_runner.py`), bank probes (`test_probes.py` + Chromium `aria_snapshot()` / CDP `Accessibility.getFullAXTree()` + `test_ui_contract.py`), engine actor lane (`test_actor_lane_stage3.py`), `test_import_boundaries.py`, and `ruff`. (Manual NVDA/VoiceOver pass remains unrun.)
+- **Judge question -> answer:**
+  - *"How do shifting element IDs avoid breaking link prefills, saved-payee telemetry privacy, or agent challenge matching?"*
+  - Link prefills and FastAPI handlers bind by form `name` (never rotated), `_prefill_log` and `/events` map each render's rotated `element_id` back through per-session `ProbeSession` tables so only the 8 canonical fields keep `value`, and passive content IDs stay fixed while `<select name="saved_payee_id">` matches by name.
+
+## Stage 4 machinery (4.6–4.9) and the check of 4.1/4.2 (2026-12-12)
+
+- **What:** `kya.py eval` replays train + validation in time order (the same timeline as fusion training) and writes metrics with bootstrap intervals: cost per 1,000 against allow-all, the frozen baseline and "block every agent"; the ablation ladder; schema stress; cost sensitivity; fairness; campaign immunity; and three show pieces. `kya.py eval freeze` tags the repo, and the test split opens only after it. Record: `decisions/stage-4.md`.
+- **Found while building:**
+  - on base logs the allegiance lane crashed, because `to_base()` keeps page views but drops their details, so every decision degraded (AUC 0.48; 0.65 after the fix);
+  - Antigravity's hard mode drew from the plan's Random, so re-planning B1 no longer gave the recorded plan. Hard mode is now a flag with its own Random.
+- **Lesson:** a new random draw in a seeded generator moves every draw after it. Give each new choice its own seeded Random.
+- **Judge question → answer:**
+  - *"Your hot list blocked nothing new. Why have it?"*
+  - On validation every fraud that reached a hot-listed payee was already blocked by other evidence, so the list added no saving there. We report it apart from the headline, as the design says. Its value is against a campaign that beats the other lanes, which the test split's unseen styles probe.

@@ -28,7 +28,7 @@ ALLOWED: dict[str, set[str]] = {
     "simulation": {"common"},
     # Replays rebuild the state store with the same after-session updaters as the live service.
     "training": {"common", "engine", "jobs"},
-    "evaluation": {"common", "engine", "jobs"},
+    "evaluation": {"common", "engine", "jobs", "training"},  # the same replay and data (4.5)
     "console": {"common"},
     # The one process that owns the state store: wires the engine (reads) and jobs (writes).
     "service": {"common", "engine", "jobs"},

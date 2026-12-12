@@ -443,7 +443,8 @@ def allegiance(s: Session, view: StateView) -> list[dict]:
                     )
                 elif seen["injection_flag"] is None:
                     out.append(item("INJECTION_SCAN_UNAVAILABLE", [e["event_id"]]))
-        elif kind == "page_view" and e["page_view"].get("referrer_origin"):
+        # A base-only log keeps page views but not their details (common/contracts.py to_base).
+        elif kind == "page_view" and (e.get("page_view") or {}).get("referrer_origin"):
             outside = e
             origin = e["page_view"]["referrer_origin"]
             # the bank logs a filled field as its raw text (an account number, a bare UPI id)

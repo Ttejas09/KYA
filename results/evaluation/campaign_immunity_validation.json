@@ -1,0 +1,18 @@
+{
+ "split": "validation",
+ "without hot list": {
+  "roc_auc/full": 0.979564930784443,
+  "pr_auc/full": 0.9768675410933625,
+  "cost_per_1000/KYA/dataset": 2477153.846153846,
+  "cost_per_1000/KYA/real": 161111.04315411998
+ },
+ "with hot list": {
+  "roc_auc/full": 0.979564930784443,
+  "pr_auc/full": 0.9768675410933625,
+  "cost_per_1000/KYA/dataset": 2477153.846153846,
+  "cost_per_1000/KYA/real": 161111.04315411998
+ },
+ "sessions hitting the hot list": 8,
+ "fraud sessions hitting it": 8,
+ "cost_per_1000/KYA + hot-list block/dataset": 2477153.846153846
+}

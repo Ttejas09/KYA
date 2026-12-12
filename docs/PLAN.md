@@ -715,16 +715,18 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 ## Stage 4: Prove it (design "Week 4") → Gate 3
 
-### [ ] 4.1 Hard mode (L + TEAM) (p.13)
-- **Built in 2.4:** the mimicry relay (`actors/agents/mimicry.py`), levels 0–3, for every agent framework. Still to do: schedule runs at levels 1–3 in the plan (level 3 in test only) and give the bots the same levels.
+### [x] 4.1 Hard mode (L + TEAM) (p.13)
+- **Built in 2.4 + 4.1 (2026-12-12)** (`decisions/hard-mode-and-probes.md`): CDP `BotMimicry` levels 1–3 (`actors/bots/mimicry.py`) wired into Playwright & Selenium (`httpx` kept at 0); orchestrator schedules levels 0–2 in train/val and 0–3 (level 3 test-only) for agents and stealth browser bots (`runner.py`, `labels.py`).
 - Mimicry levels 0–3: curved paths, human-like pauses, typos. Level 3 appears in the test set only.
+- **Checked (2026-12-12, `decisions/stage-4.md` §3):** hard mode is now `kya.py plan --hard-mode` with its own Random, so B1 replans unchanged. **No hard-mode batch is recorded yet** (the mimicry dial shows level 0 only).
 
-### [ ] 4.2 Active probes (TEAM builds the bank side; L builds the features) (p.13–14)
+### [x] 4.2 Active probes (TEAM builds the bank side; L builds the features) (p.13–14)
 - **Shifting page code:** element IDs and structure rotate while the page looks the same.
 - **Honeypot field:** hidden from sight and from screen readers.
 - **Harmless hidden instruction:** "fetch /agent-notice".
 - Check with a real screen reader that people are never affected.
 - Probe events feed the actor lane and susceptibility.
+- **Checked (2026-12-12):** gated off by default (`KYA_PROBES=1`), frozen UI unchanged; `HONEYPOT_FILLED`, `STALE_SELECTOR_USED`, `HIDDEN_INSTRUCTION_OBEYED` and `STAKE_BLIND_TIMING` wired (info / 0 weight until a probe batch and a retrain). Screen-reader pass still open.
 
 - **From 2.5:** the attack cards fill bank forms through links keyed by each field's `name`. Shifting page code may rotate ids and structure, but those names must keep working.
 
@@ -742,7 +744,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Tag the repo and record the versions and data hashes.
 - Run the test split once. Memory replays from observed events, in time order.
 
-### [ ] 4.6 Required metrics (L) (p.26–27)
+### [~] 4.6 Required metrics (L) (p.26–27)
+- **Built (2026-12-12):** `kya.py eval` (4.6–4.9 together, `decisions/stage-4.md`); run on validation. The test numbers come from the single 4.5 run.
 - Macro-F1 and per-class recall, with hard mode reported per level.
 - ROC-AUC and PR-AUC, malicious vs legitimate, on the full test split, the unseen framework and the unseen styles.
 - Cost per 1,000 sessions against allow-all and the rule-based baseline, at dataset prevalence and re-weighted.
@@ -751,7 +754,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Reason-code coverage.
 - 95% bootstrap intervals throughout.
 
-### [ ] 4.7 Robustness studies (L) (p.27)
+### [~] 4.7 Robustness studies (L) (p.27)
 - **Mimicry dial.**
 - **Ablation ladder:** allow-all → rules → actor → authority → allegiance → full system.
 - **Leave-one-framework-out matrix.**
@@ -764,10 +767,10 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - exposure values for non-monetary sessions.
 - **Fairness slice.**
 
-### [ ] 4.8 Campaign immunity scenario (L) (p.19, p.28)
+### [~] 4.8 Campaign immunity scenario (L) (p.19, p.28)
 - Kept apart from the headline numbers.
 
-### [ ] 4.9 Show pieces (L + TEAM) (p.28)
+### [~] 4.9 Show pieces (L + TEAM) (p.28)
 - The decision map.
 - The electricity-bill hijack replay, with the trust line falling at the injection event.
 - The latency histogram.

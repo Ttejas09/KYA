@@ -37,6 +37,7 @@ Decided so far:
 - [fusion.md](fusion.md): fusion v1 (PLAN 2.12): the ledger becomes p_fraud by a sign-bounded logistic regression over replayed train sessions, isotonic on validation, within 1/(n+2); the actor class never an input; the two p.24 bot signals; the time-ordered replay
 - [actor-extended-features.md](actor-extended-features.md): the actor lane's extended features (PLAN 3.1): pointer rate & teleport clicks, continuous-stroke kinematics & Fitts speed, per-field no-keystroke vs autofill shares, load-scoped scroll visibility, and the pointer-only grid-click probe reserved for Gate 3
 - [agent-challenge.md](agent-challenge.md): structured payee-source agent challenge (PLAN 3.10): HTTP header/endpoint transport preserving the frozen bank UI, egress proxy responder provenance rules, two-call state-store & ledger consistency, and keeping fusion-1.0.0 weights untouched until PLAN 3.18
+- [hard-mode-and-probes.md](hard-mode-and-probes.md): hard-mode mimicry 0–3 for bots & planner (PLAN 4.1, level 3 test-only) and Option A UI-freeze-gated active probes (`bank/probes/`, `engine/` info findings & `probe_features`, PLAN 4.2)
 - [licences.md](licences.md): every reused standard, model, tool, library and dataset, with its verified licence and any obligations, plus every citation checked against its source.
 
 Still to write: one file for each remaining builder choice as it gets decided.

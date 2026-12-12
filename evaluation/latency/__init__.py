@@ -39,8 +39,9 @@ from typing import Any
 from common.contracts import read_log
 from common.scoring_input import scorer_input
 from common.state_store import StateStore, rebuild
-from engine import decision_time
+from engine import decision_time, goals
 from engine.actor_features import base_features
+from engine.hijack import hijack_moment
 from engine.lanes import customer_facts
 from engine.runtime import bounded, log_problem
 from engine.score import decision_point, score_with_timings, session_of
@@ -52,7 +53,10 @@ GOLDEN = ROOT / "contracts" / "golden"
 TARGET_P95_MS = 30.0  # design p.21: p95 at or under 30 ms
 LIMIT_MS = 100.0  # the brief's budget
 LENGTH_BINS = (50, 100, 200, 400, 1_000, 3_000, 10_000)
-PARTLY_BUILT = {"models": "model A only; model B (PLAN 3.2) and fusion (PLAN 2.12) not built"}
+PARTLY_BUILT = {
+    "models": "actor lane less features: model A or B, novelty, segments (fusion: decision row)",
+    "goal": "goal estimate and hijack change points, timed apart from the allegiance lane",
+}
 PADDED_LENGTHS = (1_000, 3_000, 10_000, 30_000)
 
 # The p.21 table: each step, the ms its p95 must stay within, the target as the design writes it,
@@ -63,7 +67,7 @@ STEPS = (
     ("One feature pass over events", 5.0, "a few ms", "features"),
     ("Mandate rules and signature check (Ed25519 verify)", 1.0, "under 1 ms", "rules"),
     ("State-store and counter lookups (in memory)", 1.0, "under 1 ms", "store"),
-    ("Goal estimate and change-point pass", 1.0, "about 1 ms", None),
+    ("Goal estimate and change-point pass", 1.0, "about 1 ms", "goal"),
     ("Two gradient-boosted models plus the fusion model", 3.0, "1-3 ms", "models"),
     ("Decision and reason-code text", 1.0, "under 1 ms", "decision"),
 )
@@ -179,6 +183,15 @@ def time_one(store: StateStore, visit: Visit) -> dict[str, float]:
     t8 = time.perf_counter()
     recheck_ms, setup_ms, facts_ms = (t4 - t3) * 1000, (t5 - t4) * 1000, (t6 - t5) * 1000
     hash_ms = (t8 - t7) * 1000
+    # Goal estimate and hijack change points (p.21's own row), timed on their own; they also
+    # run inside the allegiance lane, whose time is in "payee".
+    t9 = time.perf_counter()
+    model = goals.current_model()
+    if model is not None:
+        states = [state for state, _ in goals.goal_states(sent)]
+        goals.read_goal(model, states, "utility_bill")
+    hijack_moment(sent, model)
+    goal_ms = (time.perf_counter() - t9) * 1000
     lanes = sum(lane_ms.values())
     return {
         "total": (t3 - t0) * 1000,  # body in -> answer ready (p.22)
@@ -191,6 +204,7 @@ def time_one(store: StateStore, visit: Visit) -> dict[str, float]:
         # What is left: the ledger, costs, floors and reason text, and the mandate count.
         "decision": max((t3 - t2) * 1000 - lanes - recheck_ms - setup_ms - hash_ms, 0.0),
         "features": (t7 - t6) * 1000,
+        "goal": goal_ms,
         "models": max(lane_ms.get("actor", 0.0) - (t7 - t6) * 1000, 0.0),
         "action": decision["action"],
     }
@@ -300,4 +314,6 @@ def report(
         },
         "by_length": by_length,
         "padded": padded_rows,
+        # every decision's total, for the latency histogram (PLAN 4.9)
+        "samples_total_ms": [round(t["total"], 3) for t in every],
     }

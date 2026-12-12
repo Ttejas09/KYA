@@ -112,6 +112,7 @@ KYA/
 | `actors/` | `common/`; reaches the bank only through a browser or HTTP | `engine/`, `bank/` |
 | `simulation/` | `common/`; launches `actors/` as processes | `engine/` internals |
 | `training/`, `evaluation/` | `common/`, `engine/` (features, scoring), `jobs/` (the same after-session updaters, so replays rebuild memory exactly as the live service does) | `bank/` |
+| `evaluation/` (also) | `training/` (the dataset loader and the same time-ordered replay; one way: `training/` never imports `evaluation/`) | `bank/` |
 | `console/` | `common/`; the service API and the audit log | `engine/` internals |
 
 `tests/test_import_boundaries.py` enforces this table.
@@ -177,7 +178,8 @@ human:       python kya.py human --person P-001 --card H02 [--lan-ip IP]   # one
 train:       python kya.py train realism | actor-a | fusion   # the generator's realism check (AUC <= 0.60) -> results/realism/;
              # actor model A (2.8) -> models/actor_a/ (model, card), results/actor_a/metrics.json;
              # fusion (2.12): replays train + validation in time order -> models/fusion/, results/fusion/; never reads test
-evaluate:    (todo) python kya.py eval            # rebuilds every reported table and figure
+evaluate:    python kya.py eval [--split validation] [--bootstrap 1000] [--no-campaign]   # every table and figure (4.6-4.9)
+             python kya.py eval freeze  # PLAN 4.5: FREEZE.json + git tag; only then: eval --split test (once)
 latency:     python kya.py latency [logs] [--repeat 50]   # times the scorer step by step against p.21;
              # goldens + data/raw by default -> results/latency/latency.json (2.14)
 demo:        (todo) python kya.py demo

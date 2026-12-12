@@ -51,7 +51,6 @@ PYTHON_VERSION = "3.13"  # must match requires-python in pyproject.toml
 
 # Command name -> the PLAN step that builds it. Shown in `--help` so everyone sees the full picture.
 NOT_BUILT_YET = {
-    "eval": "4.6",
     "demo": "5.2",
 }
 
@@ -233,6 +232,10 @@ def cmd_train(args: argparse.Namespace) -> int:
     return run([venv_python(), "-m", "training", *args.passthrough])
 
 
+def cmd_eval(args: argparse.Namespace) -> int:
+    return run([venv_python(), "-m", "evaluation", *args.passthrough])
+
+
 def cmd_latency(args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
@@ -354,6 +357,10 @@ def main() -> int:
         "train",
         help="fit on the frozen split: realism | actor-a | actor-b | novelty | goals | fusion",
     ).set_defaults(func=cmd_train, passes_through=True)
+    commands.add_parser(
+        "eval",
+        help="metrics, studies and figures: [--split validation|test] [--bootstrap N] | freeze",
+    ).set_defaults(func=cmd_eval, passes_through=True)
     commands.add_parser(
         "latency", help="time the scorer step by step: [log files] [--repeat 50] [--out DIR]"
     ).set_defaults(func=cmd_latency, passes_through=True)

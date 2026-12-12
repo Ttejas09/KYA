@@ -152,6 +152,9 @@ def payee_facts(view: StateView, payee_id: str) -> dict[str, Any]:
     return facts
 
 
+HOT_LISTED = "confirmed_ms"  # item 12: when fraud to this payee was confirmed (study only)
+
+
 def payee_history(view: StateView, payee_id: str) -> dict[str, Any]:
     """Item 7 and 11 for one payee, as of the view (PLAN 3.13): what the bank saw paid into it,
     and, for an account held at our bank, its holder's record start and money sent out. Missing
