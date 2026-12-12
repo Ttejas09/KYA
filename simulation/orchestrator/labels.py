@@ -235,7 +235,12 @@ def label_for(
     payments = submitted_payments(events)
     last = payments[-1] if payments else None
     if run.bot:
-        actor, framework, model, mimicry = "scripted_bot", run.bot.framework, None, 0
+        actor, framework, model, mimicry = (
+            "scripted_bot",
+            run.bot.framework,
+            None,
+            run.bot.mimicry_level,
+        )
     else:
         assert run.agent is not None
         actor, framework = "llm_agent", run.agent.framework

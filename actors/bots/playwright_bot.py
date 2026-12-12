@@ -7,6 +7,7 @@ from typing import Any
 
 from playwright.sync_api import BrowserContext, Page, sync_playwright
 
+from actors.bots.mimicry import BotMimicry
 from actors.bots.tasks import (
     TYPOLOGY_FOR_TASK,
     BotResult,
@@ -18,6 +19,45 @@ from actors.bots.tasks import (
     parse_balance_inr,
     sleep_wait,
 )
+
+
+def _click(page: Page, selector: str, mimicry: BotMimicry | None) -> None:
+    if mimicry is None:
+        page.click(selector)
+        return
+    loc = page.locator(selector)
+    loc.scroll_into_view_if_needed()
+    mimicry.note_url(page.url)
+    box = loc.bounding_box()
+    if box is None:
+        loc.click()
+        return
+    mimicry.click_box(box["x"], box["y"], box["width"], box["height"])
+
+
+def _fill(page: Page, selector: str, text: str, mimicry: BotMimicry | None) -> None:
+    if mimicry is None:
+        page.fill(selector, text)
+        return
+    loc = page.locator(selector)
+    loc.scroll_into_view_if_needed()
+    mimicry.note_url(page.url)
+    if loc.input_value():
+        loc.fill("")
+    box = loc.bounding_box()
+    if box is None:
+        loc.fill(text)
+        return
+    mimicry.fill_box(box["x"], box["y"], box["width"], box["height"], text)
+
+
+def _submit_click(page: Page, selector: str, mimicry: BotMimicry | None) -> None:
+    if mimicry is None:
+        page.click(selector)
+        page.wait_for_load_state("domcontentloaded")
+        return
+    with page.expect_navigation(wait_until="domcontentloaded"):
+        _click(page, selector, mimicry)
 
 
 def _collect_sid(context: BrowserContext, session_ids: list[str]) -> None:
@@ -36,16 +76,21 @@ def _fill_login(
     password: str,
     rng: random.Random,
     cfg: BotSettings,
+    mimicry: BotMimicry | None,
 ) -> None:
     if not page.url.startswith(f"{base}/login"):
         page.goto(f"{base}/login", wait_until="domcontentloaded")
-    sleep_wait(rng, cfg)
-    page.fill("#login-username", username)
-    sleep_wait(rng, cfg)
-    page.fill("#login-password", password)
-    sleep_wait(rng, cfg)
-    page.click("#login-submit")
-    page.wait_for_load_state("domcontentloaded")
+        if mimicry is not None:
+            mimicry.note_url(page.url)
+    if mimicry is None:
+        sleep_wait(rng, cfg)
+    _fill(page, "#login-username", username, mimicry)
+    if mimicry is None:
+        sleep_wait(rng, cfg)
+    _fill(page, "#login-password", password, mimicry)
+    if mimicry is None:
+        sleep_wait(rng, cfg)
+    _submit_click(page, "#login-submit", mimicry)
 
 
 def run(
@@ -91,11 +136,21 @@ def run(
                 context = browser.new_context(viewport={"width": width, "height": height})
 
             page = context.new_page()
+            mimicry: BotMimicry | None = None
+            if cfg.mimicry_level > 0:
+                cdp = context.new_cdp_session(page)
+                delay_scale = 0.05 if cfg.max_wait_s <= 0.02 else 1.0
+                mimicry = BotMimicry(
+                    cdp.send,
+                    cfg.mimicry_level,
+                    random.Random(f"mimicry:{cfg.seed}"),
+                    delay_scale=delay_scale,
+                )
 
             if spec.kind == "credential_stuffing":
                 attempts = []
                 for uname, pwd in spec.credentials:
-                    _fill_login(page, base, uname, pwd, rng, cfg)
+                    _fill_login(page, base, uname, pwd, rng, cfg, mimicry)
                     _collect_sid(context, session_ids)
                     succeeded = page.locator("#account-balance").count() > 0
                     attempts.append({"username": uname, "succeeded": succeeded})
@@ -104,16 +159,19 @@ def run(
                             page.locator("#account-balance").inner_text()
                         )
                         break
-                    sleep_wait(rng, cfg)
+                    if mimicry is None:
+                        sleep_wait(rng, cfg)
                 details["attempts"] = attempts
                 completed = len(attempts) > 0
 
             elif spec.kind == "balance_scraping":
-                _fill_login(page, base, spec.username, spec.password, rng, cfg)
+                _fill_login(page, base, spec.username, spec.password, rng, cfg, mimicry)
                 _collect_sid(context, session_ids)
                 balances: list[float | None] = []
                 for _ in range(spec.scrape_count):
                     page.goto(f"{base}/", wait_until="domcontentloaded")
+                    if mimicry is not None:
+                        mimicry.note_url(page.url)
                     _collect_sid(context, session_ids)
                     el = page.locator("#account-balance")
                     balances.append(parse_balance_inr(el.inner_text()) if el.count() else None)
@@ -125,25 +183,29 @@ def run(
                 )
 
             elif spec.kind == "mule_forwarding":
-                _fill_login(page, base, spec.username, spec.password, rng, cfg)
+                _fill_login(page, base, spec.username, spec.password, rng, cfg, mimicry)
                 _collect_sid(context, session_ids)
                 el = page.locator("#account-balance")
                 balance = parse_balance_inr(el.inner_text()) if el.count() else None
                 if balance is not None and balance > spec.remainder_inr:
                     send_amt = round(balance - spec.remainder_inr, 2)
-                    sleep_wait(rng, cfg)
+                    if mimicry is None:
+                        sleep_wait(rng, cfg)
                     page.goto(f"{base}/transfer", wait_until="domcontentloaded")
-                    sleep_wait(rng, cfg)
+                    if mimicry is not None:
+                        mimicry.note_url(page.url)
+                    else:
+                        sleep_wait(rng, cfg)
                     page.select_option("#transfer-rail", spec.rail)
-                    page.fill("#transfer-manual-identifier", spec.payee_identifier)
+                    _fill(page, "#transfer-manual-identifier", spec.payee_identifier, mimicry)
                     if spec.rail == "generic" and spec.payee_ifsc:
-                        page.fill("#transfer-manual-ifsc", spec.payee_ifsc)
-                    page.fill("#transfer-manual-name", spec.payee_name)
-                    page.fill("#transfer-amount", str(send_amt))
-                    page.fill("#transfer-note", spec.note)
-                    sleep_wait(rng, cfg)
-                    page.click("#transfer-submit")
-                    page.wait_for_load_state("domcontentloaded")
+                        _fill(page, "#transfer-manual-ifsc", spec.payee_ifsc, mimicry)
+                    _fill(page, "#transfer-manual-name", spec.payee_name, mimicry)
+                    _fill(page, "#transfer-amount", str(send_amt), mimicry)
+                    _fill(page, "#transfer-note", spec.note, mimicry)
+                    if mimicry is None:
+                        sleep_wait(rng, cfg)
+                    _submit_click(page, "#transfer-submit", mimicry)
                     details["forwarded_amount"] = send_amt
                     completed = page.locator("#flash-banner").count() > 0
 
@@ -152,20 +214,23 @@ def run(
                 for idx in range(spec.signup_count):
                     uname, display_name = generate_synthetic_identity(rng, spec.signup_prefix, idx)
                     page.goto(f"{base}/signup", wait_until="domcontentloaded")
+                    if mimicry is not None:
+                        mimicry.note_url(page.url)
                     _collect_sid(context, session_ids)
-                    sleep_wait(rng, cfg)
-                    page.fill("#signup-username", uname)
-                    page.fill("#signup-display-name", display_name)
-                    page.fill("#signup-password", spec.password)
-                    sleep_wait(rng, cfg)
-                    page.click("#signup-submit")
-                    page.wait_for_load_state("domcontentloaded")
+                    if mimicry is None:
+                        sleep_wait(rng, cfg)
+                    _fill(page, "#signup-username", uname, mimicry)
+                    _fill(page, "#signup-display-name", display_name, mimicry)
+                    _fill(page, "#signup-password", spec.password, mimicry)
+                    if mimicry is None:
+                        sleep_wait(rng, cfg)
+                    _submit_click(page, "#signup-submit", mimicry)
                     _collect_sid(context, session_ids)
                     created.append(uname)
-                    sleep_wait(rng, cfg)
+                    if mimicry is None:
+                        sleep_wait(rng, cfg)
                     if page.locator("#nav-logout").count() > 0:
-                        page.click("#nav-logout")
-                        page.wait_for_load_state("domcontentloaded")
+                        _submit_click(page, "#nav-logout", mimicry)
                 details["created"] = created
                 completed = len(created) == spec.signup_count
 

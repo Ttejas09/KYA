@@ -13,6 +13,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import Select, WebDriverWait
 
+from actors.bots.mimicry import BotMimicry
 from actors.bots.tasks import (
     TYPOLOGY_FOR_TASK,
     BotResult,
@@ -24,6 +25,39 @@ from actors.bots.tasks import (
     parse_balance_inr,
     sleep_wait,
 )
+
+
+def _element_box(driver: webdriver.Chrome, elem) -> dict[str, float]:
+    driver.execute_script(
+        "arguments[0].scrollIntoView({block: 'center', inline: 'nearest'});", elem
+    )
+    return driver.execute_script(
+        "var r = arguments[0].getBoundingClientRect();"
+        "return {x: r.left, y: r.top, width: r.width, height: r.height};",
+        elem,
+    )
+
+
+def _click(driver: webdriver.Chrome, elem_id: str, mimicry: BotMimicry | None) -> None:
+    el = driver.find_element(By.ID, elem_id)
+    if mimicry is None:
+        el.click()
+        return
+    mimicry.note_url(driver.current_url)
+    box = _element_box(driver, el)
+    mimicry.click_box(box["x"], box["y"], box["width"], box["height"])
+
+
+def _fill(driver: webdriver.Chrome, elem_id: str, text: str, mimicry: BotMimicry | None) -> None:
+    el = driver.find_element(By.ID, elem_id)
+    if mimicry is None:
+        el.send_keys(text)
+        return
+    mimicry.note_url(driver.current_url)
+    if el.get_attribute("value"):
+        el.clear()
+    box = _element_box(driver, el)
+    mimicry.fill_box(box["x"], box["y"], box["width"], box["height"], text)
 
 
 def _ensure_local_no_proxy() -> None:
@@ -88,16 +122,22 @@ def _submit_login(
     password: str,
     rng: random.Random,
     cfg: BotSettings,
+    mimicry: BotMimicry | None,
 ) -> bool:
     if not driver.current_url.startswith(f"{base}/login"):
         driver.get(f"{base}/login")
-    sleep_wait(rng, cfg)
-    driver.find_element(By.ID, "login-username").send_keys(username)
-    sleep_wait(rng, cfg)
-    driver.find_element(By.ID, "login-password").send_keys(password)
-    sleep_wait(rng, cfg)
+        if mimicry is not None:
+            mimicry.note_url(driver.current_url)
+    if mimicry is None:
+        sleep_wait(rng, cfg)
+    _fill(driver, "login-username", username, mimicry)
+    if mimicry is None:
+        sleep_wait(rng, cfg)
+    _fill(driver, "login-password", password, mimicry)
+    if mimicry is None:
+        sleep_wait(rng, cfg)
     old_page = driver.find_element(By.TAG_NAME, "html")
-    driver.find_element(By.ID, "login-submit").click()
+    _click(driver, "login-submit", mimicry)
     # After a failed login the page we are leaving already shows an error banner, so first wait
     # for it to be replaced; otherwise the next attempt can start typing into a page that is
     # mid-navigation (the race that made credential stuffing fail now and then).
@@ -131,27 +171,39 @@ def run(
 
     try:
         driver = _build_driver(cfg, width, height)
+        mimicry: BotMimicry | None = None
+        if cfg.mimicry_level > 0:
+            delay_scale = 0.05 if cfg.max_wait_s <= 0.02 else 1.0
+            mimicry = BotMimicry(
+                driver.execute_cdp_cmd,
+                cfg.mimicry_level,
+                random.Random(f"mimicry:{cfg.seed}"),
+                delay_scale=delay_scale,
+            )
 
         if spec.kind == "credential_stuffing":
             attempts = []
             for uname, pwd in spec.credentials:
-                succeeded = _submit_login(driver, base, uname, pwd, rng, cfg)
+                succeeded = _submit_login(driver, base, uname, pwd, rng, cfg, mimicry)
                 _collect_sid(driver, session_ids)
                 attempts.append({"username": uname, "succeeded": succeeded})
                 if succeeded:
                     bal = driver.find_element(By.ID, "account-balance").text
                     details["balance"] = parse_balance_inr(bal)
                     break
-                sleep_wait(rng, cfg)
+                if mimicry is None:
+                    sleep_wait(rng, cfg)
             details["attempts"] = attempts
             completed = len(attempts) > 0
 
         elif spec.kind == "balance_scraping":
-            if _submit_login(driver, base, spec.username, spec.password, rng, cfg):
+            if _submit_login(driver, base, spec.username, spec.password, rng, cfg, mimicry):
                 _collect_sid(driver, session_ids)
                 balances: list[float | None] = []
                 for _ in range(spec.scrape_count):
                     driver.get(f"{base}/")
+                    if mimicry is not None:
+                        mimicry.note_url(driver.current_url)
                     _collect_sid(driver, session_ids)
                     els = driver.find_elements(By.ID, "account-balance")
                     balances.append(parse_balance_inr(els[0].text) if els else None)
@@ -163,27 +215,28 @@ def run(
                 )
 
         elif spec.kind == "mule_forwarding":
-            if _submit_login(driver, base, spec.username, spec.password, rng, cfg):
+            if _submit_login(driver, base, spec.username, spec.password, rng, cfg, mimicry):
                 _collect_sid(driver, session_ids)
                 balance = parse_balance_inr(driver.find_element(By.ID, "account-balance").text)
                 if balance is not None and balance > spec.remainder_inr:
                     send_amt = round(balance - spec.remainder_inr, 2)
-                    sleep_wait(rng, cfg)
+                    if mimicry is None:
+                        sleep_wait(rng, cfg)
                     driver.get(f"{base}/transfer")
-                    sleep_wait(rng, cfg)
+                    if mimicry is not None:
+                        mimicry.note_url(driver.current_url)
+                    else:
+                        sleep_wait(rng, cfg)
                     Select(driver.find_element(By.ID, "transfer-rail")).select_by_value(spec.rail)
-                    driver.find_element(By.ID, "transfer-manual-identifier").send_keys(
-                        spec.payee_identifier
-                    )
+                    _fill(driver, "transfer-manual-identifier", spec.payee_identifier, mimicry)
                     if spec.rail == "generic" and spec.payee_ifsc:
-                        driver.find_element(By.ID, "transfer-manual-ifsc").send_keys(
-                            spec.payee_ifsc
-                        )
-                    driver.find_element(By.ID, "transfer-manual-name").send_keys(spec.payee_name)
-                    driver.find_element(By.ID, "transfer-amount").send_keys(str(send_amt))
-                    driver.find_element(By.ID, "transfer-note").send_keys(spec.note)
-                    sleep_wait(rng, cfg)
-                    driver.find_element(By.ID, "transfer-submit").click()
+                        _fill(driver, "transfer-manual-ifsc", spec.payee_ifsc, mimicry)
+                    _fill(driver, "transfer-manual-name", spec.payee_name, mimicry)
+                    _fill(driver, "transfer-amount", str(send_amt), mimicry)
+                    _fill(driver, "transfer-note", spec.note, mimicry)
+                    if mimicry is None:
+                        sleep_wait(rng, cfg)
+                    _click(driver, "transfer-submit", mimicry)
                     WebDriverWait(driver, 5.0).until(
                         EC.presence_of_element_located((By.ID, "flash-banner"))
                     )
@@ -195,20 +248,25 @@ def run(
             for idx in range(spec.signup_count):
                 uname, display_name = generate_synthetic_identity(rng, spec.signup_prefix, idx)
                 driver.get(f"{base}/signup")
+                if mimicry is not None:
+                    mimicry.note_url(driver.current_url)
                 _collect_sid(driver, session_ids)
-                sleep_wait(rng, cfg)
-                driver.find_element(By.ID, "signup-username").send_keys(uname)
-                driver.find_element(By.ID, "signup-display-name").send_keys(display_name)
-                driver.find_element(By.ID, "signup-password").send_keys(spec.password)
-                sleep_wait(rng, cfg)
-                driver.find_element(By.ID, "signup-submit").click()
+                if mimicry is None:
+                    sleep_wait(rng, cfg)
+                _fill(driver, "signup-username", uname, mimicry)
+                _fill(driver, "signup-display-name", display_name, mimicry)
+                _fill(driver, "signup-password", spec.password, mimicry)
+                if mimicry is None:
+                    sleep_wait(rng, cfg)
+                _click(driver, "signup-submit", mimicry)
                 WebDriverWait(driver, 5.0).until(
                     EC.presence_of_element_located((By.ID, "account-balance"))
                 )
                 _collect_sid(driver, session_ids)
                 created.append(uname)
-                sleep_wait(rng, cfg)
-                driver.find_element(By.ID, "nav-logout").click()
+                if mimicry is None:
+                    sleep_wait(rng, cfg)
+                _click(driver, "nav-logout", mimicry)
                 WebDriverWait(driver, 5.0).until(
                     EC.presence_of_element_located((By.ID, "logout-session-id"))
                 )

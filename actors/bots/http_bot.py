@@ -37,7 +37,7 @@ def run(
     """Execute a scripted bot task over plain HTTP (no JavaScript)."""
     spec = coerce_task(task)
     cfg = coerce_settings(settings)
-    cfg.validate_mimicry()
+    cfg.validate_mimicry("httpx")
     rng = random.Random(cfg.seed)
 
     headers: dict[str, str] = {}

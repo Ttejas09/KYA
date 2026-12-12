@@ -41,7 +41,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
 
     world = load_world()
     cards: list[CardInfo] = [] if args.only == "bots" else card_index(CARDS_DIR, SEALED_ZIP)
-    runs, mandates, edits = build_plan(world, cards, args.batch_seed, args.scale)
+    runs, mandates, edits = build_plan(world, cards, args.batch_seed, args.scale, args.hard_mode)
     if args.only != "all":
         runs = [r for r in runs if (r.bot is not None) == (args.only == "bots")]
     machines = EVERYTHING
@@ -110,6 +110,8 @@ def main(argv: list[str] | None = None) -> int:
     plan = commands.add_parser("plan", help="write one run plan per laptop")
     plan.add_argument("--batch-seed", required=True)
     plan.add_argument("--scale", type=float, default=1.0)
+    # PLAN 4.1: mimicry levels 0-2 (level 3 in test only); off, so B1 replans byte for byte.
+    plan.add_argument("--hard-mode", action="store_true")
     plan.add_argument("--only", choices=("all", "bots", "agents"), default="all")
     plan.add_argument("--machines", type=Path, default=None)
     plan.add_argument("--out", type=Path, default=ROOT / "data" / "plans")

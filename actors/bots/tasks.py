@@ -76,11 +76,11 @@ class BotSettings:
     max_wait_s: float = 0.25
     headless: bool = True
 
-    def validate_mimicry(self) -> None:
-        if self.mimicry_level in (1, 2, 3):
-            raise NotImplementedError("mimicry levels 1-3 come in PLAN 4.1")
-        if self.mimicry_level != 0:
+    def validate_mimicry(self, framework: str | None = None) -> None:
+        if self.mimicry_level not in (0, 1, 2, 3):
             raise ValueError(f"Invalid mimicry_level: {self.mimicry_level}")
+        if framework == "httpx" and self.mimicry_level > 0:
+            raise ValueError("Plain-HTTP bots have no browser input channel; use mimicry_level=0")
 
     def resolved_viewport(self, rng: random.Random) -> tuple[int, int]:
         if self.viewport_width is not None and self.viewport_height is not None:

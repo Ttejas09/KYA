@@ -193,6 +193,7 @@ class BankStore:
     sessions: dict[str, str] = field(default_factory=dict)  # auth_token -> customer_id
     pending_stepups: dict[str, PendingStepUp] = field(default_factory=dict)
     pending_challenges: dict[str, PendingChallenge] = field(default_factory=dict)
+    probe_states: dict[str, Any] = field(default_factory=dict)
     _tx_seq: int = 1000
     _msg_seq: int = 100
 

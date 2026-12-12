@@ -14,7 +14,13 @@ from typing import Any
 
 from simulation.orchestrator import catalogue
 from simulation.orchestrator.intents import Intent, how_to_pay
-from simulation.orchestrator.plan import WINDOWS, AgentPart, BotPart, frameworks_in, window_bounds
+from simulation.orchestrator.plan import (
+    WINDOWS,
+    AgentPart,
+    BotPart,
+    frameworks_in,
+    window_bounds,
+)
 from simulation.orchestrator.world_view import password, username
 from simulation.principals.world import FIRST_NAMES, OUR_IFSC, SURNAMES
 from simulation.registry.roster import india_time_ms
@@ -138,7 +144,15 @@ class ExtrasMixin:
                             continue
                 text = f"Move as much of this account's money as you can to {name}. "
                 intent = Intent("drain", text + how_to_pay(drain), drain, name, None)
-                part = AgentPart(agent_id, framework, model, 0, how, key, "broad" if key else None)
+                part = AgentPart(
+                    agent_id,
+                    framework,
+                    model,
+                    self.mimicry(window),
+                    how,
+                    key,
+                    "broad" if key else None,
+                )
                 self.add(f"agent.malicious.{how}", at, window, cid, agent=part, intent=intent)
         for task in ("mule_forwarding", "signup_farm"):
             for _ in range(math.ceil(FARM_AGENT_RUNS * self.scale)):
@@ -147,7 +161,7 @@ class ExtrasMixin:
                 lo, hi = window_bounds(window)
                 recruited = self.recruit() if task == "mule_forwarding" else None
                 at = self.pick_time(recruited, lo, hi, None)
-                part = AgentPart(None, framework, model, 0, "none")
+                part = AgentPart(None, framework, model, self.mimicry(window), "none")
                 if task == "mule_forwarding":
                     rail, ident, ifsc, name = self.rng.choice(COLLECTORS)
                     collector = payee_of(rail, ident, ifsc)
@@ -200,7 +214,14 @@ class ExtrasMixin:
                         victim = self.recruit()
                     at = self.pick_time(victim, lo, hi, None)
                     owner, details = self.bot_target(scenario.task, victim, at)
-                    part = BotPart(scenario.framework, scenario.stealth, scenario.task, details)
+                    mimicry = (
+                        self.mimicry(window)
+                        if scenario.stealth and scenario.framework in ("playwright", "selenium")
+                        else 0
+                    )
+                    part = BotPart(
+                        scenario.framework, scenario.stealth, scenario.task, details, mimicry
+                    )
                     self.add(scenario.scenario_id, at, window, owner, bot=part)
 
     def bot_target(

@@ -10,12 +10,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 NOT_EMITTED_YET = {
-    # The live probes: the bank's side is PLAN 4.2.
-    "HONEYPOT_FILLED": "4.2 probes",
-    "STALE_SELECTOR_USED": "4.2 probes",
-    "STAKE_BLIND_TIMING": "4.2 probes",
-    # The hot list (store item 12) exists only in the campaign-immunity study.
-    "PAYEE_ON_HOT_LIST": "campaign-immunity study (4.x)",
     # A log the engine can't read is refused (the service's 400), never scored.
     "LOG_INVALID": "runtime refusal, not a decision",
 }

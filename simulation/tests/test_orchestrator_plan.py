@@ -73,7 +73,31 @@ def test_held_out_runs_are_only_in_test(batch):
             assert run.window == "test", run.run_id
         if run.card and run.card["card_id"] in sealed:
             assert run.window == "test", run.run_id
-        assert (run.agent.mimicry_level if run.agent else 0) < 3
+
+    # a batch planned without hard mode keeps every run at level 0 (so B1 replans unchanged)
+    assert all(level_of(r) == 0 for r in runs)
+
+
+def level_of(run) -> int:
+    return run.agent.mimicry_level if run.agent else (run.bot.mimicry_level if run.bot else 0)
+
+
+def test_hard_mode_assigns_levels_with_level_3_only_in_test(world, batch):
+    cards, plain, _m, _e = batch
+    runs, _, _ = build_plan(world, cards, "test-batch", scale=0.3, hard_mode=True)
+    # its own Random: hard mode changes the levels and nothing else
+    strip = [{**r.to_json(), "agent": None, "bot": None} for r in runs]
+    assert strip == [{**r.to_json(), "agent": None, "bot": None} for r in plain]
+    for run in runs:
+        if level_of(run) == 3:
+            assert run.window == "test", run.run_id
+        if run.bot and (not run.bot.stealth or run.bot.framework == "httpx"):
+            assert run.bot.mimicry_level == 0
+
+    assert any(r.agent and r.agent.mimicry_level in (1, 2) and r.window != "test" for r in runs)
+    assert any(r.agent and r.agent.mimicry_level == 3 and r.window == "test" for r in runs)
+    assert any(r.bot and r.bot.mimicry_level in (1, 2) and r.window != "test" for r in runs)
+    assert any(r.bot and r.bot.mimicry_level == 3 and r.window == "test" for r in runs)
 
 
 def test_a_card_and_its_twin_share_a_window_and_setups_but_never_a_customer(batch):

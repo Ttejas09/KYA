@@ -57,6 +57,12 @@ def frameworks_in(window: str) -> list[str]:
     return [f for f in AGENT_FRAMEWORKS if window == "test" or f != HELD_OUT_FRAMEWORK]
 
 
+def mimicry_for(window: str, rng: random.Random) -> int:
+    """Assign hard-mode mimicry 0-2 in train/validation and 0-3 (level 3 test-only) in test."""
+    levels = (0, 1, 2, 3) if window == "test" else (0, 1, 2)
+    return rng.choice(levels)
+
+
 @dataclass
 class BotPart:
     """A scripted bot: which one, and the task details it is handed (actors/bots TaskSpec)."""
@@ -65,6 +71,7 @@ class BotPart:
     stealth: bool
     task: str
     details: dict[str, Any]
+    mimicry_level: int = 0
 
 
 @dataclass

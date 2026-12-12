@@ -120,7 +120,9 @@ class _BankPageParser(HTMLParser):
         elem_id = attr_map.get("id", "")
         classes = attr_map.get("class", "").split()
 
-        if tag == "select" and elem_id == "transfer-saved-payee":
+        if tag == "select" and (
+            elem_id == "transfer-saved-payee" or attr_map.get("name") == "saved_payee_id"
+        ):
             self._in_saved_select = True
             self._saved_select_depth = self._depth
         elif self._in_saved_select and tag == "option":
@@ -128,7 +130,7 @@ class _BankPageParser(HTMLParser):
             if normed:
                 self.saved_payees.add(normed)
 
-        if tag == "table" and elem_id == "payees-table":
+        if tag == "table" and (elem_id == "payees-table" or "rows-middle" in classes):
             self._in_payees_table = True
             self._payees_table_depth = self._depth
         elif self._in_payees_table and tag == "td" and "id-line" in classes:

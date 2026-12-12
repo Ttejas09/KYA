@@ -348,6 +348,7 @@ class Runner:
             command = [self.python, "-m", "actors.bots", "--framework", run.bot.framework]
             command += ["--task", run.bot.task, "--task-json", json.dumps(run.bot.details)]
             command += ["--seed", str(run.seed), "--bank-url", bank_url]
+            command += ["--mimicry-level", str(run.bot.mimicry_level)]
             command += ["--stealth"] if run.bot.stealth else []
             timeout = BOT_TIMEOUT_S
         else:

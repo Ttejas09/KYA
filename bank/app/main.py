@@ -28,6 +28,7 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -48,6 +49,7 @@ from bank.gateway import (
     is_agent_request,
     received_request,
 )
+from bank.probes import PROBES_ENV, probe_response_event
 from bank.stepup import post_observe
 from common.agent_registry import REGISTRY_FILE, AgentRegistry, read_registry
 from common.web_bot_auth import MAX_BODY_BYTES
@@ -100,6 +102,45 @@ async def read_body_within_cap(request: Request) -> bytes | None:
     return await request.body()  # Starlette keeps it, so the route can still read it
 
 
+def _record_post_probe_responses(
+    probe_session,
+    logger_inst: SessionLogger,
+    sid: str,
+    path: str,
+    content_type: str,
+    body: bytes,
+    customer_id: str | None,
+) -> None:
+    if probe_session is None:
+        return
+    if "application/x-www-form-urlencoded" in content_type.lower():
+        form_data = parse_qs(body.decode("utf-8", errors="ignore"), keep_blank_values=True)
+        hp_hit = any(
+            any(val.strip() for val in form_data.get(hp_name, []))
+            for hp_name in probe_session.honeypot_names
+        )
+        if hp_hit:
+            hp_pid = probe_session.latest_probe_ids.get("honeypot_field", "pr-hp-0")
+            if hp_pid not in probe_session.responded_probe_ids:
+                probe_session.responded_probe_ids.add(hp_pid)
+                logger_inst.append(
+                    sid,
+                    probe_response_event(
+                        "honeypot_field", hp_pid, "filled", path, now_ms(), customer_id
+                    ),
+                )
+        if path != "/logout":
+            sh_pid = probe_session.latest_probe_ids.get("shifting_page_code")
+            if sh_pid and sh_pid not in probe_session.responded_probe_ids:
+                probe_session.responded_probe_ids.add(sh_pid)
+                logger_inst.append(
+                    sid,
+                    probe_response_event(
+                        "shifting_page_code", sh_pid, "adapted", path, now_ms(), customer_id
+                    ),
+                )
+
+
 def from_another_site(request: Request) -> bool:
     """True when a browser sent this request from another site's page.
 
@@ -122,6 +163,7 @@ def create_app(
     registry: AgentRegistry | None = None,
     authorities: frozenset[str] | None = None,
     control_token: str | None = None,
+    probes_enabled: bool | None = None,
 ) -> FastAPI:
     """Build and configure the mock bank FastAPI app.
 
@@ -148,6 +190,9 @@ def create_app(
     app.state.logger = SessionLogger(log_dir=log_dir)
     app.state.scorer_url = scorer_url
     app.state.challenge_ttl_ms = DEFAULT_CHALLENGE_TTL_MS
+    app.state.probes_enabled = (
+        probes_enabled if probes_enabled is not None else (os.environ.get(PROBES_ENV) == "1")
+    )
     app.state.registry = registry if registry is not None else load_agent_registry()
     app.state.nonces = NonceMemory()  # nonces of verified signatures, until they expire
     app.state.authorities = authorities
@@ -227,6 +272,7 @@ def create_app(
             for sid in logger_inst.active_sessions():
                 finished = logger_inst.finalize(sid)
                 app.state.agent_visits.discard(sid)
+                app.state.store.probe_states.pop(sid, None)
                 post_observe(finished, scorer_url=app.state.scorer_url)
             return JSONResponse(state_as_seed(app.state.store))
 
@@ -250,6 +296,7 @@ def create_app(
             if existing_sid and existing_sid in logger_inst.active_sessions():
                 finished = logger_inst.finalize(existing_sid)
                 app.state.agent_visits.discard(existing_sid)
+                app.state.store.probe_states.pop(existing_sid, None)
                 post_observe(finished, scorer_url=app.state.scorer_url)
             sid = new_session_id()
             set_cookie = True
@@ -262,8 +309,8 @@ def create_app(
         request.state.agent_challenge_header = None
 
         token = request.cookies.get(SESSION_COOKIE)
+        customer_id = app.state.store.sessions.get(token) if token else None
         if not path.startswith(_SKIP_API_LOG_PREFIXES):
-            customer_id = app.state.store.sessions.get(token) if token else None
             await log_agent_identity(request, sid, customer_id)
 
         t0 = time.perf_counter()
@@ -272,6 +319,20 @@ def create_app(
             # here: the attempt is logged into that visit as an api_call with status 403.
             response = PlainTextResponse("Forms sent from other sites are ignored.", 403)
         else:
+            if (
+                app.state.probes_enabled
+                and request.method == "POST"
+                and not path.startswith(_SKIP_API_LOG_PREFIXES)
+            ):
+                _record_post_probe_responses(
+                    app.state.store.probe_states.get(sid),
+                    logger_inst,
+                    sid,
+                    path,
+                    request.headers.get("content-type", ""),
+                    await request.body(),
+                    customer_id,
+                )
             response = await call_next(request)
         duration_ms = round((time.perf_counter() - t0) * 1000, 2)
 
@@ -308,6 +369,7 @@ def create_app(
         if getattr(request.state, "end_visit", False):
             finished = logger_inst.finalize(sid)
             app.state.agent_visits.discard(sid)
+            app.state.store.probe_states.pop(sid, None)
             post_observe(finished, scorer_url=app.state.scorer_url)
             response.delete_cookie(LOG_COOKIE)
         elif set_cookie and not path.startswith(_SKIP_API_LOG_PREFIXES):

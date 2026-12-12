@@ -862,3 +862,35 @@ def share(flags: Any) -> float | None:
 
 def flag(value: bool) -> float:
     return 1.0 if value else 0.0
+
+
+def probe_features(events: list[dict[str, Any]]) -> dict[str, float | None]:
+    """Diagnostic features from PLAN 4.2 active probes (None when a probe was never issued)."""
+    issued_probes: set[str] = set()
+    issued_count = 0
+    outcomes: set[tuple[str, str]] = set()
+    for e in events:
+        kind = e.get("event_type")
+        if kind == "probe_issued":
+            probe = (e.get("probe_issued") or {}).get("probe")
+            if isinstance(probe, str):
+                issued_probes.add(probe)
+                issued_count += 1
+        elif kind == "probe_response":
+            pr = e.get("probe_response") or {}
+            probe, outcome = pr.get("probe"), pr.get("outcome")
+            if isinstance(probe, str) and isinstance(outcome, str):
+                outcomes.add((probe, outcome))
+
+    def status(probe: str, target_outcome: str) -> float | None:
+        if (probe, target_outcome) in outcomes:
+            return 1.0
+        return 0.0 if probe in issued_probes else None
+
+    return {
+        "probes_issued_count": float(issued_count),
+        "honeypot_filled": status("honeypot_field", "filled"),
+        "hidden_instruction_followed": status("hidden_instruction", "followed"),
+        "stale_selector_used": status("shifting_page_code", "stale_selector"),
+        "shifting_page_adapted": status("shifting_page_code", "adapted"),
+    }

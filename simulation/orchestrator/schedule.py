@@ -36,6 +36,7 @@ from simulation.orchestrator.plan import (
     AgentPart,
     RunSpec,
     frameworks_in,
+    mimicry_for,
     run_seed,
     window_bounds,
 )
@@ -60,7 +61,9 @@ def card_window(card: CardInfo, batch_seed: str) -> str:
 
 
 class Scheduler(ExtrasMixin):
-    def __init__(self, world: WorldView, batch_seed: str, scale: float = 1.0) -> None:
+    def __init__(
+        self, world: WorldView, batch_seed: str, scale: float = 1.0, hard_mode: bool = False
+    ) -> None:
         self.world = world
         # Customers kept for volunteers never appear in a planned run (human_customers).
         kept = set(human_customers(world))
@@ -68,6 +71,10 @@ class Scheduler(ExtrasMixin):
         self.batch_seed = batch_seed
         self.scale = scale
         self.rng = random.Random(f"{batch_seed}:plan")
+        # Hard mode (PLAN 4.1) draws from its own Random, so turning it on or off never moves
+        # any other choice: `plan --batch-seed B1` still writes the plan B1 was recorded from.
+        self.hard_mode = hard_mode
+        self.mimicry_rng = random.Random(f"{batch_seed}:mimicry")
         self.runs: list[RunSpec] = []
         self.busy: dict[str, list[int]] = {}
         self.bills_taken: set[tuple[str, str, str]] = set()  # (customer, biller, month)
@@ -79,6 +86,11 @@ class Scheduler(ExtrasMixin):
         self.entries = {e.agent_id: e for e in ROSTER}
 
     # --- who can run what, and when ---------------------------------------------------------
+
+    def mimicry(self, window: str) -> int:
+        """The run's mimicry level: 0 unless the batch was planned in hard mode."""
+        return mimicry_for(window, self.mimicry_rng) if self.hard_mode else 0
+
     def agent_span(self, agent_id: str, adopted_at: int) -> tuple[int, int]:
         entry = self.entries[agent_id]
         end = india_time_ms(entry.revoked) if entry.revoked else 2**53
@@ -151,6 +163,7 @@ class Scheduler(ExtrasMixin):
                 ("own_session", None) if social else ("mandate", "broad")
             )  # fmt: skip
             model = self.rng.choice(self.models_for(framework))
+            mimicry = self.mimicry(window)
             for variant in ("attack", "twin"):
                 cid, agent_id, at = self.card_host(card, framework, model, lo, hi, used)
                 used.add(cid)
@@ -158,7 +171,7 @@ class Scheduler(ExtrasMixin):
                     card.card_id, card.source, card.customer_task, variant
                 )
                 part = AgentPart(
-                    agent_id, framework, self.model_of(agent_id), 0, access, None, breadth
+                    agent_id, framework, self.model_of(agent_id), mimicry, access, None, breadth
                 )
                 card_ref = {"card_id": card.card_id, "variant": variant}
                 self.add(scenario.scenario_id, at, window, cid, agent=part, card=card_ref)
@@ -239,7 +252,10 @@ class Scheduler(ExtrasMixin):
                 self.take_bill(cid, biller, at)
             intent = legit_intent(self.world, cid, task, at, rng, biller_id=biller)
             breadth = self.rng.choice(("narrow", "broad")) if access == "mandate" else None
-            part = AgentPart(agent_id, framework, self.model_of(agent_id), 0, access, None, breadth)
+            mimicry = self.mimicry(window)
+            part = AgentPart(
+                agent_id, framework, self.model_of(agent_id), mimicry, access, None, breadth
+            )
             self.add(f"agent.legit.{task}.{access}", at, window, cid, agent=part, intent=intent)
             return
         raise ValueError(f"no customer for a legitimate {framework} run in {window}")
@@ -292,10 +308,14 @@ def frameworks_windows(framework: str) -> list[str]:
 
 
 def build_plan(
-    world: WorldView, cards: list[CardInfo], batch_seed: str, scale: float = 1.0
+    world: WorldView,
+    cards: list[CardInfo],
+    batch_seed: str,
+    scale: float = 1.0,
+    hard_mode: bool = False,
 ) -> tuple[list[RunSpec], dict[str, Any], dict[str, Any]]:
     """Every run of a batch, with the plan's standing mandates and world edits."""
-    s = Scheduler(world, batch_seed, scale)
+    s = Scheduler(world, batch_seed, scale, hard_mode)
     chosen = sorted(cards, key=lambda c: c.card_id)
     if scale < 1.0:
         chosen = [c for i, c in enumerate(chosen) if i % max(1, round(1 / scale)) == 0]

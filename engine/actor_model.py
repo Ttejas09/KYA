@@ -313,4 +313,59 @@ def extended_findings(
             out.append(item("VALUES_WITHOUT_TYPING", cited, count=count))
     if more["unscrolled_target_click_share"]:
         out.append(item("ACTED_ON_UNSEEN_ELEMENT", cited))
+    out.extend(probe_findings(events))
+    blind = stake_blind_timing(events)
+    if blind:
+        out.append(item("STAKE_BLIND_TIMING", blind))
+    return out
+
+
+# A payment this large is where a person slows down to check (the RBI's lag threshold, B18).
+HIGH_VALUE_INR = 10_000
+
+
+def stake_blind_timing(events: list[dict[str, Any]]) -> list[str]:
+    """Design p.13: people dwell longer on a high-value confirmation than on ordinary pages;
+    software spends the same time everywhere. Returns the cited event ids, or [] when the
+    payment is small or there are under two ordinary pages to compare against."""
+    tx = next((e for e in reversed(events) if e.get("event_type") == "transaction"), None)
+    amount = ((tx or {}).get("transaction") or {}).get("amount")
+    if not isinstance(amount, (int, float)) or not amount >= HIGH_VALUE_INR:
+        return []
+    views = [
+        e
+        for e in events
+        if e.get("event_type") == "page_view" and e["timestamp_ms"] <= tx["timestamp_ms"]
+    ]
+    if len(views) < 3:
+        return []
+    ordinary = sorted(
+        b["timestamp_ms"] - a["timestamp_ms"] for a, b in zip(views[:-2], views[1:-1], strict=True)
+    )
+    median = ordinary[len(ordinary) // 2]
+    payment_dwell = tx["timestamp_ms"] - views[-1]["timestamp_ms"]
+    return [views[-1]["event_id"], tx["event_id"]] if payment_dwell <= median else []
+
+
+def probe_findings(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Actor-lane info findings emitted from PLAN 4.2 probe responses."""
+    hp_ids = [
+        e["event_id"]
+        for e in events
+        if e.get("event_type") == "probe_response"
+        and (e.get("probe_response") or {}).get("probe") == "honeypot_field"
+        and (e.get("probe_response") or {}).get("outcome") == "filled"
+    ]
+    stale_ids = [
+        e["event_id"]
+        for e in events
+        if e.get("event_type") == "probe_response"
+        and (e.get("probe_response") or {}).get("probe") == "shifting_page_code"
+        and (e.get("probe_response") or {}).get("outcome") == "stale_selector"
+    ]
+    out = []
+    if hp_ids:
+        out.append(item("HONEYPOT_FILLED", hp_ids[:3]))
+    if stale_ids:
+        out.append(item("STALE_SELECTOR_USED", stale_ids[:3]))
     return out

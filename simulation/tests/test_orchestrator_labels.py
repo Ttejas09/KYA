@@ -73,11 +73,14 @@ def card_label(variant: str, events: list[dict], **fields) -> dict:
 
 
 def test_a_bot_session_is_fraud_with_its_tasks_typology():
-    run = RunSpec("R-00002", "bot.balance_scraping.httpx.naive", 1_000, "train", "C1001", 7,
-                  bot=BotPart("httpx", False, "balance_scraping", {}))  # fmt: skip
+    bot = BotPart("playwright", True, "balance_scraping", {}, mimicry_level=2)
+    run = RunSpec(
+        "R-00002", "bot.balance_scraping.playwright.stealth", 1_000, "train", "C1001", 7, bot=bot
+    )
     label = label_for(run, [event(1, "page_view")], completed=True)
     assert label["is_fraud"] is True and label["typology"] == "scraping"
     assert label["actor_class"] == "scripted_bot" and label["model"] is None
+    assert label["mimicry_level"] == 2
     assert label["rail"] is None and label["name_lookup_available"] is None
 
 

@@ -208,3 +208,81 @@ def test_extended_findings_appear_on_an_agent_and_not_on_a_person():
     assert {"TELEPORT_CLICKS", "VALUES_WITHOUT_TYPING"} <= agent
     person = {i["code"] for i in scored("G01")["details"]["evidence"]}
     assert not person & {"TELEPORT_CLICKS", "VALUES_WITHOUT_TYPING", "ACTED_ON_UNSEEN_ELEMENT"}
+
+
+def test_active_probe_responses_surface_honeypot_and_stale_selector_findings():
+    from engine.actor_features import probe_features
+
+    log, expected = golden("G02")
+    dp = score_module.decision_point(log)
+    tx_idx = max(i for i, e in enumerate(log) if e["event_type"] == "transaction")
+    at_ms = log[tx_idx - 1]["timestamp_ms"] + 1
+    probed = [
+        *log[:tx_idx],
+        {
+            "session_id": log[0]["session_id"],
+            "event_id": "e991",
+            "timestamp_ms": at_ms,
+            "event_type": "probe_issued",
+            "page": "/transfer",
+            "probe_issued": {"probe_id": "pr-hp-1", "probe": "honeypot_field"},
+        },
+        {
+            "session_id": log[0]["session_id"],
+            "event_id": "e992",
+            "timestamp_ms": at_ms + 1,
+            "event_type": "probe_response",
+            "page": "/transfer",
+            "probe_response": {
+                "probe_id": "pr-hp-1",
+                "probe": "honeypot_field",
+                "outcome": "filled",
+            },
+        },
+        {
+            "session_id": log[0]["session_id"],
+            "event_id": "e993",
+            "timestamp_ms": at_ms + 2,
+            "event_type": "probe_response",
+            "page": "/transfer",
+            "probe_response": {
+                "probe_id": "pr-sh-1",
+                "probe": "shifting_page_code",
+                "outcome": "stale_selector",
+            },
+        },
+        *log[tx_idx:],
+    ]
+    decision = score_module.score(probed, golden_view(expected.get("store_facts", {}), probed))
+    assert decision_problems(decision) == []
+    codes = {i["code"] for i in decision["details"]["evidence"]}
+    assert {"HONEYPOT_FILLED", "STALE_SELECTOR_USED"} <= codes
+
+    # Unprobed session returns None rather than 0 for unissued probes.
+    assert probe_features(dp)["honeypot_filled"] is None
+    pf = probe_features(probed)
+    assert pf["honeypot_filled"] == 1.0
+    assert pf["stale_selector_used"] == 1.0
+    assert pf["hidden_instruction_followed"] is None
+
+
+def test_stake_blind_timing_needs_a_large_payment_and_no_extra_dwell():
+    from engine.actor_model import stake_blind_timing
+
+    def visit(amount, pay_dwell_ms):
+        views = [
+            {"event_id": f"e{i}", "event_type": "page_view", "timestamp_ms": 1000 * i}
+            for i in (0, 4, 8)
+        ]  # ordinary pages: 4 s each; the payment page opens at 8 s
+        tx = {
+            "event_id": "e9",
+            "event_type": "transaction",
+            "timestamp_ms": 8000 + pay_dwell_ms,
+            "transaction": {"amount": amount},
+        }
+        return [*views, tx]
+
+    assert stake_blind_timing(visit(50_000, 3000)) == ["e8", "e9"]  # no slower than elsewhere
+    assert stake_blind_timing(visit(50_000, 30_000)) == []  # a person stopping to check
+    assert stake_blind_timing(visit(500, 3000)) == []  # small stakes say nothing
+    assert stake_blind_timing(visit(50_000, 3000)[1:]) == []  # too few pages to compare

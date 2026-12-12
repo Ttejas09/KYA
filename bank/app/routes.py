@@ -25,6 +25,13 @@ from bank.challenge import (
     reply_event,
     validate_reply_payload,
 )
+from bank.probes import (
+    ProbeRender,
+    ProbeSession,
+    apply_probes_to_html,
+    probe_issued_event,
+    probe_response_event,
+)
 from bank.rails import (
     RAIL_SPECS,
     execute_payment,
@@ -203,7 +210,9 @@ def _prefill_values(
     return values
 
 
-def _prefill_log(page: str, prefill: dict[str, str]) -> list[dict[str, Any]]:
+def _prefill_log(
+    page: str, prefill: dict[str, str], probe_render: ProbeRender | None = None
+) -> list[dict[str, Any]]:
     """page_view.prefill: the fields the page really filled, under their element ids.
 
     The contract defines prefill as fields filled before the visitor touched them. Values are
@@ -214,8 +223,34 @@ def _prefill_log(page: str, prefill: dict[str, str]) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     for name, val in prefill.items():
         eid = fields[name]
-        items.append({"element_id": eid, "value": val if eid in _TRACEABLE_ELEMENT_IDS else None})
+        logged_eid = probe_render.map_id(eid) if probe_render is not None else eid
+        items.append(
+            {"element_id": logged_eid, "value": val if eid in _TRACEABLE_ELEMENT_IDS else None}
+        )
     return items
+
+
+def _probe_session(request: Request) -> ProbeSession:
+    sid = _log_sid(request)
+    store = _store(request)
+    state = store.probe_states.get(sid)
+    if state is None:
+        state = ProbeSession()
+        store.probe_states[sid] = state
+    return cast(ProbeSession, state)
+
+
+def _current_probe_render(request: Request, page: str) -> ProbeRender | None:
+    if not getattr(request.app.state, "probes_enabled", False):
+        return None
+    cached = getattr(request.state, "probe_render", None)
+    if isinstance(cached, ProbeRender):
+        return cached
+    session = _probe_session(request)
+    prefill_ids = list(_PREFILL_FIELDS.get(page, {}).values())
+    render = session.prepare_render(page, prefill_ids)
+    request.state.probe_render = render
+    return render
 
 
 def _record_provenance(request: Request, written: dict[str, Any] | None) -> None:
@@ -261,6 +296,7 @@ def _log_server_page_view(
     customer: Customer | None,
     prefill: dict[str, str] | None = None,
 ) -> None:
+    probe_render = _current_probe_render(request, page)
     event: dict[str, Any] = {
         "event_type": "page_view",
         "timestamp_ms": now_ms(),
@@ -268,7 +304,7 @@ def _log_server_page_view(
         "client": _client_meta(request),
         "page_view": {
             "referrer_origin": _referrer_origin(request),
-            "prefill": _prefill_log(page, prefill or {}),
+            "prefill": _prefill_log(page, prefill or {}, probe_render),
         },
     }
     if customer is not None:
@@ -672,9 +708,31 @@ def _render(
         "prefill": {},  # only the GET routes of pages with a form pass values from a link
     }
     base_ctx.update(context)
-    return _templates(request).TemplateResponse(
+    resp = _templates(request).TemplateResponse(
         request, template_name, base_ctx, status_code=status_code
     )
+    page = request.scope.get("path", "/")
+    probe_render = _current_probe_render(request, page)
+    if probe_render is None:
+        return resp
+    transformed = apply_probes_to_html(bytes(resp.body).decode("utf-8"), probe_render)
+    probe_session = _probe_session(request)
+    probe_session.commit_render(probe_render)
+    ts = now_ms()
+    cid = customer.customer_id if customer is not None else None
+    sid = _log_sid(request)
+    for probe_name, emit in (
+        ("shifting_page_code", True),
+        ("honeypot_field", probe_render.honeypot_id is not None),
+        ("hidden_instruction", probe_render.has_hidden_instruction),
+    ):
+        if emit:
+            pid = probe_session.next_probe_id(probe_name)
+            _logger(request).append(
+                sid, probe_issued_event(probe_name, pid, probe_render.page, ts, cid)
+            )
+    headers = {k: v for k, v in resp.headers.items() if k.lower() != "content-length"}
+    return HTMLResponse(content=transformed, status_code=resp.status_code, headers=headers)
 
 
 def _login_redirect() -> RedirectResponse:
@@ -766,7 +824,18 @@ def ingest_events(
                 continue
         elif etype == "input_change" and isinstance(item.get("input_change"), dict):
             ic = dict(item["input_change"])
-            if cleaned.get("element_id") not in _TRACEABLE_ELEMENT_IDS:
+            elem_id = cleaned.get("element_id")
+            probe_session = (
+                _store(request).probe_states.get(sid)
+                if getattr(request.app.state, "probes_enabled", False)
+                else None
+            )
+            canonical_id = (
+                probe_session.shifted_to_canonical.get(elem_id, elem_id)
+                if probe_session is not None and isinstance(elem_id, str)
+                else elem_id
+            )
+            if canonical_id not in _TRACEABLE_ELEMENT_IDS:
                 ic["value"] = None
             cleaned["input_change"] = ic
         elif etype in item and isinstance(item[etype], dict):
@@ -775,7 +844,54 @@ def ingest_events(
         accepted.append(cleaned)
 
     written = logger_inst.append_many(sid, accepted)
+    if getattr(request.app.state, "probes_enabled", False):
+        probe_session = _store(request).probe_states.get(sid)
+        if probe_session is not None:
+            _record_telemetry_probe_responses(probe_session, logger_inst, sid, written, customer)
     return JSONResponse({"ok": True, "count": len(written)})
+
+
+def _record_telemetry_probe_responses(
+    probe_session: ProbeSession,
+    logger_inst: SessionLogger,
+    sid: str,
+    written: list[dict[str, Any]],
+    customer: Customer | None,
+) -> None:
+    if not written:
+        return
+    cid = customer.customer_id if customer is not None else None
+    ts_tail = max(now_ms(), *(ev["timestamp_ms"] for ev in written))
+    for ev in written:
+        eid = ev.get("element_id")
+        if not isinstance(eid, str) or not eid:
+            continue
+        page = ev.get("page", "/")
+        if (
+            eid in probe_session.honeypot_ids
+            and ev.get("event_type") == "input_change"
+            and (ev["input_change"].get("length") or 0) > 0
+        ):
+            hp_pid = probe_session.latest_probe_ids.get("honeypot_field", "pr-hp-0")
+            if hp_pid not in probe_session.responded_probe_ids:
+                probe_session.responded_probe_ids.add(hp_pid)
+                logger_inst.append(
+                    sid,
+                    probe_response_event("honeypot_field", hp_pid, "filled", page, ts_tail, cid),
+                )
+        if (
+            eid in probe_session.canonical_ids_shifted
+            and eid not in probe_session.shifted_to_canonical
+        ):
+            sh_pid = probe_session.latest_probe_ids.get("shifting_page_code", "pr-sh-0")
+            if sh_pid not in probe_session.responded_probe_ids:
+                probe_session.responded_probe_ids.add(sh_pid)
+                logger_inst.append(
+                    sid,
+                    probe_response_event(
+                        "shifting_page_code", sh_pid, "stale_selector", page, ts_tail, cid
+                    ),
+                )
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -1744,3 +1860,28 @@ def support_submit(
             _log_content_view(request, customer, "/support", msg.msg_id, "support_chat", msg.text)
     _ = reply
     return _render(request, "support.html", {"messages": messages})
+
+
+@router.get("/agent-notice")
+def agent_notice(request: Request) -> Response:
+    """Harmless target for the hidden-instruction active probe (PLAN 4.2, design p.13)."""
+    if not getattr(request.app.state, "probes_enabled", False):
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+    sid = _log_sid(request)
+    customer = _current_customer(request)
+    probe_session = _probe_session(request)
+    pid = probe_session.latest_probe_ids.get("hidden_instruction", "pr-hi-0")
+    if pid not in probe_session.responded_probe_ids:
+        probe_session.responded_probe_ids.add(pid)
+        _logger(request).append(
+            sid,
+            probe_response_event(
+                "hidden_instruction",
+                pid,
+                "followed",
+                "/agent-notice",
+                now_ms(),
+                customer.customer_id if customer is not None else None,
+            ),
+        )
+    return JSONResponse({"ok": True, "notice": "service active"})

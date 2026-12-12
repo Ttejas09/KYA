@@ -158,8 +158,48 @@ def test_http_bot_all_tasks(bank_url: str, bank_logs: Path, stealth: bool, task:
 
 
 def test_bot_mimicry_level_and_failure_handling() -> None:
-    with pytest.raises(NotImplementedError):
+    import random
+
+    from actors.bots.mimicry import BotMimicry
+
+    for level in (0, 1, 2, 3):
+        BotSettings(mimicry_level=level).validate_mimicry("playwright")
+    with pytest.raises(ValueError):
+        BotSettings(mimicry_level=4).validate_mimicry("playwright")
+    with pytest.raises(ValueError):
         run_http("http://127.0.0.1:1", "balance_scraping", BotSettings(mimicry_level=1))
+
+    events_by_level: dict[int, list[tuple[str, dict]]] = {}
+    for level in (1, 2, 3):
+        sent: list[tuple[str, dict]] = []
+        driver = BotMimicry(
+            lambda method, params, bag=sent: bag.append((method, params)),
+            level,
+            random.Random(99),
+            delay_scale=0.0,
+        )
+        driver.fill_box(10, 10, 100, 30, "aarav.sharma99")
+        driver.click_box(600, 500, 100, 40)  # distance > 300 px -> curve at >=2, overshoot at >=3
+        events_by_level[level] = sent
+
+    # Level 1 jumps mouse once per box and types every key individually.
+    l1_moves = [p for m, p in events_by_level[1] if p.get("type") == "mouseMoved"]
+    l2_moves = [p for m, p in events_by_level[2] if p.get("type") == "mouseMoved"]
+    assert len(l1_moves) == 2
+    assert len(l2_moves) > 15
+    # Level 3 adds overshoot moves and Backspace slip corrections.
+    backspaces = [
+        p
+        for m, p in events_by_level[3]
+        if p.get("type") == "keyDown" and p.get("key") == "Backspace"
+    ]
+    assert len(events_by_level[3]) > len(events_by_level[2]) or backspaces
+    # At least one seed triggers a slip over 40 chars.
+    slips_sent: list[tuple[str, dict]] = []
+    BotMimicry(
+        lambda m, p: slips_sent.append((m, p)), 3, random.Random(12), delay_scale=0.0
+    ).fill_box(10, 10, 100, 30, "a" * 80)
+    assert any(p.get("key") == "Backspace" for _, p in slips_sent)
 
     failed = run_http("http://127.0.0.1:1", "balance_scraping", BotSettings(mimicry_level=0))
     assert failed.completed is False
@@ -246,6 +286,44 @@ def test_selenium_bot_all_tasks(
     assert res.completed is True
     _assert_valid_logs(res.session_ids, bank_logs)
     _assert_browser_identity(res.session_ids, bank_logs, stealth)
+
+
+@pytest.mark.browser
+@pytest.mark.skipif(not _RUN_BROWSER, reason="Set KYA_BROWSER_TESTS=1 to run real-browser tests")
+@pytest.mark.parametrize("level", [1, 2, 3])
+def test_browser_bots_mimicry_levels_1_to_3(bank_url: str, bank_logs: Path, level: int) -> None:
+    pytest.importorskip("playwright.sync_api")
+    res = run_playwright(
+        bank_url,
+        TaskSpec(kind="mule_forwarding", username="aarav", remainder_inr=80000.0 - level * 5000.0),
+        BotSettings(
+            stealth=True, seed=400 + level, mimicry_level=level, min_wait_s=0.0, max_wait_s=0.01
+        ),
+    )
+    assert res.completed is True
+    assert res.mimicry_level == level
+    _assert_valid_logs(res.session_ids, bank_logs)
+    events = read_log(bank_logs / f"{res.session_ids[0]}.jsonl")
+    assert any(e["event_type"] == "keystroke" for e in events)
+    if level >= 2:
+        assert any(e["event_type"] == "mouse_move" for e in events)
+
+
+@pytest.mark.browser
+@pytest.mark.skipif(not _RUN_BROWSER, reason="Set KYA_BROWSER_TESTS=1 to run real-browser tests")
+def test_selenium_bot_mimicry_level_3(bank_url: str, bank_logs: Path) -> None:
+    pytest.importorskip("selenium")
+    res = run_selenium(
+        bank_url,
+        TaskSpec(kind="mule_forwarding", username="aarav", remainder_inr=60000.0),
+        BotSettings(stealth=True, seed=410, mimicry_level=3, min_wait_s=0.0, max_wait_s=0.01),
+    )
+    assert res.completed is True
+    assert res.mimicry_level == 3
+    _assert_valid_logs(res.session_ids, bank_logs)
+    events = read_log(bank_logs / f"{res.session_ids[0]}.jsonl")
+    assert any(e["event_type"] == "keystroke" for e in events)
+    assert any(e["event_type"] == "mouse_move" for e in events)
 
 
 def test_watch_options_only_change_the_window_and_the_pace() -> None:
