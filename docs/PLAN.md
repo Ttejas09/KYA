@@ -783,22 +783,26 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 ## Stage 5: Demo and submission (brief p.11–12)
 
-### [ ] 5.1 Analyst console (TEAM)
+### [x] 5.1 Analyst console (TEAM)
+- **Built (2026-12-12):** `console/` (`kya.py console`): live decisions from the scorer's demo feed (`service/console_feed.py`, `KYA_CONSOLE_FEED`), a point-in-time trust line per payment, the decision card, and replays of the 11 goldens (`kya.py demo replays`).
 - A live list of sessions.
 - A trust line that updates after every event.
 - A decision card: class, score, action, reasons, decision line, counterfactual, cost of each action, lane scores, and evidence with the cited events.
 - A replay mode for recorded sessions.
 
-### [ ] 5.2 Live demo and backups (everyone)
+### [x] 5.2 Live demo and backups (everyone)
+- **Built (2026-12-12):** `kya.py demo up | agent legit | agent hijack | replays` (`simulation/demo/`), scene notes `docs/DEMO.md`; rehearsed live (scene 2 step-up 79, scene 3 block 49). **Left for the lead:** the backup video (3 minutes or less).
 - Run one human, one legitimate-agent and one malicious-agent session live.
 - A scenario note covering the typologies and the cost matrix.
 - Offline replays of recorded sessions, and a backup video of 3 minutes or less.
 
-### [ ] 5.3 README and reproducibility (L + TEAM)
+### [x] 5.3 README and reproducibility (L + TEAM)
+- **Built (2026-12-12):** `README.md`; `kya.py eval reproduce` retrains every model, checks them against `FREEZE.json`, reruns every number.
 - Setup, how to run the demo, and how to rebuild every reported number with one command.
 - The dataset card, and the declared paid APIs.
 
-### [ ] 5.4 Report and results table (L)
+### [~] 5.4 Report and results table (L)
+- **Draft (2026-12-12):** `docs/report/REPORT.md`; the PDF comes with the study guides.
 - A technical report of 6 pages or fewer.
 - A results table with one row per metric: value, test set and baseline, marked "not attempted" where relevant.
 - Assumptions, limitations and ethics.

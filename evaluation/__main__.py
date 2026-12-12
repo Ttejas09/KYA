@@ -160,16 +160,47 @@ def evaluate(split: str, bootstrap: int, campaign: bool) -> int:
     return 0
 
 
+# Training order: novelty reads models A and B; fusion reads every lane's models.
+RETRAIN = ("actor-a", "actor-b", "goals", "novelty", "fusion")
+
+
+def reproduce(bootstrap: int) -> int:
+    """PLAN 5.3, "rebuild every reported number with one command": check the frozen dataset,
+    retrain every model from it, compare each model file with the hash FREEZE.json recorded,
+    then rerun the evaluation (the test split too, as the freeze allows). A model that doesn't
+    come out byte-identical is reported, never hidden; `git checkout models/` restores ours."""
+    py = sys.executable
+    steps = [[py, "-m", "simulation.dataset", "check"]]
+    steps += [[py, "-m", "training", name] for name in RETRAIN]
+    for command in steps:
+        print(">", " ".join(command[2:]), flush=True)
+        if subprocess.call(command, cwd=ROOT) != 0:
+            print("stopped: that step failed")
+            return 1
+    frozen = json.loads(FREEZE_FILE.read_text("utf-8")) if FREEZE_FILE.exists() else {}
+    same = True
+    for name, digest in frozen.get("models", {}).items():
+        ok = sha256(ROOT / name) == digest
+        same &= ok
+        print(f"  {name}: {'byte-identical to the frozen model' if ok else 'DIFFERS'}")
+    for split in ("validation", "test") if frozen else ("validation",):
+        evaluate(split, bootstrap, campaign=True)
+    print("every model reproduced exactly" if same else "some models differ (see above)")
+    return 0 if same else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(prog="kya.py eval")
-    parser.add_argument("action", nargs="?", choices=["freeze"])
+    parser.add_argument("action", nargs="?", choices=["freeze", "reproduce"])
     parser.add_argument("--split", default="validation", choices=["validation", "test"])
     parser.add_argument("--bootstrap", type=int, default=metrics.BOOTSTRAP)
     parser.add_argument("--no-campaign", action="store_true")
     args = parser.parse_args(argv)
     if args.action == "freeze":
         return freeze()
+    if args.action == "reproduce":
+        return reproduce(args.bootstrap)
     return evaluate(args.split, args.bootstrap, not args.no_campaign)
 
 

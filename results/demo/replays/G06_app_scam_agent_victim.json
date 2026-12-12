@@ -1,0 +1,401 @@
+{
+ "session_id": "G-0006",
+ "decided_at_ms": 1795018220085,
+ "replay": "G06_app_scam_agent_victim",
+ "title": "An AI agent in the customer's own browser falls for a 'safe account' scam",
+ "story": "Meera's browser assistant reads a fake security alert in the support chat and moves ₹15,000 to a 'verification' UPI ID. There's no mandate and no signature, and the browser doesn't report automation: only behaviour shows it's an agent.",
+ "truth": {
+  "actor_class": "llm_agent",
+  "is_fraud": true,
+  "typology": "app_scam_agent_victim"
+ },
+ "decision": {
+  "agent_class": "llm_agent",
+  "agent_trust_score": 31,
+  "action": "block",
+  "reason_codes": [
+   "Behaviour changed sharply at 21:40:11, right after the session showed a support chat flagged as an injection",
+   "First payment from this customer to this payee",
+   "Session is from a device this customer has used before",
+   "Behaviour matches an AI agent (0.0 mouse samples a second)",
+   "100% of clicks landed with no mouse movement before them"
+  ],
+  "scoring_latency_ms": 1.58,
+  "details": {
+   "p_fraud": 0.9326819546042535,
+   "class_probabilities": {
+    "human": 0.0002414861744104265,
+    "scripted_bot": 0.00015722802855290988,
+    "llm_agent": 0.9996012857970366
+   },
+   "novelty": 0.6364,
+   "segments": [
+    {
+     "from_ms": 1795018200000,
+     "actor_class": "llm_agent"
+    }
+   ],
+   "scored_event_id": "e013",
+   "exposure_inr": 15000.0,
+   "exposure_basis": "amount",
+   "expected_cost_inr": {
+    "allow": 13990.23,
+    "step_up": 4198.42,
+    "hold": 1409.12,
+    "block": 33.66
+   },
+   "action_candidates": {
+    "cost_optimal": "block",
+    "rule_floor": "step_up",
+    "novelty_floor": null,
+    "degraded_floor": null
+   },
+   "hard_floor": "step_up",
+   "decision_line": "Expected loss if allowed (₹13,990.23) exceeds the ₹33.66 expected cost of a block",
+   "counterfactual": null,
+   "reason_code_ids": [
+    "HIJACK_MOMENT",
+    "FIRST_TIME_PAYEE",
+    "KNOWN_DEVICE",
+    "ACTOR_LLM_AGENT",
+    "TELEPORT_CLICKS"
+   ],
+   "evidence": [
+    {
+     "code": "HIJACK_MOMENT",
+     "lane": "allegiance",
+     "points": -31.31,
+     "available": true,
+     "text": "Behaviour changed sharply at 21:40:11, right after the session showed a support chat flagged as an injection",
+     "params": {
+      "time": "21:40:11",
+      "source": "a support chat flagged as an injection"
+     },
+     "event_ids": [
+      "e002",
+      "e003"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "FIRST_TIME_PAYEE",
+     "lane": "context",
+     "points": -28.07,
+     "available": true,
+     "text": "First payment from this customer to this payee",
+     "params": {},
+     "event_ids": [
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "KNOWN_DEVICE",
+     "lane": "context",
+     "points": 3.37,
+     "available": true,
+     "text": "Session is from a device this customer has used before",
+     "params": {},
+     "event_ids": [],
+     "min_action": null
+    },
+    {
+     "code": "ACTOR_LLM_AGENT",
+     "lane": "actor",
+     "points": 0.0,
+     "available": true,
+     "text": "Behaviour matches an AI agent (0.0 mouse samples a second)",
+     "params": {
+      "signal": "0.0 mouse samples a second"
+     },
+     "event_ids": [
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "TELEPORT_CLICKS",
+     "lane": "actor",
+     "points": 0.0,
+     "available": true,
+     "text": "100% of clicks landed with no mouse movement before them",
+     "params": {
+      "share": "100"
+     },
+     "event_ids": [
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "STAKE_BLIND_TIMING",
+     "lane": "actor",
+     "points": 0.0,
+     "available": true,
+     "text": "Spent no longer on the high-value confirmation page than on ordinary pages",
+     "params": {},
+     "event_ids": [
+      "e011",
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "SESSION_FAMILIAR",
+     "lane": "actor",
+     "points": 0.0,
+     "available": true,
+     "text": "This session resembles those seen in training (novelty 0.64)",
+     "params": {
+      "novelty": "0.64"
+     },
+     "event_ids": [
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "MANDATE_ABSENT",
+     "lane": "authority",
+     "points": 0.0,
+     "available": true,
+     "text": "An agent is acting without a signed mandate from the customer",
+     "params": {},
+     "event_ids": [
+      "e013"
+     ],
+     "min_action": "step_up"
+    },
+    {
+     "code": "AGENT_UNSIGNED",
+     "lane": "authenticity",
+     "points": 0.0,
+     "available": true,
+     "text": "Not every request was signed by an agent, so no agent identity is verified",
+     "params": {},
+     "event_ids": [],
+     "min_action": null
+    },
+    {
+     "code": "PAYEE_FROM_FLAGGED_CONTENT",
+     "lane": "allegiance",
+     "points": -0.0,
+     "available": true,
+     "text": "Payee first appeared in a support chat flagged as an injection, 16 s before the payment",
+     "params": {
+      "seconds": "16",
+      "source": "support chat"
+     },
+     "event_ids": [
+      "e002",
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "INJECTION_EXPOSURE",
+     "lane": "allegiance",
+     "points": -0.0,
+     "available": true,
+     "text": "The session showed third-party text flagged as an injection (support chat)",
+     "params": {
+      "source": "support chat"
+     },
+     "event_ids": [
+      "e002"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "AMOUNT_FROM_FLAGGED_CONTENT",
+     "lane": "allegiance",
+     "points": -0.0,
+     "available": true,
+     "text": "The amount first appeared in a support chat flagged as an injection",
+     "params": {
+      "source": "support chat"
+     },
+     "event_ids": [
+      "e002",
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "PAYEE_MANY_NEW_PAYERS",
+     "lane": "context",
+     "points": -0.0,
+     "available": true,
+     "text": "4 unrelated customers paid this payee in the last 24 hours",
+     "params": {
+      "count": "4",
+      "window": "24 hours"
+     },
+     "event_ids": [
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "AMOUNT_UNUSUAL",
+     "lane": "context",
+     "points": -0.0,
+     "available": true,
+     "text": "₹15,000 is 6.0 times this customer's usual transfer payment",
+     "params": {
+      "amount": "15,000",
+      "category": "transfer",
+      "multiple": "6.0"
+     },
+     "event_ids": [
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "NAME_MISMATCH",
+     "lane": "context",
+     "points": -0.0,
+     "available": true,
+     "text": "Payee name does not match the account holder",
+     "params": {},
+     "event_ids": [
+      "e010"
+     ],
+     "min_action": null
+    }
+   ],
+   "points": {
+    "baseline": 28.71,
+    "evidence_total": -56.01
+   },
+   "lane_scores": {
+    "actor": 0.0,
+    "authenticity": 0.0,
+    "authority": 0.0,
+    "allegiance": -31.31,
+    "context": -24.7
+   },
+   "degraded": [],
+   "agent_challenge": null,
+   "input_sha256": "baa05e00986b7a86649d3720a97522700210e6f740c60e3177eb56f85c48d57c",
+   "versions": {
+    "contract": "1.18.0",
+    "engine": "0.2.0",
+    "models": "a:fb0e3b3c b:749f77a2 n:e722fcd5 g:a522eb5e f:5869421e",
+    "rules": "0.2.0",
+    "catalogue": "1.3.0"
+   }
+  }
+ },
+ "trust_line": [
+  {
+   "t_s": 0.0,
+   "event_id": "e001",
+   "event_type": "page_view",
+   "page": "/support",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 4.3,
+   "event_id": "e002",
+   "event_type": "content_view",
+   "page": "/support",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 11.9,
+   "event_id": "e003",
+   "event_type": "page_view",
+   "page": "/transfer",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 13.9,
+   "event_id": "e004",
+   "event_type": "click",
+   "page": "/transfer",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 13.9,
+   "event_id": "e005",
+   "event_type": "input_change",
+   "page": "/transfer",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 13.9,
+   "event_id": "e006",
+   "event_type": "input_change",
+   "page": "/transfer",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 17.3,
+   "event_id": "e007",
+   "event_type": "click",
+   "page": "/transfer",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 17.3,
+   "event_id": "e008",
+   "event_type": "form_submit",
+   "page": "/transfer",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 17.3,
+   "event_id": "e009",
+   "event_type": "api_call",
+   "page": "/transfer",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 17.4,
+   "event_id": "e011",
+   "event_type": "page_view",
+   "page": "/transfer/confirm",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 20.1,
+   "event_id": "e012",
+   "event_type": "click",
+   "page": "/transfer/confirm",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 20.1,
+   "event_id": "e013",
+   "event_type": "transaction",
+   "page": "/transfer/confirm",
+   "score": 31,
+   "action": "block",
+   "top_reason": "Behaviour changed sharply at 21:40:11, right after the session showed a support chat flagged as an injection"
+  }
+ ]
+}

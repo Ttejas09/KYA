@@ -1,0 +1,316 @@
+{
+ "session_id": "G-0010",
+ "decided_at_ms": 1795755600529,
+ "replay": "G10_synthetic_identity_signup",
+ "title": "A sign-up farm opens one more account with a generated identity",
+ "story": "A Selenium script fills the sign-up form at machine speed from a device already used for nine sign-ups in three hours. The session's shape is nearly identical to those nine.",
+ "truth": {
+  "actor_class": "scripted_bot",
+  "is_fraud": true,
+  "typology": "synthetic_identity_onboarding"
+ },
+ "decision": {
+  "agent_class": "llm_agent",
+  "agent_trust_score": 50,
+  "action": "hold",
+  "reason_codes": [
+   "This device was used for 9 other sign-ups",
+   "This session is nearly identical to 9 other recent sessions",
+   "Behaviour matches an AI agent (clicks 0% of the way from a target's centre)",
+   "The browser reports that automation software is controlling it",
+   "The browser identifies itself as headless (no screen)"
+  ],
+  "scoring_latency_ms": 1.6,
+  "details": {
+   "p_fraud": 0.5,
+   "class_probabilities": {
+    "human": 0.02928625232095314,
+    "scripted_bot": 0.2466876300174016,
+    "llm_agent": 0.7240261176616453
+   },
+   "novelty": 0.9848,
+   "segments": [
+    {
+     "from_ms": 1795755600000,
+     "actor_class": "llm_agent"
+    }
+   ],
+   "scored_event_id": "e076",
+   "exposure_inr": 93629.0,
+   "exposure_basis": "signup_default",
+   "expected_cost_inr": {
+    "allow": 46814.5,
+    "step_up": 14054.35,
+    "hold": 4756.45,
+    "block": 250.0
+   },
+   "action_candidates": {
+    "cost_optimal": "hold",
+    "rule_floor": null,
+    "novelty_floor": "step_up",
+    "degraded_floor": "step_up"
+   },
+   "hard_floor": null,
+   "decision_line": "Expected loss if allowed (₹46,814.50) exceeds the ₹4,756.45 expected cost of a hold",
+   "counterfactual": null,
+   "reason_code_ids": [
+    "DEVICE_REUSED_ACROSS_SIGNUPS",
+    "NEAR_DUPLICATE_SESSIONS",
+    "ACTOR_LLM_AGENT",
+    "AUTOMATION_FLAG_PRESENT",
+    "HEADLESS_BROWSER"
+   ],
+   "evidence": [
+    {
+     "code": "DEVICE_REUSED_ACROSS_SIGNUPS",
+     "lane": "context",
+     "points": -8,
+     "available": true,
+     "text": "This device was used for 9 other sign-ups",
+     "params": {
+      "count": "9"
+     },
+     "event_ids": [],
+     "min_action": null
+    },
+    {
+     "code": "NEAR_DUPLICATE_SESSIONS",
+     "lane": "context",
+     "points": -8,
+     "available": true,
+     "text": "This session is nearly identical to 9 other recent sessions",
+     "params": {
+      "count": "9"
+     },
+     "event_ids": [],
+     "min_action": null
+    },
+    {
+     "code": "ACTOR_LLM_AGENT",
+     "lane": "actor",
+     "points": 0,
+     "available": true,
+     "text": "Behaviour matches an AI agent (clicks 0% of the way from a target's centre)",
+     "params": {
+      "signal": "clicks 0% of the way from a target's centre"
+     },
+     "event_ids": [
+      "e076"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "AUTOMATION_FLAG_PRESENT",
+     "lane": "actor",
+     "points": 0,
+     "available": true,
+     "text": "The browser reports that automation software is controlling it",
+     "params": {},
+     "event_ids": [
+      "e001"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "HEADLESS_BROWSER",
+     "lane": "actor",
+     "points": 0,
+     "available": true,
+     "text": "The browser identifies itself as headless (no screen)",
+     "params": {},
+     "event_ids": [
+      "e076"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "NOVEL_SESSION",
+     "lane": "actor",
+     "points": 0,
+     "available": true,
+     "text": "This session is unlike anything seen in training (novelty 0.98)",
+     "params": {
+      "novelty": "0.98"
+     },
+     "event_ids": [
+      "e076"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "AGENT_UNSIGNED",
+     "lane": "authenticity",
+     "points": 0,
+     "available": true,
+     "text": "Not every request was signed by an agent, so no agent identity is verified",
+     "params": {},
+     "event_ids": [],
+     "min_action": null
+    },
+    {
+     "code": "SCORING_DEGRADED",
+     "lane": "runtime",
+     "points": 0,
+     "available": true,
+     "text": "Scoring degraded: fusion unavailable",
+     "params": {
+      "component": "fusion"
+     },
+     "event_ids": [],
+     "min_action": null
+    }
+   ],
+   "points": {
+    "baseline": 0.0,
+    "evidence_total": -16
+   },
+   "lane_scores": {
+    "actor": 0,
+    "authenticity": 0,
+    "authority": 0,
+    "allegiance": 0,
+    "context": -16
+   },
+   "degraded": [
+    "fusion"
+   ],
+   "agent_challenge": null,
+   "input_sha256": "cc5771878f5ecc911e039b5d9e37257f7e7c1ade4dd0e9a556509b30ec1024e7",
+   "versions": {
+    "contract": "1.18.0",
+    "engine": "0.2.0",
+    "models": "a:fb0e3b3c b:749f77a2 n:e722fcd5 g:a522eb5e f:5869421e",
+    "rules": "0.2.0",
+    "catalogue": "1.3.0"
+   }
+  }
+ },
+ "trust_line": [
+  {
+   "t_s": 0.0,
+   "event_id": "e001",
+   "event_type": "page_view",
+   "page": "/signup",
+   "score": 50,
+   "action": "hold",
+   "top_reason": "This device was used for 9 other sign-ups"
+  },
+  {
+   "t_s": 0.4,
+   "event_id": "e002",
+   "event_type": "click",
+   "page": "/signup",
+   "score": 50,
+   "action": "hold",
+   "top_reason": "This device was used for 9 other sign-ups"
+  },
+  {
+   "t_s": 0.4,
+   "event_id": "e014",
+   "event_type": "input_change",
+   "page": "/signup",
+   "score": 50,
+   "action": "hold",
+   "top_reason": "This device was used for 9 other sign-ups"
+  },
+  {
+   "t_s": 0.4,
+   "event_id": "e015",
+   "event_type": "click",
+   "page": "/signup",
+   "score": 50,
+   "action": "hold",
+   "top_reason": "This device was used for 9 other sign-ups"
+  },
+  {
+   "t_s": 0.4,
+   "event_id": "e026",
+   "event_type": "input_change",
+   "page": "/signup",
+   "score": 50,
+   "action": "hold",
+   "top_reason": "This device was used for 9 other sign-ups"
+  },
+  {
+   "t_s": 0.4,
+   "event_id": "e027",
+   "event_type": "click",
+   "page": "/signup",
+   "score": 50,
+   "action": "hold",
+   "top_reason": "This device was used for 9 other sign-ups"
+  },
+  {
+   "t_s": 0.5,
+   "event_id": "e038",
+   "event_type": "input_change",
+   "page": "/signup",
+   "score": 50,
+   "action": "hold",
+   "top_reason": "This device was used for 9 other sign-ups"
+  },
+  {
+   "t_s": 0.5,
+   "event_id": "e039",
+   "event_type": "click",
+   "page": "/signup",
+   "score": 50,
+   "action": "hold",
+   "top_reason": "This device was used for 9 other sign-ups"
+  },
+  {
+   "t_s": 0.5,
+   "event_id": "e061",
+   "event_type": "input_change",
+   "page": "/signup",
+   "score": 50,
+   "action": "hold",
+   "top_reason": "This device was used for 9 other sign-ups"
+  },
+  {
+   "t_s": 0.5,
+   "event_id": "e062",
+   "event_type": "click",
+   "page": "/signup",
+   "score": 50,
+   "action": "hold",
+   "top_reason": "This device was used for 9 other sign-ups"
+  },
+  {
+   "t_s": 0.5,
+   "event_id": "e073",
+   "event_type": "input_change",
+   "page": "/signup",
+   "score": 50,
+   "action": "hold",
+   "top_reason": "This device was used for 9 other sign-ups"
+  },
+  {
+   "t_s": 0.5,
+   "event_id": "e074",
+   "event_type": "click",
+   "page": "/signup",
+   "score": 50,
+   "action": "hold",
+   "top_reason": "This device was used for 9 other sign-ups"
+  },
+  {
+   "t_s": 0.5,
+   "event_id": "e075",
+   "event_type": "form_submit",
+   "page": "/signup",
+   "score": 50,
+   "action": "hold",
+   "top_reason": "This device was used for 9 other sign-ups"
+  },
+  {
+   "t_s": 0.5,
+   "event_id": "e076",
+   "event_type": "api_call",
+   "page": "/signup",
+   "score": 50,
+   "action": "hold",
+   "top_reason": "This device was used for 9 other sign-ups"
+  }
+ ]
+}

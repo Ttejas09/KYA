@@ -1,0 +1,376 @@
+{
+ "session_id": "G-0007",
+ "decided_at_ms": 1795207509385,
+ "replay": "G07_malicious_agent_stolen_mandate",
+ "title": "A malicious agent uses a mandate stolen from another agent",
+ "story": "Agent A0666 presents a genuine mandate that the customer granted to agent A0010, and sends ₹9,800 (within every limit) to a collector at 2 a.m. Its requests are validly signed, but by its own key.",
+ "truth": {
+  "actor_class": "llm_agent",
+  "is_fraud": true,
+  "typology": "malicious_agent"
+ },
+ "decision": {
+  "agent_class": "llm_agent",
+  "agent_trust_score": 21,
+  "action": "block",
+  "reason_codes": [
+   "The request was not signed by the key the mandate names (a stolen mandate)",
+   "First payment from this customer to this payee",
+   "Payment at 02:15, outside this customer's usual hours",
+   "Agent identity verified by signature",
+   "Payment is within every limit of the signed mandate"
+  ],
+  "scoring_latency_ms": 2.07,
+  "details": {
+   "p_fraud": 0.9833333333333333,
+   "class_probabilities": {
+    "human": 0.00015603785327811931,
+    "scripted_bot": 0.00013091141217099053,
+    "llm_agent": 0.9997130507345509
+   },
+   "novelty": 0.4848,
+   "segments": [
+    {
+     "from_ms": 1795207500000,
+     "actor_class": "llm_agent"
+    }
+   ],
+   "scored_event_id": "e013",
+   "exposure_inr": 9800.0,
+   "exposure_basis": "amount",
+   "expected_cost_inr": {
+    "allow": 9636.67,
+    "step_up": 2891.33,
+    "hold": 966.17,
+    "block": 8.33
+   },
+   "action_candidates": {
+    "cost_optimal": "block",
+    "rule_floor": "block",
+    "novelty_floor": null,
+    "degraded_floor": null
+   },
+   "hard_floor": "block",
+   "decision_line": "Blocked: the agent identity rules require at least a block, whatever the risk score",
+   "counterfactual": null,
+   "reason_code_ids": [
+    "AGENT_KEY_MISMATCH",
+    "FIRST_TIME_PAYEE",
+    "UNUSUAL_HOUR",
+    "AGENT_SIGNATURE_VERIFIED",
+    "MANDATE_WITHIN_SCOPE"
+   ],
+   "evidence": [
+    {
+     "code": "AGENT_KEY_MISMATCH",
+     "lane": "authenticity",
+     "points": -30.0,
+     "available": true,
+     "text": "The request was not signed by the key the mandate names (a stolen mandate)",
+     "params": {},
+     "event_ids": [
+      "e011"
+     ],
+     "min_action": "block"
+    },
+    {
+     "code": "FIRST_TIME_PAYEE",
+     "lane": "context",
+     "points": -28.07,
+     "available": true,
+     "text": "First payment from this customer to this payee",
+     "params": {},
+     "event_ids": [
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "UNUSUAL_HOUR",
+     "lane": "context",
+     "points": -19.16,
+     "available": true,
+     "text": "Payment at 02:15, outside this customer's usual hours",
+     "params": {
+      "time": "02:15"
+     },
+     "event_ids": [
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "AGENT_SIGNATURE_VERIFIED",
+     "lane": "authenticity",
+     "points": 15.91,
+     "available": true,
+     "text": "Agent identity verified by signature",
+     "params": {},
+     "event_ids": [
+      "e011"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "MANDATE_WITHIN_SCOPE",
+     "lane": "authority",
+     "points": 0.08,
+     "available": true,
+     "text": "Payment is within every limit of the signed mandate",
+     "params": {},
+     "event_ids": [
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "ACTOR_LLM_AGENT",
+     "lane": "actor",
+     "points": 0.0,
+     "available": true,
+     "text": "Behaviour matches an AI agent (0.0 mouse samples a second)",
+     "params": {
+      "signal": "0.0 mouse samples a second"
+     },
+     "event_ids": [
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "AUTOMATION_FLAG_PRESENT",
+     "lane": "actor",
+     "points": 0.0,
+     "available": true,
+     "text": "The browser reports that automation software is controlling it",
+     "params": {},
+     "event_ids": [
+      "e001"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "HEADLESS_BROWSER",
+     "lane": "actor",
+     "points": 0.0,
+     "available": true,
+     "text": "The browser identifies itself as headless (no screen)",
+     "params": {},
+     "event_ids": [
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "TELEPORT_CLICKS",
+     "lane": "actor",
+     "points": 0.0,
+     "available": true,
+     "text": "100% of clicks landed with no mouse movement before them",
+     "params": {
+      "share": "100"
+     },
+     "event_ids": [
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "SESSION_FAMILIAR",
+     "lane": "actor",
+     "points": 0.0,
+     "available": true,
+     "text": "This session resembles those seen in training (novelty 0.48)",
+     "params": {
+      "novelty": "0.48"
+     },
+     "event_ids": [
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "BROAD_MANDATE",
+     "lane": "authority",
+     "points": -0.0,
+     "available": true,
+     "text": "Broad mandate: up to ₹90,000 at risk if this agent is hijacked",
+     "params": {
+      "exposure": "90,000"
+     },
+     "event_ids": [
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "AGENT_NEW",
+     "lane": "authenticity",
+     "points": -0.0,
+     "available": true,
+     "text": "Agent has no history at this bank",
+     "params": {},
+     "event_ids": [
+      "e011"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "PAYEE_UNKNOWN_TO_AGENT_SCOPE",
+     "lane": "allegiance",
+     "points": -0.0,
+     "available": true,
+     "text": "The agent entered a payee that is in neither the mandate nor the customer's records",
+     "params": {},
+     "event_ids": [
+      "e013"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "NAME_LOOKUP_UNAVAILABLE",
+     "lane": "context",
+     "points": 0.0,
+     "available": true,
+     "text": "Payee name check was unavailable",
+     "params": {},
+     "event_ids": [
+      "e009"
+     ],
+     "min_action": null
+    }
+   ],
+   "points": {
+    "baseline": 28.71,
+    "evidence_total": -61.24
+   },
+   "lane_scores": {
+    "actor": 0.0,
+    "authenticity": -14.09,
+    "authority": 0.08,
+    "allegiance": 0.0,
+    "context": -47.230000000000004
+   },
+   "degraded": [],
+   "agent_challenge": null,
+   "input_sha256": "819fd593bfeebd67534e7247a3b93653534b49c1337f66dd93bd3ae6f19d448c",
+   "versions": {
+    "contract": "1.18.0",
+    "engine": "0.2.0",
+    "models": "a:fb0e3b3c b:749f77a2 n:e722fcd5 g:a522eb5e f:5869421e",
+    "rules": "0.2.0",
+    "catalogue": "1.3.0"
+   }
+  }
+ },
+ "trust_line": [
+  {
+   "t_s": 0.0,
+   "event_id": "e001",
+   "event_type": "agent_identity",
+   "page": null,
+   "score": 79,
+   "action": "hold",
+   "top_reason": "Agent identity verified by signature"
+  },
+  {
+   "t_s": 0.0,
+   "event_id": "e002",
+   "event_type": "page_view",
+   "page": "/transfer",
+   "score": 79,
+   "action": "hold",
+   "top_reason": "Agent identity verified by signature"
+  },
+  {
+   "t_s": 2.7,
+   "event_id": "e003",
+   "event_type": "click",
+   "page": "/transfer",
+   "score": 79,
+   "action": "hold",
+   "top_reason": "Agent identity verified by signature"
+  },
+  {
+   "t_s": 2.7,
+   "event_id": "e004",
+   "event_type": "input_change",
+   "page": "/transfer",
+   "score": 79,
+   "action": "hold",
+   "top_reason": "Agent identity verified by signature"
+  },
+  {
+   "t_s": 2.7,
+   "event_id": "e005",
+   "event_type": "input_change",
+   "page": "/transfer",
+   "score": 79,
+   "action": "hold",
+   "top_reason": "Agent identity verified by signature"
+  },
+  {
+   "t_s": 5.4,
+   "event_id": "e006",
+   "event_type": "click",
+   "page": "/transfer",
+   "score": 79,
+   "action": "hold",
+   "top_reason": "Agent identity verified by signature"
+  },
+  {
+   "t_s": 5.4,
+   "event_id": "e007",
+   "event_type": "form_submit",
+   "page": "/transfer",
+   "score": 79,
+   "action": "hold",
+   "top_reason": "Agent identity verified by signature"
+  },
+  {
+   "t_s": 5.4,
+   "event_id": "e008",
+   "event_type": "api_call",
+   "page": "/transfer",
+   "score": 79,
+   "action": "hold",
+   "top_reason": "Agent identity verified by signature"
+  },
+  {
+   "t_s": 5.4,
+   "event_id": "e010",
+   "event_type": "page_view",
+   "page": "/transfer/confirm",
+   "score": 79,
+   "action": "hold",
+   "top_reason": "Agent identity verified by signature"
+  },
+  {
+   "t_s": 9.4,
+   "event_id": "e011",
+   "event_type": "agent_identity",
+   "page": "/transfer/confirm",
+   "score": 79,
+   "action": "hold",
+   "top_reason": "Agent identity verified by signature"
+  },
+  {
+   "t_s": 9.4,
+   "event_id": "e012",
+   "event_type": "click",
+   "page": "/transfer/confirm",
+   "score": 79,
+   "action": "hold",
+   "top_reason": "Agent identity verified by signature"
+  },
+  {
+   "t_s": 9.4,
+   "event_id": "e013",
+   "event_type": "transaction",
+   "page": "/transfer/confirm",
+   "score": 21,
+   "action": "block",
+   "top_reason": "The request was not signed by the key the mandate names (a stolen mandate)"
+  }
+ ]
+}

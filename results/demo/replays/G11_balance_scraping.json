@@ -1,0 +1,690 @@
+{
+ "session_id": "G-0011",
+ "decided_at_ms": 1795907407908,
+ "replay": "G11_balance_scraping",
+ "title": "A headless Selenium script scrapes an account's balance",
+ "story": "With stolen credentials, a script reads the balance page 25 times in about ten seconds at 4:40 a.m. and does nothing else.",
+ "truth": {
+  "actor_class": "scripted_bot",
+  "is_fraud": true,
+  "typology": "scraping"
+ },
+ "decision": {
+  "agent_class": "scripted_bot",
+  "agent_trust_score": 21,
+  "action": "block",
+  "reason_codes": [
+   "25 account pages read in 8 s with nothing else done",
+   "Behaviour matches a scripted bot (197 requests a minute)",
+   "The browser reports that automation software is controlling it",
+   "The browser identifies itself as headless (no screen)",
+   "This session is unlike anything seen in training (novelty 0.98)"
+  ],
+  "scoring_latency_ms": 2.67,
+  "details": {
+   "p_fraud": 0.9833333333333333,
+   "class_probabilities": {
+    "human": 0.0031430090988572197,
+    "scripted_bot": 0.9647476586174183,
+    "llm_agent": 0.03210933228372437
+   },
+   "novelty": 0.9848,
+   "segments": [
+    {
+     "from_ms": 1795907400000,
+     "actor_class": "scripted_bot"
+    }
+   ],
+   "scored_event_id": "e075",
+   "exposure_inr": 93629.0,
+   "exposure_basis": "login_capped",
+   "expected_cost_inr": {
+    "allow": 92068.52,
+    "step_up": 27620.89,
+    "hold": 9209.35,
+    "block": 8.33
+   },
+   "action_candidates": {
+    "cost_optimal": "block",
+    "rule_floor": null,
+    "novelty_floor": "step_up",
+    "degraded_floor": null
+   },
+   "hard_floor": null,
+   "decision_line": "Expected loss if allowed (₹92,068.52) exceeds the ₹8.33 expected cost of a block",
+   "counterfactual": null,
+   "reason_code_ids": [
+    "SCRAPING_PATTERN",
+    "ACTOR_SCRIPTED_BOT",
+    "AUTOMATION_FLAG_PRESENT",
+    "HEADLESS_BROWSER",
+    "NOVEL_SESSION"
+   ],
+   "evidence": [
+    {
+     "code": "SCRAPING_PATTERN",
+     "lane": "actor",
+     "points": -66.54,
+     "available": true,
+     "text": "25 account pages read in 8 s with nothing else done",
+     "params": {
+      "count": "25",
+      "seconds": "8"
+     },
+     "event_ids": [
+      "e027",
+      "e075"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "ACTOR_SCRIPTED_BOT",
+     "lane": "actor",
+     "points": 0.0,
+     "available": true,
+     "text": "Behaviour matches a scripted bot (197 requests a minute)",
+     "params": {
+      "signal": "197 requests a minute"
+     },
+     "event_ids": [
+      "e075"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "AUTOMATION_FLAG_PRESENT",
+     "lane": "actor",
+     "points": 0.0,
+     "available": true,
+     "text": "The browser reports that automation software is controlling it",
+     "params": {},
+     "event_ids": [
+      "e001"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "HEADLESS_BROWSER",
+     "lane": "actor",
+     "points": 0.0,
+     "available": true,
+     "text": "The browser identifies itself as headless (no screen)",
+     "params": {},
+     "event_ids": [
+      "e075"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "NOVEL_SESSION",
+     "lane": "actor",
+     "points": 0.0,
+     "available": true,
+     "text": "This session is unlike anything seen in training (novelty 0.98)",
+     "params": {
+      "novelty": "0.98"
+     },
+     "event_ids": [
+      "e075"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "AGENT_UNSIGNED",
+     "lane": "authenticity",
+     "points": 0.0,
+     "available": true,
+     "text": "Not every request was signed by an agent, so no agent identity is verified",
+     "params": {},
+     "event_ids": [],
+     "min_action": null
+    }
+   ],
+   "points": {
+    "baseline": 30.58,
+    "evidence_total": -66.54
+   },
+   "lane_scores": {
+    "actor": -66.54,
+    "authenticity": 0.0,
+    "authority": 0,
+    "allegiance": 0,
+    "context": 0
+   },
+   "degraded": [],
+   "agent_challenge": null,
+   "input_sha256": "d9773803caec2ae764ec0a109c8b0cba133b6cd45153e233b1825d2e826b1904",
+   "versions": {
+    "contract": "1.18.0",
+    "engine": "0.2.0",
+    "models": "a:fb0e3b3c b:749f77a2 n:e722fcd5 g:a522eb5e f:5869421e",
+    "rules": "0.2.0",
+    "catalogue": "1.3.0"
+   }
+  }
+ },
+ "trust_line": [
+  {
+   "t_s": 0.0,
+   "event_id": "e001",
+   "event_type": "page_view",
+   "page": "/login",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches an AI agent (automation flag on)"
+  },
+  {
+   "t_s": 0.0,
+   "event_id": "e002",
+   "event_type": "click",
+   "page": "/login",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches an AI agent (clicks 0% of the way from a target's centre)"
+  },
+  {
+   "t_s": 0.0,
+   "event_id": "e010",
+   "event_type": "input_change",
+   "page": "/login",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches an AI agent (clicks 0% of the way from a target's centre)"
+  },
+  {
+   "t_s": 0.0,
+   "event_id": "e011",
+   "event_type": "click",
+   "page": "/login",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches an AI agent (clicks 0% of the way from a target's centre)"
+  },
+  {
+   "t_s": 0.0,
+   "event_id": "e022",
+   "event_type": "input_change",
+   "page": "/login",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches an AI agent (clicks 0% of the way from a target's centre)"
+  },
+  {
+   "t_s": 0.0,
+   "event_id": "e023",
+   "event_type": "click",
+   "page": "/login",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches an AI agent (clicks 0% of the way from a target's centre)"
+  },
+  {
+   "t_s": 0.0,
+   "event_id": "e024",
+   "event_type": "form_submit",
+   "page": "/login",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches an AI agent (clicks 0% of the way from a target's centre)"
+  },
+  {
+   "t_s": 0.0,
+   "event_id": "e025",
+   "event_type": "api_call",
+   "page": "/login",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches an AI agent (clicks 0% of the way from a target's centre)"
+  },
+  {
+   "t_s": 0.1,
+   "event_id": "e026",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches an AI agent (clicks 0% of the way from a target's centre)"
+  },
+  {
+   "t_s": 0.1,
+   "event_id": "e027",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (a pause before 0% of clicks)"
+  },
+  {
+   "t_s": 0.4,
+   "event_id": "e028",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (a pause before 0% of clicks)"
+  },
+  {
+   "t_s": 0.4,
+   "event_id": "e029",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (180 requests a minute)"
+  },
+  {
+   "t_s": 0.7,
+   "event_id": "e030",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (180 requests a minute)"
+  },
+  {
+   "t_s": 0.7,
+   "event_id": "e031",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (240 requests a minute)"
+  },
+  {
+   "t_s": 1.0,
+   "event_id": "e032",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (240 requests a minute)"
+  },
+  {
+   "t_s": 1.0,
+   "event_id": "e033",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (300 requests a minute)"
+  },
+  {
+   "t_s": 1.3,
+   "event_id": "e034",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (228 requests a minute)"
+  },
+  {
+   "t_s": 1.3,
+   "event_id": "e035",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (273 requests a minute)"
+  },
+  {
+   "t_s": 1.7,
+   "event_id": "e036",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (214 requests a minute)"
+  },
+  {
+   "t_s": 1.7,
+   "event_id": "e037",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (250 requests a minute)"
+  },
+  {
+   "t_s": 2.0,
+   "event_id": "e038",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (206 requests a minute)"
+  },
+  {
+   "t_s": 2.0,
+   "event_id": "e039",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (235 requests a minute)"
+  },
+  {
+   "t_s": 2.4,
+   "event_id": "e040",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (202 requests a minute)"
+  },
+  {
+   "t_s": 2.4,
+   "event_id": "e041",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (227 requests a minute)"
+  },
+  {
+   "t_s": 2.7,
+   "event_id": "e042",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (198 requests a minute)"
+  },
+  {
+   "t_s": 2.7,
+   "event_id": "e043",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (220 requests a minute)"
+  },
+  {
+   "t_s": 3.0,
+   "event_id": "e044",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Behaviour matches a scripted bot (197 requests a minute)"
+  },
+  {
+   "t_s": 3.0,
+   "event_id": "e045",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "10 account pages read in 3 s with nothing else done"
+  },
+  {
+   "t_s": 3.4,
+   "event_id": "e046",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "10 account pages read in 3 s with nothing else done"
+  },
+  {
+   "t_s": 3.4,
+   "event_id": "e047",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "11 account pages read in 3 s with nothing else done"
+  },
+  {
+   "t_s": 3.7,
+   "event_id": "e048",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "11 account pages read in 3 s with nothing else done"
+  },
+  {
+   "t_s": 3.7,
+   "event_id": "e049",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "12 account pages read in 4 s with nothing else done"
+  },
+  {
+   "t_s": 4.0,
+   "event_id": "e050",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "12 account pages read in 4 s with nothing else done"
+  },
+  {
+   "t_s": 4.0,
+   "event_id": "e051",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "13 account pages read in 4 s with nothing else done"
+  },
+  {
+   "t_s": 4.3,
+   "event_id": "e052",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "13 account pages read in 4 s with nothing else done"
+  },
+  {
+   "t_s": 4.3,
+   "event_id": "e053",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "14 account pages read in 4 s with nothing else done"
+  },
+  {
+   "t_s": 4.7,
+   "event_id": "e054",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "14 account pages read in 4 s with nothing else done"
+  },
+  {
+   "t_s": 4.7,
+   "event_id": "e055",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "15 account pages read in 5 s with nothing else done"
+  },
+  {
+   "t_s": 5.0,
+   "event_id": "e056",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "15 account pages read in 5 s with nothing else done"
+  },
+  {
+   "t_s": 5.0,
+   "event_id": "e057",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "16 account pages read in 5 s with nothing else done"
+  },
+  {
+   "t_s": 5.3,
+   "event_id": "e058",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "16 account pages read in 5 s with nothing else done"
+  },
+  {
+   "t_s": 5.3,
+   "event_id": "e059",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "17 account pages read in 5 s with nothing else done"
+  },
+  {
+   "t_s": 5.6,
+   "event_id": "e060",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "17 account pages read in 5 s with nothing else done"
+  },
+  {
+   "t_s": 5.6,
+   "event_id": "e061",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "18 account pages read in 6 s with nothing else done"
+  },
+  {
+   "t_s": 6.0,
+   "event_id": "e062",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "18 account pages read in 6 s with nothing else done"
+  },
+  {
+   "t_s": 6.0,
+   "event_id": "e063",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "19 account pages read in 6 s with nothing else done"
+  },
+  {
+   "t_s": 6.3,
+   "event_id": "e064",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "19 account pages read in 6 s with nothing else done"
+  },
+  {
+   "t_s": 6.3,
+   "event_id": "e065",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "20 account pages read in 6 s with nothing else done"
+  },
+  {
+   "t_s": 6.6,
+   "event_id": "e066",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "20 account pages read in 6 s with nothing else done"
+  },
+  {
+   "t_s": 6.6,
+   "event_id": "e067",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "21 account pages read in 7 s with nothing else done"
+  },
+  {
+   "t_s": 6.9,
+   "event_id": "e068",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "21 account pages read in 7 s with nothing else done"
+  },
+  {
+   "t_s": 6.9,
+   "event_id": "e069",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "22 account pages read in 7 s with nothing else done"
+  },
+  {
+   "t_s": 7.3,
+   "event_id": "e070",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "22 account pages read in 7 s with nothing else done"
+  },
+  {
+   "t_s": 7.3,
+   "event_id": "e071",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "23 account pages read in 7 s with nothing else done"
+  },
+  {
+   "t_s": 7.6,
+   "event_id": "e072",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "23 account pages read in 7 s with nothing else done"
+  },
+  {
+   "t_s": 7.6,
+   "event_id": "e073",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "24 account pages read in 8 s with nothing else done"
+  },
+  {
+   "t_s": 7.9,
+   "event_id": "e074",
+   "event_type": "page_view",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "24 account pages read in 8 s with nothing else done"
+  },
+  {
+   "t_s": 7.9,
+   "event_id": "e075",
+   "event_type": "api_call",
+   "page": "/balance",
+   "score": 21,
+   "action": "block",
+   "top_reason": "25 account pages read in 8 s with nothing else done"
+  }
+ ]
+}

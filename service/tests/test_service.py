@@ -270,3 +270,19 @@ def test_agent_challenge_two_calls_succeed_without_409_or_double_counting(
     assert "MANDATE_DAILY_COUNT_EXCEEDED" not in codes(d2)
     assert "AGENT_CHALLENGE_NO_VALID_SOURCE" in codes(d2)
     assert d2["details"]["agent_challenge"] is None
+
+
+@needs_world
+def test_demo_mode_writes_the_console_feed_with_a_trust_line_ending_at_the_decision(seed, tmp_path):
+    feed = tmp_path / "feed.jsonl"
+    app = create_app(
+        STATE_DIR, journal=tmp_path / "j.jsonl", seed=seed, audit=tmp_path / "a.jsonl",
+        console_feed=feed,
+    )  # fmt: skip
+    decision = TestClient(app).post("/score", json={"events": golden_log("G04")}).json()
+    record = json.loads(feed.read_text("utf-8").splitlines()[-1])
+    assert record["decision"]["action"] == decision["action"] == "block"
+    line = record["trust_line"]
+    assert len(line) >= 3
+    assert line[-1]["score"] == decision["agent_trust_score"]  # same view, same answer
+    assert [p["t_s"] for p in line] == sorted(p["t_s"] for p in line)

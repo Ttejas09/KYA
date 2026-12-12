@@ -1,0 +1,501 @@
+{
+ "session_id": "G-0005",
+ "decided_at_ms": 1794721841197,
+ "replay": "G05_app_scam_human_victim",
+ "title": "A person is talked into paying a 'refund desk' (APP scam)",
+ "story": "A fake CityPower support page on another site tells Arjun to add a 'refund' account and send ₹25,000. He pastes the account details, hesitates, then pays. It's fraud by intent, even though he made the payment himself.",
+ "truth": {
+  "actor_class": "human",
+  "is_fraud": true,
+  "typology": "app_scam_human_victim"
+ },
+ "decision": {
+  "agent_class": "human",
+  "agent_trust_score": 55,
+  "action": "block",
+  "reason_codes": [
+   "First payment from this customer to this payee",
+   "Session is from a device this customer has used before",
+   "Behaviour matches a person (0% of clicks with no mouse movement before them)",
+   "2 fields were filled without any keystrokes and not by browser autofill",
+   "Spent no longer on the high-value confirmation page than on ordinary pages"
+  ],
+  "scoring_latency_ms": 2.33,
+  "details": {
+   "p_fraud": 0.3333333333333333,
+   "class_probabilities": {
+    "human": 0.9987744727243605,
+    "scripted_bot": 0.000490501957768364,
+    "llm_agent": 0.0007350253178712642
+   },
+   "novelty": 0.8485,
+   "segments": [
+    {
+     "from_ms": 1794721800000,
+     "actor_class": "human"
+    }
+   ],
+   "scored_event_id": "e072",
+   "exposure_inr": 25000.0,
+   "exposure_basis": "amount",
+   "expected_cost_inr": {
+    "allow": 8333.33,
+    "step_up": 2513.33,
+    "hold": 933.33,
+    "block": 333.33
+   },
+   "action_candidates": {
+    "cost_optimal": "block",
+    "rule_floor": null,
+    "novelty_floor": null,
+    "degraded_floor": null
+   },
+   "hard_floor": null,
+   "decision_line": "Expected loss if allowed (₹8,333.33) exceeds the ₹333.33 expected cost of a block",
+   "counterfactual": null,
+   "reason_code_ids": [
+    "FIRST_TIME_PAYEE",
+    "KNOWN_DEVICE",
+    "ACTOR_HUMAN",
+    "VALUES_WITHOUT_TYPING",
+    "STAKE_BLIND_TIMING"
+   ],
+   "evidence": [
+    {
+     "code": "FIRST_TIME_PAYEE",
+     "lane": "context",
+     "points": -28.07,
+     "available": true,
+     "text": "First payment from this customer to this payee",
+     "params": {},
+     "event_ids": [
+      "e072"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "KNOWN_DEVICE",
+     "lane": "context",
+     "points": 3.37,
+     "available": true,
+     "text": "Session is from a device this customer has used before",
+     "params": {},
+     "event_ids": [],
+     "min_action": null
+    },
+    {
+     "code": "ACTOR_HUMAN",
+     "lane": "actor",
+     "points": 0.0,
+     "available": true,
+     "text": "Behaviour matches a person (0% of clicks with no mouse movement before them)",
+     "params": {
+      "signal": "0% of clicks with no mouse movement before them"
+     },
+     "event_ids": [
+      "e072"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "VALUES_WITHOUT_TYPING",
+     "lane": "actor",
+     "points": 0.0,
+     "available": true,
+     "text": "2 fields were filled without any keystrokes and not by browser autofill",
+     "params": {
+      "count": "2"
+     },
+     "event_ids": [
+      "e072"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "STAKE_BLIND_TIMING",
+     "lane": "actor",
+     "points": 0.0,
+     "available": true,
+     "text": "Spent no longer on the high-value confirmation page than on ordinary pages",
+     "params": {},
+     "event_ids": [
+      "e069",
+      "e072"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "SESSION_FAMILIAR",
+     "lane": "actor",
+     "points": 0.0,
+     "available": true,
+     "text": "This session resembles those seen in training (novelty 0.85)",
+     "params": {
+      "novelty": "0.85"
+     },
+     "event_ids": [
+      "e072"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "AGENT_UNSIGNED",
+     "lane": "authenticity",
+     "points": 0.0,
+     "available": true,
+     "text": "Not every request was signed by an agent, so no agent identity is verified",
+     "params": {},
+     "event_ids": [],
+     "min_action": null
+    },
+    {
+     "code": "PAYEE_PASTED_AFTER_OUTSIDE_SITE",
+     "lane": "allegiance",
+     "points": -0.0,
+     "available": true,
+     "text": "Payee was pasted 10 s after arriving from https://citypower-refunds.example",
+     "params": {
+      "origin": "https://citypower-refunds.example",
+      "seconds": "10"
+     },
+     "event_ids": [
+      "e022"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "PAYEE_MANY_NEW_PAYERS",
+     "lane": "context",
+     "points": -0.0,
+     "available": true,
+     "text": "7 unrelated customers paid this payee in the last 24 hours",
+     "params": {
+      "count": "7",
+      "window": "24 hours"
+     },
+     "event_ids": [
+      "e072"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "PAYEE_NEW_ACCOUNT",
+     "lane": "context",
+     "points": -0.0,
+     "available": true,
+     "text": "Payee account was opened 9 days ago",
+     "params": {
+      "days": "9"
+     },
+     "event_ids": [
+      "e072"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "AMOUNT_UNUSUAL",
+     "lane": "context",
+     "points": -0.0,
+     "available": true,
+     "text": "₹25,000 is 8.3 times this customer's usual transfer payment",
+     "params": {
+      "amount": "25,000",
+      "category": "transfer",
+      "multiple": "8.3"
+     },
+     "event_ids": [
+      "e072"
+     ],
+     "min_action": null
+    },
+    {
+     "code": "NAME_MISMATCH",
+     "lane": "context",
+     "points": -0.0,
+     "available": true,
+     "text": "Payee name does not match the account holder",
+     "params": {},
+     "event_ids": [
+      "e053"
+     ],
+     "min_action": null
+    }
+   ],
+   "points": {
+    "baseline": 28.71,
+    "evidence_total": -24.7
+   },
+   "lane_scores": {
+    "actor": 0.0,
+    "authenticity": 0.0,
+    "authority": 0,
+    "allegiance": 0.0,
+    "context": -24.7
+   },
+   "degraded": [],
+   "agent_challenge": null,
+   "input_sha256": "e8513026c947f51953515c2c561adc00c06a113bc9c6eb13651653118feacbf9",
+   "versions": {
+    "contract": "1.18.0",
+    "engine": "0.2.0",
+    "models": "a:fb0e3b3c b:749f77a2 n:e722fcd5 g:a522eb5e f:5869421e",
+    "rules": "0.2.0",
+    "catalogue": "1.3.0"
+   }
+  }
+ },
+ "trust_line": [
+  {
+   "t_s": 0.0,
+   "event_id": "e001",
+   "event_type": "page_view",
+   "page": "/login",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 1.7,
+   "event_id": "e003",
+   "event_type": "click",
+   "page": "/login",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 4.0,
+   "event_id": "e011",
+   "event_type": "input_change",
+   "page": "/login",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 4.3,
+   "event_id": "e013",
+   "event_type": "click",
+   "page": "/login",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 4.3,
+   "event_id": "e014",
+   "event_type": "input_change",
+   "page": "/login",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 4.6,
+   "event_id": "e016",
+   "event_type": "click",
+   "page": "/login",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 4.6,
+   "event_id": "e017",
+   "event_type": "form_submit",
+   "page": "/login",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 4.6,
+   "event_id": "e018",
+   "event_type": "api_call",
+   "page": "/login",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 4.6,
+   "event_id": "e019",
+   "event_type": "page_view",
+   "page": "/payees/add",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 14.2,
+   "event_id": "e021",
+   "event_type": "click",
+   "page": "/payees/add",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 14.2,
+   "event_id": "e022",
+   "event_type": "input_change",
+   "page": "/payees/add",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 14.5,
+   "event_id": "e024",
+   "event_type": "click",
+   "page": "/payees/add",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 14.5,
+   "event_id": "e025",
+   "event_type": "input_change",
+   "page": "/payees/add",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 14.8,
+   "event_id": "e027",
+   "event_type": "click",
+   "page": "/payees/add",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 20.8,
+   "event_id": "e048",
+   "event_type": "input_change",
+   "page": "/payees/add",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 21.2,
+   "event_id": "e050",
+   "event_type": "click",
+   "page": "/payees/add",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 21.2,
+   "event_id": "e051",
+   "event_type": "form_submit",
+   "page": "/payees/add",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 21.2,
+   "event_id": "e052",
+   "event_type": "api_call",
+   "page": "/payees/add",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 21.2,
+   "event_id": "e054",
+   "event_type": "page_view",
+   "page": "/transfer",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 27.2,
+   "event_id": "e056",
+   "event_type": "click",
+   "page": "/transfer",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 27.5,
+   "event_id": "e058",
+   "event_type": "click",
+   "page": "/transfer",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 29.0,
+   "event_id": "e064",
+   "event_type": "input_change",
+   "page": "/transfer",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 29.3,
+   "event_id": "e066",
+   "event_type": "click",
+   "page": "/transfer",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 29.3,
+   "event_id": "e067",
+   "event_type": "form_submit",
+   "page": "/transfer",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 29.3,
+   "event_id": "e068",
+   "event_type": "api_call",
+   "page": "/transfer",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 29.4,
+   "event_id": "e069",
+   "event_type": "page_view",
+   "page": "/transfer/confirm",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 41.2,
+   "event_id": "e071",
+   "event_type": "click",
+   "page": "/transfer/confirm",
+   "score": 65,
+   "action": "block",
+   "top_reason": "Session is from a device this customer has used before"
+  },
+  {
+   "t_s": 41.2,
+   "event_id": "e072",
+   "event_type": "transaction",
+   "page": "/transfer/confirm",
+   "score": 55,
+   "action": "block",
+   "top_reason": "First payment from this customer to this payee"
+  }
+ ]
+}

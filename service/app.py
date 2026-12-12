@@ -56,6 +56,7 @@ from jobs.payee_history import payee_history_writes
 from jobs.profile_update import profile_writes, visits_of_bank_log
 from jobs.reputation_update import reputation_writes
 from jobs.state_seed import runs_start_ms, world_writes
+from service.console_feed import append_feed, trust_line
 
 ROOT = Path(__file__).resolve().parents[1]
 GOLDEN = ROOT / "contracts" / "golden"
@@ -146,6 +147,7 @@ def create_app(
     seed: list[Write] | None = None,
     audit: Path | None = None,
     as_of_ms: int | None = None,
+    console_feed: Path | None = None,
 ) -> FastAPI:
     state_dir = state_dir or Path(os.environ.get("KYA_STATE_DIR", ROOT / "data" / "state"))
     if journal is None:
@@ -154,6 +156,8 @@ def create_app(
         audit = Path(os.environ.get("KYA_AUDIT", state_dir / "audit.jsonl"))
     if as_of_ms is None:
         as_of_ms = start_moment(state_dir, seed)
+    if console_feed is None and os.environ.get("KYA_CONSOLE_FEED"):  # demo mode only (5.1)
+        console_feed = Path(os.environ["KYA_CONSOLE_FEED"])
     store = build_store(state_dir, journal, seed, as_of_ms)
     store.served_ms = served_before(audit)
     # The seeded store is millions of long-lived objects; a full collection walking them all
@@ -191,6 +195,11 @@ def create_app(
             at_ms = decision_time(events)
         except (ValueError, KeyError, TypeError) as exc:
             return JSONResponse({"error": str(exc) or "unreadable log"}, status_code=400)
+        # Demo mode: the console's trust line, built before the decision because each point
+        # needs a view as of its own, earlier moment (service/console_feed.py). Display work,
+        # so the scorer's clock starts after it.
+        line = trust_line(events, store) if console_feed is not None else None
+        started = time.perf_counter() if line is not None else started
         try:
             view = store.view(at_ms)
         except FutureWriteError:
@@ -207,6 +216,8 @@ def create_app(
         decision["scoring_latency_ms"] = round((time.perf_counter() - started) * 1000, 3)
         record = {"session_id": events[0].get("session_id"), "decided_at_ms": at_ms}
         append_audit(audit, {**record, **audit_record(decision, lane_ms, overruns)})
+        if console_feed is not None:
+            append_feed(console_feed, {**record, "decision": decision, "trust_line": line})
         store.apply(counts)  # journalled first, like every write
         codes = [i["code"] for i in decision["details"]["evidence"]]
         decided.setdefault(str(events[0].get("session_id")), []).append(codes)

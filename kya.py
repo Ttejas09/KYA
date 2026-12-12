@@ -50,9 +50,7 @@ VENV = ROOT / ".venv"
 PYTHON_VERSION = "3.13"  # must match requires-python in pyproject.toml
 
 # Command name -> the PLAN step that builds it. Shown in `--help` so everyone sees the full picture.
-NOT_BUILT_YET = {
-    "demo": "5.2",
-}
+NOT_BUILT_YET: dict[str, str] = {}
 
 
 def venv_python() -> Path:
@@ -71,7 +69,8 @@ def load_env_file(path: Path = ROOT / ".env") -> None:
     """Put .env's KEY=value lines into the environment, for this command and what it starts.
 
     A variable already set in the shell wins, and an empty value is skipped, so `KYA_SCORER_URL=`
-    leaves record mode on. Values are never printed: KYA_HASH_SALT is a secret.
+    leaves record mode on. A variable set *empty* in the shell doesn't win: some terminals export
+    ANTHROPIC_API_KEY="" and it would hide the real key. Values are never printed.
     """
     if not path.exists():
         return
@@ -80,8 +79,8 @@ def load_env_file(path: Path = ROOT / ".env") -> None:
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = (part.strip() for part in line.split("=", 1))
-        if value:
-            os.environ.setdefault(key, value)
+        if value and not os.environ.get(key):
+            os.environ[key] = value
 
 
 def run(cmd: list[str | Path]) -> int:
@@ -236,6 +235,18 @@ def cmd_eval(args: argparse.Namespace) -> int:
     return run([venv_python(), "-m", "evaluation", *args.passthrough])
 
 
+def cmd_demo(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "simulation.demo", *args.passthrough])
+
+
+def cmd_console(args: argparse.Namespace) -> int:
+    if not_set_up():
+        return 1
+    return run([venv_python(), "-m", "console", *args.passthrough])
+
+
 def cmd_latency(args: argparse.Namespace) -> int:
     if not_set_up():
         return 1
@@ -364,6 +375,12 @@ def main() -> int:
     commands.add_parser(
         "latency", help="time the scorer step by step: [log files] [--repeat 50] [--out DIR]"
     ).set_defaults(func=cmd_latency, passes_through=True)
+    commands.add_parser(
+        "demo", help="the finals demo: up [--keep] | agent legit|hijack | replays (PLAN 5.2)"
+    ).set_defaults(func=cmd_demo, passes_through=True)
+    commands.add_parser(
+        "console", help="the analyst console alone, on http://127.0.0.1:8200 [--port N]"
+    ).set_defaults(func=cmd_console, passes_through=True)
     commands.add_parser(
         "paysim",
         help="PaySim: fetch (from Kaggle) | profile (its shapes) | report (provenance page)",
