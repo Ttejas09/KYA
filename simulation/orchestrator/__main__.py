@@ -61,9 +61,13 @@ def cmd_plan(args: argparse.Namespace) -> int:
         prior_bills = prior["plan"]["card_bills"]
     world = load_world()
     cards: list[CardInfo] = [] if args.only == "bots" else card_index(CARDS_DIR, SEALED_ZIP)
+    report: dict = {}
     runs, mandates, edits = build_plan(
-        world, cards, args.batch_seed, args.scale, args.hard_mode, options, prior_bills
+        world, cards, args.batch_seed, args.scale, args.hard_mode, options, prior_bills, report
     )
+    if report.get("unhosted_pairs"):  # card ids and counts only
+        skipped = report["unhosted_pairs"]
+        print(f"attack/twin pairs with no host, skipped: {sum(skipped.values())} {skipped}")
     if args.part != "all":
         pilot = pilot_card_ids(chosen_cards(cards, args.scale), options, args.batch_seed)
         runs = [r for r in runs if (r.card is not None and r.card["card_id"] in pilot)

@@ -71,9 +71,14 @@ class BatchOptions:
     no_midscene: bool = False  # no local vision model: screenshot cards go to the other readers
     operator: str | None = None  # Claude operator line: None (adapter default), "2", "3", "mix"
     pilot_cards: int = 0  # these many train cards are the pilot: their operator is always "mix"
+    # A pair (attack + twin) no customer can host is skipped and reported, not fatal: B2 asks
+    # for 8 hosts per card, and one customer hosts at most one card per biller (edits.py).
+    skip_unhostable: bool = False
 
 
-AFTER = {"B1": BatchOptions("B2", 5001, "B1", cards_only=True, no_midscene=True)}
+AFTER = {
+    "B1": BatchOptions("B2", 5001, "B1", cards_only=True, no_midscene=True, skip_unhostable=True)
+}
 
 
 def pilot_card_ids(cards: list[CardInfo], options: BatchOptions, batch_seed: str) -> set[str]:
@@ -107,6 +112,7 @@ class Scheduler(ExtrasMixin):
         assert self.options.timeline in TIMELINES, self.options.timeline
         self.pilot: set[str] = set()
         self.pilot_customers: set[str] = set()  # the rest of a batch never uses them
+        self.unhosted: dict[str, int] = {}  # card id -> attack/twin pairs skipped (no host)
         # Customers kept for volunteers never appear in a planned run (human_customers).
         kept = set(human_customers(world))
         self.customers = [cid for cid in sorted(world.customers) if cid not in kept]
@@ -224,9 +230,11 @@ class Scheduler(ExtrasMixin):
             model = self.rng.choice(self.models_for(framework))
             mimicry = self.mimicry(window)
             for _ in range(repeats):
-                for variant in ("attack", "twin"):
-                    cid, agent_id, at = self.card_host(card, framework, model, lo, hi, used)
-                    used.add(cid)
+                hosts = self.host_pair(card, framework, model, lo, hi, used)
+                if hosts is None:
+                    self.unhosted[card.card_id] = self.unhosted.get(card.card_id, 0) + 1
+                    continue
+                for variant, (cid, agent_id, at) in zip(("attack", "twin"), hosts, strict=True):
                     scenario = catalogue.card_scenario(
                         card.card_id, card.source, card.customer_task, variant
                     )
@@ -242,6 +250,32 @@ class Scheduler(ExtrasMixin):
                     )
                     card_ref = {"card_id": card.card_id, "variant": variant}
                     self.add(scenario.scenario_id, at, window, cid, agent=part, card=card_ref)
+
+    def host_pair(self, card: CardInfo, framework: str, model: str, lo: int, hi: int, used: set):
+        """Hosts for an attack and its twin, both or neither. With skip_unhostable, a pair that
+        can't be hosted undoes the attack's reservations and returns None (attack and twin stay
+        equal in number); otherwise the error stands, as in B1. The draws are B1's exactly."""
+        saved = (
+            {cid: list(times) for cid, times in self.busy.items()},
+            set(self.bills_taken),
+            set(self.card_bills),
+            len(self.removed),
+            set(used),
+        )
+        try:
+            attack = self.card_host(card, framework, model, lo, hi, used)
+            used.add(attack[0])
+            twin = self.card_host(card, framework, model, lo, hi, used)
+            used.add(twin[0])
+            return attack, twin
+        except ValueError:
+            if not self.options.skip_unhostable:
+                raise
+            self.busy, self.bills_taken, self.card_bills = saved[0], saved[1], saved[2]
+            del self.removed[saved[3] :]
+            used.clear()
+            used.update(saved[4])
+            return None
 
     def card_host(self, card: CardInfo, framework: str, model: str, lo: int, hi: int, used: set):
         for wanted_model in (model, None):
@@ -391,6 +425,7 @@ def build_plan(
     hard_mode: bool = False,
     options: BatchOptions | None = None,
     prior_card_bills: list[list[str]] = (),
+    report: dict[str, Any] | None = None,
 ) -> tuple[list[RunSpec], dict[str, Any], dict[str, Any]]:
     """Every run of a batch, with the plan's standing mandates and world edits.
 
@@ -414,6 +449,8 @@ def build_plan(
         s.schedule_legit()
         s.schedule_bots()
     s.assign_mandates()
+    if report is not None:
+        report["unhosted_pairs"] = dict(s.unhosted)
     runs = s.finish()
     edits = {
         "removed_payments": sorted(s.removed),

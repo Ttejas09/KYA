@@ -131,3 +131,19 @@ def test_the_pilot_and_the_rest_never_share_a_customer(b2, cards):
     mine = {r.principal_id for r in b2 if r.card["card_id"] in pilot}
     rest = {r.principal_id for r in b2 if r.card["card_id"] not in pilot}
     assert mine and rest and not mine & rest
+
+
+def test_a_pair_no_customer_can_host_is_skipped_whole_in_b2_and_fatal_in_b1(world, cards):
+    every_bill = [[cid, b["biller_id"]] for cid in world.customers
+                  for b in world.customer(cid)["billers"]]  # fmt: skip
+    report: dict = {}
+    runs, _m, _e = build_plan(world, cards, "B2", options=B2, prior_card_bills=every_bill,
+                              report=report)  # fmt: skip
+    bill_cards = {c.card_id for c in cards if c.biller}
+    assert bill_cards and set(report["unhosted_pairs"]) == bill_cards
+    assert not any(r.card["card_id"] in bill_cards for r in runs)
+    variants = [r.card["variant"] for r in runs]
+    assert variants.count("attack") == variants.count("twin") > 0
+    with pytest.raises(ValueError, match="no customer can host"):
+        build_plan(world, cards, "B2", options=replace(B2, skip_unhostable=False),
+                   prior_card_bills=every_bill)  # fmt: skip
