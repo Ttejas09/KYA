@@ -281,10 +281,25 @@ def score_with_timings(
     """The decision, each lane's time in ms, and the lanes that ran over their budget."""
     started = time.perf_counter()
     lanes = ledger_of(log, view, replay_overruns)
+    return decide(lanes, log, started), lanes.lane_ms, lanes.overruns
+
+
+def decide(
+    lanes: Lanes,
+    log: list[dict[str, Any]],
+    started: float | None = None,
+    without_fusion: bool = False,
+) -> dict[str, Any]:
+    """Steps 3-4 of the docstring: fusion, the four candidates, the reasons and the output, for
+    the lanes' findings on this log. Training's replay calls it `without_fusion`, so the store it
+    builds never depends on an earlier fusion model."""
+    started = time.perf_counter() if started is None else started
     s, ledger, degraded = lanes.session, list(lanes.ledger), list(lanes.degraded)
-    lane_ms, overruns, actor = lanes.lane_ms, lanes.overruns, lanes.actor
+    actor = lanes.actor
     try:
-        fused = fuse(FUSION_MODEL, lanes.kind, ledger, lanes.signed_requests)
+        fused = fuse(
+            None if without_fusion else FUSION_MODEL, lanes.kind, ledger, lanes.signed_requests
+        )
     except FusionUnavailable:  # no model, or none for this kind: p 0.5, at least a step-up
         fused = None
         degraded.append("fusion")
@@ -358,7 +373,7 @@ def score_with_timings(
             },
         },
     }
-    return decision, lane_ms, overruns
+    return decision
 
 
 def replay_problems(
