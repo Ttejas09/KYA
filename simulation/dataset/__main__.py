@@ -8,6 +8,8 @@ generate  copy the kept train sessions into data/generated/ (the fitted generato
           run `build` afterwards to take them in.
 shortcuts look for a single fact that gives the answer away, in train and validation only
           -> data/splits/SHORTCUTS.json
+pack      the dataset and labels as one archive for the submission -> dist/kya-dataset-v1.zip
+          (+ .sha256); unzip it at the repo root. The lead runs it (it reads data/runs/).
 
 Both print counts, ids and short reasons only, never text from a log, a page or a card.
 """
@@ -18,6 +20,7 @@ import argparse
 import sys
 
 from simulation.dataset.build import build_dataset, check_dataset, write_shortcut_report
+from simulation.dataset.pack import ROOT, pack_dataset
 from simulation.dataset.sources import DatasetError
 from simulation.generator.copies import generate
 
@@ -40,7 +43,22 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("check", help="confirm nothing changed since the build")
     commands.add_parser("generate", help="copy train sessions into data/generated/")
     commands.add_parser("shortcuts", help="look for shortcuts in train and validation")
+    pack = commands.add_parser("pack", help="the dataset and labels as one zip for the submission")
+    pack.add_argument("--out", default=str(ROOT / "dist" / "kya-dataset-v1.zip"))
     args = parser.parse_args(argv)
+
+    if args.command == "pack":
+        from pathlib import Path
+
+        try:
+            summary = pack_dataset(ROOT / "data", Path(args.out))
+        except FileNotFoundError as error:
+            print(f"nothing packed: {error}")
+            return 1
+        print(f"packed     {summary['files']} files -> {summary['out']}")
+        print("by folder  ", ", ".join(f"{k} {n}" for k, n in summary["by_folder"].items()))
+        print("sha256     ", summary["sha256"])
+        return 0
 
     if args.command == "shortcuts":
         report = write_shortcut_report()

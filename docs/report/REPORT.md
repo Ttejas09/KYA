@@ -65,19 +65,21 @@ On the test split (137 sessions, 44 fraud), with 95% bootstrap intervals over se
 
 | Metric | Value | Test set | Baseline |
 |---|---|---|---|
-| Macro-F1, human / bot / agent | 0.987 [0.965, 1] | full test | |
-| Recall per class | 1.0 / 1.0 / 0.976 | full test | |
-| ROC-AUC, malicious vs legitimate | 0.927 [0.871, 0.974] | full test | |
-| PR-AUC | 0.847 [0.727, 0.942] | full test | |
-| ROC-AUC, unseen framework (Midscene) | 0.548 [0.31, 0.80] | 15 sessions, 2 fraud | |
-| ROC-AUC, unseen attack styles | 0.339 [0.29, 0.38] | 25 sessions, 1 fraud | |
+| Macro-F1, human / bot / agent | 0.987 [0.965, 1] | full test | n/a: the rule baseline gives actions, not classes |
+| Recall per class | 1.0 / 1.0 / 0.976 | full test | n/a (as above) |
+| ROC-AUC, malicious vs legitimate | 0.927 [0.871, 0.974] | full test | n/a: the rule baseline gives no score |
+| PR-AUC | 0.847 [0.727, 0.942] | full test | fraud share 0.32 (a random score) |
+| ROC-AUC, unseen framework (Midscene) | 0.548 [0.31, 0.80] | 15 sessions, 2 fraud | 0.5 (random) |
+| PR-AUC, unseen framework | 0.027 [0.010, 0.099] | 15 sessions, 2 fraud | fraud share 0.13 |
+| ROC-AUC, unseen attack styles | 0.339 [0.29, 0.38] | 25 sessions, 1 fraud | 0.5 (random) |
+| PR-AUC, unseen attack styles | 0.011 [0.010, 0.042] | 25 sessions, 1 fraud | fraud share 0.04 |
 | Cost per 1,000, dataset prevalence | ₹1.41M | full test | rules ₹18.7M, allow-all ₹38.8M |
 | Cost per 1,000 at 1% fraud | ₹205k | re-weighted | rules ₹602k, allow-all ₹1.21M |
 | Cost per 1,000 at 0.1% fraud | ₹170k | re-weighted | rules ₹79k, allow-all ₹121k |
 | Cost per 1,000, real prevalence (0.00068%) | ₹166k | re-weighted | rules ₹21.7k, allow-all ₹822 |
 | Latency p50 / p95 / p99 (i7-13620H) | 1.6 / 5.6 / 7.3 ms | 27,800 decisions | budget 100 ms |
 | Decisions with reason codes | 100% | every decision | target 100% |
-| Hard mode | not attempted | | stretch goal |
+| Macro-F1, recall and AUC in hard mode (agents mimicking people) | not attempted | | stretch goal (brief p.6) |
 
 **Robustness** (test):
 
@@ -121,6 +123,8 @@ On the test split (137 sessions, 44 fraud), with 95% bootstrap intervals over se
 ```
 python kya.py setup
 python kya.py world write
+# unzip kya-dataset-v1.zip at the repo root (python kya.py dataset pack makes it), then:
+python kya.py dataset check
 python kya.py eval reproduce
 python kya.py latency
 ```

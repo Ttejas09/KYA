@@ -1,0 +1,27 @@
+<section id="scenarios">
+<p class="eyebrow">Scenario note for the demo</p>
+<h2>Seven fraud typologies, priced with the brief’s matrix</h2>
+<div class="row" style="flex:1;gap:56px">
+<div class="col" style="flex:1.1;gap:20px">
+<div class="typo">
+<p><span class="mono">G03 G04</span> prompt-injected agent sent to an attacker’s payee</p>
+<p><span class="mono">G05 G06</span> APP scam on a person, and on an agent</p>
+<p><span class="mono">G07</span> stolen or forged mandate</p>
+<p><span class="mono">G08</span> credential stuffing</p>
+<p><span class="mono">G09</span> mule-account forwarding</p>
+<p><span class="mono">G10</span> synthetic-identity sign-up farm</p>
+<p><span class="mono">G11</span> balance scraping</p>
+</div>
+<p style="font-size:24px">Each typology, and how we simulated it: docs/typologies/README.md</p>
+</div>
+<div style="flex:0.9">
+<table class="tight">
+<tr><th>Actual \ action</th><th class="num">Allow</th><th class="num">Step-up</th><th class="num">Hold</th><th class="num">Block</th></tr>
+<tr><td>Legitimate</td><td class="num">₹0</td><td class="num">₹20</td><td class="num">₹150</td><td class="num">₹500</td></tr>
+<tr><td>Fraud</td><td class="num">100%</td><td class="num">30%</td><td class="num">10%</td><td class="num">₹0</td></tr>
+</table>
+<p style="margin-top:20px;font-size:24px">The brief’s default matrix, unchanged; percentages are of the amount at risk. With no payment, a documented exposure stands in: ₹93,629 for a sign-up (NCRP 2025, average loss per financial-fraud complaint).</p>
+</div>
+</div>
+<aside>7:30–8:00 (30 s). Before the demo, the scenario note the brief asks for. We cover seven agent-era fraud typologies, each with a golden test session: prompt-injected agents sent to an attacker, APP scams on a person and on an agent, a stolen mandate, credential stuffing, mule forwarding, sign-up farms and scraping. Each is documented with how we simulated it. Every cost we report uses the brief’s default matrix unchanged; when no money moves, a documented exposure stands in.</aside>
+</section>

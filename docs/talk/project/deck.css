@@ -39,3 +39,8 @@ tr.us td{font-weight:600;background:#E3F0EA}
 .d1{animation-delay:.15s}.d2{animation-delay:.3s}.d3{animation-delay:.45s}.d4{animation-delay:.6s}.d5{animation-delay:.75s}
 .fragment{opacity:0.15}
 .fragment.visible{opacity:1}
+table.tight td{font-size:24px;padding:10px 16px}
+table.tight th{font-size:24px;padding:10px 16px}
+.typo{display:grid;grid-template-columns:1fr 1fr;gap:16px 32px}
+.typo p{font-size:26px;color:var(--ink)}
+.typo .mono{color:var(--jadeD);font-weight:600}

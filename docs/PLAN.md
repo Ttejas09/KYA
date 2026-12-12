@@ -791,6 +791,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - A replay mode for recorded sessions.
 
 ### [x] 5.2 Live demo and backups (everyone)
+- **Brief check (2026-12-12):** dataset and labels ship as `kya.py dataset pack` → `dist/kya-dataset-v1.zip` (the lead runs it); the report's table gained PR-AUC on the unseen subsets and a baseline value in every row. **Left for the lead:** the demo video (≤ 3 min, brief p.11), confirming the volunteers' signed consent forms exist (brief p.7).
 - **Built (2026-12-12):** `kya.py demo up | agent legit | agent hijack | replays` (`simulation/demo/`), scene notes `docs/DEMO.md`; rehearsed live (scene 2 step-up 79, scene 3 block 49). **Left for the lead:** the backup video (3 minutes or less).
 - Run one human, one legitimate-agent and one malicious-agent session live.
 - A scenario note covering the typologies and the cost matrix.
@@ -809,7 +810,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 ### [~] 5.5 Judge prep (everyone)
 - **Study guides (2026-12-12):** `docs/study/` (three PDFs: data and world, the scorer, trust and results), each ending in judge questions; the weak spots with honest answers in guide 3 §7. Left: `/grill` rehearsals.
-- **The 20-minute talk (2026-12-12):** 15 slides with minute-by-minute speaker notes and the live-demo cut-in at 9:00–14:30; a Slides artifact (https://claude.ai/artifact/3pc5Qk5PUqUA2PFwzHXNRj, private to the lead; downloads as .pptx or PDF), source in `docs/talk/project/`.
+- **The 20-minute talk (2026-12-12):** 17 slides (with the brief's results summary table and scenario note, p.11–12) and minute-by-minute speaker notes; live demo 8:00–12:45, a minute of buffer; a Slides artifact (https://claude.ai/artifact/3pc5Qk5PUqUA2PFwzHXNRj, private to the lead; downloads as .pptx or PDF), source in `docs/talk/project/`.
 - Run `/grill` on every lane and on the decision layer.
 - Everyone can explain the five lanes, the cost formula and the electricity-bill hijack.
 

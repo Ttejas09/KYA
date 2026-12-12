@@ -1,0 +1,17 @@
+<section id="summary">
+<p class="eyebrow">Results summary · one row per success metric</p>
+<h2 style="margin-bottom:32px">Every metric the brief lists, with its baseline</h2>
+<table class="tight">
+<tr><th>Metric</th><th class="num">KYA</th><th>Test set</th><th>Baseline</th></tr>
+<tr><td>Macro-F1, human / bot / agent</td><td class="num">0.987</td><td>137 sessions</td><td>n/a (rules don’t classify)</td></tr>
+<tr><td>Recall per class</td><td class="num">1.0 / 1.0 / 0.976</td><td>137 sessions</td><td>n/a</td></tr>
+<tr class="us"><td>ROC-AUC · PR-AUC, fraud vs legitimate</td><td class="num">0.927 · 0.847</td><td>137, 44 fraud</td><td>random 0.5 · 0.32</td></tr>
+<tr><td>ROC-AUC · PR-AUC, unseen framework</td><td class="num">0.548 · 0.027</td><td>15, 2 fraud</td><td>random 0.5 · 0.13</td></tr>
+<tr><td>ROC-AUC · PR-AUC, unseen attack styles</td><td class="num">0.339 · 0.011</td><td>25, 1 fraud</td><td>random 0.5 · 0.04</td></tr>
+<tr class="us"><td>Cost per 1,000 sessions</td><td class="num">₹1.41M</td><td>137 sessions</td><td>rules ₹18.7M · allow-all ₹38.8M</td></tr>
+<tr><td>Latency p50 · p95</td><td class="num">1.6 · 5.6 ms</td><td>27,800 decisions</td><td>budget 100 ms</td></tr>
+<tr><td>Decisions with reason codes</td><td class="num">100%</td><td>every decision</td><td>target 100%</td></tr>
+<tr><td>Hard mode (agents mimicking people)</td><td class="num">not attempted</td><td>none</td><td>stretch goal</td></tr>
+</table>
+<aside>14:45–15:30 (45 s). This is the results summary table the brief asks for: one row per success metric, with the test set and the baseline. Class detection: macro-F1 0.987. Fraud against legitimate: ROC-AUC 0.927, PR-AUC 0.847, against 0.32 for a random score. On the unseen framework and unseen attack styles the numbers are weak, and they rest on two and one fraud sessions, so we read them as not yet measured, not as a result. Cost: 13 times cheaper than the rules. Latency is far inside the budget, every decision has reasons, and hard mode is marked not attempted rather than left out.</aside>
+</section>

@@ -173,6 +173,7 @@ dataset:     python kya.py dataset build [--freeze] | check   # clean, split and
              # prints counts and ids only; training runs `check` first
              python kya.py dataset generate   # the fitted generator: copies of train sessions -> data/generated/ (3.20); then `build`
              python kya.py dataset shortcuts  # one fact that gives the answer away? train + validation only -> data/splits/SHORTCUTS.json
+             python kya.py dataset pack       # the dataset + labels as dist/kya-dataset-v1.zip for the submission (lead only: reads data/runs/)
 human:       python kya.py human --person P-001 --card H02 [--lan-ip IP]   # one volunteer session (2.2):
              # sheet, a fresh bank, logs -> data/raw/, labels -> data/labels/; reads KYA_HASH_SALT from .env
 train:       python kya.py train realism | actor-a | fusion   # the generator's realism check (AUC <= 0.60) -> results/realism/;
@@ -182,7 +183,11 @@ evaluate:    python kya.py eval [--split validation] [--bootstrap 1000] [--no-ca
              python kya.py eval freeze  # PLAN 4.5: FREEZE.json + git tag; only then: eval --split test (once)
 latency:     python kya.py latency [logs] [--repeat 50]   # times the scorer step by step against p.21;
              # goldens + data/raw by default -> results/latency/latency.json (2.14)
-demo:        (todo) python kya.py demo
+reproduce:   python kya.py eval reproduce   # dataset check, retrain every model, compare hashes with FREEZE.json, rerun every metric
+demo:        python kya.py demo up [--offset 300] [--keep]   # scorer :8001, banks :8000/:8010/:8020, console :8200
+             python kya.py demo agent legit | hijack        # scene 2 / scene 3 (needs ANTHROPIC_API_KEY)
+             python kya.py demo replays                     # the 11 golden replays for the console (offline backup)
+console:     python kya.py console [--port 8200]            # the analyst console alone
 ```
 
 ## 8. Conventions and dependencies

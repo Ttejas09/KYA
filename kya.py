@@ -370,7 +370,7 @@ def main() -> int:
     ).set_defaults(func=cmd_train, passes_through=True)
     commands.add_parser(
         "eval",
-        help="metrics, studies and figures: [--split validation|test] [--bootstrap N] | freeze",
+        help="metrics, studies and figures: [--split validation|test] [--bootstrap N] | freeze | reproduce",
     ).set_defaults(func=cmd_eval, passes_through=True)
     commands.add_parser(
         "latency", help="time the scorer step by step: [log files] [--repeat 50] [--out DIR]"
@@ -401,7 +401,8 @@ def main() -> int:
         "human", help="record one volunteer session: --person P-001 --card H02 [--lan-ip IP]"
     ).set_defaults(func=cmd_human, passes_through=True)
     commands.add_parser(
-        "dataset", help="clean, split and check the merged data: build [--freeze] | check"
+        "dataset",
+        help="clean, split and check the merged data: build [--freeze] | check | pack",
     ).set_defaults(func=cmd_dataset, passes_through=True)
     bank = commands.add_parser("bank", help="start the mock bank server")
     bank.add_argument("--host", default="127.0.0.1", help="bind host (default: 127.0.0.1)")

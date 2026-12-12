@@ -40,6 +40,7 @@ Frozen at tag `results-freeze-faca1c00`. Full output: [results/evaluation/test/R
 | ROC-AUC, malicious vs legitimate | 0.927 [0.871, 0.974] | |
 | PR-AUC | 0.847 [0.727, 0.942] | |
 | ROC-AUC, unseen framework / unseen attack styles | 0.548 / 0.339 (2 and 1 fraud sessions: not meaningful) | |
+| PR-AUC, unseen framework / unseen attack styles | 0.027 / 0.011 (same subsets) | |
 | Cost per 1,000 sessions, dataset prevalence | ₹1.41M | rules ₹18.7M, allow-all ₹38.8M |
 | Cost per 1,000 sessions, real prevalence (0.00068%) | ₹166k | rules ₹21.7k, allow-all ₹822 |
 | Latency, laptop CPU (i7-13620H) | p50 1.6 ms, p95 5.6 ms, p99 7.3 ms | budget 100 ms |
@@ -83,7 +84,7 @@ The scorer alone: `python kya.py service` (POST /score with `{"events": [...]}`)
 python kya.py eval reproduce
 ```
 
-This checks the frozen dataset, retrains every model (actor A and B, goals, novelty, fusion), compares each model file with the hash recorded at the freeze, then reruns every metric, study and figure into `results/evaluation/`. Latency: `python kya.py latency`. The data itself was recorded with `python kya.py plan | run | merge` and built with `python kya.py dataset build`. The logs and labels are not in git; ask us for the archive.
+This checks the frozen dataset, retrains every model (actor A and B, goals, novelty, fusion), compares each model file with the hash recorded at the freeze, then reruns every metric, study and figure into `results/evaluation/`. Latency: `python kya.py latency`. The data itself was recorded with `python kya.py plan | run | merge` and built with `python kya.py dataset build`. The logs and labels are not in git: they ship as `kya-dataset-v1.zip` (made with `python kya.py dataset pack`, SHA-256 beside it). Unzip it at the repo root, then run `python kya.py dataset check` before `eval reproduce`.
 
 ## Data and paid APIs
 
