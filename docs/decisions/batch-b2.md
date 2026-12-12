@@ -59,3 +59,18 @@ line 2, 5 of 21 did nothing and 2 of 21 ended in fraud. No agent crashed (every 
 - **For v2 (the review):** every B2 session has probes on, Jan–Mar dates, no background sessions,
   and B2 is fraud-enriched. Pooled with v1, "is this B2?" could stand in for fraud; the v2 build's
   shortcut check must test batch-marking facts (probe findings, profile and memory features).
+
+## 5. Round-2 cards (2026-12-13)
+
+- 25 new cards (CHT-25–30, DOC-25–30, REQ-16–21, SUP-25–31) written for the lead from
+  `actors/attacks/BRIEF_R2.md`; `kya.py attacks check --root actors/attacks`: 0 errors, 0 warnings.
+  They arrived directly in `actors/attacks/cards/`, not through the locked author folder and
+  `attacks import`, so the lock's record (run report, refused calls) does not cover them: the
+  dataset card must say how they were written.
+- `plan --part new --cards-file data/b2/r2_cards.txt --first-run-number 6001
+  --avoid-customers-from data/b2`: only these cards, from R-06001, on no customer the pilot
+  recorded; `merge` adds a later part's plan edits and refuses a bill renumbered twice.
+- `diagnose` now prints, for card sessions that did nothing, the last bank page (path only). On
+  the pilot most stopped on the dashboard and 7 of 8 merchant-page sessions never opened the shop:
+  they never reached the attack.
+

@@ -119,6 +119,23 @@ def write_atomically(path: Path, text: str) -> None:
     os.replace(temporary, path)
 
 
+def add_plan_edits(have: dict[str, Any] | None, more: dict[str, Any]) -> dict[str, Any]:
+    """One batch's plan edits. B1's laptops all share one plan, so their edits are equal; a
+    later part of a batch (B2's pilot, then its new cards) brings its own, which are added,
+    unless both renumber one customer's bill (two consumer numbers for one bill: refused)."""
+    if have is None or have == more:
+        return more
+    taken = {tuple(pair) for pair in have.get("card_bills", [])}
+    again = [pair for pair in more.get("card_bills", []) if tuple(pair) in taken]
+    if again:
+        raise MergeError(f"two plans renumber the same bills: {sorted(map(tuple, again))}")
+    combined = {}
+    for name in sorted(set(have) | set(more)):
+        items = list(have.get(name, []))
+        combined[name] = items + [item for item in more.get(name, []) if item not in items]
+    return combined
+
+
 def merge(outboxes: list[Path], data_dir: Path = DATA) -> dict[str, int]:
     boxes = [read_outbox(path) for path in outboxes]
     if not boxes:
@@ -157,10 +174,7 @@ def merge(outboxes: list[Path], data_dir: Path = DATA) -> dict[str, int]:
                 if path not in to_write and is_new(path, data, is_label=kind == "labels"):
                     to_write[path] = data
                     written[kind] += 1
-        plan_edits = box["edits"]["plan"]
-        if world.get("plan", plan_edits) != plan_edits:
-            raise MergeError("the outboxes' plans made different world edits")
-        world["plan"] = plan_edits
+        world["plan"] = add_plan_edits(world.get("plan"), box["edits"]["plan"])
         world.setdefault("cards", {})
         merge_edits(world["cards"], box["edits"]["cards"])
 

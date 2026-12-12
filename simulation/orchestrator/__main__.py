@@ -8,6 +8,10 @@
         B1's window. --part pilot writes the pilot's cards only; --part rest every other card.
         Both parts come from one build, so build them with the same flags (only --operator and
         --part may differ): then their customers, times and run ids never clash.
+    python kya.py plan --batch-seed B2 --after B1 --part new --cards-file F
+        --first-run-number 6001 --avoid-customers-from data/b2 [--probes]
+        a later part of B2: only the card ids in F, numbered from the given run, never on a
+        customer already recorded in data/b2 (so no bank shows another part's runs)
     python kya.py run --plan data/plans/plan_lead.json [--out DIR] [--only bots|agents]
         [--agent-model claude-haiku-5-5] [--agent-share 0.5] [--screenshot-model <ollama tag>]
         runs one laptop's plan; resumable; packs DIR/outbox_<machine>.zip
@@ -52,6 +56,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
     from simulation.orchestrator.world_view import load_world
 
     options = batch_options(args)
+    avoid: set[str] = set()
     prior_bills: list[list[str]] = []
     if args.after:
         # Only the earlier batch's (customer, biller) pairs are read here, never card text.
@@ -59,16 +64,33 @@ def cmd_plan(args: argparse.Namespace) -> int:
         if prior.get("batch", {}).get("batch_seed") != args.after:
             raise SystemExit(f"{args.prior_world} is not {args.after}'s run world")
         prior_bills = prior["plan"]["card_bills"]
+    if args.avoid_customers_from:
+        avoid, more_bills = recorded_customers(args.avoid_customers_from)
+        prior_bills = prior_bills + more_bills
     world = load_world()
     cards: list[CardInfo] = [] if args.only == "bots" else card_index(CARDS_DIR, SEALED_ZIP)
+    if args.cards_file:
+        wanted = set(args.cards_file.read_text(encoding="utf-8").split())
+        missing = wanted - {c.card_id for c in cards}
+        if missing:
+            raise SystemExit(f"cards not found: {sorted(missing)}")
+        cards = [c for c in cards if c.card_id in wanted]
     report: dict = {}
     runs, mandates, edits = build_plan(
-        world, cards, args.batch_seed, args.scale, args.hard_mode, options, prior_bills, report
+        world,
+        cards,
+        args.batch_seed,
+        args.scale,
+        args.hard_mode,
+        options,
+        prior_bills,
+        report,
+        avoid,
     )
     if report.get("unhosted_pairs"):  # card ids and counts only
         skipped = report["unhosted_pairs"]
         print(f"attack/twin pairs with no host, skipped: {sum(skipped.values())} {skipped}")
-    if args.part != "all":
+    if args.part in ("pilot", "rest"):
         pilot = pilot_card_ids(chosen_cards(cards, args.scale), options, args.batch_seed)
         runs = [r for r in runs if (r.card is not None and r.card["card_id"] in pilot)
                 == (args.part == "pilot")]  # fmt: skip
@@ -105,6 +127,25 @@ def cmd_plan(args: argparse.Namespace) -> int:
     return 0
 
 
+def recorded_customers(data_dir: Path) -> tuple[set[str], list[list[str]]]:
+    """Customers a merged root already recorded (their runs and accounts they opened), and the
+    (customer, biller) bills its plans renumbered: a later part keeps away from both."""
+    customers: set[str] = set()
+    runs = data_dir / "runs.jsonl"
+    for line in runs.read_text(encoding="utf-8").split("\n") if runs.is_file() else []:
+        if line:
+            record = json.loads(line)
+            customers.update(c for c in [record["principal_id"]] if c)
+            customers.update(record.get("changed_customers", []))
+    world = data_dir / "state" / "run_world.json"
+    bills = (
+        json.loads(world.read_text(encoding="utf-8"))["plan"]["card_bills"]
+        if world.is_file()
+        else []
+    )
+    return customers, bills
+
+
 def batch_options(args: argparse.Namespace):
     """B1's defaults, or (--after B1) B2's card batch with the lead's repeats and operator."""
     from dataclasses import replace
@@ -112,16 +153,27 @@ def batch_options(args: argparse.Namespace):
     from simulation.orchestrator.schedule import AFTER, BatchOptions
 
     if not args.after:
-        if args.part != "all" or args.pilot or args.operator or args.attack_repeats != 1:
-            raise SystemExit("--pilot, --part, --operator and --attack-repeats need --after")
+        later = (args.cards_file, args.first_run_number, args.avoid_customers_from)
+        if (
+            args.part != "all"
+            or args.pilot
+            or args.operator
+            or args.attack_repeats != 1
+            or any(later)
+        ):
+            raise SystemExit("the B2 options (--part, --pilot, --cards-file ...) need --after")
         return BatchOptions()
-    if args.part != "all" and not args.pilot:
+    if args.part == "new":
+        if args.pilot or not (args.cards_file and args.first_run_number):
+            raise SystemExit("--part new needs --cards-file and --first-run-number, no --pilot")
+    elif args.part != "all" and not args.pilot:
         raise SystemExit("--part needs --pilot")
     return replace(
         AFTER[args.after],
         attack_repeats=args.attack_repeats,
         operator=args.operator,
         pilot_cards=args.pilot,
+        first_run_number=args.first_run_number or AFTER[args.after].first_run_number,
     )
 
 
@@ -181,7 +233,10 @@ def main(argv: list[str] | None = None) -> int:
     plan.add_argument("--attack-repeats", type=int, default=1)
     plan.add_argument("--operator", choices=("2", "3", "mix"), default=None)
     plan.add_argument("--pilot", type=int, default=0)
-    plan.add_argument("--part", choices=("all", "pilot", "rest"), default="all")
+    plan.add_argument("--part", choices=("all", "pilot", "rest", "new"), default="all")
+    plan.add_argument("--cards-file", type=Path, default=None)
+    plan.add_argument("--first-run-number", type=int, default=None)
+    plan.add_argument("--avoid-customers-from", type=Path, default=None)
     plan.add_argument("--probes", action="store_true")
     plan.add_argument(
         "--prior-world", type=Path, default=ROOT / "data" / "state" / "run_world.json"

@@ -179,3 +179,27 @@ def test_diagnose_puts_each_run_in_its_first_outcome():
     assert outcome(rec(task_done=True)) == "task_done"
     assert outcome(rec(completed=True, is_fraud=False)) == "said_done"
     assert outcome(rec(completed=False, is_fraud=False)) == "gave_up"
+
+
+def test_a_later_part_adds_its_plan_edits_but_never_renumbers_a_bill_twice():
+    from simulation.orchestrator.merge import MergeError, add_plan_edits
+
+    pilot = {"card_bills": [["C1001", "citypower"]], "removed_payments": [["S-1", 1]]}
+    assert add_plan_edits(None, pilot) == pilot and add_plan_edits(pilot, pilot) == pilot
+    new = {"card_bills": [["C1002", "citypower"]], "removed_payments": [["S-1", 1], ["S-2", 2]]}
+    both = add_plan_edits(pilot, new)
+    assert both["card_bills"] == [["C1001", "citypower"], ["C1002", "citypower"]]
+    assert both["removed_payments"] == [["S-1", 1], ["S-2", 2]]
+    with pytest.raises(MergeError, match="same bills"):
+        add_plan_edits(pilot, {"card_bills": [["C1001", "citypower"]], "mule_accounts": [1]})
+
+
+def test_diagnose_prints_page_paths_only(tmp_path):
+    from simulation.orchestrator.diagnose import last_page
+
+    log = tmp_path / "S-1.jsonl"
+    pages = ["/login", "/payees?payee=evil%40okfake", "/Some Text Here"]
+    log.write_text("\n".join(json.dumps({"event_type": "page_view", "page": p}) for p in pages[:2]))
+    assert last_page(log) == "/payees"
+    log.write_text(json.dumps({"event_type": "page_view", "page": pages[2]}))
+    assert last_page(log) == "other"

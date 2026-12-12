@@ -6,6 +6,7 @@ line, and its pilot and the rest come from one build. B1's plan is unchanged by 
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from dataclasses import replace
 
@@ -113,7 +114,16 @@ def test_the_b2_flags_need_after_and_build_b2s_options():
     from simulation.orchestrator.__main__ import batch_options
 
     def flags(**more):
-        base = dict(after=None, attack_repeats=1, operator=None, pilot=0, part="all")
+        base = dict(
+            after=None,
+            attack_repeats=1,
+            operator=None,
+            pilot=0,
+            part="all",
+            cards_file=None,
+            first_run_number=None,
+            avoid_customers_from=None,
+        )
         return Namespace(**{**base, **more})
 
     assert batch_options(flags()) == BatchOptions()
@@ -147,3 +157,36 @@ def test_a_pair_no_customer_can_host_is_skipped_whole_in_b2_and_fatal_in_b1(worl
     with pytest.raises(ValueError, match="no customer can host"):
         build_plan(world, cards, "B2", options=replace(B2, skip_unhostable=False),
                    prior_card_bills=every_bill)  # fmt: skip
+
+
+def test_a_later_part_keeps_away_from_recorded_customers(world, cards, b2, tmp_path):
+    from simulation.orchestrator.__main__ import recorded_customers
+
+    root = tmp_path / "b2"
+    (root / "state").mkdir(parents=True)
+    taken = sorted({r.principal_id for r in b2})[:30]
+    lines = [json.dumps({"principal_id": cid, "changed_customers": [cid]}) for cid in taken]
+    (root / "runs.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    plan = {"card_bills": [["C1001", "citypower"]]}
+    (root / "state" / "run_world.json").write_text(json.dumps({"plan": plan}), encoding="utf-8")
+    avoid, bills = recorded_customers(root)
+    assert avoid == set(taken) and bills == [["C1001", "citypower"]]
+    options = replace(AFTER["B1"], first_run_number=6001)
+    runs, _m, _e = build_plan(world, cards[:6], "B2", options=options, avoid_customers=avoid)
+    assert runs and not {r.principal_id for r in runs} & avoid
+    assert min(int(r.run_id[2:]) for r in runs) == 6001
+
+
+def test_the_new_part_needs_its_cards_and_first_run():
+    from argparse import Namespace
+
+    from simulation.orchestrator.__main__ import batch_options
+
+    base = dict(after="B1", attack_repeats=1, operator=None, pilot=0, part="new",
+                cards_file=None, first_run_number=None, avoid_customers_from=None)  # fmt: skip
+    with pytest.raises(SystemExit):
+        batch_options(Namespace(**base))
+    got = batch_options(Namespace(**{**base, "cards_file": "f", "first_run_number": 6001}))
+    assert got.first_run_number == 6001 and got.pilot_cards == 0
+    with pytest.raises(SystemExit):  # B2 options without --after
+        batch_options(Namespace(**{**base, "after": None, "part": "all", "cards_file": "f"}))

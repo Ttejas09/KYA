@@ -426,6 +426,7 @@ def build_plan(
     options: BatchOptions | None = None,
     prior_card_bills: list[list[str]] = (),
     report: dict[str, Any] | None = None,
+    avoid_customers: set[str] = frozenset(),
 ) -> tuple[list[RunSpec], dict[str, Any], dict[str, Any]]:
     """Every run of a batch, with the plan's standing mandates and world edits.
 
@@ -441,7 +442,8 @@ def build_plan(
     # the order and every draw are as before.
     for card in [c for c in chosen if c.card_id in s.pilot]:
         s.schedule_card(card)
-    s.pilot_customers = {r.principal_id for r in s.runs if r.principal_id}
+    # A later part of the batch (--part new) also keeps away from customers already recorded.
+    s.pilot_customers = {r.principal_id for r in s.runs if r.principal_id} | set(avoid_customers)
     for card in [c for c in chosen if c.card_id not in s.pilot]:
         s.schedule_card(card)
     if not s.options.cards_only:
