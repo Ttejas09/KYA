@@ -46,3 +46,20 @@ p50 1.79 ms, p95 6.42 ms, p99 8.69 ms, max 15.75 ms. Padded to 30,000 events: p9
 - Population scenarios (3.19) are not built. Legitimate name mismatches are covered only by the shared-surname rule.
 - The generator's moments (`simulation/generator/moments.py`) don't yet avoid placing a copy across a memory or reputation write. The split is frozen, so this waits for dataset v2.
 - Exact metrics for codes that never occur in train stay at their bound until data has them.
+
+## Recheck (2026-12-12, an independent review plus live checks)
+
+- **Clean:** engine never reads labels or `payment_outcome`. Training reads train + validation only, and calibrates on validation. Copies never write to the store. Every updater write is stamped at the visit's end. Reads use `view.as_of_ms`. No unseeded randomness. Class-only effects stay at step-up. Retraining model B, novelty, goals and fusion gives byte-identical model files. The live service scores and observes over HTTP.
+- **Fixed:**
+  - a reputation or fingerprint record the lane couldn't read silently dropped risk evidence. It now degrades the authenticity lane (invariant 4);
+  - the behaviour fingerprint was stored from the whole visit but compared at the decision point. Both sides now use the decision point (`decided_part`);
+  - the service now warms the engine on the goldens before serving (an empty, throwaway store).
+- **Not a bug:** the review saw `NEAR_DUPLICATE_SESSIONS` and `DEVICE_REUSED_ACROSS_SIGNUPS` fire in replays but weigh 0. They fire on sign-ups, which fusion leaves out (D3).
+- **Known limits:**
+  - the simulated mule watchlist is seeded from the plan's true mules, so a listing equals the label. It fires 0 times today. Before any result relies on it, add decoy listings and missed mules, or keep it out of fusion;
+  - the memory updater's count-min sketches live in process, so a restarted service under-counts that hour (nothing reads them yet);
+  - live latency includes catching the store up to the request's moment, which costs one slow request after a jump of weeks in simulated time (the demo runs with `KYA_STATE_AS_OF=now`).
+- **Decision for the lead:** every genuine person's **sign-up is blocked**. This predates Stage 3. Sign-ups aren't fused (D3), so p is 0.5, and at the decided sign-up exposure of ₹93,629 the cost math picks block. Fusing them was tried and reverted: there are 3 legitimate sign-ups in train and none in validation, so the model learns "sign-up = fraud" (p 0.988). Options:
+  - (a) record about 20 legitimate H07 sign-ups, then fuse sign-ups (recommended);
+  - (b) cap a sign-up's action at hold, or use a lower sign-up exposure;
+  - (c) keep it as it is and say so.

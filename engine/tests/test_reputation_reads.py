@@ -6,6 +6,7 @@ from __future__ import annotations
 import pytest
 
 from common import state_items as si
+from common.contracts import decision_problems
 from common.state_store import Write
 from engine import score
 from engine.continuity import FEATURES_OUT, MIN_PAST, behaviour_changed, fingerprint
@@ -72,12 +73,14 @@ def test_too_little_history_never_says_changed():
     assert not behaviour_changed(MIN_PAST - 1, past, now)
 
 
-def test_a_broken_history_record_costs_only_its_own_evidence():
+def test_a_broken_history_record_degrades_the_lane_never_looks_safer():
     broken = [
         Write(0, "fingerprint", "A0007", si.FP_SESSIONS, "set", 9, "test"),
         Write(0, "fingerprint", "A0007", f"{si.FP_VALUES}/gap_cv", "set", "not numbers", "t"),
         Write(0, "reputation", "A0007", si.REP_OBEYED, "set", "two", "test"),
     ]
     decision = scored(broken)
-    assert "authenticity" not in decision["details"]["degraded"]
-    assert "AGENT_SIGNATURE_VERIFIED" in codes(decision)
+    # Invariant 4: an unreadable record must not quietly drop risk evidence.
+    assert "authenticity" in decision["details"]["degraded"]
+    assert decision["action"] != "allow"
+    assert decision_problems(decision) == []

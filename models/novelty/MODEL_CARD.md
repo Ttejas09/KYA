@@ -9,8 +9,9 @@ Split conformal prediction over the actor model's calibrated class probabilities
 conformity score 1 - p(class) (MAPIE 1.6.0). Calibration scores: every validation
 decision's 1 - p(true class), one sorted list per actor model. A new session's p-value is the
 share of calibration scores at least as large as its 1 - max p (with conformal's +1); novelty =
-1 - p-value; novel when the p-value is at most alpha = 0.05, i.e. MAPIE's prediction
-set at confidence 0.95 is empty. Novel sessions get the novelty floor (a step-up).
+1 - p-value; novel when the p-value is at most alpha = 0.05, i.e. MAPIE's
+prediction set at confidence 0.95 is empty. Novel sessions get the novelty
+floor (a step-up).
 
 - Model A: actor_a-1.0.0 (fb0e3b3c4c55), 78 validation decisions, threshold score 0.01323; MAPIE agreement 388 / 388.
 - Model B: actor_b-1.0.0 (749f77a27033), 65 validation decisions, threshold score 0.002381; MAPIE agreement 299 / 299.

@@ -51,13 +51,29 @@ from engine.continuity import fingerprint
 from engine.runtime import audit_record, log_problem
 from engine.score import score_with_timings
 from jobs.mandate_counters import counter_writes, decided_writes
-from jobs.memory_update import MemoryUpdater, account_owners
+from jobs.memory_update import MemoryUpdater, account_owners, decided_part
 from jobs.payee_history import payee_history_writes
 from jobs.profile_update import profile_writes, visits_of_bank_log
 from jobs.reputation_update import reputation_writes
 from jobs.state_seed import runs_start_ms, world_writes
 
 ROOT = Path(__file__).resolve().parents[1]
+GOLDEN = ROOT / "contracts" / "golden"
+
+
+def warm_up() -> None:
+    """Score each golden once on an empty, throwaway store before serving. The first decision
+    down each code path (lazy imports, first model and sketch calls) took 40-115 ms live, past
+    the 100 ms limit; warmed, the same decisions take about 8 ms. The live store is never
+    touched, and a golden that fails here only means a cold first call, never a wrong one."""
+    for log_file in sorted(GOLDEN.glob("*/log.json")):
+        try:
+            log = json.loads(log_file.read_text("utf-8"))
+            score_with_timings(log, StateStore().view(decision_time(log)))
+        except Exception:  # warming is best effort; the request path keeps its own fail-safe
+            continue
+
+
 IST = timezone(timedelta(hours=5, minutes=30))
 MAX_BODY_BYTES = 2 * 1024 * 1024  # a visit log is a few hundred KB at most (invariant 11)
 
@@ -145,6 +161,7 @@ def create_app(
     # collections only what requests create.
     gc.collect()
     gc.freeze()
+    warm_up()
     app = FastAPI(title="KYA scorer", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
     # Cross-session memory's in-process sketches (3.15) and each open visit's decisions, which its
@@ -211,7 +228,7 @@ def create_app(
             writes += counter_writes(events, counted)  # item 6, corrected to each outcome
             visit = str(events[0].get("session_id"))
             writes += reputation_writes(  # items 9 and 10
-                events, decided.pop(visit, []), fingerprint(events), operator_of
+                events, decided.pop(visit, []), fingerprint(decided_part(events)), operator_of
             )
             writes += memory.writes(events, store.written)  # item 8; last: it keeps state
         except (ValueError, KeyError, TypeError, ArithmeticError) as exc:  # 1e307 overflows

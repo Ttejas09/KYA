@@ -43,7 +43,7 @@ from common.state_store import FutureWriteError, StateStore, Write, rebuild
 from engine.continuity import fingerprint
 from engine.score import Lanes, decide, decision_time, ledger_of
 from jobs.mandate_counters import counter_writes, decided_writes
-from jobs.memory_update import MemoryUpdater, account_owners
+from jobs.memory_update import MemoryUpdater, account_owners, decided_part
 from jobs.payee_history import payee_history_writes
 from jobs.profile_update import profile_writes, visits_of_bank_log
 from jobs.reputation_update import reputation_writes
@@ -105,7 +105,8 @@ def observe_writes(
     writes = [w for visit in visits_of_bank_log(log) for w in profile_writes(visit)]
     writes += [w for visit in visits_of_bank_log(log) for w in payee_history_writes(visit)]
     writes += counter_writes(log, counted_in(store))
-    writes += reputation_writes(log, list(decided), fingerprint(log), operator_of(store))
+    seen = fingerprint(decided_part(log))  # as the engine reads the visit at its decision
+    writes += reputation_writes(log, list(decided), seen, operator_of(store))
     return writes + (memory or MemoryUpdater()).writes(log, store.written)
 
 

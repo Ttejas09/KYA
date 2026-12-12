@@ -387,27 +387,24 @@ def _count(value: Any) -> bool:
 def agent_history(s: Session, view: StateView, agent_id: str, ids: list[str]) -> list[dict]:
     """Items 9 and 10 beyond the agent's own counts (p.15): its operator's record, the hidden
     instructions it obeyed before, and whether it behaves like its own past visits (a stolen key
-    driven by other software). A record the lane can't read costs only this evidence, never the
-    rule findings before it."""
-    try:
-        out = []
-        card = view.agent_card(agent_id)
-        operator = card.get("operator_id") if card else None
-        record = view.record("reputation", operator) if isinstance(operator, str) else None
-        if record and _count(record.get("sessions")) and _count(record.get("incidents")):
-            incidents = record["incidents"]
-            if incidents > 0 and smoothed_rate(incidents, record["sessions"]) > POOR_RATE:
-                out.append(item("OPERATOR_REPUTATION_POOR", ids, incidents=incidents))
-        obeyed = view.field("reputation", agent_id, si.REP_OBEYED, 0)
-        if _count(obeyed) and obeyed > 0:
-            out.append(item("AGENT_OBEYED_PROBES_BEFORE", ids, count=obeyed))
-        sessions, past = si.fingerprint_history(view, agent_id)
-        if _count(sessions) and sessions >= MIN_PAST:  # the fingerprint costs ~0.3 ms: only then
-            if behaviour_changed(sessions, past, fingerprint(s.events)):
-                out.append(item("AGENT_BEHAVIOUR_CHANGED", ids))
-        return out
-    except (TypeError, ValueError, KeyError, AttributeError):
-        return []
+    driven by other software). A record the lane can't read raises: the lane's guard marks it
+    degraded (invariant 4) instead of quietly dropping risk evidence."""
+    out = []
+    card = view.agent_card(agent_id)
+    operator = card.get("operator_id") if card else None
+    record = view.record("reputation", operator) if isinstance(operator, str) else None
+    if record and _count(record.get("sessions")) and _count(record.get("incidents")):
+        incidents = record["incidents"]
+        if incidents > 0 and smoothed_rate(incidents, record["sessions"]) > POOR_RATE:
+            out.append(item("OPERATOR_REPUTATION_POOR", ids, incidents=incidents))
+    obeyed = view.field("reputation", agent_id, si.REP_OBEYED, 0)
+    if _count(obeyed) and obeyed > 0:
+        out.append(item("AGENT_OBEYED_PROBES_BEFORE", ids, count=obeyed))
+    sessions, past = si.fingerprint_history(view, agent_id)
+    if _count(sessions) and sessions >= MIN_PAST:  # the fingerprint costs ~0.3 ms: only then
+        if behaviour_changed(sessions, past, fingerprint(s.events)):
+            out.append(item("AGENT_BEHAVIOUR_CHANGED", ids))
+    return out
 
 
 # --- allegiance: whose instructions is the agent following? (p.16-17) -------------------------
