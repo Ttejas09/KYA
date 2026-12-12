@@ -84,3 +84,24 @@
 - **Campaign:** 8 fraud sessions and 0 legitimate ones hit the hot list. All 8 were already
   blocked, so validation shows no added saving.
 - These are development numbers. The test numbers come from the single run after the freeze.
+
+## 5. Closing Stage 4 (the lead: hard mode isn't required; "do what is recommended")
+
+- **Hard mode (4.1): a stretch goal, not run.** The brief lists "hard-mode results for agents
+  that mimic human behaviour" under Stretch Goals (p.6), not Minimum Viable. The code stays
+  (`kya.py plan --hard-mode`, mimicry levels 1–3). Every recorded session is level 0, and the
+  report says so beside the mimicry dial.
+- **Red-team round (4.3): not run.** It needs the blind author's separate, locked session, and
+  the brief doesn't ask for it. The held-out attacks it would add already exist: the blind
+  author's sealed test-only cards (the encoded-text and sleeper styles) are scored once, in the
+  test run.
+- **Slow lane (4.4): not built.** The design marks it optional. It would put an LLM next to
+  decisions, against a ₹0 budget, and it stays off in every evaluation anyway.
+- **Screen-reader pass (4.2):** probes are off by default and were off in every recorded
+  session, so no person has met one. The automated Chromium accessibility-tree check passes.
+  The manual NVDA/VoiceOver pass is a known limit for anyone who turns probes on.
+- **D4 kept (option a):** a small legitimate payment steps up at the dataset's prevalence,
+  because 58 fused validation decisions can't support more certainty. The cost sweep reports
+  the real prevalence alongside.
+- **4.5:** the freeze, then the single test run, which also reports `grid_click_alignment()`
+  for the screenshot agents (`grid_alignment` in `metrics.json`).

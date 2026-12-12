@@ -335,6 +335,46 @@ def lofo_matrix(results: Path) -> dict[str, Any]:
     return out
 
 
+def grid_alignment(rows: list[Row]) -> dict[str, Any]:
+    """PLAN 4.5 (from 3.1): do screenshot agents click on a grid? Pointer clicks landing on a
+    10 px CSS grid, and on a 10-step grid of a 1,000-wide normalised screen (a vision model's
+    downscaled coordinates), pooled per group. Reported either way; it changes no decision."""
+    from common.contracts import read_log
+    from engine.actor_features import grid_click_alignment
+
+    groups: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    seen: set[str] = set()
+    for row in rows:
+        s = row.session
+        if s.session_id in seen:
+            continue
+        seen.add(s.session_id)
+        label = s.label
+        if label["actor_class"] == "human":
+            group = "human"
+        elif label.get("framework") == UNSEEN_FRAMEWORK:
+            group = "screenshot agent (midscene)"
+        else:
+            group = "other software"
+        g = grid_click_alignment(read_log(s.log_path))
+        clicks = g["pointer_clicks"] or 0.0
+        groups[group]["sessions"] += 1
+        groups[group]["pointer_clicks"] += clicks
+        for key in ("css_grid_10_share", "norm1000_grid_10_share"):
+            if g[key] is not None:
+                groups[group][key + "_hits"] += g[key] * clicks
+    out = {}
+    for group, g in sorted(groups.items()):
+        clicks = g["pointer_clicks"]
+        out[group] = {
+            "sessions": int(g["sessions"]),
+            "pointer_clicks": int(clicks),
+            "css_grid_10_share": g["css_grid_10_share_hits"] / clicks if clicks else None,
+            "norm1000_grid_10_share": g["norm1000_grid_10_share_hits"] / clicks if clicks else None,
+        }
+    return out
+
+
 def every_study(units: list[Unit], results: Path) -> dict[str, Any]:
     return {
         "headline": bootstrap(units, headline),

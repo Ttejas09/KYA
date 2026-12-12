@@ -88,8 +88,20 @@ def report(split: str, study: dict[str, Any]) -> str:
         "|---|---|",
     ]
     lines += [f"| {k} | {fmt(v)} |" for k, v in study["headline"].items()]
+    latency_file = ROOT / "results" / "latency" / "latency.json"
+    if latency_file.exists():  # PLAN 2.14 / 4.10: the scorer timed step by step
+        lat = json.loads(latency_file.read_text("utf-8"))
+        total, cpu = lat["total_ms"], lat["machine"]["cpu"]
+        lines += [f"| latency p50 / p95 / p99 (ms, {cpu}) | "
+                  f"{total['p50']} / {total['p95']} / {total['p99']} (budget 100) |"]  # fmt: skip
+    lines += [
+        "",
+        "Hard mode (a stretch goal in the brief, p.6) was not run: every recorded session is",
+        "mimicry level 0, so the mimicry dial below has one level. The mimicry code exists",
+        "(actors/bots/mimicry.py, actors/agents/mimicry.py, `kya.py plan --hard-mode`).",
+    ]
     for name in ("mimicry_dial", "ablation_ladder", "schema_stress", "cost_sensitivity", "fairness",
-                 "leave_one_framework_out"):  # fmt: skip
+                 "leave_one_framework_out", "grid_alignment"):  # fmt: skip
         body = json.dumps(study[name], indent=1, ensure_ascii=False, default=str)
         lines += ["", f"## {name.replace('_', ' ').capitalize()}", "", "```", body, "```"]
     return "\n".join(lines) + "\n"
@@ -102,6 +114,7 @@ def evaluate(split: str, bootstrap: int, campaign: bool) -> int:
     rows = evaluate_split(split)
     units = metrics.units_of(rows)
     study = metrics.every_study(units, ROOT / "results")
+    study["grid_alignment"] = metrics.grid_alignment(rows)
     study["frozen_at"] = (
         json.loads(FREEZE_FILE.read_text("utf-8")) if FREEZE_FILE.exists() else None
     )
