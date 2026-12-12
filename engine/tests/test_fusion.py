@@ -1,10 +1,10 @@
 """Fusion in the engine (design p.19-20, PLAN 2.12), with a small hand-made model.
 
-The trained model (models/fusion/, `kya.py train fusion`) is checked on real data by
-training/tests/test_fusion_training.py. Here a model is written by hand so every rule can be
-tested whatever was trained: the bounds a model must obey to be loaded, what counts as an input,
-calibration and its limits, the points, and, on the 11 goldens, that the actor class never moves
-p_fraud (p.12, p.14) and that every decision still keeps the contract.
+A model is written by hand so every rule can be tested whatever was trained: the bounds a model
+must obey to be loaded, what counts as an input, calibration and its limits, the points. On the
+11 goldens, with the hand-made model and with the trained one (models/fusion/, `kya.py train
+fusion`), the actor class never moves p_fraud (p.12, p.14) and every decision keeps the
+contract. Fitting itself is tested in training/tests/test_fusion_training.py.
 """
 
 from __future__ import annotations
@@ -223,10 +223,23 @@ def score_golden(folder: Path):
     return engine_score.score(log, golden_view(expected.get("store_facts", {}), log))
 
 
-@pytest.fixture
-def with_model(model, monkeypatch):
-    monkeypatch.setattr(engine_score, "FUSION_MODEL", model)
-    return model
+TRAINED = fusion.FUSION_MODEL  # read once at import, as the service does
+
+
+def test_a_trained_model_file_on_disk_is_one_the_engine_loads():
+    """A model file the engine refused would leave fusion degraded without anyone noticing."""
+    if fusion.MODEL_PATH.exists():
+        assert TRAINED is not None
+        assert model_problems(json.loads(fusion.MODEL_PATH.read_text("utf-8"))) == []
+
+
+@pytest.fixture(params=["hand-made", "trained"])
+def with_model(request, model, monkeypatch):
+    chosen = model if request.param == "hand-made" else TRAINED
+    if chosen is None:
+        pytest.skip("no trained model in models/fusion/ yet")
+    monkeypatch.setattr(engine_score, "FUSION_MODEL", chosen)
+    return chosen
 
 
 @pytest.mark.parametrize("folder", GOLDEN, ids=lambda f: f.name[:3])
