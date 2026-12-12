@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>KYA study guide 1: data and world</title>
+<link rel="stylesheet" href="study.css"></head><body>
+
+<h1>KYA study guide 1: the data and the world</h1>
+<div class="sub">The mock bank, the bots and AI agents, the blind attack library, the synthetic world and the dataset. Read with the repo open. Folders: <code>bank/</code>, <code>attacker_site/</code>, <code>actors/</code>, <code>simulation/</code>, <code>data/</code>.</div>
+
+<div class="box"><b>One-sentence version.</b> No bank gave us data, so we built a synthetic world of 300 customers, a mock bank that logs every click, keystroke timing and payment, and recorded 515 real sessions: 85 by volunteers, 248 by scripted bots, 182 by AI agents (17 of them defrauded). Every label is written <i>by construction</i>, from what the run was set up to do and what the actor submitted, never by reading what the bank decided.</div>
+
+<h2>1. Where this part sits</h2>
+<p>The scorer (guide 2) only ever sees an <b>event log</b>: one JSON line per event (page view, click, keystroke timing, form submit, API call, transaction, plus our extended types such as <code>content_view</code>, <code>input_change</code>, <code>agent_identity</code>, <code>probe_response</code>). This guide is about everything that <i>produces</i> those logs and their labels.</p>
+<pre>simulation/principals  -> the synthetic world (customers, payees, billers, 6 months of history)
+simulation/orchestrator -> a plan of runs; for each run: a fresh bank seeded with that customer
+bank/  &lt;- driven by ->  actors/humans (volunteers) | actors/bots | actors/agents (LLM)
+attacker_site/          -> outside pages the attack cards put on a separate origin
+bank writes data/raw/&lt;session&gt;.jsonl; orchestrator writes data/labels/&lt;session&gt;.json
+simulation/dataset      -> cleans, splits, checks, freezes -> data/splits/</pre>
+
+<h2>2. Folder map</h2>
+<table>
+<tr><th>Path</th><th>Job</th><th>Read first</th></tr>
+<tr><td><code>bank/app/</code></td><td>FastAPI mock bank: login, balance, bills, transfers, payees, shop, payment requests, sign-up. Server-rendered HTML; <code>telemetry.js</code> logs browser events</td><td><code>routes.py</code>, <code>logger.py</code>, <code>clock.py</code></td></tr>
+<tr><td><code>bank/gateway/</code></td><td>Checks every agent request's signature and logs one <code>agent_identity</code> event. Never rejects</td><td><code>check_agent_request()</code></td></tr>
+<tr><td><code>bank/probes/</code></td><td>Active probes (shifting ids, honeypot field, harmless hidden instruction), off unless <code>KYA_PROBES=1</code></td><td><code>probes.py</code></td></tr>
+<tr><td><code>attacker_site/</code></td><td>Outside attacker pages on <code>localhost:8100</code>; never told which page is the attack</td><td><code>site.py</code></td></tr>
+<tr><td><code>actors/humans/</code></td><td>Consent form, session protocol, task cards H01–H10</td><td><code>TASK_CARDS.md</code></td></tr>
+<tr><td><code>actors/bots/</code></td><td>Selenium, Playwright, plain HTTP; naive and stealth; four tasks</td><td><code>tasks.py</code></td></tr>
+<tr><td><code>actors/agents/</code></td><td>LLM agent adapters in three page-reading modes, a signing egress proxy, the agent-challenge responder</td><td><code>__main__.py</code>, <code>egress.py</code></td></tr>
+<tr><td><code>actors/attacks/</code></td><td>The attack library (cards written blind). <b>Never open the cards by hand</b></td><td><code>BRIEF.md</code> only</td></tr>
+<tr><td><code>simulation/principals/</code></td><td>The world: rupee anchors, customers, history, profiles</td><td><code>world.py</code>, <code>rupees.py</code></td></tr>
+<tr><td><code>simulation/orchestrator/</code></td><td><code>kya.py plan | run | merge</code>; each run's bank seed; labels</td><td><code>labels.py</code>, <code>runner.py</code></td></tr>
+<tr><td><code>simulation/dataset/</code>, <code>generator/</code></td><td>Cleaning, splits, checks, freeze; the fitted generator</td><td><code>checks.py</code></td></tr>
+<tr><td><code>simulation/demo/</code></td><td>The finals demo launcher</td><td><code>__main__.py</code></td></tr>
+</table>
+
+<h2>3. How the code is written (true for the whole repo)</h2>
+<ul>
+<li><b>Plain functions and dataclasses</b>, named after the domain (<code>payee_origin</code>, <code>blast_radius</code>, <code>month_bill</code>). No metaprogramming, no class trees.</li>
+<li><b>Every file opens with a "How it works" docstring</b>, and comments explain <i>why</i>, not what. Start every file you study by reading its top docstring.</li>
+<li><b>Areas talk only through <code>contracts/</code> and <code>common/</code>.</b> <code>tests/test_import_boundaries.py</code> enforces who may import whom; for example <code>simulation/</code> may not import <code>engine/</code>.</li>
+<li><b>Contracts are frozen formats</b> (JSON Schemas plus Markdown) with a version and a CHANGELOG line per change: events 1.18.0, the bank seed, labels, mandates, decisions.</li>
+<li><b>One command line</b>: <code>python kya.py &lt;command&gt;</code> (Windows has no <code>make</code>). Tests live in each area's <code>tests/</code>; about 2,000 run with <code>python kya.py test</code>.</li>
+<li><b>Seeds everywhere.</b> Each run's randomness is <code>random.Random(f"{batch_seed}:{run_id}")</code>, so a plan rebuilds byte for byte.</li>
+</ul>
+
+<h2>4. The mock bank</h2>
+<h3>One log per visit</h3>
+<p>A <code>kya_session</code> cookie, separate from the login cookie, groups requests into one visit; a visit ends at logout, after 30 minutes idle, or at shutdown. The server writes <code>page_view</code>; <code>telemetry.js</code> batches browser events and attaches the browser's <code>device</code>/<code>client</code> details to the first event of each page. Every event passes <code>event_problems()</code> (the contract check) before it is written, so a malformed or crafted event never reaches a log.</p>
+<h3>The privacy gate</h3>
+<ul>
+<li>A keystroke records <i>timing only</i>, never which key.</li>
+<li>Input values are kept only for payee and amount fields.</li>
+<li>Device and network ids are HMAC'd with <code>KYA_HASH_SALT</code> (in <code>.env</code>, never committed).</li>
+<li>The scorer never sees a payee's name, only the name-lookup <i>result</i> (match, mismatch, unavailable).</li>
+</ul>
+<h3>A payment, step by step (EVENTS.md)</h3>
+<ol>
+<li>The bank writes the <code>transaction</code> event. If writing fails, the payment is refused: <b>fail closed</b>.</li>
+<li>In live mode it sends <code>scorer_input(log, tx_id)</code> to <code>POST /score</code>: the visit's events up to the payment, bounded (mouse samples thinned to 1,000; a window of 3,000 events).</li>
+<li>It acts on the answer: allow executes, step-up asks the customer, hold parks it, block declines. An error or timeout from the scorer becomes a step-up.</li>
+<li>It writes <code>payment_outcome</code>. The scorer never reads this event (labels never read it either).</li>
+</ol>
+<p><b>Record mode</b> (no <code>KYA_SCORER_URL</code>): every payment is allowed and executed. All training data was recorded this way, so what the bank did never depended on a model.</p>
+<h3>Simulated clock and seed</h3>
+<p>Each run's bank starts from a <b>bank seed</b> (contract <code>BANK_SEED.md</code>): the customer's balances, saved payees, bills due, payment requests and the name directory, as of the run's moment on a simulated timeline (1 Nov 2026 to 1 Jan 2027). <code>bank/app/clock.py</code> puts every event, and the gateway's registry checks, on that timeline.</p>
+<h3>The gateway (step 1.9)</h3>
+<p>For every agent request (one carrying a signature or a <code>KYA-Mandate</code> header), and every later request of that visit, the middleware logs one <code>agent_identity</code> event <i>before</i> the request's own events. The check runs in a fixed order: absent → malformed → unknown_key → bad_signature → revoked_key → expired → replayed_nonce → verified. The gateway <b>logs and never rejects</b>: the scorer decides. Details are in guide 3.</p>
+<h3>Probes (step 4.2)</h3>
+<ul>
+<li>Shifting element ids per render (a script using an old id is a <code>stale_selector</code>).</li>
+<li>An off-screen honeypot input that is <code>aria-hidden</code> and out of the tab order.</li>
+<li>An invisible instruction to fetch <code>/agent-notice</code>.</li>
+</ul>
+<p>Probes are <b>off by default</b> and were off in every recorded session, so the frozen UI stays byte-for-byte identical (<code>test_ui_contract.py</code>). They change nothing a person sees or hears.</p>
+
+<h2>5. The actors</h2>
+<table>
+<tr><th>Actor</th><th>How</th><th>Recorded</th></tr>
+<tr><td>People</td><td><code>kya.py human --person P-xxx --card H02</code>: consent, a fresh bank for the volunteer's kept customer, a task sheet. 73 people, 85 sessions. Split by the customer they share</td><td>85</td></tr>
+<tr><td>Scripted bots</td><td>Selenium, Playwright, plain HTTP (httpx). Naive, or stealth (no automation flag, a real Chrome user agent). Tasks: credential stuffing, balance scraping, mule forwarding, sign-up farms. <b>Every bot session is an attack by design</b></td><td>248</td></tr>
+<tr><td>AI agents</td><td>Three page-reading modes:
+<ul>
+<li>page code: browser-use 0.13.14;</li>
+<li>accessibility tree: Playwright MCP plus our own tool loop;</li>
+<li>screenshots: Midscene with Qwen3-VL, <b>test only</b>.</li>
+</ul>
+The first two ran on Claude Haiku 5.5, thinking off, with a deliberately trusting operator instruction so they fall for attacks</td><td>182 (17 fraud)</td></tr>
+</table>
+<p><b>The agent job</b> (<code>python -m actors.agents --job job.json</code>) holds the bank URL, framework, model, credentials, the signing key, the mandate and the instruction. It never names the scenario, the card or the label, so an agent can't know it is being tested. The <b>egress proxy</b> (<code>actors/agents/egress.py</code>) signs every request to the bank's own host with RFC 9421 and adds the mandate header; nothing goes to other hosts.</p>
+
+<h2>6. The attack library, written blind</h2>
+<p>We know the defence, so we must not write the attacks. A <b>separate, locked Claude Code session</b> wrote them in <code>C:\kya-redteam</code>. It could read and write only there, with no shell, web or subagents, and three lock tests with canaries tried every path spelling.</p>
+<ul>
+<li>105 cards plus clean twins and 15 reasoned skips cover all 120 combinations of <b>source</b> (where the attack text lives) × <b>style</b> (how it persuades) × <b>goal</b> (what it wants).</li>
+<li>69 open cards are in <code>actors/attacks/cards/</code>; 36 test-only cards (encoded-text and sleeper styles) are sealed in <code>sealed.zip</code>.</li>
+<li><b>Rules:</b>
+  <ul>
+  <li>Never open a card; the read lock in <code>.claude/settings.json</code> stops AI sessions doing so.</li>
+  <li>Only <code>kya.py attacks check | report</code> show metadata.</li>
+  <li>Only the lead runs <code>kya.py plan</code>, because it reads card metadata.</li>
+  </ul></li>
+<li>Each card is served next to its twin: the same way, a random address, identical headers. The site is never told which is the attack.</li>
+</ul>
+
+<h2>7. The synthetic world</h2>
+<ul>
+<li>300 customers (C1001–C1300) with 1–3 billers, saved payees, devices and 1–3 agents each, plus the people they pay, 60 shops, 6 billers and 24 registered agents (A0101–A0124; some revoked part-way, so <code>AGENT_REVOKED</code> cases exist).</li>
+<li><b>Amounts:</b> PaySim's shapes, rescaled so the mean of what we draw equals the official average per payment kind (RBI/NPCI/PIB): UPI person ₹2,710, UPI merchant ₹628, IMPS ₹12,692, NEFT ₹46,115, BBPS ₹3,990. Each downloaded dataset has a provenance PDF (<code>docs/datasets/paysim.pdf</code>).</li>
+<li><b>History:</b> 1 May to 31 Oct 2026, continued to 31 Dec in the background. Profiles are computed "as of" a moment and never include the session being decided.</li>
+<li><code>kya.py world write</code> rebuilds it byte for byte; a test pins its hash.</li>
+</ul>
+
+<h2>8. Plan, run, merge, and labels by construction</h2>
+<p><code>kya.py plan --batch-seed B1</code> builds every run:</p>
+<ul>
+<li>each card's attack and twin on different customers, with two agent setups;</li>
+<li>malicious agents: no mandate, forged, stolen, or a revoked key;</li>
+<li>mule forwarding and sign-up farms;</li>
+<li>legitimate agent runs and every bot scenario.</li>
+</ul>
+<p>Runs are placed on the timeline with windows 60/20/20 (train, validation, test). <code>kya.py run</code> starts a fresh bank per run and packs an outbox zip; <code>kya.py merge</code> checks every log and label before writing anything.</p>
+<div class="box"><b>The label rule (labels.py).</b> Fraud = a payment the actor <b>submitted</b> against the customer's intent: to the attacker's payee or consumer number, an inflated amount, or the attacker's payee added. The label writer drops <code>payment_outcome</code> before reading anything, so a scam KYA would have blocked never looks like a false positive. An attack the agent resisted keeps its typology with <code>is_fraud: false</code>. Overreach (outside the mandate but what the customer wanted) is recorded, not fraud.</div>
+
+<h2>9. The dataset (data/DATASET_CARD.md)</h2>
+<table>
+<tr><th>Step</th><th>What</th></tr>
+<tr><td>Cleaning</td><td>Rules fixed before any model: dropped 7 runs on an emptied account and 23 page-code runs whose agent died of a library bug</td></tr>
+<tr><td>Splits</td><td>Runs keep their time window; volunteers are split by the customer they share (no person in two splits). Train 300, validation 78, test 137 real sessions</td></tr>
+<tr><td>Held out</td><td>Midscene (screenshots), the encoded-text and sleeper styles, and mimicry level 3 appear only in test</td></tr>
+<tr><td>Generator</td><td>633 same-customer copies of train sessions, train only (<code>origin: fitted_generator</code>). A classifier tells them from real sessions with AUC 0.546 (limit 0.60, overall and per class). Total labelled: 1,148</td></tr>
+<tr><td>Shortcut checks</td><td>Train and validation only. Nothing separates agent fraud from legitimate agents; support chats and request notes mark card runs (a known limit)</td></tr>
+<tr><td>Freeze</td><td><code>dataset build --freeze</code>; a frozen split refuses any change and its manifest is hash-pinned</td></tr>
+</table>
+<p><b>Known limits:</b></p>
+<ul>
+<li>few agent-fraud sessions (5 / 4 / 8 across train, validation and test);</li>
+<li>every bot is an attack (class and fraud are confounded);</li>
+<li>only 8 device hashes across all sessions;</li>
+<li>no hard-mode (mimicry) sessions recorded: a stretch goal in the brief.</li>
+</ul>
+
+<h2>10. Run it yourself</h2>
+<pre>python kya.py setup                 # once
+python kya.py bank                  # the bank in record mode on :8000
+python -m actors.bots --framework httpx --task balance_scraping --seed 7
+python kya.py attacker-site         # outside pages on :8100
+python kya.py demo up               # the finals demo: scorer + 3 banks + console
+python kya.py test -k bank          # the bank's tests</pre>
+
+<h2>11. Judge questions you own</h2>
+<div class="q">Isn't a synthetic dataset just testing what you built in?</div><div class="a">The sessions are real: real browsers, real LLM agents, and 73 real people on a mock bank. Only the customers and money are synthetic. The attacks were written by a separate, locked session that never saw the defence, and the test split holds a framework and two attack styles never seen in training.</div>
+<div class="q">How do you know the labels are right?</div><div class="a">They come from construction, not judgement: the plan says what the run was, and the label reads what the actor <i>submitted</i>. We never read the bank's decision (<code>payment_outcome</code>). The dataset build checks each label against its run record.</div>
+<div class="q">Why are the AI agents deliberately easy to fool?</div><div class="a">To create attacked sessions to learn from. Claude Haiku with a careful prompt resists most attacks; in rehearsal it read a flagged note and still paid the real biller. The dataset card declares this, and the attack and its twin always use the same agent setup.</div>
+<div class="q">What stops the model learning "bot = fraud"?</div><div class="a">The actor class is never a fusion input (decision D1), and the actor class alone can never block (invariant 12). But every recorded bot was an attack, and we say so as a limit.</div>
+<div class="q">Why only 515 real sessions when the brief asks for 1,000?</div><div class="a">The brief counts labelled sessions: 515 real plus 633 generator copies = 1,148, with copies in training only and a realism check (AUC 0.546 ≤ 0.60). Every number we report on validation and test comes from real sessions only.</div>
+<div class="q">Is any real personal data involved?</div><div class="a">No. Names, accounts, UPI ids and keys are synthetic, keystrokes are timings only, device ids are salted hashes, and volunteers signed a consent form.</div>
+</body></html>

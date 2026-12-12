@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>KYA study guide 2: the scorer</title>
+<link rel="stylesheet" href="study.css"></head><body>
+
+<h1>KYA study guide 2: the scorer</h1>
+<div class="sub">How one event log becomes a class, a trust score, an action and reasons in about 2–6 ms. Folders: <code>engine/</code>, <code>service/</code>, <code>common/state_store.py</code>, <code>common/decision_math.py</code>, <code>jobs/</code>, <code>contracts/reason_codes.toml</code>.</div>
+
+<div class="box"><b>One-sentence version.</b> Five lanes each turn the session into evidence items with points. Fusion turns the points into a calibrated fraud probability. The brief's cost matrix picks the cheapest action. The final action is the strictest of that, the rule floor, the novelty floor and the degraded floor. The top reasons are the evidence items with the biggest points.</div>
+
+<h2>1. The path of one request</h2>
+<pre>bank: POST /score {"events": [...]}            service/app.py  score_visit()
+  read + check the log (log_problem)          -> 400 if unreadable
+  at_ms = decision_time(events)               the payment being decided
+  view = store.view(at_ms)                    point-in-time; 409 if the store moved past at_ms
+  decision = score(events, view)              engine/score.py (pure: no I/O, no network)
+     decision_point -> bounded -> session_of
+     lanes: actor, authenticity, authority, allegiance, context  (10 ms budget each)
+     fuse -> p_fraud;  costs;  four floors;  trust score;  reasons
+  audit line (input hash, versions, lane times)   written before the answer leaves
+  counter writes for the mandate (item 6)     store.apply
+  -> the decision JSON (5 fields + details)
+later, bank: POST /observe (the finished visit) -> jobs/ updaters -> store writes</pre>
+
+<h2>2. The point-in-time state store (common/state_store.py)</h2>
+<ul>
+<li>Twelve items (<code>STATE_STORE.md</code>): device keys, profiles, agent registry, mandate counters, payee history, memory sketches, reputation, the hot list and others. Every write carries <code>effective_ms</code>.</li>
+<li><code>view(T)</code> first lets in scheduled writes from before T, then <b>refuses</b> if the store already holds anything from T on. The scorer can't see a moment's future (invariant 8). A refused view becomes HTTP 409, and the bank fails safe to step-up.</li>
+<li>A view goes stale as soon as anything new enters the store; reading it then raises. Writes go to a journal first (torn-tail repair), so a restart replays to exactly where it stopped.</li>
+<li>Training and evaluation use the <b>same</b> timeline (<code>training/replay.py</code>): seed writes, then "decide" at each payment, then "observe" at each visit's end. Memory is rebuilt from observed events in time order, never from labels.</li>
+</ul>
+
+<h2>3. The evidence item</h2>
+<p>Every finding of every lane is built by one function, so the ledger is uniform:</p>
+<pre>def item(code: str, event_ids: list[str], available: bool = True, **params: Any) -> dict[str, Any]:
+    entry = CATALOGUE["codes"][code]
+    words = {name: str(value) for name, value in params.items()}
+    points = FLOOR_POINTS.get(entry.get("min_action"), DIRECTION_POINTS[entry["direction"]])
+    return {
+        "code": code,
+        "lane": entry["lane"],
+        "points": points if available else 0,  # missing evidence is worth nothing, never safety
+        "available": available,
+        "text": render_code(code, words),
+        ...
+        "event_ids": list(event_ids),
+        "min_action": entry.get("min_action"),</pre>
+<ul>
+<li><b>Codes come from <code>contracts/reason_codes.toml</code></b> (96 codes, catalogue 1.3.0). Each has a lane, a direction (risk, support, info or learned), an optional <code>min_action</code> (authority and authenticity only) and a sentence template.</li>
+<li><code>decision_problems()</code> checks every decision against the catalogue.</li>
+<li>Points are on the trust-score scale: 5 points doubles the odds; negative points lean toward fraud.</li>
+<li>Unavailable evidence is exactly 0 (invariant 3).</li>
+</ul>
+
+<h2>4. The five lanes</h2>
+<h3>Actor: who is driving? (engine/actor_features.py, actor_model.py)</h3>
+<ul>
+<li><b>31 base features</b> come from the brief's six event types: timing between events, pointer paths, keystroke rhythm, dwell, form speed and request patterns. <b>Extended features</b> include teleport clicks, values set without typing and clicking unseen elements.</li>
+<li><b>Never identity</b> (invariant 7): a test rewrites every identity field and checks the features are unchanged.</li>
+<li><b>Model A</b> (LightGBM, base features) and <b>model B</b> (base plus extended) give class probabilities, temperature-calibrated on validation, with <code>num_threads=1</code> for steady latency.</li>
+<li><b>Novelty:</b> split-conformal (MAPIE) over A and B. A session unlike training gets <code>NOVEL_SESSION</code> and the novelty floor (at least a step-up). Left-out frameworks score low on model A (browser-use 0.02), so novelty is what catches them.</li>
+<li><b>Segments:</b> CUSUM change points find mixed sessions (a person hands over to an agent); skipped above 1,000 events for latency.</li>
+<li><b>Bot patterns</b> (p.24): <code>LOGIN_FAILURE_BURST</code> (2+ failed logins under 2 s apart) and <code>SCRAPING_PATTERN</code>.</li>
+<li><b>Probes</b> (when enabled) add <code>HONEYPOT_FILLED</code>, <code>STALE_SELECTOR_USED</code> and <code>STAKE_BLIND_TIMING</code>, as info items.</li>
+</ul>
+<h3>Authenticity: is this the agent the mandate names? (engine/lanes.py)</h3>
+<p>It reads the gateway's <code>agent_identity</code> events, and the visit's <i>worst</i> check speaks for its payments. It then re-checks every verified key in the store's registry as of the decision. Its rows (p.14) each set a floor: a bad signature, unknown key or revoked agent blocks. A genuine mandate on an unsigned request is a stolen mandate (<code>AGENT_KEY_MISMATCH</code>), which blocks. Software paying with no mandate gets at least a step-up. It also covers reputation counts and behavioural continuity.</p>
+<h3>Authority: is it inside the signed mandate? (engine/mandate_rules.py)</h3>
+<ul>
+<li>The mandate is compiled into rule functions, each with a minimum action: amount per payment, payee list, category, permitted actions, period total, daily count, expiry, signature, principal.</li>
+<li>Counters are keyed on the signed document (never <code>mandate_id</code> alone), counted at the decision moment and corrected at <code>/observe</code>.</li>
+<li><b>Blast radius</b> (what the mandate still lets an agent move) appears in <code>BROAD_MANDATE</code>.</li>
+<li>Authority evidence also enters the ledger, so the score and the action agree.</li>
+<li>A Hypothesis proof (<code>test_authority_proof.py</code>) checks every floor over 400 generated cases.</li>
+</ul>
+<h3>Allegiance: whose instructions? (lanes.py, goals.py, hijack.py)</h3>
+<ul>
+<li><b>Payee origin:</b> typed, pasted, filled from an outside link, or taken from a note or chat. A pasted payee from an outside page is <code>PAYEE_FROM_OUTSIDE_LINK</code>.</li>
+<li><b>Injection exposure:</b> flags set <i>when text is written</i> by <code>jobs/injection_scan</code> (rules; the Prompt Guard model needs gated access). <code>injection_flag: null</code> means unavailable, never safe.</li>
+<li><b>Goal drift:</b> a Markov model of page paths per goal. <b>Hijack moment:</b> a change point right after flagged content (<code>HIJACK_MOMENT</code>, the G03 showpiece).</li>
+<li><b>Susceptibility:</b> obeying the harmless hidden instruction makes every other risk weigh more.</li>
+<li><b>The agent challenge:</b> on a borderline agent step-up, the agent must say where the payee came from.</li>
+</ul>
+<h3>Context: how much is at stake, and is it normal? (payee_assurance.py, memory)</h3>
+<ul>
+<li>Principal profile: usual hours, amounts and agents (<code>UNUSUAL_HOUR</code>, <code>NEW_AGENT_FOR_CUSTOMER</code>).</li>
+<li>Payee assurance: the name check result, bill due, purpose fit and payee history.</li>
+<li>A no-name fallback for the account rail.</li>
+<li>Cross-session memory: HyperLogLog (distinct senders to a payee), count-min (frequencies) and MinHash LSH (near-copy sessions).</li>
+</ul>
+
+<h2>5. Fusion (engine/fusion.py, training/fusion.py)</h2>
+<pre>inputs = sorted({i["code"] for i in ledger if counts_in_fusion(i, signed_requests)})
+weights = susceptible_weights(model.weights, inputs)
+raw = model.baselines[kind] + sum(weights[code] for code in inputs)
+p = calibrated(model, raw)                       # isotonic, fitted on validation
+rules = [code for code in inputs if code in RULE_MINIMUM]
+if rules:  # the rules still count after calibration (D2, p.12: score and action agree)
+    ...</pre>
+<ul>
+<li>A logistic regression with one weight per code. Each weight's sign is fixed by its direction (a risk can only push toward fraud), and it is fitted by projected gradient on a time-ordered replay of train.</li>
+<li>L2 is chosen by grouped cross-validation (the one-standard-error rule). Isotonic calibration runs on validation. p stays within [1/(n+2), (n+1)/(n+2)] for n = 58 (D4).</li>
+<li>The actor class is <b>never</b> a fusion input (D1).</li>
+<li>A rule finding keeps at least its minimum weight, even after calibration (D2).</li>
+<li>A lane that broke or ran late keeps p ≥ 0.5: "degraded" also means "no safer than unknown".</li>
+<li>Results (v2, validation): AUC 0.986, log loss 0.165. Codes never seen in training sit at weight 0, which is why the allegiance codes weigh 0 today.</li>
+</ul>
+
+<h2>6. From p to an action (common/decision_math.py)</h2>
+<pre>def expected_costs(p_fraud: float, exposure: float) -> dict[str, float]:
+    """allow = p*A   step_up = 20(1-p) + 0.3*p*A   hold = 150(1-p) + 0.1*p*A   block = 500(1-p)"""
+    return {action: (1 - p_fraud) * COST_IF_LEGITIMATE[action]
+                    + p_fraud * SHARE_LOST_IF_FRAUD[action] * exposure for action in ACTIONS}
+
+def cost_optimal_action(p_fraud, exposure, exposure_basis=None) -> str:
+    costs = expected_costs(p_fraud, exposure)
+    best = min(ACTIONS, key=lambda action: (costs[action], -STRICTNESS[action]))  # tie -> stricter</pre>
+<ul>
+<li><b>Exposure A</b> is the amount. With no amount it is a documented default:
+  <ul>
+  <li>add-payee = the customer's median transfer;</li>
+  <li>sign-up = ₹93,629;</li>
+  <li>login-only = min(balance, ₹93,629).</li>
+  </ul>
+  A sign-up's cost-optimal action stops at hold (contract 1.18.0).</li>
+<li><b>Final action</b> = <code>strictest(cost_optimal, rule_floor, novelty_floor, degraded_floor)</code>. Machine learning can only tighten (invariant 2).</li>
+<li><b>Trust score</b> = clamp(round(50 + 5·log₂((1−p)/p)), 0, 100); halves round up.</li>
+<li><b>Reasons:</b> ranked by |points|, at least 3, all from the catalogue, plus a decision line and a counterfactual. An allow never lists a risk.</li>
+</ul>
+
+<h2>7. Runtime safety and speed</h2>
+<table>
+<tr><th>Rule</th><th>How it is enforced</th></tr>
+<tr><td>No LLM and no network in <code>engine/</code></td><td>The import-boundary test bans network and LLM libraries</td></tr>
+<tr><td>Fail safe</td><td>Any lane error or a 10 ms overrun marks it degraded; the action is at least step-up with "Scoring degraded: &lt;lane&gt; unavailable"; a scoring error is an HTTP 503 (the bank steps up), never a decision</td></tr>
+<tr><td>Bounded input</td><td>Mouse samples thinned to 1,000, a 3,000-event window, a body-size cap (413)</td></tr>
+<tr><td>Nothing loads per request</td><td>Models load once, hash-checked; <code>gc.freeze()</code> after the store loads; a warm-up scores the goldens at start</td></tr>
+<tr><td>Reproducible</td><td>An audit line per decision (input hash plus versions); <code>replay_problems()</code> replays it to the same output</td></tr>
+</table>
+<p><b>Latency</b> (<code>kya.py latency</code>, 27,800 decisions, i7-13620H): p50 1.63 ms, p95 5.57 ms, p99 7.34 ms, max 12.8 ms, against a 100 ms budget. A visit padded to 30,000 events is cut to the input bound and takes about 28 ms.</p>
+
+<h2>8. Demo mode (service/console_feed.py)</h2>
+<p>With <code>KYA_CONSOLE_FEED</code> set, the service also writes each decision plus a <b>trust line</b> for the analyst console. Each prefix of the visit is scored on a view as of its own moment, in time order, <i>before</i> the real decision, because the store only moves forward. It is display only, and the scoring clock starts after it.</p>
+
+<h2>9. Run it yourself</h2>
+<pre>python kya.py service                         # the scorer on :8001
+python kya.py latency                         # step-by-step timings
+python kya.py test -k "fusion or lanes"       # the engine's tests
+python kya.py golden                          # rebuild the 11 golden sessions</pre>
+
+<h2>10. Judge questions you own</h2>
+<div class="q">Why not one big model end to end?</div><div class="a">Rules must be provable and never relaxed by a model (invariant 2); explanations must name evidence; and a defender that reads page text with an LLM can itself be prompt-injected. Additive fusion over named evidence gives all three, and each point is auditable.</div>
+<div class="q">What if a lane crashes in production?</div><div class="a">It is marked degraded. The action becomes at least step-up, p stays ≥ 0.5, and the reason "Scoring degraded: &lt;lane&gt; unavailable" is shown. An allow is never the failure default.</div>
+<div class="q">How do you prevent look-ahead leakage in memory and profiles?</div><div class="a">The store refuses any view for a moment it has moved past, and training replays one time-ordered queue (decide before observe at the same millisecond). Generated copies never write to memory, and the test split was opened once, after the freeze.</div>
+<div class="q">Why does a legitimate small payment get a step-up?</div><div class="a">p_fraud is bounded below by 1/(n+2) = 1.67% from 58 validation decisions (D4). At that p, allow beats step-up only below about ₹1,682. A deployment would apply the prior shift to the real prevalence; we froze without it and report the cost honestly.</div>
+<div class="q">What does a trust score of 79 mean?</div><div class="a">The odds the session is legitimate are 2^((79−50)/5) ≈ 56 to 1, so p_fraud ≈ 1.8%.</div>
+<div class="q">How fast is it, really?</div><div class="a">p95 5.6 ms on a laptop CPU, with no network, everything preloaded and LightGBM on one thread; the hard limit is 100 ms.</div>
+</body></html>

@@ -801,13 +801,14 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Setup, how to run the demo, and how to rebuild every reported number with one command.
 - The dataset card, and the declared paid APIs.
 
-### [~] 5.4 Report and results table (L)
-- **Draft (2026-12-12):** `docs/report/REPORT.md`; the PDF comes with the study guides.
+### [x] 5.4 Report and results table (L)
+- **Done (2026-12-12):** `docs/report/REPORT.md` and `REPORT.pdf` (4 pages).
 - A technical report of 6 pages or fewer.
 - A results table with one row per metric: value, test set and baseline, marked "not attempted" where relevant.
 - Assumptions, limitations and ethics.
 
-### [ ] 5.5 Judge prep (everyone)
+### [~] 5.5 Judge prep (everyone)
+- **Study guides (2026-12-12):** `docs/study/` (three PDFs: data and world, the scorer, trust and results), each ending in judge questions; the weak spots with honest answers in guide 3 §7. Left: `/grill` rehearsals.
 - Run `/grill` on every lane and on the decision layer.
 - Everyone can explain the five lanes, the cost formula and the electricity-bill hijack.
 

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>KYA study guide 3: trust, training and results</title>
+<link rel="stylesheet" href="study.css"></head><body>
+
+<h1>KYA study guide 3: trust, training and results</h1>
+<div class="sub">Mandates, signatures and the agent registry; how the models are trained without leakage; the frozen results and how to defend them. Folders: <code>common/</code>, <code>training/</code>, <code>models/</code>, <code>evaluation/</code>, <code>results/</code>, <code>docs/decisions/</code>.</div>
+
+<div class="box"><b>One-sentence version.</b> A customer signs a mandate on their phone; the agent signs every request with its own registered key; KYA checks both and holds the agent to the mandate. Every model is trained on a time-ordered replay of train, calibrated on validation, and was frozen before the test split was opened once.</div>
+
+<h2>1. The mandate (contracts/MANDATE.md, simulation/mandates/)</h2>
+<ul>
+<li>A JSON document stating:
+  <ul>
+  <li>the principal and the agent;</li>
+  <li>amount per payment and per period (whole rupees; calendar periods in India time);</li>
+  <li>allowed payees or categories, and permitted actions;</li>
+  <li>a daily count, an issue time and an expiry.</li>
+  </ul>
+  An empty payee list means any payee in the allowed categories (a <b>broad</b> mandate).</li>
+<li><b>Signed bytes</b> = <code>KYA-MANDATE-v1\n</code> + the RFC 8785 canonical JSON of the mandate without its signature, signed with Ed25519 by the customer's <b>device key</b>.</li>
+<li>Agents present it in the <code>KYA-Mandate</code> header (base64url, at most 12,288 characters). The bank logs it untouched, even unreadable, so the authority lane can block a forged one (<code>MANDATE_MALFORMED</code>).</li>
+<li><code>issue_mandate()</code> refuses unregistered or revoked agents and keys not on the agent's card. <code>kya.py mandate issue | check</code>.</li>
+</ul>
+
+<h2>2. Agent identity (common/http_signatures.py, web_bot_auth.py, bank/gateway/)</h2>
+<ul>
+<li><b>Keys:</b> Ed25519. The key id is the RFC 7638 <b>JWK thumbprint</b>. Weak (small-order) and non-canonical public keys are refused; a review found that small-order keys verify any message.</li>
+<li><b>Request signatures:</b> our own RFC 9421 implementation, following the Web Bot Auth draft but stricter:
+  <ul>
+  <li>a nonce of 22–128 characters, valid 1–300 s, 5 s clock skew;</li>
+  <li>covers method, host and path, plus the query, <code>content-digest</code>, <code>content-type</code> and <code>kya-mandate</code> when present;</li>
+  <li>bodies up to 64 KiB.</li>
+  </ul></li>
+<li><b>Check order:</b> absent → malformed → unknown_key → bad_signature → revoked_key → expired → replayed_nonce → verified. Only <code>verified</code> uses up the nonce.</li>
+<li><b>The registry</b> (<code>common/agent_registry.py</code>) is read <b>as of a moment</b>. An agent is unknown until registered and revoked only after its revocation, and a future revocation leaves no trace. One key names exactly one agent.</li>
+<li><b>Why the gateway never rejects:</b> blocking is a decision, and every decision needs evidence and reasons, so it belongs to the scorer.</li>
+</ul>
+<table>
+<tr><th>Situation (authenticity table, p.14)</th><th>Floor</th></tr>
+<tr><td>Signature invalid, key unknown, agent revoked, nonce replayed</td><td>block</td></tr>
+<tr><td>Genuine mandate on an unsigned request (a stolen mandate)</td><td>block</td></tr>
+<tr><td>Software paying with no mandate (signed request, or model A says bot or agent)</td><td>step-up (the class alone never sets more)</td></tr>
+<tr><td>Verified key, on the card, the agent the mandate names</td><td>support (positive points)</td></tr>
+</table>
+
+<h2>3. Training without leakage (training/)</h2>
+<table>
+<tr><th>Model</th><th>Command</th><th>How</th></tr>
+<tr><td>Actor A</td><td><code>kya.py train actor-a</code></td><td>LightGBM on base features, one sample per decision, class-balanced. Settings chosen by grouped CV on train, then recall on left-out frameworks; temperature calibration on validation (may soften, never sharpen)</td></tr>
+<tr><td>Actor B</td><td><code>train actor-b</code></td><td>The same with the extended features</td></tr>
+<tr><td>Novelty</td><td><code>train novelty</code></td><td>Split-conformal (MAPIE) nonconformity over A and B; the threshold set on validation</td></tr>
+<tr><td>Goals</td><td><code>train goals</code></td><td>Markov page-path models per goal, for drift and the hijack moment</td></tr>
+<tr><td>Fusion</td><td><code>train fusion</code></td><td>Sign-bounded logistic regression on a time-ordered replay of train; isotonic calibration on validation. Byte-identical on a rerun</td></tr>
+</table>
+<div class="box"><b>The leakage rules (invariant 6).</b> The scorer never reads labels. Calibration, thresholds and tuning use validation only. Volunteers are split by person (by the customer they share). Generator copies are train only and never write to memory. Memory replays observed events in time order. The test split was opened <b>once</b>, after <code>kya.py eval freeze</code> (tag <code>results-freeze-faca1c00</code>), and <code>evaluate_split("test")</code> refuses to run without <code>FREEZE.json</code>.</div>
+<p>Each model file is hash-checked when the engine loads it; its fingerprint appears in every decision's <code>versions</code>. <code>kya.py eval reproduce</code> retrains everything and compares each file's hash with <code>FREEZE.json</code>.</p>
+
+<h2>4. Evaluation (evaluation/)</h2>
+<ul>
+<li><code>replay_eval.py</code> replays train plus validation (plus test after the freeze) on one store, deciding each payment like the live service. One session is one unit: its strictest decision. 95% bootstrap intervals over sessions (seed 2026).</li>
+<li><b>Baselines:</b> allow-all; the <b>frozen rule baseline</b> (<code>evaluation/baselines/rule_based.py</code> v1.0.0, hash-pinned before any data existed: block on a mandate breach, step up on an automation flag or a new payee above ₹10,000); "block every agent".</li>
+<li><b>Studies:</b>
+  <ul>
+  <li>the ablation ladder;</li>
+  <li>schema stress (base-only logs, with and without name lookup);</li>
+  <li>cost sensitivity (challenge cost, fraud prevalence, non-monetary exposure);</li>
+  <li>fairness (assistive technology, password managers);</li>
+  <li>leave-one-framework-out;</li>
+  <li>campaign immunity (the hot list, kept apart from headline numbers);</li>
+  <li>the 3.1 grid check.</li>
+  </ul></li>
+<li><b>Show pieces:</b> the decision map, the G03 hijack replay and the latency histogram, in <code>results/evaluation/</code>.</li>
+</ul>
+
+<h2>5. The frozen results (test split: 137 sessions, 44 fraud)</h2>
+<table>
+<tr><th>Metric</th><th>Value [95% interval]</th></tr>
+<tr><td>Macro-F1 (human / bot / agent)</td><td>0.987 [0.965, 1]; recall 1.0 / 1.0 / 0.976</td></tr>
+<tr><td>ROC-AUC, malicious vs legitimate</td><td>0.927 [0.871, 0.974]</td></tr>
+<tr><td>PR-AUC</td><td>0.847 [0.727, 0.942]</td></tr>
+<tr><td>Unseen framework / unseen styles AUC</td><td>0.548 / 0.339, on <b>2 and 1</b> fraud sessions (not meaningful)</td></tr>
+<tr><td>Cost per 1,000, dataset prevalence</td><td>KYA ₹1.41M; rules ₹18.7M; allow-all ₹38.8M</td></tr>
+<tr><td>Cost per 1,000 at 1% fraud</td><td>KYA ₹205k; rules ₹602k; allow-all ₹1.21M</td></tr>
+<tr><td>Cost per 1,000 at 0.1% fraud</td><td>KYA ₹170k; rules ₹79k; allow-all ₹121k</td></tr>
+<tr><td>Cost per 1,000, real prevalence 0.00068%</td><td>KYA ₹166k; rules ₹21.7k; allow-all ₹822</td></tr>
+<tr><td>Ablation (dataset prevalence)</td><td>allow-all 38.8M → rules 18.7M → actor 1.98M → +authority 1.48M → +allegiance 1.46M → full 1.41M</td></tr>
+<tr><td>Base-only logs</td><td>AUC 0.52 (extended 0.927, no name lookup 0.861)</td></tr>
+<tr><td>Fairness (17 legitimate people)</td><td>1 held or blocked (5.9%), 5 stepped up (29%)</td></tr>
+<tr><td>Latency</td><td>p50 1.63, p95 5.57, p99 7.34 ms (budget 100)</td></tr>
+<tr><td>Reasons</td><td>100% of decisions, at least 3 each</td></tr>
+</table>
+
+<h2>6. The twelve invariants (AGENTS.md §6), each with its guard</h2>
+<table>
+<tr><th>#</th><th>Invariant</th><th>Where it is enforced</th></tr>
+<tr><td>1</td><td>No LLM and no network in <code>engine/</code></td><td><code>tests/test_import_boundaries.py</code></td></tr>
+<tr><td>2</td><td>ML can only tighten</td><td><code>strictest()</code> of four candidates; the rule minimum survives calibration</td></tr>
+<tr><td>3</td><td>Missing evidence is never safety</td><td>unavailable items weigh 0; <code>injection_flag: null</code> = unavailable</td></tr>
+<tr><td>4</td><td>Fail safe</td><td>degraded floor, p ≥ 0.5, HTTP errors → the bank steps up</td></tr>
+<tr><td>5</td><td>Reasons on 100% of decisions</td><td><code>decision_problems()</code>; the catalogue coverage test</td></tr>
+<tr><td>6</td><td>No leakage</td><td>splits frozen; test refused before the freeze; replay order</td></tr>
+<tr><td>7</td><td>Behavioural actor features only</td><td>the identity-rewrite test</td></tr>
+<tr><td>8</td><td>Point-in-time state</td><td><code>StateStore.view()</code> refusal → 409</td></tr>
+<tr><td>9</td><td>Reproducible</td><td>seeds; the audit line replays; <code>eval reproduce</code></td></tr>
+<tr><td>10</td><td>Synthetic data only</td><td>the privacy gate; keystrokes as timings; names never reach the scorer</td></tr>
+<tr><td>11</td><td>Fast</td><td>preloaded, bounded input; <code>kya.py latency</code></td></tr>
+<tr><td>12</td><td>Fairness</td><td>the class alone never blocks; probes are invisible</td></tr>
+</table>
+
+<h2>7. Weak spots, and the honest answer to each</h2>
+<div class="q">"At the real fraud rate you cost more than allowing everything."</div><div class="a">True for the frozen scorer: ₹166k against ₹822 per 1,000. p_fraud can't go below 1.67% with 58 validation decisions, so legitimate payments get step-ups, and at 0.00068% fraud that friction dominates. A deployment applies the prior shift to the real prevalence, lowering every p by the same factor while every rule floor still blocks. We didn't apply it after seeing test. At 1% fraud KYA is 3× cheaper than the rule baseline.</div>
+<div class="q">"Your unseen-attack AUC is 0.34."</div><div class="a">It rests on one fraud session; the interval is the whole range. The blind author's sealed cards produced only one successful attack in test, because Haiku resisted most. We report it rather than hide it, and a supplementary held-out batch scored by the frozen scorer is the fix.</div>
+<div class="q">"Base-only logs score 0.52. Isn't your model just reading your own telemetry?"</div><div class="a">Yes, deliberately: the brief's six event types can't show <i>whose instructions</i> an agent follows. Payee origin, injection flags and signatures need the extended telemetry and the mandate. Base-only logs fail closed (mandate checks block) rather than allow.</div>
+<div class="q">"The allegiance findings weigh 0 in fusion."</div><div class="a">Codes that never fired in training sit at weight 0, and training had 5 agent-fraud sessions. They still appear in the ledger and the reasons, and the rule floors catch the payment (the demo's scene 3 blocks on the mandate). A larger agent-fraud batch and a retrain is the fix.</div>
+<div class="q">"Hard mode?"</div><div class="a">A stretch goal in the brief (p.6). The mimicry code (levels 1–3, level 3 test-only) exists but wasn't recorded; we report "not attempted".</div>
+<div class="q">"Why trust a mandate the agent presents?"</div><div class="a">We don't trust it, we verify it. The customer's device key must have signed it, the agent's registered key must have signed the request carrying it, and the request must name the same agent. A copied mandate on an unsigned request is a stolen mandate, and it blocks.</div>
+<div class="q">"What if the attacker controls the agent's key?"</div><div class="a">Then the request verifies, but the mandate still bounds what can move (blast radius), and the allegiance and context lanes look at where the payee came from and whether it fits this customer. A revoked key blocks from the moment of revocation.</div>
+
+<h2>8. Where decisions are recorded</h2>
+<p><code>docs/decisions/</code> holds one file per choice. The ones you'll be asked about:</p>
+<ul>
+<li><code>fusion.md</code> (D1–D4);</li>
+<li><code>authenticity-lane.md</code>;</li>
+<li><code>gateway-signatures.md</code>;</li>
+<li><code>mandate-header.md</code>;</li>
+<li><code>attack-authorship.md</code>;</li>
+<li><code>dataset-v1.md</code>;</li>
+<li><code>stage-4.md</code> (results, honest reading, not-run steps);</li>
+<li><code>assumptions.md</code> (A1–A11, B1–B27, each with its test).</li>
+</ul>
+<p><code>docs/LEARNING_LOG.md</code> has a judge question and answer for every step.</p>
+
+<h2>9. Run it yourself</h2>
+<pre>python kya.py mandate issue --principal C1003 --agent A0104 ... --out m.json
+python kya.py mandate check m.json
+python kya.py registry list
+python kya.py eval                      # validation numbers and figures
+python kya.py eval reproduce            # retrain + compare with FREEZE.json + every number
+python kya.py baseline contracts/golden # the frozen rule baseline on the goldens</pre>
+</body></html>

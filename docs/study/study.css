@@ -1,0 +1,20 @@
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+* { box-sizing: border-box; }
+body { font: 10.4pt/1.45 "Segoe UI", system-ui, sans-serif; color: #1d2433; margin: 0; }
+h1 { font-size: 21pt; margin: 0 0 2mm; line-height: 1.15; }
+.sub { color: #5b6577; font-size: 11pt; margin-bottom: 5mm; }
+h2 { font-size: 13.5pt; margin: 6mm 0 2mm; padding-bottom: 1mm; border-bottom: 1.5px solid #1b64be; break-after: avoid; }
+h3 { font-size: 11pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+p { margin: 0 0 2.2mm; }
+ul, ol { margin: 0 0 2.5mm; padding-left: 5.5mm; }
+li { margin: 0.6mm 0; }
+table { border-collapse: collapse; width: 100%; margin: 1mm 0 3mm; break-inside: avoid; font-size: 9.6pt; }
+th, td { text-align: left; vertical-align: top; padding: 1.3mm 2mm; border-bottom: 1px solid #e3e7ee; }
+th { background: #eef3fa; font-weight: 600; }
+code { font: 9pt Consolas, "Cascadia Mono", monospace; background: #f1f3f7; padding: 0 1mm; border-radius: 1mm; }
+pre { font: 8.6pt/1.35 Consolas, "Cascadia Mono", monospace; background: #f6f8fb; border: 1px solid #e3e7ee;
+      border-left: 3px solid #1b64be; padding: 2mm 3mm; margin: 1mm 0 3mm; white-space: pre-wrap; break-inside: avoid; }
+.box { border: 1px solid #c9d8ef; background: #f4f8fe; border-radius: 2mm; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm; break-inside: avoid; }
+.q { font-weight: 600; margin-top: 2.5mm; break-after: avoid; }
+.a { margin: 0.5mm 0 2mm 4mm; }
+.who { float: right; color: #5b6577; font-size: 9.5pt; }
