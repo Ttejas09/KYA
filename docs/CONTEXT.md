@@ -148,7 +148,7 @@
      - **3.1 + 3.2, model B** (extended features: pointer, values without typing, unseen elements);
      - rerun `kya.py latency` after each; the mandate-rules row (1.7 ms after 2.11) may need a cache for the signature check; one 97 ms decision appeared once in 27,800 (did not repeat): watch it on the demo laptop.
   2. Without data: 3.13/3.6 once decided (item 0), 3.15, 3.16 (reputation counts and behavioural continuity, moved there from 2.11).
-- **Pushed** to `origin/main` up to `81e663b` (2026-12-12, 3.20, 2.15 and 2.8). Then 2.11 (`9901e55` to the closing commit) pushed on 2026-12-12.
+- **Pushed** to `origin/main` up to `81e663b` (2026-12-12, 3.20, 2.15 and 2.8). Then 2.11 (`9901e55` to the closing commit) pushed on 2026-12-12, and 2.12 (`4a56c38` to `ef6da41` and this record) the same day.
 - **Decided in 2.1** (the lead: "do what is best that will make it to top and fix any teammate bugs yourself", so the recommended options were taken; `decisions/orchestrator.md`): simulated timeline with time-window splits and held-out runs in test only; attack and twin on different customers, two agent setups per card; standing 30-day mandates; fresh bank per run in record mode; balances = Nov–Dec background spending + 3 months' average (B22); card fraud = a submitted payment carrying the attacker's details, overreach is not fraud (B23); batch shape (B24); half the mule accounts are recruited existing customers; one laptop per customer, outbox zips, a merge that writes nothing unless everything checks; contract 1.10.1 makes an allowed-but-refused payment `declined`.
 - **Decided in 1.12** (`decisions/synthetic-world.md`): the lead approved the plan, asked that histories cover **every kind of payment, not mostly UPI**, then said "do as you see optimal and fast". So: 300 customers, history 1 May–31 Oct 2026, runs from 1 Nov; every kind on its own official average, matching the mean; the UPI person/merchant split from April–January used for the year (B19); bills as a monthly calendar per biller; payees shared like PaySim's receivers; a shared fleet of 24 agents, 1–3 per customer; world files generated and hash-pinned, not committed. **Every downloaded dataset gets a provenance PDF** (the lead, 2026-12-11; saved in memory too).
 - **Decided in 1.11** (the lead said go to the recommendations, then "No" twice; `decisions/rule-baseline.md`):
@@ -681,7 +681,8 @@ The full details are in `contracts/EVENTS.md`, `MANDATE.md`, `AGENT_CARD.md`, `L
 | `c8be3c3` | Step 2.12 (b): login-failure bursts and scraping, the p.24 bot signals |
 | `e75ca50` | Step 2.12 (c): the time-ordered replay fusion learns from |
 | `95ee977` | Step 2.12 (d): fit fusion, calibrate it on validation, `kya.py train fusion` |
-| (after `95ee977`) | Step 2.12 (e): fixes from the independent review; step closed (decision record, PLAN, LEARNING_LOG, CONTEXT, latency) |
+| `b6e8fc8` | Step 2.12 (e): fixes from the independent review |
+| `ef6da41` | Step 2.12 closed: decision record, PLAN, LEARNING_LOG, CONTEXT, latency |
 
 ## 9. Where everything lives
 
