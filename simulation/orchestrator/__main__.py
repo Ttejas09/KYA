@@ -174,6 +174,8 @@ def batch_options(args: argparse.Namespace):
         operator=args.operator,
         pilot_cards=args.pilot,
         first_run_number=args.first_run_number or AFTER[args.after].first_run_number,
+        # The new part's cards are round 2's, written with the repo open: never test.
+        train_val_only=args.part == "new",
     )
 
 

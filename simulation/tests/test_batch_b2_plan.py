@@ -190,3 +190,10 @@ def test_the_new_part_needs_its_cards_and_first_run():
     assert got.first_run_number == 6001 and got.pilot_cards == 0
     with pytest.raises(SystemExit):  # B2 options without --after
         batch_options(Namespace(**{**base, "after": None, "part": "all", "cards_file": "f"}))
+
+
+def test_non_blind_cards_go_to_train_or_validation_only(world, cards):
+    options = replace(AFTER["B1"], first_run_number=6001, train_val_only=True)
+    runs, _m, _e = build_plan(world, cards, "B2", options=options)
+    windows = {r.window for r in runs}
+    assert windows == {"train", "validation"}, windows

@@ -74,6 +74,9 @@ class BatchOptions:
     # A pair (attack + twin) no customer can host is skipped and reported, not fatal: B2 asks
     # for 8 hosts per card, and one customer hosts at most one card per biller (edits.py).
     skip_unhostable: bool = False
+    # Cards written by an author who could read the defence (round 2, decisions/batch-b2.md §5)
+    # are training data only: train or validation by their hash, 75/25, never test.
+    train_val_only: bool = False
 
 
 AFTER = {
@@ -87,6 +90,12 @@ def pilot_card_ids(cards: list[CardInfo], options: BatchOptions, batch_seed: str
     train = [c for c in cards if not c.sealed and card_window(c, seed) == "train"]
     train.sort(key=lambda c: hashlib.sha256(f"{batch_seed}:pilot:{c.card_id}".encode()).digest())
     return {c.card_id for c in train[: options.pilot_cards]}
+
+
+def train_val_window(card: CardInfo, batch_seed: str) -> str:
+    """A non-blind card's window: train or validation by a hash of its id, 75/25."""
+    point = int(hashlib.sha256(f"{batch_seed}:{card.card_id}".encode()).hexdigest()[:8], 16)
+    return "train" if point / 0xFFFFFFFF < 0.75 else "validation"
 
 
 def card_window(card: CardInfo, batch_seed: str) -> str:
@@ -213,7 +222,11 @@ class Scheduler(ExtrasMixin):
         return [first, others[0]]
 
     def schedule_card(self, card: CardInfo) -> None:
-        window = card_window(card, self.options.card_windows_from or self.batch_seed)
+        seed = self.options.card_windows_from or self.batch_seed
+        if self.options.train_val_only:
+            window = train_val_window(card, seed)
+        else:
+            window = card_window(card, seed)
         lo, hi = self.bounds(window)
         repeats = self.options.attack_repeats if window != "test" else 1
         operator = self.operator_for(card.card_id)
