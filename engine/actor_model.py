@@ -87,6 +87,7 @@ class ActorModel:
     classes: tuple[str, ...]
     temperature: float
     version: str
+    fingerprint: str = ""  # 12 characters of the hash of both files: names this very training
 
 
 @dataclass(frozen=True)
@@ -111,6 +112,7 @@ def load_actor_model(folder: Path = MODEL_DIR) -> ActorModel:
         classes=tuple(meta["classes"]),
         temperature=float(meta["temperature"]),
         version=meta["model_version"],
+        fingerprint=hashlib.sha256(meta_path.read_bytes() + text.encode("utf-8")).hexdigest()[:12],
     )
 
 

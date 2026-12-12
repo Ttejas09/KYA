@@ -48,8 +48,10 @@ from engine.fusion import (
     MIN_RULE_WEIGHT,
     POINTS_PER_NAT,
     WEIGHTED,
+    FusionModel,
     content_hash,
     counts_in_fusion,
+    fuse,
     weight_bounds,
     weighted_codes,
 )
@@ -207,9 +209,25 @@ def fit_isotonic(raw: np.ndarray, y: np.ndarray, w: np.ndarray) -> tuple[list, l
     return [float(v) for v in iso.X_thresholds_], [float(v) for v in iso.y_thresholds_]
 
 
-def calibrated(raw: np.ndarray, cal_x: list, cal_y: list, low: float, high: float) -> np.ndarray:
-    """The engine's own calibration (engine/fusion.py `calibrated`), for many rows at once."""
-    return np.clip(np.interp(raw, cal_x, cal_y), low, high)
+def engine_p(fitted: Fitted, table: Table) -> np.ndarray:
+    """p_fraud for each row exactly as the engine computes it (engine/fusion.py `fuse`: the
+    calibration, its bounds and the rules counted again after it), so every number reported
+    here is one the scorer would give."""
+    model = FusionModel(
+        version="training",
+        baselines=dict(zip(KINDS, map(float, fitted.baselines), strict=True)),
+        weights=dict(zip(CODES, map(float, fitted.weights), strict=True)),
+        calibration_x=np.array(fitted.cal_x),
+        calibration_y=np.array(fitted.cal_y),
+        p_low=fitted.low,
+        p_high=fitted.high,
+    )
+    p = []
+    for row, kind in zip(table.x, table.kind, strict=True):
+        ledger = [{"code": CODES[j], "available": True} for j in np.flatnonzero(row)]
+        # The table holds only items that counted, so the gateway question is already answered.
+        p.append(fuse(model, KINDS[int(np.argmax(kind))], ledger, signed_requests=True).p_fraud)
+    return np.array(p)
 
 
 def calibration_error(p: np.ndarray, y: np.ndarray, w: np.ndarray, bins: int = 10) -> float:
@@ -270,7 +288,7 @@ def fit_and_calibrate(train: Table, validation: Table, strength: float) -> Fitte
 
 def validation_metrics(fitted: Fitted, validation: Table) -> dict[str, Any]:
     raw = raw_log_odds(validation, fitted.baselines, fitted.weights)
-    p = calibrated(raw, fitted.cal_x, fitted.cal_y, fitted.low, fitted.high)
+    p = engine_p(fitted, validation)
     return {
         "before_calibration": metrics(sigmoid(raw), validation),
         "calibrated": metrics(p, validation),
@@ -304,7 +322,7 @@ def train_fusion(data_dir: Path = DATA, progress: bool = True) -> dict[str, Any]
     strength, cv_scores = choose_strength(train)
     fitted = fit_and_calibrate(train, validation, strength)
     raw_validation = raw_log_odds(validation, fitted.baselines, fitted.weights)
-    p_validation = calibrated(raw_validation, fitted.cal_x, fitted.cal_y, fitted.low, fitted.high)
+    p_validation = engine_p(fitted, validation)
 
     ablations = {"without fitted-generator copies": validation_metrics(
         fit_and_calibrate(train.rows(train.real), validation, strength), validation)}  # fmt: skip
@@ -436,6 +454,14 @@ def metric_row(name: str, m: dict[str, Any]) -> str:
     return f"| {name} | {m['log_loss']} | {m['brier']} | {m['auc']} | {m['calibration_error']} |"
 
 
+def already_zero(name: str, meta: dict[str, Any]) -> str:
+    """A check that removes only codes the full model already weighs at 0 can't show anything."""
+    codes = ABLATIONS.get(name)
+    if codes and all(meta["weights"][c] == 0 for c in codes):
+        return " (all already weigh 0: shows nothing yet)"
+    return ""
+
+
 def actions(counts: dict[str, int]) -> str:
     return ", ".join(f"{action} {n}" for action, n in counts.items())
 
@@ -456,7 +482,8 @@ def model_card(meta: dict[str, Any], report: dict[str, Any]) -> str:
     unseen = sorted(c for c in CODES if counts[c]["fraud"] + counts[c]["legitimate"] == 0)
     v, t = report["validation"], report["train"]
     ablation_rows = "\n".join(
-        metric_row(name, m["calibrated"]) for name, m in report["ablations"].items()
+        metric_row(name + already_zero(name, meta), m["calibrated"])
+        for name, m in report["ablations"].items()
     )
     base = meta["baselines"]
     cv_rows = "\n".join(
@@ -499,7 +526,9 @@ degraded for them until cross-session memory exists (PLAN 3.15).
   {base["other"]:+.3f}.
 - Calibration: isotonic on validation, {len(meta["calibration"]["x"])} points, then kept within
   [{meta["p_bounds"][0]:.4f}, {meta["p_bounds"][1]:.4f}]
-  (1/(n+2) for n = {meta["validation_decisions"]}).
+  (1/(n+2) for n = {meta["validation_decisions"]}); after it each rule finding present still
+  adds at least its minimum log-odds, as the engine computes it. Every number below is the
+  engine's own p_fraud (engine/fusion.py `fuse`).
 
 | L2 strength | Cross-validation log loss | Standard error |
 |---|---|---|

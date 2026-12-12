@@ -5,9 +5,10 @@ How it works:
    (risk, support, or learned) has one learned weight: how many units of log-odds of fraud it
    adds when it is in the ledger. Each kind of decision has its own starting point (a payment,
    or a visit that ends without one), because their base rates differ. The total is
-   baseline + the weights of the codes present. Because the model is additive, an item's weight
-   *is* its contribution (p.19), so its points on the trust-score scale are simply its weight
-   times -5/ln 2 (5 points doubles the odds; negative pushes toward fraud).
+   baseline + the weights of the codes present (each code once, however many items carry it,
+   as in training). An item's points on the trust-score scale are its weight times -5/ln 2
+   (5 points doubles the odds; negative pushes toward fraud): its contribution before
+   calibration (p.19).
 2. **Monotone, as the catalogue says.** A risk can only push toward fraud and a support only
    away from it; "learned" codes (a close name match) may go either way. A rule finding (a
    mandate breach, a failed signature) weighs at least as much as its floor's old points
@@ -21,11 +22,16 @@ How it works:
    (stored as a table of points, read with straight lines between them), and is then kept
    within [1/(n+2), (n+1)/(n+2)] for n validation decisions (Laplace's rule of succession): a
    calibration fitted on so few decisions can't say "certainly safe", which would allow any
-   amount.
+   amount. Isotonic maps are flat in places, so a rule finding could land where the map no
+   longer moves; after calibration each rule finding present still adds at least its minimum
+   log-odds to what the other evidence gives, so the score agrees with the rule (p.12).
 5. **Loaded once, checked.** models/fusion/model.json is read when the engine is imported; its
-   SHA-256 (over everything but the hash itself) must match. No model, a broken one, or a kind
-   of decision it has no baseline for (sign-ups, until cross-session memory exists, PLAN 3.15):
-   fusion is degraded, p_fraud is 0.5 and the decision is at least a step-up.
+   SHA-256 (over everything but the hash itself) must match, every number must be finite, and
+   the bounds must be D4's for the file's own n. The hash's first 12 characters name the
+   model in every decision's versions, so two trainings never look alike. No model, a broken
+   one, or a kind of decision it has no baseline for (sign-ups, until cross-session memory
+   exists, PLAN 3.15): fusion is degraded, p_fraud is 0.5 and the decision is at least a
+   step-up.
 """
 
 from __future__ import annotations
@@ -64,6 +70,12 @@ def weighted_codes() -> dict[str, dict[str, Any]]:
 
 
 WEIGHTED = frozenset(weighted_codes())
+# The rule findings: codes with a floor. After calibration each still adds its minimum.
+RULE_MINIMUM = {
+    code: MIN_RULE_WEIGHT[entry["min_action"]]
+    for code, entry in weighted_codes().items()
+    if entry.get("min_action")
+}
 
 
 def weight_bounds(entry: dict[str, Any]) -> tuple[float, float]:
@@ -85,6 +97,7 @@ class FusionModel:
     calibration_y: np.ndarray  # p_fraud at each, never decreasing
     p_low: float
     p_high: float
+    fingerprint: str = ""  # the first 12 characters of the file's content hash
 
 
 @dataclass(frozen=True)
@@ -118,16 +131,24 @@ def model_problems(meta: dict[str, Any]) -> list[str]:
         if not (isinstance(w, int | float) and math.isfinite(w) and low - 1e-9 <= w <= high + 1e-9):
             problems.append(f"{code}: weight {w} outside its direction's bounds")
     x, y = meta.get("calibration", {}).get("x", []), meta.get("calibration", {}).get("y", [])
-    if len(x) < 2 or len(x) != len(y) or any(b <= a for a, b in zip(x[:-1], x[1:], strict=True)):
+    if not all(finite(v) for v in [*x, *y]):  # NaN fails every comparison below: refuse it here
+        problems.append("calibration must hold finite numbers only")
+    elif len(x) < 2 or len(x) != len(y) or any(b <= a for a, b in zip(x[:-1], x[1:], strict=True)):
         problems.append("calibration x must hold 2+ strictly increasing points, one y each")
     elif any(b < a for a, b in zip(y[:-1], y[1:], strict=True)) or not all(0 <= v <= 1 for v in y):
         problems.append("calibration y must be probabilities that never decrease")
-    low, high = meta.get("p_bounds", [None, None])
-    if not (isinstance(low, float) and isinstance(high, float) and 0 < low < 0.5 < high < 1):
-        problems.append("p_bounds must be two probabilities either side of 0.5")
-    if not meta.get("baselines") or not all(math.isfinite(b) for b in meta["baselines"].values()):
+    n = meta.get("validation_decisions")
+    bounds = meta.get("p_bounds", [None, None])
+    if not (isinstance(n, int) and n >= 1 and bounds == [1 / (n + 2), (n + 1) / (n + 2)]):
+        problems.append("p_bounds must be 1/(n+2) and (n+1)/(n+2) for n validation decisions (D4)")
+    baselines = meta.get("baselines")
+    if not isinstance(baselines, dict) or not baselines or not all(map(finite, baselines.values())):
         problems.append("baselines must be finite log-odds, one per kind of decision")
     return problems
+
+
+def finite(v: Any) -> bool:
+    return isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v)
 
 
 def load_fusion_model(path: Path = MODEL_PATH) -> FusionModel:
@@ -144,6 +165,7 @@ def load_fusion_model(path: Path = MODEL_PATH) -> FusionModel:
         calibration_y=np.array(meta["calibration"]["y"], dtype=float),
         p_low=meta["p_bounds"][0],
         p_high=meta["p_bounds"][1],
+        fingerprint=meta["content_sha256"][:12],
     )
 
 
@@ -190,10 +212,16 @@ def fuse(
         raise FusionUnavailable("no fusion model loaded")
     if kind not in model.baselines:
         raise FusionUnavailable(f"fusion has no baseline for a {kind} decision")
-    inputs = [i["code"] for i in ledger if counts_in_fusion(i, signed_requests)]
+    inputs = sorted({i["code"] for i in ledger if counts_in_fusion(i, signed_requests)})
     raw = model.baselines[kind] + sum(model.weights[code] for code in inputs)
+    p = calibrated(model, raw)
+    rules = [code for code in inputs if code in RULE_MINIMUM]
+    if rules:  # the rules still count after calibration (D2, p.12: score and action agree)
+        rest = calibrated(model, raw - sum(model.weights[code] for code in rules))
+        lifted = math.log(rest / (1 - rest)) + sum(RULE_MINIMUM[code] for code in rules)
+        p = min(max(p, 1 / (1 + math.exp(-lifted))), model.p_high)
     return Fused(
-        p_fraud=calibrated(model, raw),
+        p_fraud=p,
         raw_log_odds=raw,
         baseline_points=round(-POINTS_PER_NAT * model.baselines[kind], 2),
         points={code: round(-POINTS_PER_NAT * model.weights[code], 2) for code in inputs},

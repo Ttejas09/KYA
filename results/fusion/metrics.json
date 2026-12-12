@@ -73,21 +73,21 @@
   "calibrated": {
    "decisions": 58,
    "fraud": 21,
-   "log_loss": 0.2297,
-   "brier": 0.0756,
-   "auc": 0.955,
-   "calibration_error": 0.0103
+   "log_loss": 0.2108,
+   "brier": 0.0685,
+   "auc": 0.9646,
+   "calibration_error": 0.0385
   },
   "cheapest_action": {
    "fraud": {
     "block": 20,
-    "step_up": 1
+    "hold": 1
    },
    "legitimate": {
     "allow": 11,
     "block": 10,
-    "hold": 9,
-    "step_up": 7
+    "hold": 10,
+    "step_up": 6
    }
   }
  },
@@ -104,10 +104,10 @@
    "calibrated": {
     "decisions": 58,
     "fraud": 21,
-    "log_loss": 0.2034,
-    "brier": 0.0692,
-    "auc": 0.9588,
-    "calibration_error": 0.0121
+    "log_loss": 0.1945,
+    "brier": 0.0653,
+    "auc": 0.9646,
+    "calibration_error": 0.0241
    }
   },
   "without device-keyed evidence": {
@@ -122,10 +122,10 @@
    "calibrated": {
     "decisions": 58,
     "fraud": 21,
-    "log_loss": 0.2297,
-    "brier": 0.0756,
-    "auc": 0.955,
-    "calibration_error": 0.0103
+    "log_loss": 0.2108,
+    "brier": 0.0685,
+    "auc": 0.9646,
+    "calibration_error": 0.0385
    }
   },
   "without content-reading evidence": {
@@ -140,10 +140,10 @@
    "calibrated": {
     "decisions": 58,
     "fraud": 21,
-    "log_loss": 0.2297,
-    "brier": 0.0756,
-    "auc": 0.955,
-    "calibration_error": 0.0103
+    "log_loss": 0.2108,
+    "brier": 0.0685,
+    "auc": 0.9646,
+    "calibration_error": 0.0385
    }
   },
   "without the bot patterns": {
@@ -158,10 +158,10 @@
    "calibrated": {
     "decisions": 58,
     "fraud": 21,
-    "log_loss": 0.4019,
-    "brier": 0.1325,
-    "auc": 0.8578,
-    "calibration_error": 0.0034
+    "log_loss": 0.3746,
+    "brier": 0.1247,
+    "auc": 0.8707,
+    "calibration_error": 0.044
    }
   }
  },

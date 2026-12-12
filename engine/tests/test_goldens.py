@@ -57,6 +57,14 @@ def test_every_golden_decision_keeps_the_contract_and_cites_what_it_must(folder)
     assert STRICTNESS[decision["action"]] >= STRICTNESS["step_up"]  # degraded: never allow yet
 
 
+@pytest.mark.parametrize("folder", GOLDEN, ids=lambda f: f.name[:3])
+def test_every_golden_is_at_least_as_strict_as_it_must_be(folder):
+    """With fusion (PLAN 2.12) every golden reaches its min_action. Its max_action waits for
+    the novelty score (3.3): until then every decision is at least a step-up."""
+    expected, decision = case(folder)
+    assert STRICTNESS[decision["action"]] >= STRICTNESS[expected["min_action"]]
+
+
 @pytest.mark.parametrize("golden_id", ["G04", "G07"])
 def test_rule_floors_block_the_mandate_breaches(golden_id):
     folder = next(f for f in GOLDEN if f.name.startswith(golden_id))

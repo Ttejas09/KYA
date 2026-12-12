@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from engine.fusion import MIN_RULE_WEIGHT, load_fusion_model, model_problems
+from engine.fusion import MIN_RULE_WEIGHT, fuse, load_fusion_model, model_problems
 from training import fusion as tf
 from training.dataset import Session
 from training.replay import replay
@@ -147,16 +147,11 @@ def test_the_saved_model_is_one_the_engine_accepts_and_reads_back(tmp_path, monk
     path.write_text(json.dumps(meta), "utf-8")
     model = load_fusion_model(path)
     assert (model.p_low, model.p_high) == tf.p_bounds(60)
-    raw = tf.raw_log_odds(validation, fitted.baselines, fitted.weights)
-    engine_p = [
-        min(
-            max(float(np.interp(r, model.calibration_x, model.calibration_y)), model.p_low),
-            model.p_high,
-        )
-        for r in raw
-    ]
-    trained_p = tf.calibrated(raw, fitted.cal_x, fitted.cal_y, fitted.low, fitted.high)
-    assert np.allclose(engine_p, trained_p)
+    engine = []
+    for row, kind in zip(validation.x, validation.kind, strict=True):
+        ledger = [{"code": tf.CODES[j], "available": True} for j in np.flatnonzero(row)]
+        engine.append(fuse(model, tf.KINDS[int(np.argmax(kind))], ledger, True).p_fraud)
+    assert np.allclose(engine, tf.engine_p(fitted, validation))  # the file holds what was fitted
     assert np.all(np.diff(model.calibration_y) >= 0)
 
 

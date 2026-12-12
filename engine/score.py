@@ -24,7 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -157,9 +157,18 @@ def counterfactual(s: Session, ledger: list[dict]) -> str | None:
 
 
 def models_version() -> str:
-    """The trained models behind a decision, each named or "not built"."""
-    actor = ACTOR_MODEL.version if ACTOR_MODEL is not None else "actor not built"
-    fusion = FUSION_MODEL.version if FUSION_MODEL is not None else "fusion not built"
+    """The trained models behind a decision, each named with its files' fingerprint, or "not
+    built": a retrained model keeps its version but never its fingerprint (invariant 9)."""
+    actor = (
+        f"{ACTOR_MODEL.version} ({ACTOR_MODEL.fingerprint})"
+        if ACTOR_MODEL is not None
+        else "actor not built"
+    )
+    fusion = (
+        f"{FUSION_MODEL.version} ({FUSION_MODEL.fingerprint})"
+        if FUSION_MODEL is not None
+        else "fusion not built"
+    )
     return f"{actor} + {fusion}"
 
 
@@ -178,6 +187,9 @@ class Lanes:
     overruns: list[str]
     actor: ActorEstimate | None  # None if the actor lane degraded
     kept: int | None  # how many events were kept, if the log was cut to its last window
+    # Lanes whose weighed evidence may be missing (a lane that broke or ran late, or the bot
+    # signals): fusion can't count what wasn't looked at, so p_fraud stays at 0.5 or above.
+    incomplete: list[str] = field(default_factory=list)
 
     @property
     def kind(self) -> str:
@@ -204,7 +216,7 @@ def ledger_of(
         raise ValueError("the state view is from after the moment being decided")
     events, kept = bounded(decision_point(log))
     s = session_of(events, view)
-    ledger, degraded, lane_ms, overruns = [], [], {}, []
+    ledger, degraded, lane_ms, overruns, incomplete = [], [], {}, [], []
     actor = None
     lane_started = time.perf_counter()
     try:
@@ -225,6 +237,7 @@ def ledger_of(
     try:  # what the visit did, whoever drove it: facts that stand even without model A
         ledger += bot_patterns(s.events)
     except Exception:
+        incomplete.append("actor")
         if "actor" not in degraded:
             degraded.append("actor")
     if actor is not None and "actor" not in degraded:
@@ -237,6 +250,7 @@ def ledger_of(
             found = check(s, view)
         except Exception:  # fail safe: a broken lane forces a step-up, never an allow
             degraded.append(lane)
+            incomplete.append(lane)
             if lane == "authority" and s.mandate is not None:
                 # A mandate check that can't be carried out counts as broken (the 1.11 rule),
                 # so a crafted mandate can't crash its way down from block to step-up.
@@ -254,10 +268,11 @@ def ledger_of(
         if late:  # degraded, but its rule findings stand (engine/runtime.py)
             degraded.append(lane)
             overruns.append(lane)
+            incomplete.append(lane)
             found = over_budget(found)
         ledger += found
     usable = actor if "actor" not in degraded else None  # a late actor lane lends no class
-    return Lanes(s, ledger, degraded, lane_ms, overruns, usable, kept)
+    return Lanes(s, ledger, degraded, lane_ms, overruns, usable, kept, incomplete)
 
 
 def with_points(ledger: list[dict[str, Any]], points: dict[str, float]) -> list[dict[str, Any]]:
@@ -267,12 +282,17 @@ def with_points(ledger: list[dict[str, Any]], points: dict[str, float]) -> list[
 
 
 def shown_reasons(ledger: list[dict[str, Any]], action: str, floor: str | None) -> list[dict]:
-    """The reasons shown: the five largest (an allow shows only its support). When the rule floor
-    sets the action, its own reason is shown even if smaller ones would crowd it out."""
-    reasons = [i for i in ledger if action != "allow" or i["points"] >= 0][:5]
+    """The reasons shown: the five largest (an allow shows only its support: never a risk, not
+    even one the model weighs at 0). When the rule floor sets the action, its own reason is
+    shown even if smaller ones would crowd it out."""
+    reasons = [i for i in ledger if action != "allow" or speaks_for_allow(i)][:5]
     if floor is not None and floor == action and all(i["min_action"] != floor for i in reasons):
         reasons = reasons[:4] + [next(i for i in ledger if i["min_action"] == floor)]
     return reasons
+
+
+def speaks_for_allow(entry: dict[str, Any]) -> bool:
+    return entry["points"] >= 0 and CATALOGUE["codes"][entry["code"]]["direction"] != "risk"
 
 
 def score_with_timings(
@@ -312,6 +332,8 @@ def decide(
     ledger.sort(key=lambda i: -abs(i["points"]))  # stable: ties keep lane order
 
     p_fraud = fused.p_fraud if fused else 0.5  # degraded fusion: 0.5 (contracts/DECISION.md)
+    if lanes.incomplete:  # invariant 3: evidence not looked at never makes a decision safer
+        p_fraud = max(p_fraud, 0.5)
     exposure, basis = exposure_of(s)
     costs = {a: round(c, 2) for a, c in expected_costs(p_fraud, exposure).items()}
     floors = [i["min_action"] for i in ledger if i["min_action"]]

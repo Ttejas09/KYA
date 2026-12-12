@@ -72,10 +72,14 @@ def login_failure_burst(events: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 
 def did_something(events: list[dict[str, Any]]) -> bool:
-    """A payment, or any request that changes something (a POST other than signing in or out)."""
+    """A payment, or a request that changed something: a POST the bank accepted, other than
+    signing in or out. A refused POST (404, 403...) changed nothing, so it can't hide a scrape."""
     if any(e["event_type"] == "transaction" for e in events):
         return True
-    return any(c.get("path") not in QUIET_POSTS for _, c in calls(events, "POST"))
+    return any(
+        c.get("path") not in QUIET_POSTS and isinstance(c.get("status"), int) and c["status"] < 400
+        for _, c in calls(events, "POST")
+    )
 
 
 def scraping_pattern(events: list[dict[str, Any]]) -> dict[str, Any] | None:

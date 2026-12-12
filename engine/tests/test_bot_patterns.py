@@ -84,6 +84,13 @@ def test_a_visit_that_does_something_is_not_scraping():
     assert scraping_pattern(logged_out) is not None
 
 
+def test_a_refused_post_changes_nothing_so_it_cannot_hide_a_scrape():
+    """Found by the 2.12 review: one POST to a page that doesn't exist used to cancel it."""
+    for status in (404, 403, 400, "200"):  # refused, or a status the bank never writes
+        events = reads(SCRAPING_MIN_READS) + [call(99, T0 + 99_000, "POST", "/nowhere", status)]
+        assert scraping_pattern(events)["code"] == "SCRAPING_PATTERN"
+
+
 def test_failed_reads_are_not_reads():
     events = reads(SCRAPING_MIN_READS)
     events[-1]["api_call"]["status"] = 404

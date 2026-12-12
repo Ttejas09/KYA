@@ -34,7 +34,9 @@ degraded for them until cross-session memory exists (PLAN 3.15).
   -3.345.
 - Calibration: isotonic on validation, 8 points, then kept within
   [0.0167, 0.9833]
-  (1/(n+2) for n = 58).
+  (1/(n+2) for n = 58); after it each rule finding present still
+  adds at least its minimum log-odds, as the engine computes it. Every number below is the
+  engine's own p_fraud (engine/fusion.py `fuse`).
 
 | L2 strength | Cross-validation log loss | Standard error |
 |---|---|---|
@@ -87,22 +89,22 @@ Never seen in train (at their bound: 0, or a rule's minimum): ACCOUNT_PASS_THROU
 | | Log loss | Brier | AUC | Calibration error |
 |---|---|---|---|---|
 | Before calibration | 0.2741 | 0.0933 | 0.9459 | 0.0816 |
-| Calibrated | 0.2297 | 0.0756 | 0.955 | 0.0103 |
+| Calibrated | 0.2108 | 0.0685 | 0.9646 | 0.0385 |
 
 The calibrated row is measured on the split the calibration was fitted on, so it is
 optimistic. Cheapest action under the cost matrix, before any floor, at the dataset's
-prevalence: fraud block 20, step_up 1; legitimate
-allow 11, block 10, hold 9, step_up 7. The novelty floor (PLAN 3.3, not built) still
+prevalence: fraud block 20, hold 1; legitimate
+allow 11, block 10, hold 10, step_up 6. The novelty floor (PLAN 3.3, not built) still
 makes every decision at least a step-up.
 
 ## Checks for shortcuts (refitted, recalibrated, same strength; validation, calibrated)
 
 | Variant | Log loss | Brier | AUC | Calibration error |
 |---|---|---|---|---|
-| without fitted-generator copies | 0.2034 | 0.0692 | 0.9588 | 0.0121 |
-| without device-keyed evidence | 0.2297 | 0.0756 | 0.955 | 0.0103 |
-| without content-reading evidence | 0.2297 | 0.0756 | 0.955 | 0.0103 |
-| without the bot patterns | 0.4019 | 0.1325 | 0.8578 | 0.0034 |
+| without fitted-generator copies | 0.1945 | 0.0653 | 0.9646 | 0.0241 |
+| without device-keyed evidence (all already weigh 0: shows nothing yet) | 0.2108 | 0.0685 | 0.9646 | 0.0385 |
+| without content-reading evidence (all already weigh 0: shows nothing yet) | 0.2108 | 0.0685 | 0.9646 | 0.0385 |
+| without the bot patterns | 0.3746 | 0.1247 | 0.8707 | 0.044 |
 
 ## Limits
 
