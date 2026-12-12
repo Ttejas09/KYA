@@ -107,6 +107,7 @@ def visits_of_bank_log(log: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 pay = e["transaction"]
                 payments.append(
                     {
+                        "ms": e["timestamp_ms"],  # when it was made (payee history's timing)
                         "payee_id": _normalised(pay["payee_id"]),
                         "category": pay.get("merchant_category"),
                         "amount_inr": float(pay["amount"]),

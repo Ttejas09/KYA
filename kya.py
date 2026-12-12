@@ -351,7 +351,8 @@ def main() -> int:
         "baseline", help="decide session logs with the frozen rule-based baseline: <log files>"
     ).set_defaults(func=cmd_baseline, passes_through=True)
     commands.add_parser(
-        "train", help="fit models on the frozen split: realism | actor-a"
+        "train",
+        help="fit on the frozen split: realism | actor-a | actor-b | novelty | goals | fusion",
     ).set_defaults(func=cmd_train, passes_through=True)
     commands.add_parser(
         "latency", help="time the scorer step by step: [log files] [--repeat 50] [--out DIR]"

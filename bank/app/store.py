@@ -140,6 +140,32 @@ class PendingStepUp:
     return_path: str
     bill_key: tuple[str, str] | None = None
     request_id: str | None = None
+    challenge_id: str | None = None
+
+
+@dataclass
+class PendingChallenge:
+    challenge_id: str
+    customer_id: str
+    session_id: str
+    tx_event_id: str
+    tx_timestamp_ms: int
+    action: ActionType
+    rail: RailName
+    payee_type: PayeeType
+    payee_id: str
+    payee_name: str
+    amount_inr: float
+    merchant_category: str | None
+    note: str
+    page: str
+    return_path: str
+    issued_event_id: str
+    issued_at_ms: int
+    expires_at_ms: int
+    stepup_id: str
+    bill_key: tuple[str, str] | None = None
+    request_id: str | None = None
 
 
 @dataclass
@@ -166,6 +192,7 @@ class BankStore:
     new_customer_numbers_from: int | None = None
     sessions: dict[str, str] = field(default_factory=dict)  # auth_token -> customer_id
     pending_stepups: dict[str, PendingStepUp] = field(default_factory=dict)
+    pending_challenges: dict[str, PendingChallenge] = field(default_factory=dict)
     _tx_seq: int = 1000
     _msg_seq: int = 100
 

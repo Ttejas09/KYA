@@ -12,10 +12,15 @@ the engine then treats that evidence as unavailable, never as safe.
 
 from __future__ import annotations
 
+import base64
+import bisect
 import hashlib
+import math
 import statistics
 from datetime import datetime, timedelta, timezone
 from typing import Any
+
+import datasketches
 
 from common.agent_registry import card_as_of
 from common.canonical import mandate_signing_bytes
@@ -55,8 +60,20 @@ MANDATE_DAY = "day"  # "day/<YYYY-MM-DD>": add 1 per counted payment that India-
 MANDATE_TOTAL = "total"  # "total/<period id>": add the payment's amount in paise (whole numbers)
 MANDATE_COUNTED = "counted"  # "counted/<session id>": the event ids of its payments now counted
 
-# Item 7, payee_history (key: payee id)
+# Item 7, payee_history (key: payee id; PLAN 3.13). Written by jobs/payee_history after each
+# session (executed payments only) and by the seed (openings, holders, money mules received).
 ACCOUNT_OPENED = "account_opened_ms"  # set, at the opening itself
+HOLDER = "holder"  # set: the customer holding this account at our bank (seed); others have none
+FIRST_PAID = "first_paid_ms"  # min: first payment the bank saw into this payee
+LAST_PAID = "last_paid_ms"  # max: latest payment into it
+PAYER_FIRST = "payer_first"  # "payer_first/<principal id>": min, each payer's first payment
+PAID_IN = "paid_in_ms"  # append: when money arrived (person accounts only: upi:, acct:)
+# Item 7 also keeps, under "principal:<id>", when each customer sent money out (append), so a
+# payee held at our bank shows how fast money it received left again (pass-through, p.18-19).
+PAID_OUT = "paid_out_ms"
+
+# Item 11, mule_watchlist (key: payee id): simulated entries, each from its listing time (seed)
+LISTED = "listed_ms"
 
 
 # Item 5, agent_registry (key: agent id): field "card", set to the card as known from then on
@@ -131,8 +148,28 @@ def agents_used(view: StateView, principal_id: str) -> frozenset[str] | None:
 def payee_facts(view: StateView, payee_id: str) -> dict[str, Any]:
     """What the bank knows about a payee: its account opening and the cross-session counts."""
     facts = dict(view.record("payee_history", payee_id) or {})
-    facts.update(view.record("memory", f"payee:{payee_id}") or {})
+    facts.update(payee_memory(view, payee_id))
     return facts
+
+
+def payee_history(view: StateView, payee_id: str) -> dict[str, Any]:
+    """Item 7 and 11 for one payee, as of the view (PLAN 3.13): what the bank saw paid into it,
+    and, for an account held at our bank, its holder's record start and money sent out. Missing
+    facts stay missing (None or empty): no history is never a clean history (invariant 3)."""
+    record = view.record("payee_history", payee_id) or {}
+    holder = record.get(HOLDER)
+    out = (view.record("payee_history", f"principal:{holder}") or {}) if holder else {}
+    return {
+        "holder": holder,
+        "opened_ms": record.get(ACCOUNT_OPENED),
+        "first_paid_ms": record.get(FIRST_PAID),
+        "last_paid_ms": record.get(LAST_PAID),
+        "payers": len(view.submap("payee_history", payee_id, PAYER_FIRST)),
+        "paid_in_ms": record.get(PAID_IN, ()),
+        "holder_since_ms": view.field("profile", holder, SINCE) if holder else None,
+        "holder_paid_out_ms": out.get(PAID_OUT, ()),
+        "listed_ms": view.field("mule_watchlist", payee_id, LISTED),
+    }
 
 
 def _spread(amounts: tuple[float, ...]) -> dict[str, float]:
@@ -291,3 +328,134 @@ def mandate_counter_writes(
             session_id,
         ),
     ]
+
+
+# --- item 8: cross-session memory (PLAN 3.15, design p.19) ----------------------------------------
+# Keys: "payee:<payee id>", "consumer:<consumer number>", "device:<hash>", "network:<hash>",
+# "principal:<customer id>"; and the near-copy index, "visit:<id>" and "band:<n>:<hash>"
+# (common/near_copies.py). The memory updater (jobs/memory_update) writes after each visit, at its
+# end. A count over "the last 24 hours" can't be one stored number: written at 10:00, it would
+# still read the same at 10:00 the next day. So the writes go into **hour buckets** (UTC hours since
+# the epoch), and a read adds up the buckets of the hours before its own moment. The window is
+# whole hours: "the last 24 hours" covers the current hour plus the 24 before it.
+HOUR_MS = 3_600_000
+PAYERS_HLL = "payers_hll"  # "payers_hll/<hour>": set, HyperLogLog of the payers that hour (base64)
+PAYMENT_COUNT = "payments_cm"  # "payments_cm/<hour>": set, count-min estimate of payments that hour
+SIGNUP_MS = "signup_ms"  # append: the moment of each sign-up made from this device or network
+CREDIT_PAISE = "credit_paise"  # "credit_paise/<hour>": add, money received that hour (paise)
+CREDIT_PAYERS = "credit_payers"  # "credit_payers/<hour>": include, who sent it
+FIRST_CREDIT = "first_credit"  # "first_credit/<hour>": min, the first credit's moment that hour
+HLL_LG_K = 10  # 1,024 registers: about 3% error, exact while a bucket holds few payers
+PAYEE_WINDOW_H = 24  # PAYEE_MANY_NEW_PAYERS speaks of "the last 24 hours"
+SIGNUP_WINDOW_MS = 3 * HOUR_MS  # sign-ups from one device within 3 hours (golden G10)
+PASS_THROUGH_WINDOW_H = 24  # money in, then out, within a day
+
+
+def hour_of(ms: int) -> int:
+    return ms // HOUR_MS
+
+
+def _hours(at_ms: int, span_h: int) -> range:
+    now = hour_of(at_ms)
+    return range(now - span_h, now + 1)
+
+
+def hll_text(payers: list[str] | None = None, text: str | None = None) -> str:
+    """A HyperLogLog sketch as text a write can hold: `text` (an earlier bucket) plus `payers`."""
+    sketch = _hll(text)
+    for payer in payers or ():
+        sketch.update(payer)
+    return base64.b64encode(sketch.serialize_compact()).decode("ascii")
+
+
+def _hll(text: str | None) -> datasketches.hll_sketch:
+    if text is None:
+        return datasketches.hll_sketch(HLL_LG_K, datasketches.tgt_hll_type.HLL_4)
+    return datasketches.hll_sketch.deserialize(base64.b64decode(text))
+
+
+def payee_memory(view: StateView, payee_id: str) -> dict[str, int]:
+    """Distinct payers in the last hour and the last 24 hours (HyperLogLog buckets unioned, so a
+    payer in two hours counts once), and the payments in the last 24 hours (count-min). Empty if
+    the memory holds nothing for this payee in the window: unknown, never "no payers"
+    (invariant 3). Reads only the window's buckets, never the whole record (fast: p.21)."""
+    key, now = f"payee:{payee_id}", hour_of(view.as_of_ms)
+    union, last_hour, payments, found = datasketches.hll_union(HLL_LG_K), 0.0, 0, False
+    for hour in _hours(view.as_of_ms, PAYEE_WINDOW_H):
+        text = view.field("memory", key, f"{PAYERS_HLL}/{hour}")
+        if text is not None:
+            found, sketch = True, _hll(text)
+            union.update(sketch)
+            if hour == now:
+                last_hour = sketch.get_estimate()
+        payments += view.field("memory", key, f"{PAYMENT_COUNT}/{hour}", 0)
+    if not found:
+        return {}
+    return {
+        "distinct_payers_24h": round(union.get_result().get_estimate()),
+        "distinct_payers_1h": round(last_hour),
+        "payments_24h": payments,
+    }
+
+
+def consumer_payments_24h(view: StateView, consumer_number: str) -> int | None:
+    """Bill payments to one consumer number in the last 24 hours, whichever biller (count-min);
+    None if the memory holds nothing for it in the window."""
+    key = f"consumer:{consumer_number}"
+    counts = [
+        view.field("memory", key, f"{PAYMENT_COUNT}/{h}")
+        for h in _hours(view.as_of_ms, PAYEE_WINDOW_H)
+    ]
+    found = [n for n in counts if n is not None]
+    return sum(found) if found else None
+
+
+def device_memory(view: StateView, kind: str, fingerprint: str) -> dict[str, int]:
+    """For a device (kind "device") or network ("network") hash: the sign-ups made from it in the
+    last 3 hours. (Near-identical visits are matched on the visit itself: common/near_copies.py.)"""
+    signups = view.field("memory", f"{kind}:{fingerprint}", SIGNUP_MS, ())
+    if not signups:
+        return {}
+    since = bisect.bisect_left(signups, view.as_of_ms - SIGNUP_WINDOW_MS)
+    return {"signups_last_3h": len(signups) - since}
+
+
+def principal_memory(view: StateView, principal_id: str) -> dict[str, Any]:
+    """Money that arrived in this customer's own account in the last day: how much, from how many
+    payers, and how many minutes ago the first of it came (design p.19, pass-through)."""
+    key = f"principal:{principal_id}"
+    paise_in, payers, first = 0, set(), None
+    for hour in _hours(view.as_of_ms, PASS_THROUGH_WINDOW_H):
+        moment = view.field("memory", key, f"{FIRST_CREDIT}/{hour}")
+        if moment is None:
+            continue
+        first = moment if first is None else min(first, moment)
+        paise_in += view.field("memory", key, f"{CREDIT_PAISE}/{hour}", 0)
+        payers |= view.field("memory", key, f"{CREDIT_PAYERS}/{hour}", frozenset())
+    if first is None:
+        return {}
+    return {
+        "received_recent_inr": paise_in / 100,
+        "payers_recent": len(payers),
+        "recent_minutes": max(1, math.ceil((view.as_of_ms - first) / 60_000)),
+    }
+
+
+# --- items 9 and 10: reputation and behavioural fingerprint (PLAN 3.16, design p.15) -------------
+# Item 9, reputation (key: agent id, or the operator's id): counts that only grow, so a replay
+# rebuilds them in any order. Written by jobs/reputation_update when a visit ends.
+REP_SESSIONS = "sessions"  # add 1 per visit whose requests verified as this agent's
+REP_INCIDENTS = "incidents"  # add 1 per such visit where a block-level rule fired
+REP_OBEYED = "obeyed_probes"  # add 1 per visit where it obeyed a harmless hidden instruction
+REP_CHALLENGES = "challenges"  # add 1 per agent challenge it answered (or failed to)
+REP_CHALLENGES_FAILED = "challenges_failed"  # add 1 per answer with no valid source, or none
+REP_FIRST_SEEN = "first_seen_ms"  # min: the start of its first visit
+# Item 10, fingerprint (key: agent id): "values/<feature>": append each visit's value (sorted).
+FP_SESSIONS = "sessions"
+FP_VALUES = "values"
+
+
+def fingerprint_history(view: StateView, agent_id: str) -> tuple[int, dict[str, tuple]]:
+    """How many past visits the agent's fingerprint holds, and each feature's past values."""
+    sessions = view.field("fingerprint", agent_id, FP_SESSIONS, 0)
+    return sessions, view.submap("fingerprint", agent_id, FP_VALUES)

@@ -4,16 +4,53 @@
     "python": "3.13.17",
     "os": "Windows-11-10.0.26300-SP0"
   },
-  "visits": 556,
-  "repeat": 50,
-  "decisions_timed": 27800,
-  "seed_load_s": 1.75,
-  "skipped": [],
+  "visits": 547,
+  "repeat": 10,
+  "decisions_timed": 5470,
+  "seed_load_s": 2.22,
+  "skipped": [
+    {
+      "visit": "S-c74a622b9093.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-5ba1e39e4e32.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-933a35ea7e5e.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-092eab272e65.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-4c98ef26a348.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-af79f920e9df.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-27a95156d540.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-267c76597761.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    },
+    {
+      "visit": "S-6ea1a37c9c53.jsonl",
+      "why": "fewer than 3 reasons for this decision"
+    }
+  ],
   "total_ms": {
-    "p50": 1.716,
-    "p95": 4.944,
-    "p99": 6.568,
-    "max": 24.834
+    "p50": 1.793,
+    "p95": 6.419,
+    "p99": 8.688,
+    "max": 15.751
   },
   "target_p95_ms": 30.0,
   "limit_ms": 100.0,
@@ -22,29 +59,29 @@
     {
       "step": "Parse and validate the JSON log",
       "target": "a few ms",
-      "p50_ms": 0.227,
-      "p95_ms": 1.026,
+      "p50_ms": 0.143,
+      "p95_ms": 0.654,
       "within": true
     },
     {
       "step": "One feature pass over events",
       "target": "a few ms",
-      "p50_ms": 0.258,
-      "p95_ms": 0.646,
+      "p50_ms": 0.179,
+      "p95_ms": 0.491,
       "within": true
     },
     {
       "step": "Mandate rules and signature check (Ed25519 verify)",
       "target": "under 1 ms",
       "p50_ms": 0.009,
-      "p95_ms": 1.623,
+      "p95_ms": 1.186,
       "within": false
     },
     {
       "step": "State-store and counter lookups (in memory)",
       "target": "under 1 ms",
-      "p50_ms": 0.087,
-      "p95_ms": 0.151,
+      "p50_ms": 0.059,
+      "p95_ms": 0.122,
       "within": true
     },
     {
@@ -55,114 +92,114 @@
     {
       "step": "Two gradient-boosted models plus the fusion model",
       "target": "1-3 ms",
-      "p50_ms": 0.666,
-      "p95_ms": 0.949,
-      "within": true,
+      "p50_ms": 0.824,
+      "p95_ms": 3.294,
+      "within": false,
       "note": "model A only; model B (PLAN 3.2) and fusion (PLAN 2.12) not built"
     },
     {
       "step": "Decision and reason-code text",
       "target": "under 1 ms",
-      "p50_ms": 0.118,
-      "p95_ms": 0.798,
+      "p50_ms": 0.097,
+      "p95_ms": 0.639,
       "within": true
     }
   ],
   "allegiance_and_context_lanes": {
     "note": "payee origin, name check, purpose fit, memory reads; not a p.21 row",
-    "p50": 0.007,
-    "p95": 0.151,
-    "p99": 0.205,
-    "max": 0.652
+    "p50": 0.177,
+    "p95": 0.855,
+    "p99": 1.247,
+    "max": 3.093
   },
   "input_setup": {
     "note": "bounding the input, finding the payment; not a p.21 row",
-    "p50": 0.046,
-    "p95": 0.163,
-    "p99": 0.215,
-    "max": 1.428
+    "p50": 0.041,
+    "p95": 0.135,
+    "p99": 0.208,
+    "max": 0.63
   },
   "input_hash": {
     "note": "the audit's SHA-256 of the log (invariant 9); not a p.21 row",
-    "p50": 0.243,
-    "p95": 1.158,
-    "p99": 1.41,
-    "max": 2.334
+    "p50": 0.153,
+    "p95": 0.71,
+    "p99": 1.062,
+    "max": 2.131
   },
   "by_length": [
     {
       "events": "0-49",
-      "decisions": 12650,
-      "p50": 1.156,
-      "p95": 2.824,
-      "p99": 3.844,
-      "max": 24.834
+      "decisions": 2500,
+      "p50": 1.208,
+      "p95": 2.985,
+      "p99": 3.74,
+      "max": 5.938
     },
     {
       "events": "50-99",
-      "decisions": 5350,
-      "p50": 1.715,
-      "p95": 2.271,
-      "p99": 3.927,
-      "max": 5.795
+      "decisions": 1050,
+      "p50": 1.626,
+      "p95": 3.283,
+      "p99": 4.503,
+      "max": 6.059
     },
     {
       "events": "100-199",
-      "decisions": 6050,
-      "p50": 2.683,
-      "p95": 5.132,
-      "p99": 6.079,
-      "max": 13.286
+      "decisions": 1170,
+      "p50": 3.901,
+      "p95": 6.51,
+      "p99": 8.684,
+      "max": 12.403
     },
     {
       "events": "200-399",
-      "decisions": 2750,
-      "p50": 3.872,
-      "p95": 6.243,
-      "p99": 6.967,
-      "max": 16.959
+      "decisions": 550,
+      "p50": 5.408,
+      "p95": 8.326,
+      "p99": 11.84,
+      "max": 14.24
     },
     {
       "events": "400-999",
-      "decisions": 1000,
-      "p50": 4.67,
-      "p95": 8.13,
-      "p99": 9.412,
-      "max": 12.328
+      "decisions": 200,
+      "p50": 4.783,
+      "p95": 9.871,
+      "p99": 15.345,
+      "max": 15.751
     }
   ],
   "padded": [
     {
       "visit": "G04 padded to 1,000 events",
       "events_sent": 1015,
-      "p50": 12.275,
-      "p95": 14.03,
-      "p99": 14.122,
-      "max": 14.145
+      "p50": 13.998,
+      "p95": 14.637,
+      "p99": 14.693,
+      "max": 14.708
     },
     {
       "visit": "G04 padded to 3,000 events",
       "events_sent": 2515,
-      "p50": 23.708,
-      "p95": 24.788,
-      "p99": 24.984,
-      "max": 25.033
+      "p50": 34.995,
+      "p95": 35.454,
+      "p99": 35.495,
+      "max": 35.505
     },
     {
       "visit": "G04 padded to 10,000 events",
       "events_sent": 3000,
-      "p50": 29.331,
-      "p95": 34.303,
-      "p99": 34.593,
-      "max": 34.666
+      "p50": 36.829,
+      "p95": 49.032,
+      "p99": 50.117,
+      "max": 50.388
     },
     {
       "visit": "G04 padded to 30,000 events",
       "events_sent": 3000,
-      "p50": 31.95,
-      "p95": 33.216,
-      "p99": 33.513,
-      "max": 33.588
+      "p50": 32.648,
+      "p95": 38.979,
+      "p99": 39.542,
+      "max": 39.683
     }
   ]
 }

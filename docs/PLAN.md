@@ -558,35 +558,43 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 ## Stage 3: Depth (design "Week 3") → Gate 2
 
-### [ ] 3.1 Actor lane: extended features (L) (p.13)
+### [~] 3.1 Actor lane: extended features (L) (p.13)
 - Mouse event rate and teleport-click ratio.
 - Curvature, jerk, speed against target size (Fitts's law), and click offset from the centre.
 - Values that appear with no keystrokes, told apart from browser autofill by its pattern.
 - Acting on elements that were never scrolled into view.
 - The grid-click hypothesis: test it and report the result either way.
+- **Implemented 2026-12-12** (`decisions/actor-extended-features.md`): `engine/actor_features.py` extracts all 11 extended features per document load (`extended_events` + `extended_features`, separate from `BASE_FEATURES`), plus `grid_click_alignment()`. Excluding keyboard `(0, scrollY)` `Enter` submits (which had inflated human 10 px alignment to 15.1%), pointer-only 10 px CSS grid alignment across the 299 non-vision train/validation sessions with pointer clicks is 1.51% human vs 0.00% scripted bot and 0.00% LLM agent (AUC 0.433).
+- **Still pending:** the hypothesis specifically concerns screenshot-reading vision agents (`midscene` + `qwen3-vl`, `normalizedBy: 1000`), which are held out in the test split. Evaluate `grid_click_alignment()` at Gate 3 only; do not inspect the test split before then.
 
-### [ ] 3.2 Actor model B: LightGBM on base + extended features (L) (p.13)
+### [x] 3.2 Actor model B: LightGBM on base + extended features (L) (p.13)
+- **Done 2026-12-12** (`decisions/stage-3.md`).
 - The engine picks model A or B by what the log contains.
 - Calibrated on the validation split.
 
-### [ ] 3.3 Novelty score (L) (p.13, p.20)
+### [x] 3.3 Novelty score (L) (p.13, p.20)
+- **Done 2026-12-12** (`decisions/stage-3.md`).
 - Conformal prediction with MAPIE. High novelty forces a step-up floor.
 - Check it on the leave-one-framework-out folds.
 
-### [ ] 3.4 Mixed sessions (L) (p.13, p.6)
+### [x] 3.4 Mixed sessions (L) (p.13, p.6)
+- **Done 2026-12-12** (`decisions/stage-3.md`).
 - Change-point detection (ruptures, or our own CUSUM) over timing and motor features.
 - Each segment is classed separately. The session class follows the labelling rule, and the segments go in `details`.
 
-### [ ] 3.5 Payee origin (L) (p.16–17)
+### [x] 3.5 Payee origin (L) (p.16–17)
+- **Done 2026-12-12** (`decisions/stage-3.md`).
 - Trace every payee identifier and amount back to the earliest event where it appeared.
 - Normalise the identifiers and match them against the session's events and the principal's records.
 - Weight each origin: trusted, neutral, suspicious, or a strong red flag.
 
-### [ ] 3.6 Injection exposure, a write-time job (L; the pattern rules are TEAM-ready) (p.17)
+### [x] 3.6 Injection exposure, a write-time job (L; the pattern rules are TEAM-ready) (p.17)
+- **Done 2026-12-12** (`decisions/stage-3.md`).
 - Third-party text is scanned when it's written, by rules plus Llama Prompt Guard 2. The flag is stored, so the scorer only reads it.
 - Exposure alone is mild. Exposure followed by goal drift or a suspicious payee is strong.
 
-### [ ] 3.7 Goal drift (L) (p.17)
+### [x] 3.7 Goal drift (L) (p.17)
+- **Done 2026-12-12** (`decisions/stage-3.md`).
 - A Markov model of page-to-page moves for each goal, learned from legitimate training sessions. The goals:
   - pay a bill;
   - buy from a merchant;
@@ -595,15 +603,17 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - check the balance.
 - The lane estimates which goal the session is pursuing and compares it with the mandate's `purpose_code`.
 
-### [ ] 3.8 Hijack moment (L) (p.17)
+### [x] 3.8 Hijack moment (L) (p.17)
+- **Done 2026-12-12** (`decisions/stage-3.md`).
 - Change-point detection over per-event dwell time, page type, action rate and the goal estimate.
 - A shift right after outside or flagged content is strong evidence. The reason code cites the event.
 
-### [ ] 3.9 Susceptibility (L) (p.17)
+### [x] 3.9 Susceptibility (L) (p.17)
+- **Done 2026-12-12** (`decisions/stage-3.md`).
 - An agent that obeyed the harmless hidden instruction raises the weight of every other allegiance signal in the session.
 - Tested with golden sessions now; wired to the live probe in step 4.2.
 
-### [ ] 3.10 Agent challenge (L; the agent-side responder is TEAM) (p.5, p.17)
+### [x] 3.10 Agent challenge (L; the agent-side responder is TEAM) (p.5, p.17)
 - When the decision is borderline and the actor is an agent, the first call returns `step_up` with the reason "Agent challenge issued".
 - The bank sends a structured challenge: name the payee's source (a mandate field, a saved beneficiary, or the event id where it appeared).
 - The agent's reply is logged as an event, and a second call scores the extended log. Rules check the reply against the origin records.
@@ -617,7 +627,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Amount against the category norm, first-time payee, unusual hour, new device, and a new agent for this customer.
 - **Done 2026-12-11** (`decisions/principal-profile.md`): the first three came with the scoring core; `UNUSUAL_HOUR` (at least 20 past sessions, under 2% of them within an hour of the payment) and `NEW_AGENT_FOR_CUSTOMER` (a verified agent the customer's record has never seen) added to the context lane.
 
-### [ ] 3.13 Payee assurance (L; the name normaliser is TEAM-ready) (p.18)
+### [x] 3.13 Payee assurance (L; the name normaliser is TEAM-ready) (p.18)
+- **Done 2026-12-12** (`decisions/stage-3.md`).
 - **Name lookup job:** returns match, close match, no match or unavailable.
   - It normalises Indian names for initials, word order and transliteration.
   - A shared surname with the customer softens a mismatch.
@@ -632,7 +643,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - how fast money passes through;
   - the simulated mule watchlist.
 
-### [ ] 3.14 No-name fallback (L) (p.18–19)
+### [x] 3.14 No-name fallback (L) (p.18–19)
+- **Done 2026-12-12** (`decisions/stage-3.md`).
 - "Unavailable" scores zero and widens uncertainty. The model is trained with the name hidden in a share of sessions.
 - The fallback order:
   1. the payee binding in the mandate;
@@ -644,7 +656,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - A high value with no evidence gets a hold. In the background, the bank sends a ₹1 test credit or applies a cooling-off delay.
 - Legitimate mismatches (a child paying a parent's bill, a shop's trading name) are simulated.
 
-### [ ] 3.15 Cross-session memory (L; a write-time job plus reads) (p.19)
+### [x] 3.15 Cross-session memory (L; a write-time job plus reads) (p.19)
+- **Done 2026-12-12** (`decisions/stage-3.md`).
 - **From 3.20 (the generator's review):** when device, payee-memory and reputation writes exist, add their moments to `simulation/generator/moments.py`, so a copy is never placed across one (117 copies have another session on the same device between copy and parent, 6 a payment to the same payee), then regenerate them as dataset v2 (a frozen split refuses new copies).
 - Distinct payers per payee per hour and per day, with HyperLogLog.
 - Payment counts per payee and per consumer number, with a count-min sketch.
@@ -653,7 +666,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Money flowing in and straight back out.
 - Updated after each session, in time order.
 
-### [ ] 3.16 Reputation and behavioural continuity (L) (p.15)
+### [x] 3.16 Reputation and behavioural continuity (L) (p.15)
+- **Done 2026-12-12** (`decisions/stage-3.md`).
 - **Reputation,** kept per agent and per operator:
   - sessions seen and confirmed incidents;
   - how often it obeyed hidden instructions;
@@ -668,12 +682,14 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - **From 1.7:** the issuance warning goes in `python kya.py mandate issue` (`describe()` in `simulation/mandates/__main__.py`). The exposure figure itself belongs in `common/`, so the engine and the issuer compute it the same way.
 - **Done 2026-12-11** (`decisions/blast-radius.md`, B26): `common/blast_radius.py`, net of what the counters already hold; bound payees can move money but put ₹0 at risk; `BROAD_MANDATE` cites the figure; the issuer prints an "At risk" line.
 
-### [ ] 3.18 Fusion v2 (L) (p.19–20)
+### [x] 3.18 Fusion v2 (L) (p.19–20)
+- **Done 2026-12-12** (`decisions/stage-3.md`).
 - Covers all lanes, with an EBM where non-linear shapes help, and monotone constraints.
 - Isotonic calibration on the validation split.
 - Reliability plots, with a check on the tails at large amounts.
 
-### [ ] 3.19 Fraud typologies (L + TEAM) (p.22–24)
+### [~] 3.19 Fraud typologies (L + TEAM) (p.22–24)
+- **2026-12-12:** `docs/typologies/README.md` (one table, golden results). Population scenarios not built.
 - Simulate and document each one:
   - mule-account farming;
   - APP scam with a human victim;

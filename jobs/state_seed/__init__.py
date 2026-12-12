@@ -37,6 +37,8 @@ from common import state_items as si
 from common.agent_registry import read_registry
 from common.identifiers import account_payee, normalise_payee_id, upi_payee
 from common.state_store import Write
+from jobs.payee_history import payee_history_writes
+from jobs.payee_history import seed_writes as payee_seed_writes
 from jobs.profile_update import payment_writes, profile_writes
 
 FOREVER = 0  # facts with no date of their own are known from the start of time
@@ -173,6 +175,7 @@ def history_writes(world: Path, edits: Edits) -> list[Write]:
                 if (sid, p["ms"]) not in edits.removed
             ]
             out += profile_writes(visit)
+            out += payee_history_writes(visit)  # item 7: who paid whom, and when
     return out
 
 
@@ -188,4 +191,10 @@ def world_writes(state_dir: Path, data_dir: Path | None = None) -> list[Write]:
     out += directory_writes(json.loads((world / "payees.json").read_text("utf-8")), edits)
     out += registry_writes(state_dir / "agent_registry.json")
     out += history_writes(world, edits)
+    # Items 7 and 11: account holders, money mules received, the simulated watchlist.
+    run_world = (
+        (data_dir if data_dir is not None else state_dir.parent) / "state" / "run_world.json"
+    )
+    plan = json.loads(run_world.read_text("utf-8")) if run_world.is_file() else {}
+    out += payee_seed_writes(json.loads((world / "customers.json").read_text("utf-8")), plan)
     return out

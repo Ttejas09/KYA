@@ -28,11 +28,11 @@ degraded for them until cross-session memory exists (PLAN 3.15).
   weight bounded by its catalogue direction (risk >= 0, support <= 0, a rule finding at least
   its floor's minimum: block 4.159, hold 2.773,
   step-up 1.664 log-odds). Fitted by projected gradient (FISTA).
-- L2 strength 0.0003: the strongest within one standard error of the best
+- L2 strength 0.0001: the strongest within one standard error of the best
   5-fold grouped cross-validation log loss on held-out real train decisions.
-- Baselines (log-odds of fraud with no evidence): payment -2.810, other
-  -3.345.
-- Calibration: isotonic on validation, 8 points, then kept within
+- Baselines (log-odds of fraud with no evidence): payment -3.980, other
+  -4.239.
+- Calibration: isotonic on validation, 9 points, then kept within
   [0.0167, 0.9833]
   (1/(n+2) for n = 58); after it each rule finding present still
   adds at least its minimum log-odds, as the engine computes it. Every number below is the
@@ -40,71 +40,76 @@ degraded for them until cross-session memory exists (PLAN 3.15).
 
 | L2 strength | Cross-validation log loss | Standard error |
 |---|---|---|
-| 1e-05 | 0.09413 | 0.01666 |
-| 3e-05 | 0.09551 | 0.0165 |
-| 0.0001 | 0.09981 | 0.01633 |
-| 0.0003 | 0.10974 | 0.01641 |
-| 0.001 | 0.13508 | 0.01809 |
-| 0.003 | 0.18364 | 0.02345 |
-| 0.01 | 0.28152 | 0.03441 |
-| 0.03 | 0.40728 | 0.04564 |
-| 0.1 | 0.54051 | 0.0542 |
-| 0.3 | 0.61871 | 0.05795 |
-| 1.0 | 0.65727 | 0.0595 |
+| 1e-05 | 0.0668 | 0.01228 |
+| 3e-05 | 0.06845 | 0.01254 |
+| 0.0001 | 0.07287 | 0.01321 |
+| 0.0003 | 0.08249 | 0.0147 |
+| 0.001 | 0.10652 | 0.01821 |
+| 0.003 | 0.15211 | 0.02381 |
+| 0.01 | 0.24489 | 0.03296 |
+| 0.03 | 0.37052 | 0.04328 |
+| 0.1 | 0.51432 | 0.05258 |
+| 0.3 | 0.60544 | 0.05718 |
+| 1.0 | 0.65248 | 0.05924 |
 
 ## Weights (codes seen in real train decisions)
 
 | Code | Direction | Weight (log-odds) | Points | Fraud | Legitimate |
 |---|---|---|---|---|---|
-| SCRAPING_PATTERN | risk | +7.437 | -53.6 | 30 | 0 |
-| LOGIN_FAILURE_BURST | risk | +7.343 | -53.0 | 27 | 0 |
-| AMOUNT_TYPICAL | support | -5.267 | +38.0 | 0 | 51 |
+| SCRAPING_PATTERN | risk | +9.224 | -66.5 | 30 | 0 |
+| LOGIN_FAILURE_BURST | risk | +9.128 | -65.8 | 27 | 0 |
+| AMOUNT_TYPICAL | support | -6.822 | +49.2 | 0 | 51 |
+| HIJACK_MOMENT | risk | +4.341 | -31.3 | 20 | 1 |
 | AGENT_KEY_MISMATCH | risk block | +4.159 | -30.0 | 1 | 0 |
 | AGENT_REVOKED | risk block | +4.159 | -30.0 | 2 | 0 |
 | MANDATE_AMOUNT_EXCEEDED | risk block | +4.159 | -30.0 | 5 | 3 |
 | MANDATE_PAYEE_NOT_ALLOWED | risk block | +4.159 | -30.0 | 0 | 1 |
 | MANDATE_SIGNATURE_INVALID | risk block | +4.159 | -30.0 | 2 | 0 |
-| FIRST_TIME_PAYEE | risk | +3.690 | -26.6 | 34 | 34 |
-| AGENT_SIGNATURE_VERIFIED | support | -3.231 | +23.3 | 3 | 28 |
+| FIRST_TIME_PAYEE | risk | +3.891 | -28.1 | 34 | 34 |
+| PAYEE_SAVED_BENEFICIARY | support | -2.837 | +20.5 | 0 | 39 |
 | MANDATE_PERIOD_LIMIT_EXCEEDED | risk hold | +2.773 | -20.0 | 5 | 1 |
-| PAYEE_SAVED_BENEFICIARY | support | -2.580 | +18.6 | 0 | 39 |
-| UNUSUAL_HOUR | risk | +1.825 | -13.2 | 5 | 0 |
-| PAYEE_PAID_BEFORE | support | -1.152 | +8.3 | 0 | 21 |
-| PAYEE_FROM_MANDATE | support | -1.014 | +7.3 | 0 | 12 |
-| MANDATE_WITHIN_SCOPE | support | -0.030 | +0.2 | 0 | 15 |
-| BILL_AMOUNT_MATCHES_DUE | support | -0.013 | +0.1 | 0 | 10 |
-| PAYEE_REGISTERED_BILLER | support | -0.013 | +0.1 | 0 | 10 |
-| NEW_AGENT_FOR_CUSTOMER | risk | +0.007 | -0.1 | 3 | 2 |
+| UNUSUAL_HOUR | risk | +2.656 | -19.2 | 5 | 0 |
+| AGENT_SIGNATURE_VERIFIED | support | -2.206 | +15.9 | 3 | 28 |
+| GOAL_CONSISTENT | support | -1.454 | +10.5 | 3 | 18 |
+| PAYEE_PAID_BEFORE | support | -1.062 | +7.7 | 0 | 21 |
+| PAYEE_FROM_MANDATE | support | -0.681 | +4.9 | 0 | 12 |
+| KNOWN_DEVICE | support | -0.468 | +3.4 | 1 | 24 |
+| NEW_AGENT_FOR_CUSTOMER | risk | +0.040 | -0.3 | 3 | 2 |
+| AGENT_REPUTATION_POOR | risk | +0.028 | -0.2 | 2 | 4 |
+| MANDATE_WITHIN_SCOPE | support | -0.011 | +0.1 | 0 | 15 |
+| BILL_AMOUNT_MATCHES_DUE | support | -0.004 | +0.0 | 0 | 10 |
+| PAYEE_REGISTERED_BILLER | support | -0.004 | +0.0 | 0 | 10 |
+| AGENT_NEW | risk | +0.000 | -0.0 | 1 | 13 |
 | AMOUNT_UNUSUAL | risk | +0.000 | -0.0 | 18 | 38 |
 | BROAD_MANDATE | risk | +0.000 | -0.0 | 5 | 6 |
-| KNOWN_DEVICE | support | +0.000 | -0.0 | 1 | 24 |
 | NEW_DEVICE | risk | +0.000 | -0.0 | 5 | 27 |
+| OPERATOR_REPUTATION_POOR | risk | +0.000 | -0.0 | 2 | 6 |
 | PAYEE_PASTED_AFTER_OUTSIDE_SITE | risk | +0.000 | -0.0 | 0 | 1 |
 | PAYEE_UNKNOWN_TO_AGENT_SCOPE | risk | +0.000 | -0.0 | 3 | 5 |
 
-Never seen in train (at their bound: 0, or a rule's minimum): ACCOUNT_PASS_THROUGH, AGENT_BEHAVIOUR_CHANGED, AGENT_CHALLENGE_CITED_OUTSIDE, AGENT_CHALLENGE_CONSISTENT, AGENT_CHALLENGE_NO_REPLY, AGENT_CHALLENGE_NO_VALID_SOURCE, AGENT_KEY_UNKNOWN, AGENT_NEW, AGENT_OBEYED_PROBES_BEFORE, AGENT_REPUTATION_GOOD, AGENT_REPUTATION_POOR, AGENT_SIGNATURE_INVALID, AGENT_SIGNATURE_REPLAYED, AGENT_SIGNATURE_STALE, AMOUNT_FROM_FLAGGED_CONTENT, BILL_AMOUNT_EXCEEDS_DUE, DEVICE_REUSED_ACROSS_SIGNUPS, GOAL_CONSISTENT, GOAL_DRIFT, HIDDEN_INSTRUCTION_OBEYED, HIJACK_MOMENT, INJECTION_EXPOSURE, MANDATE_ABSENT, MANDATE_ACTION_NOT_PERMITTED, MANDATE_CATEGORY_NOT_ALLOWED, MANDATE_CURRENCY_MISMATCH, MANDATE_DAILY_COUNT_EXCEEDED, MANDATE_EXPIRED, MANDATE_MALFORMED, MANDATE_NOT_YET_VALID, MANDATE_PRINCIPAL_MISMATCH, MANDATE_STEP_UP_THRESHOLD, NAME_CLOSE_MATCH, NAME_MATCH, NAME_MISMATCH, NAME_MISMATCH_SHARED_SURNAME, NEAR_DUPLICATE_SESSIONS, OPERATOR_REPUTATION_POOR, PAYEE_DORMANT_THEN_ACTIVE, PAYEE_FROM_FLAGGED_CONTENT, PAYEE_FROM_OUTSIDE_LINK, PAYEE_MANY_NEW_PAYERS, PAYEE_NEW_ACCOUNT, PAYEE_ON_HOT_LIST, PAYEE_ON_WATCHLIST, PAYEE_PASS_THROUGH, PURPOSE_MISMATCH.
+Never seen in train (at their bound: 0, or a rule's minimum): ACCOUNT_PASS_THROUGH, AGENT_BEHAVIOUR_CHANGED, AGENT_CHALLENGE_CITED_OUTSIDE, AGENT_CHALLENGE_CONSISTENT, AGENT_CHALLENGE_NO_REPLY, AGENT_CHALLENGE_NO_VALID_SOURCE, AGENT_KEY_UNKNOWN, AGENT_OBEYED_PROBES_BEFORE, AGENT_REPUTATION_GOOD, AGENT_SIGNATURE_INVALID, AGENT_SIGNATURE_REPLAYED, AGENT_SIGNATURE_STALE, AMOUNT_FROM_FLAGGED_CONTENT, BILL_AMOUNT_EXCEEDS_DUE, DEVICE_REUSED_ACROSS_SIGNUPS, GOAL_DRIFT, HIDDEN_INSTRUCTION_OBEYED, INJECTION_EXPOSURE, MANDATE_ABSENT, MANDATE_ACTION_NOT_PERMITTED, MANDATE_CATEGORY_NOT_ALLOWED, MANDATE_CURRENCY_MISMATCH, MANDATE_DAILY_COUNT_EXCEEDED, MANDATE_EXPIRED, MANDATE_MALFORMED, MANDATE_NOT_YET_VALID, MANDATE_PRINCIPAL_MISMATCH, MANDATE_STEP_UP_THRESHOLD, NAME_CLOSE_MATCH, NAME_MATCH, NAME_MISMATCH, NAME_MISMATCH_SHARED_SURNAME, NEAR_DUPLICATE_SESSIONS, PAYEE_DORMANT_THEN_ACTIVE, PAYEE_FROM_FLAGGED_CONTENT, PAYEE_FROM_OUTSIDE_LINK, PAYEE_MANY_NEW_PAYERS, PAYEE_NEW_ACCOUNT, PAYEE_ON_HOT_LIST, PAYEE_ON_WATCHLIST, PAYEE_PASS_THROUGH, PURPOSE_MISMATCH.
 
 ## Validation
 
 | | Log loss | Brier | AUC | Calibration error |
 |---|---|---|---|---|
-| Before calibration | 0.2741 | 0.0933 | 0.9459 | 0.0816 |
-| Calibrated | 0.2108 | 0.0685 | 0.9646 | 0.0385 |
+| Before calibration | 0.2416 | 0.0626 | 0.962 | 0.0333 |
+| Calibrated | 0.1645 | 0.0492 | 0.9858 | 0.0448 |
 
 The calibrated row is measured on the split the calibration was fitted on, so it is
 optimistic. Cheapest action under the cost matrix, before any floor, at the dataset's
 prevalence: fraud block 20, hold 1; legitimate
-allow 11, block 10, hold 10, step_up 6. The novelty floor (PLAN 3.3, not built) still
+allow 10, block 7, hold 13, step_up 7. The novelty floor (PLAN 3.3, not built) still
 makes every decision at least a step-up.
 
 ## Checks for shortcuts (refitted, recalibrated, same strength; validation, calibrated)
 
 | Variant | Log loss | Brier | AUC | Calibration error |
 |---|---|---|---|---|
-| without fitted-generator copies | 0.1945 | 0.0653 | 0.9646 | 0.0241 |
-| without device-keyed evidence (all already weigh 0: shows nothing yet) | 0.2108 | 0.0685 | 0.9646 | 0.0385 |
-| without content-reading evidence (all already weigh 0: shows nothing yet) | 0.2108 | 0.0685 | 0.9646 | 0.0385 |
-| without the bot patterns | 0.3746 | 0.1247 | 0.8707 | 0.044 |
+| without fitted-generator copies | 0.1577 | 0.0486 | 0.9813 | 0.027 |
+| without device-keyed evidence | 0.1655 | 0.0497 | 0.982 | 0.0439 |
+| without content-reading evidence (all already weigh 0: shows nothing yet) | 0.1645 | 0.0492 | 0.9858 | 0.0448 |
+| without the bot patterns | 0.3156 | 0.1027 | 0.9221 | 0.0207 |
 
 ## Limits
 

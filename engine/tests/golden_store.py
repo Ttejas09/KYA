@@ -22,8 +22,9 @@ from common import state_items as si
 from common.agent_registry import read_registry
 from common.ed25519 import public_jwk, synthetic_key
 from common.jwk import jwk_thumbprint
+from common.near_copies import near_copy_writes, visit_minhash
 from common.state_store import StateStore, StateView, Write
-from engine.score import decision_time
+from engine.score import decision_point, decision_time
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY_FILE = ROOT / "data" / "state" / "agent_registry.json"
@@ -62,30 +63,32 @@ def golden_writes(facts: dict[str, Any], at_ms: int) -> list[Write]:
                 if fact.get(name):
                     put("profile", key, f"{si.AMOUNTS}/{kind}", "append", fact[name])
             if "received_last_50_min_inr" in fact:  # money passing straight through (item 8)
-                memory = f"principal:{key}"
-                put(
-                    "memory", memory, "received_recent_inr", "set", fact["received_last_50_min_inr"]
-                )
-                put("memory", memory, "payers_recent", "set", fact["distinct_payers_last_50_min"])
-                put("memory", memory, "recent_minutes", "set", 50)
+                # As the memory updater writes it: each payer's credit in its hour's buckets,
+                # the first one 50 minutes before the decision.
+                memory, payers = f"principal:{key}", fact["distinct_payers_last_50_min"]
+                total = si.paise(fact["received_last_50_min_inr"])
+                for n in range(payers):
+                    moment = at_ms - 50 * 60_000 + n * 60_000
+                    share = total // payers + (total % payers if n == 0 else 0)
+                    hour = si.hour_of(moment)
+                    put("memory", memory, f"{si.CREDIT_PAISE}/{hour}", "add", share)
+                    put("memory", memory, f"{si.CREDIT_PAYERS}/{hour}", "include", f"P{n}")
+                    put("memory", memory, f"{si.FIRST_CREDIT}/{hour}", "min", moment)
         elif key.startswith("A"):  # an agent's reputation (item 9)
             put("reputation", key, "sessions", "set", fact.get("sessions", 1))
             put("reputation", key, "incidents", "set", fact.get("incidents", 0))
         elif key.startswith("dh_"):  # a device's cross-session memory (item 8)
-            for name, value in fact.items():
-                put("memory", f"device:{key}", name, "set", value)
+            device = f"device:{key}"
+            for n in range(fact.get("signups_last_3h", 0)):  # sign-ups 15 minutes apart
+                put("memory", device, si.SIGNUP_MS, "append", at_ms - (n + 1) * 15 * 60_000)
         else:  # a payee
             if "account_age_days" in fact:
                 opened = at_ms - fact["account_age_days"] * DAY_MS
                 put("payee_history", key, si.ACCOUNT_OPENED, "set", opened, ms=opened)
-            if "distinct_payers_24h" in fact:
-                put(
-                    "memory",
-                    f"payee:{key}",
-                    "distinct_payers_24h",
-                    "set",
-                    fact["distinct_payers_24h"],
-                )
+            if "distinct_payers_24h" in fact:  # that many payers, in the hour before
+                payers = [f"P{n}" for n in range(fact["distinct_payers_24h"])]
+                bucket = f"{si.PAYERS_HLL}/{si.hour_of(at_ms) - 1}"
+                put("memory", f"payee:{key}", bucket, "set", si.hll_text(payers))
     return out
 
 
@@ -99,5 +102,11 @@ def golden_view(
     store = StateStore()
     store.schedule(si.card_writes(json.loads(REGISTRY_FILE.read_text("utf-8")), "registry"))
     store.schedule(golden_writes(facts, at_ms))
+    # A device fact of N near-identical sessions: N earlier visits of this visit's own shape,
+    # ended in the hour before (the near-copy index matches on the visit, common/near_copies.py).
+    copies = max([f.get("near_identical_sessions", 0) for f in facts.values()] + [0])
+    values = visit_minhash(decision_point(log)) if copies else None
+    for n in range(copies if values else 0):
+        store.schedule(near_copy_writes(f"GOLDEN-COPY-{n}", at_ms - (n + 1) * 600_000, values))
     store.schedule(extra)
     return store.view(at_ms)

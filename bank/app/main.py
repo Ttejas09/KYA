@@ -21,6 +21,7 @@ the door is there.
 
 from __future__ import annotations
 
+import json
 import os
 import secrets
 import time
@@ -38,6 +39,7 @@ from bank.app.clock import start_clock
 from bank.app.logger import SessionLogger, hash_network, new_session_id, now_ms
 from bank.app.routes import LOG_COOKIE, SESSION_COOKIE, router
 from bank.app.store import BankStore, seed_store, state_as_seed
+from bank.challenge import CHALLENGE_HEADER, DEFAULT_CHALLENGE_TTL_MS, EVENT_META_HEADER
 from bank.gateway import (
     IdentityResult,
     NonceMemory,
@@ -145,6 +147,7 @@ def create_app(
         control_token = os.environ.get(CONTROL_TOKEN_ENV, "").strip() or None
     app.state.logger = SessionLogger(log_dir=log_dir)
     app.state.scorer_url = scorer_url
+    app.state.challenge_ttl_ms = DEFAULT_CHALLENGE_TTL_MS
     app.state.registry = registry if registry is not None else load_agent_registry()
     app.state.nonces = NonceMemory()  # nonces of verified signatures, until they expire
     app.state.authorities = authorities
@@ -255,6 +258,8 @@ def create_app(
 
         request.state.log_session_id = sid
         request.state.end_visit = False
+        request.state.event_provenance = []
+        request.state.agent_challenge_header = None
 
         token = request.cookies.get(SESSION_COOKIE)
         if not path.startswith(_SKIP_API_LOG_PREFIXES):
@@ -292,6 +297,13 @@ def create_app(
             if cid:
                 event["principal_id"] = cid
             logger_inst.append(sid, event)
+
+        if getattr(request.state, "event_provenance", None):
+            response.headers[EVENT_META_HEADER] = json.dumps(
+                request.state.event_provenance, separators=(",", ":")
+            )
+        if getattr(request.state, "agent_challenge_header", None):
+            response.headers[CHALLENGE_HEADER] = request.state.agent_challenge_header
 
         if getattr(request.state, "end_visit", False):
             finished = logger_inst.finalize(sid)

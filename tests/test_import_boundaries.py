@@ -22,7 +22,7 @@ ALLOWED: dict[str, set[str]] = {
     "common": set(),
     "engine": {"common"},
     "jobs": {"common"},
-    "bank": {"common"},
+    "bank": {"common", "jobs"},  # the write-time jobs run when the bank writes an event (3.6)
     "attacker_site": {"common"},
     "actors": {"common"},
     "simulation": {"common"},

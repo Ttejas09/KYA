@@ -71,12 +71,13 @@ def decided_writes(
     events: list[dict[str, Any]], action: str, at_ms: int, counted: Counted = nothing_counted
 ) -> list[Write]:
     """The payment just decided (the last `transaction` the scorer read), counted at `at_ms`,
-    the decision's moment, unless it was blocked or is already counted."""
-    if action == "block":
-        return []
+    the decision's moment, or refunded if a second challenge call switched step_up to block."""
     payments = [e for e in events if e["event_type"] == "transaction"]
     for tx, mandate, key in payments_under_mandates(payments[-1:]):
-        if tx["event_id"] not in counted(key, tx["session_id"]):
+        in_counted = tx["event_id"] in counted(key, tx["session_id"])
+        if action == "block":
+            return _writes(tx, mandate, at_ms, -1) if in_counted else []
+        if not in_counted:
             return _writes(tx, mandate, at_ms, 1)
     return []
 

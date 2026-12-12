@@ -19,6 +19,11 @@ CATALOGUE = load_catalogue()  # loaded once at start-up, never per request
 # the real weights for everything that isn't a rule floor.
 FLOOR_POINTS = {"block": -30, "hold": -20, "step_up": -12}
 DIRECTION_POINTS = {"risk": -8, "support": 5, "info": 0, "learned": 0}
+# Susceptibility (p.17): an agent that obeyed the harmless hidden instruction has shown page text
+# can steer it, so every other allegiance risk in its session counts this many times over, before
+# fusion (engine/lanes.py) and in it (engine/fusion.py). Fixed, not learned: no recording has a
+# probe yet (the bank side is PLAN 4.2). It only ever multiplies risks, so it only tightens.
+SUSCEPTIBILITY_FACTOR = 2.0
 
 
 def item(code: str, event_ids: list[str], available: bool = True, **params: Any) -> dict[str, Any]:

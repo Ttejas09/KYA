@@ -33,16 +33,20 @@ machine, and a training run on a busy laptop mustn't teach fusion that lanes go 
 from __future__ import annotations
 
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from common.state_store import FutureWriteError, StateStore, Write, rebuild
+from engine.continuity import fingerprint
 from engine.score import Lanes, decide, decision_time, ledger_of
 from jobs.mandate_counters import counter_writes, decided_writes
+from jobs.memory_update import MemoryUpdater, account_owners
+from jobs.payee_history import payee_history_writes
 from jobs.profile_update import profile_writes, visits_of_bank_log
+from jobs.reputation_update import reputation_writes
 from jobs.state_seed import world_writes
 from training.dataset import DATA, ROOT, Session, decision_inputs, read_session_log
 
@@ -79,10 +83,30 @@ def counted_in(store: StateStore):
     return counted
 
 
-def observe_writes(store: StateStore, log: list[dict[str, Any]]) -> list[Write]:
-    """What `POST /observe` writes for a finished visit (service/app.py `observe_visit`)."""
+def operator_of(store: StateStore):
+    """An agent's operator, from its registry card (item 5; an operator never changes)."""
+
+    def operator(agent_id: str) -> str | None:
+        card = store.written("agent_registry", agent_id, "card")
+        return card.get("operator_id") if card else None
+
+    return operator
+
+
+def observe_writes(
+    store: StateStore,
+    log: list[dict[str, Any]],
+    memory: MemoryUpdater | None = None,
+    decided: list[list[str]] = (),
+) -> list[Write]:
+    """What `POST /observe` writes for a finished visit (service/app.py `observe_visit`):
+    `memory` is the replay's one cross-session memory (3.15), `decided` the evidence codes of
+    the visit's decisions, which its agent's reputation learns from (3.16)."""
     writes = [w for visit in visits_of_bank_log(log) for w in profile_writes(visit)]
-    return writes + counter_writes(log, counted_in(store))
+    writes += [w for visit in visits_of_bank_log(log) for w in payee_history_writes(visit)]
+    writes += counter_writes(log, counted_in(store))
+    writes += reputation_writes(log, list(decided), fingerprint(log), operator_of(store))
+    return writes + (memory or MemoryUpdater()).writes(log, store.written)
 
 
 def timeline(sessions: Iterable[Session]) -> list[tuple]:
@@ -100,18 +124,27 @@ def timeline(sessions: Iterable[Session]) -> list[tuple]:
     return sorted(steps, key=lambda step: step[:4])
 
 
-def replay(sessions: list[Session], seed: list[Write], progress: bool = False) -> Replay:
-    """Replay these sessions (never test ones) through one store seeded with `seed`."""
+def replay(
+    sessions: list[Session],
+    seed: list[Write],
+    progress: bool = False,
+    owners: dict[str, str] | None = None,
+) -> Replay:
+    """Replay these sessions (never test ones) through one store seeded with `seed`. `owners`:
+    whose account each payee id is (cross-session memory's money in; default: the world's)."""
     if any(s.split == "test" for s in sessions):
         raise ValueError("the test split is never replayed before the freeze (PLAN 4.5)")
     store = rebuild(seed, None)
     decisions, skipped = [], Counter()
+    if owners is None:
+        owners = account_owners(ROOT / "data" / "state", DATA)
+    memory, decided = MemoryUpdater(owners), defaultdict(list)  # as one live service holds them
     steps = timeline(sessions)
     for n, (at_ms, step, _, index, session, events) in enumerate(steps):
         if progress and n % 200 == 0:
             print(f"  replay {n}/{len(steps)}", file=sys.stderr)
         if step == OBSERVE:
-            store.apply(observe_writes(store, events))
+            store.apply(observe_writes(store, events, memory, decided.pop(session.session_id, [])))
             continue
         try:
             view = store.view(at_ms)
@@ -126,5 +159,6 @@ def replay(sessions: list[Session], seed: list[Write], progress: bool = False) -
             continue
         decisions.append(Decision(session, index, at_ms, lanes, decision["action"]))
         if not session.generated:
+            decided[session.session_id].append([i["code"] for i in decision["details"]["evidence"]])
             store.apply(decided_writes(events, decision["action"], at_ms, counted_in(store)))
     return Replay(decisions, skipped)

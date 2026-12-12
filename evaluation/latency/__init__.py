@@ -25,6 +25,7 @@ the machine it came from.
 
 from __future__ import annotations
 
+import gc
 import hashlib
 import json
 import platform
@@ -201,6 +202,8 @@ def run(log_paths: list[Path], repeat: int = 20, state_dir: Path | None = None) 
     started = time.perf_counter()
     store = rebuild(world_writes(state_dir), None)
     seed_s = time.perf_counter() - started
+    gc.collect()  # as the service does after loading its store (service/app.py)
+    gc.freeze()
     visits = [visit_of(name_of(p), read_log(p)) for p in log_paths]
     visits = sorted((v for v in visits if v is not None), key=lambda v: v.at_ms)
     skipped = []

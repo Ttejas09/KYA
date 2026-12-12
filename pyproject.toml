@@ -38,6 +38,11 @@ models = [
     "numpy>=2.1",
     "scikit-learn>=1.6",
     "lightgbm>=4.5",
+    "mapie>=1.0",  # novelty score: conformal prediction (PLAN 3.3)
+    "interpret>=0.6",  # fusion v2: EBM (PLAN 3.18)
+    "ruptures>=1.1",  # mixed sessions and the hijack moment: change points (PLAN 3.4, 3.8)
+    "datasketches>=5.0",  # cross-session memory: HyperLogLog, count-min (PLAN 3.15)
+    "datasketch>=1.6",  # cross-session memory: MinHash near-duplicates (PLAN 3.15)
 ]
 actors = [
     "selenium>=4.25",

@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from engine.actor_features import BASE_FEATURES
+from engine.actor_features import ALL_FEATURES
 from engine.actor_model import (
     ACTOR_MODEL,
     MODEL_DIR,
@@ -76,7 +76,7 @@ def test_temperature_never_changes_the_most_likely_class():
 
 
 def test_every_feature_can_be_put_in_words():
-    assert set(SIGNALS) == set(BASE_FEATURES)
+    assert set(SIGNALS) == set(ALL_FEATURES)  # model B reads base + extended
     for name, words in SIGNALS.items():
         assert isinstance(words(1.0), str) and isinstance(words(0.0), str), name
 

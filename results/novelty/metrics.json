@@ -1,0 +1,146 @@
+{
+ "model_version": "novelty-1.0.0",
+ "alpha": 0.05,
+ "mapie": "1.6.0",
+ "models": {
+  "A": {
+   "actor_model": "actor_a-1.0.0 (fb0e3b3c4c55)",
+   "fingerprint": "fb0e3b3c4c55",
+   "validation_decisions": 78,
+   "threshold_score": 0.013232423318314424,
+   "validation_flagged_in_sample": 0.0256,
+   "mapie_agreement": "388 / 388",
+   "leave_one_framework_out": {
+    "browser-use": {
+     "true_class": "llm_agent",
+     "sessions": 51,
+     "flagged_novel": 0.8627,
+     "named_rightly": 0.0196,
+     "caught": 0.8627,
+     "predicted": {
+      "human": 44,
+      "llm_agent": 1,
+      "scripted_bot": 6
+     },
+     "control_flagged": 0.0308,
+     "control_sessions": 65
+    },
+    "httpx": {
+     "true_class": "scripted_bot",
+     "sessions": 75,
+     "flagged_novel": 1.0,
+     "named_rightly": 0.6933,
+     "caught": 1.0,
+     "predicted": {
+      "human": 6,
+      "llm_agent": 17,
+      "scripted_bot": 52
+     },
+     "control_flagged": 0.0308,
+     "control_sessions": 65
+    },
+    "playwright": {
+     "true_class": "scripted_bot",
+     "sessions": 68,
+     "flagged_novel": 0.9706,
+     "named_rightly": 0.9559,
+     "caught": 1.0,
+     "predicted": {
+      "llm_agent": 3,
+      "scripted_bot": 65
+     },
+     "control_flagged": 0.0303,
+     "control_sessions": 66
+    },
+    "playwright-mcp-loop": {
+     "true_class": "llm_agent",
+     "sessions": 47,
+     "flagged_novel": 0.9787,
+     "named_rightly": 0.6383,
+     "caught": 0.9787,
+     "predicted": {
+      "human": 11,
+      "llm_agent": 30,
+      "scripted_bot": 6
+     },
+     "control_flagged": 0.0149,
+     "control_sessions": 67
+    },
+    "selenium": {
+     "true_class": "scripted_bot",
+     "sessions": 69,
+     "flagged_novel": 0.8406,
+     "named_rightly": 0.9275,
+     "caught": 1.0,
+     "predicted": {
+      "llm_agent": 5,
+      "scripted_bot": 64
+     },
+     "control_flagged": 0.0152,
+     "control_sessions": 66
+    }
+   }
+  },
+  "B": {
+   "actor_model": "actor_b-1.0.0 (749f77a27033)",
+   "fingerprint": "749f77a27033",
+   "validation_decisions": 65,
+   "threshold_score": 0.0023812339140283356,
+   "validation_flagged_in_sample": 0.0308,
+   "mapie_agreement": "299 / 299",
+   "leave_one_framework_out": {
+    "browser-use": {
+     "true_class": "llm_agent",
+     "sessions": 51,
+     "flagged_novel": 1.0,
+     "named_rightly": 0.6667,
+     "caught": 1.0,
+     "predicted": {
+      "human": 6,
+      "llm_agent": 34,
+      "scripted_bot": 11
+     },
+     "control_flagged": 0.0192,
+     "control_sessions": 52
+    },
+    "playwright": {
+     "true_class": "scripted_bot",
+     "sessions": 68,
+     "flagged_novel": 0.7206,
+     "named_rightly": 0.7353,
+     "caught": 1.0,
+     "predicted": {
+      "llm_agent": 18,
+      "scripted_bot": 50
+     },
+     "control_flagged": 0.0377,
+     "control_sessions": 53
+    },
+    "playwright-mcp-loop": {
+     "true_class": "llm_agent",
+     "sessions": 46,
+     "flagged_novel": 1.0,
+     "named_rightly": 1.0,
+     "caught": 1.0,
+     "predicted": {
+      "llm_agent": 46
+     },
+     "control_flagged": 0.037,
+     "control_sessions": 54
+    },
+    "selenium": {
+     "true_class": "scripted_bot",
+     "sessions": 69,
+     "flagged_novel": 1.0,
+     "named_rightly": 1.0,
+     "caught": 1.0,
+     "predicted": {
+      "scripted_bot": 69
+     },
+     "control_flagged": 0.0377,
+     "control_sessions": 53
+    }
+   }
+  }
+ }
+}

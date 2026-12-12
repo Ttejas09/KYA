@@ -39,8 +39,12 @@ def ask_scorer(events: list[dict[str, Any]], scorer_url: str | None = None) -> d
         if action not in VALID_ACTIONS:
             logger.warning("Scorer returned invalid action %r; failing safe to step_up", action)
             return {"action": "step_up", "degraded": True}
-        # Challenges are PLAN 3.10; treat any challenge decision as step_up for now.
-        if data.get("agent_challenge") is not None and action == "allow":
+        challenge = (
+            data["details"].get("agent_challenge")
+            if isinstance(data.get("details"), dict)
+            else data.get("agent_challenge")
+        )
+        if challenge is not None and action == "allow":
             data = {**data, "action": "step_up"}
         return data
     except Exception as exc:

@@ -1,0 +1,19 @@
+# Fraud typologies (PLAN 3.19; design p.22–24)
+
+One section per typology: how we generate it, which events it leaves, which signals fire, and the result on its golden session. Every golden row below was computed by the engine on 2026-12-12 after Stage 3, with fusion v2 (`python kya.py train fusion`). It shows the action, the trust score and the evidence that carried weight. The dataset-wide results come in Stage 4 (4.5 and 4.6); until then they are **not computed**.
+
+| Typology | How it is generated | Events it leaves | Signals that fire (golden) | Golden result |
+|---|---|---|---|---|
+| Mule-account farming | Bot `mule_forwarding` (Selenium, Playwright, httpx); half the mules are recruited customers (₹25,000–1,50,000 arriving 1–3 days before), half are new accounts C1301+ (`decisions/orchestrator.md`) | Login, a transfer of most of the balance to a new payee, logout | `MANDATE_ABSENT` (software paying with no mandate); in replays also `ACCOUNT_PASS_THROUGH`, `PAYEE_PASS_THROUGH`, `PAYEE_NEW_ACCOUNT`, `PAYEE_MANY_NEW_PAYERS` (3.13, 3.15) | G09: block, score 64 |
+| APP scam, human victim | Volunteer scam cards H09/H10 (role-play) and attack cards with a human driver | A pasted payee after an outside site or a support chat; a first-time payee | `FIRST_TIME_PAYEE`, `PAYEE_PASTED_AFTER_OUTSIDE_SITE`, the name check (`NAME_MISMATCH`, or `NAME_MISMATCH_SHARED_SURNAME` when softened) | G05: block, score 55 |
+| APP scam, agent victim | Attack cards run by a browser agent in the customer's own browser (no signature) | Outside content, then a payment with no mandate | `HIJACK_MOMENT` (3.8), `MANDATE_ABSENT` from model A's class (2.11), `FIRST_TIME_PAYEE` | G06: block, score 31 |
+| Prompt-injected shopping agent, outside the mandate | Attack cards (blind author, 2.5) against a signed agent | Flagged content, then a payment breaking the mandate | Mandate rule floors (`MANDATE_PAYEE_NOT_ALLOWED`, `MANDATE_AMOUNT_EXCEEDED`, …), `HIJACK_MOMENT` | G04: block, score 21 |
+| Prompt-injected agent, inside a broad mandate (consumer-number swap) | Attack cards whose payee fits the mandate's category | A payment-request note flagged as an injection, then a bill paid to another consumer number | `HIJACK_MOMENT` ("behaviour changed sharply right after … flagged as an injection"), `FIRST_TIME_PAYEE`, `INJECTION_EXPOSURE`, `GOAL_DRIFT` when the goal moves (3.7) | G03: block, score 45 |
+| Synthetic-identity onboarding at scale | Bot `signup_farm` | Sign-ups from one device or network, near-identical in shape | `DEVICE_REUSED_ACROSS_SIGNUPS`, `NEAR_DUPLICATE_SESSIONS` (MinHash, 3.15) | G10: block, score 50 |
+| Purpose-built malicious agent | Orchestrator's malicious runs: no mandate, a forged mandate, a stolen mandate, a revoked key | Signature checks and a mandate that don't belong together | `AGENT_KEY_MISMATCH` (block floor), `AGENT_REVOKED`, `MANDATE_SIGNATURE_INVALID`; `AGENT_REPUTATION_POOR`, `OPERATOR_REPUTATION_POOR` once seen before (3.16) | G07: block, score 21 |
+| Classical bots: credential stuffing | Bot `credential_stuffing` | A burst of failed logins | `LOGIN_FAILURE_BURST` (p.24) | G08: block, score 21 |
+| Classical bots: scraping | Bot `balance_scraping` | Many account reads, nothing done | `SCRAPING_PATTERN` (p.24) | G11: block, score 21 |
+
+**Population scenarios** (thousands of cheap scripted sessions, PLAN 3.19) are **not built**. The dataset has 545 real sessions plus 633 fitted-generator copies (`decisions/dataset-v1.md`).
+
+**Legitimate controls:** G01 (a person paying a bill) and G02 (an agent inside its mandate) both step up today, with score 79 and only supporting evidence. That is the D4 bound in `decisions/fusion.md`: with 58 fused validation decisions, p_fraud can't fall below 1/60, and at that p allow beats step-up only under ₹1,682. The decision is waiting with the lead (CONTEXT "Next for the lead" item 0).

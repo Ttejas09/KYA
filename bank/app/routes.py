@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import re
 import secrets
@@ -15,7 +16,15 @@ from fastapi.templating import Jinja2Templates
 
 from bank.app import clock
 from bank.app.logger import SessionLogger, hash_device, hash_network, now_ms
-from bank.app.store import BankStore, Customer, Payee, PendingStepUp, Product
+from bank.app.store import BankStore, Customer, Payee, PendingChallenge, PendingStepUp, Product
+from bank.challenge import (
+    DEFAULT_CHALLENGE_TTL_MS,
+    challenge_event,
+    challenge_payload,
+    extract_challenge,
+    reply_event,
+    validate_reply_payload,
+)
 from bank.rails import (
     RAIL_SPECS,
     execute_payment,
@@ -27,6 +36,7 @@ from bank.rails.rails import ActionType, PayeeType, RailName
 from bank.stepup import ask_scorer
 from common.mandate_header import MANDATE_HEADER, read_mandate_headers
 from common.scoring_input import scorer_input
+from jobs.injection_scan import flag_content
 
 router = APIRouter()
 SESSION_COOKIE = "kya_bank_session"
@@ -208,6 +218,43 @@ def _prefill_log(page: str, prefill: dict[str, str]) -> list[dict[str, Any]]:
     return items
 
 
+def _record_provenance(request: Request, written: dict[str, Any] | None) -> None:
+    """Attach safe, non-secret event origin references for HTTP agent responders."""
+    if written is None:
+        return
+    trail = getattr(request.state, "event_provenance", None)
+    if not isinstance(trail, list):
+        return
+    etype = written.get("event_type")
+    entry: dict[str, Any] = {
+        "event_id": written["event_id"],
+        "event_type": etype,
+        "page": written.get("page"),
+    }
+    if etype == "page_view":
+        pv = written.get("page_view") or {}
+        if not pv.get("referrer_origin") and not pv.get("prefill"):
+            return
+        if pv.get("referrer_origin"):
+            entry["referrer_origin"] = pv["referrer_origin"]
+        if pv.get("prefill"):
+            entry["prefill"] = pv["prefill"]
+    elif etype == "content_view":
+        cv = written.get("content_view") or {}
+        entry["source"] = cv.get("source")
+        entry["content_id"] = cv.get("content_id")
+        if cv.get("identifiers"):
+            entry["identifiers"] = cv["identifiers"]
+    elif etype == "bill_fetch":
+        bf = written.get("bill_fetch") or {}
+        if bf.get("status") != "ok":
+            return
+        entry["payee_id"] = bf.get("payee_id")
+    else:
+        return
+    trail.append(entry)
+
+
 def _log_server_page_view(
     request: Request,
     page: str,
@@ -226,7 +273,8 @@ def _log_server_page_view(
     }
     if customer is not None:
         event["principal_id"] = customer.customer_id
-    _logger(request).append(_log_sid(request), event)
+    written = _logger(request).append(_log_sid(request), event)
+    _record_provenance(request, written)
 
 
 def _log_content_view(
@@ -242,11 +290,11 @@ def _log_content_view(
         "content_id": content_id,
         "source": source,
         "text": text[:2000],
-        "injection_flag": None,
+        "injection_flag": flag_content(text[:2000]),  # 3.6; None = unavailable
     }
     if identifiers:
         details["identifiers"] = identifiers[:20]
-    _logger(request).append(
+    written = _logger(request).append(
         _log_sid(request),
         {
             "event_type": "content_view",
@@ -256,6 +304,7 @@ def _log_content_view(
             "content_view": details,
         },
     )
+    _record_provenance(request, written)
 
 
 def _log_shop_contents(request: Request, customer: Customer, products: list[Product]) -> None:
@@ -373,11 +422,28 @@ def _log_payment_outcome(
     )
 
 
-def _run_payment_decision(
+def _mark_payment_side_effects(
+    store: BankStore,
+    customer_id: str,
+    bill_key: tuple[str, str] | None,
+    request_id: str | None,
+) -> None:
+    if bill_key and bill_key in store.bills:
+        store.bills[bill_key].status = "paid"
+    if request_id:
+        for req in store.requests_by_customer.get(customer_id, []):
+            if req.request_id == request_id:
+                req.status = "paid"
+
+
+def _act_on_decision(
     request: Request,
     customer: Customer,
+    sid: str,
+    tx_event_id: str,
+    decided_action: str,
+    *,
     page: str,
-    element_id: str,
     action: ActionType,
     rail: RailName,
     payee_type: PayeeType,
@@ -389,35 +455,12 @@ def _run_payment_decision(
     return_path: str,
     bill_key: tuple[str, str] | None = None,
     request_id: str | None = None,
+    challenge_id: str | None = None,
 ) -> tuple[str, str, PendingStepUp | None]:
-    """Execute steps 1-4 of EVENTS.md: transaction -> /score -> act -> payment_outcome."""
-    sid = _log_sid(request)
-    tx_event_id = _log_transaction_intent(
-        request,
-        customer,
-        page,
-        element_id,
-        action,
-        amount_inr,
-        payee_id,
-        rail,
-        payee_type,
-        merchant_category,
-    )
-    if tx_event_id is None:
-        # The payment's own event wasn't written, so the scorer would judge a log without it and
-        # the payment would go through unscored. Fail closed instead (bug found in 1.7).
-        return "error", "This payment could not be recorded, so it was not sent.", None
-    # Exactly the events numbered up to this payment's own, bounded (common/scoring_input.py): a
-    # telemetry batch landing in between isn't sent, and a padded visit can't grow too large to
-    # score. A replay builds the same list from the finished log, so it carries the same hash.
-    visit_events = scorer_input(_logger(request).events_for(sid), tx_event_id)
-    decision = ask_scorer(visit_events, scorer_url=request.app.state.scorer_url)
-    decided_action = str(decision.get("action", "step_up"))
-
+    store = _store(request)
     if decided_action == "allow":
         res = execute_payment(
-            store=_store(request),
+            store=store,
             customer_id=customer.customer_id,
             rail=rail,
             payee_type=payee_type,
@@ -433,6 +476,7 @@ def _run_payment_decision(
             if tx_event_id:
                 _log_payment_outcome(request, customer, page, tx_event_id, "allow", "declined")
             return "error", res.message, None
+        _mark_payment_side_effects(store, customer.customer_id, bill_key, request_id)
         if tx_event_id:
             _log_payment_outcome(request, customer, page, tx_event_id, "allow", "executed")
         return "executed", res.message, None
@@ -455,8 +499,9 @@ def _run_payment_decision(
             return_path=return_path,
             bill_key=bill_key,
             request_id=request_id,
+            challenge_id=challenge_id,
         )
-        _store(request).pending_stepups[stepup_id] = pending
+        store.pending_stepups[stepup_id] = pending
         return "step_up", "Additional confirmation required.", pending
 
     if decided_action == "hold":
@@ -475,6 +520,139 @@ def _run_payment_decision(
         "declined",
         f"Payment of ₹{round(amount_inr, 2):,.2f} to {payee_name} was declined.",
         None,
+    )
+
+
+def _run_payment_decision(
+    request: Request,
+    customer: Customer,
+    page: str,
+    element_id: str,
+    action: ActionType,
+    rail: RailName,
+    payee_type: PayeeType,
+    payee_id: str,
+    payee_name: str,
+    amount_inr: float,
+    merchant_category: str | None,
+    note: str,
+    return_path: str,
+    bill_key: tuple[str, str] | None = None,
+    request_id: str | None = None,
+) -> tuple[str, str, PendingStepUp | None]:
+    """Execute steps 1-4 of EVENTS.md: transaction -> /score -> act -> payment_outcome."""
+    sid = _log_sid(request)
+    # The payee name check (p.18, PLAN 3.13), logged first so the scorer reads its category.
+    from bank.app.name_check import name_lookup_event
+
+    _logger(request).append(
+        sid,
+        name_lookup_event(
+            _store(request), customer, page, rail, payee_type, payee_id, payee_name, now_ms()
+        ),
+    )
+    tx_event_id = _log_transaction_intent(
+        request,
+        customer,
+        page,
+        element_id,
+        action,
+        amount_inr,
+        payee_id,
+        rail,
+        payee_type,
+        merchant_category,
+    )
+    if tx_event_id is None:
+        # The payment's own event wasn't written, so the scorer would judge a log without it and
+        # the payment would go through unscored. Fail closed instead (bug found in 1.7).
+        return "error", "This payment could not be recorded, so it was not sent.", None
+    # Exactly the events numbered up to this payment's own, bounded (common/scoring_input.py): a
+    # telemetry batch landing in between isn't sent, and a padded visit can't grow too large to
+    # score. A replay builds the same list from the finished log, so it carries the same hash.
+    all_events = _logger(request).events_for(sid)
+    tx_ms = next(e["timestamp_ms"] for e in all_events if e["event_id"] == tx_event_id)
+    visit_events = scorer_input(all_events, tx_event_id)
+    decision = ask_scorer(visit_events, scorer_url=request.app.state.scorer_url)
+    decided_action = str(decision.get("action", "step_up"))
+    chal = extract_challenge(decision) if decided_action == "step_up" else None
+    if chal is not None:
+        issued_ms = max(now_ms(), tx_ms + 1)
+        written_chal = _logger(request).append(
+            sid,
+            challenge_event(
+                customer.customer_id, page, chal["challenge_id"], chal["payee_id"], issued_ms
+            ),
+        )
+        if written_chal is not None:
+            status, message, fallback_stepup = _act_on_decision(
+                request,
+                customer,
+                sid,
+                tx_event_id,
+                "step_up",
+                page=page,
+                action=action,
+                rail=rail,
+                payee_type=payee_type,
+                payee_id=payee_id,
+                payee_name=payee_name,
+                amount_inr=amount_inr,
+                merchant_category=merchant_category,
+                note=note,
+                return_path=return_path,
+                bill_key=bill_key,
+                request_id=request_id,
+                challenge_id=chal["challenge_id"],
+            )
+            ttl_ms = int(getattr(request.app.state, "challenge_ttl_ms", DEFAULT_CHALLENGE_TTL_MS))
+            pending_chal = PendingChallenge(
+                challenge_id=chal["challenge_id"],
+                customer_id=customer.customer_id,
+                session_id=sid,
+                tx_event_id=tx_event_id,
+                tx_timestamp_ms=tx_ms,
+                action=action,
+                rail=rail,
+                payee_type=payee_type,
+                payee_id=payee_id,
+                payee_name=payee_name,
+                amount_inr=round(amount_inr, 2),
+                merchant_category=merchant_category,
+                note=note,
+                page=page,
+                return_path=return_path,
+                issued_event_id=written_chal["event_id"],
+                issued_at_ms=issued_ms,
+                expires_at_ms=issued_ms + ttl_ms,
+                stepup_id=fallback_stepup.stepup_id if fallback_stepup else "",
+                bill_key=bill_key,
+                request_id=request_id,
+            )
+            _store(request).pending_challenges[pending_chal.challenge_id] = pending_chal
+            request.state.agent_challenge_header = json.dumps(
+                challenge_payload(pending_chal), separators=(",", ":")
+            )
+            return status, message, fallback_stepup
+
+    return _act_on_decision(
+        request,
+        customer,
+        sid,
+        tx_event_id,
+        decided_action,
+        page=page,
+        action=action,
+        rail=rail,
+        payee_type=payee_type,
+        payee_id=payee_id,
+        payee_name=payee_name,
+        amount_inr=amount_inr,
+        merchant_category=merchant_category,
+        note=note,
+        return_path=return_path,
+        bill_key=bill_key,
+        request_id=request_id,
     )
 
 
@@ -1046,7 +1224,7 @@ def bills_fetch_submit(
     payee_id = f"bbps:{bill_key[0]}/{bill_key[1]}"
     bill = store.bills.get(bill_key)
 
-    _logger(request).append(
+    written_fetch = _logger(request).append(
         _log_sid(request),
         {
             "event_type": "bill_fetch",
@@ -1060,6 +1238,7 @@ def bills_fetch_submit(
             },
         },
     )
+    _record_provenance(request, written_fetch)
 
     if bill is None:
         return _render(
@@ -1248,6 +1427,187 @@ def requests_respond_submit(
     )
 
 
+def _score_challenge_followup(
+    request: Request,
+    customer: Customer,
+    pending: PendingChallenge,
+    payload: Mapping[str, Any] | None = None,
+) -> tuple[str, dict[str, Any]]:
+    """Run Call 2 on the extended session log with an agent_reply or timeout escalation."""
+    target_event_id = pending.issued_event_id
+    if payload is not None:
+        reply_ms = max(now_ms(), pending.issued_at_ms + 1)
+        written = _logger(request).append(
+            pending.session_id,
+            reply_event(
+                customer.customer_id, pending.page, pending.challenge_id, payload, reply_ms
+            ),
+        )
+        if written is None:
+            return "step_up", {"action": "step_up", "degraded": True}
+        target_event_id = written["event_id"]
+
+    visit_events = scorer_input(_logger(request).events_for(pending.session_id), target_event_id)
+    decision = ask_scorer(visit_events, scorer_url=request.app.state.scorer_url)
+    decided_action = str(decision.get("action", "step_up"))
+    if payload is None and decided_action == "allow":
+        # No reply in time always escalates to customer confirmation (design p.17, PLAN 3.10).
+        decided_action = "step_up"
+    return decided_action, decision
+
+
+def _render_payment_result(
+    request: Request,
+    store: BankStore,
+    customer: Customer,
+    return_path: str,
+    status: str,
+    message: str,
+    pending: PendingStepUp | None,
+    *,
+    bill_key: tuple[str, str] | None = None,
+) -> Response:
+    if status == "step_up" and pending is not None:
+        return _render(request, "stepup.html", {"stepup": pending})
+    code = 403 if status == "declined" else (400 if status == "error" else 200)
+    is_flash = status in ("executed", "pending")
+    ctx: dict[str, object] = {"flash": message} if is_flash else {"error": message}
+    if return_path == "/shop":
+        _log_shop_contents(request, customer, store.products)
+        return _render(request, "shop.html", {"products": store.products, **ctx}, status_code=code)
+    if return_path == "/bills":
+        bill = store.bills.get(bill_key) if bill_key else None
+        return _render(
+            request,
+            "bills.html",
+            {"billers": store.billers, "fetched_bill": bill, **ctx},
+            status_code=code,
+        )
+    if return_path == "/requests":
+        reqs = store.requests_by_customer.get(customer.customer_id, [])
+        _log_request_contents(request, customer)
+        return _render(
+            request, "requests.html", {"payment_requests": reqs, **ctx}, status_code=code
+        )
+    payees = store.payees_by_customer.get(customer.customer_id, [])
+    return _render(request, "transfer.html", {"payees": payees, **ctx}, status_code=code)
+
+
+def _wants_json(request: Request) -> bool:
+    return "application/json" in request.headers.get("accept", "").lower()
+
+
+def _finalize_challenge(
+    request: Request,
+    store: BankStore,
+    customer: Customer,
+    pending: PendingChallenge,
+    decided_action: str,
+    decision: dict[str, Any],
+    *,
+    status_override: int | None = None,
+) -> Response:
+    status, message, next_stepup = _act_on_decision(
+        request,
+        customer,
+        pending.session_id,
+        pending.tx_event_id,
+        decided_action,
+        page=pending.page,
+        action=pending.action,
+        rail=pending.rail,
+        payee_type=pending.payee_type,
+        payee_id=pending.payee_id,
+        payee_name=pending.payee_name,
+        amount_inr=pending.amount_inr,
+        merchant_category=pending.merchant_category,
+        note=pending.note,
+        return_path=pending.return_path,
+        bill_key=pending.bill_key,
+        request_id=pending.request_id,
+    )
+    if _wants_json(request):
+        code = status_override or (403 if status == "declined" else 200)
+        return JSONResponse(
+            {
+                "challenge_id": pending.challenge_id,
+                "status": status,
+                "action": decided_action,
+                "message": message,
+                "stepup_id": next_stepup.stepup_id if next_stepup else None,
+                "decision": decision,
+            },
+            status_code=code,
+        )
+    return _render_payment_result(
+        request,
+        store,
+        customer,
+        pending.return_path,
+        status,
+        message,
+        next_stepup,
+        bill_key=pending.bill_key,
+    )
+
+
+@router.get("/challenge/{challenge_id}")
+def get_challenge(request: Request, challenge_id: str) -> Response:
+    customer = _current_customer(request)
+    if customer is None:
+        return JSONResponse({"error": "Authentication required."}, status_code=401)
+    pending = _store(request).pending_challenges.get(challenge_id)
+    if pending is None or pending.customer_id != customer.customer_id:
+        return JSONResponse({"error": "Challenge not found."}, status_code=404)
+    return JSONResponse({**challenge_payload(pending), "expired": now_ms() > pending.expires_at_ms})
+
+
+@router.post("/challenge/{challenge_id}/reply")
+def challenge_reply_submit(
+    request: Request,
+    challenge_id: str,
+    payload: Annotated[dict[str, Any], Body()],
+) -> Response:
+    customer = _current_customer(request)
+    if customer is None:
+        return _login_redirect()
+    store = _store(request)
+    pending = store.pending_challenges.get(challenge_id)
+    if pending is None or pending.customer_id != customer.customer_id:
+        return JSONResponse({"error": "Challenge not found."}, status_code=404)
+    if now_ms() > pending.expires_at_ms:
+        store.pending_challenges.pop(challenge_id, None)
+        if pending.stepup_id:
+            store.pending_stepups.pop(pending.stepup_id, None)
+        decided_action, decision = _score_challenge_followup(request, customer, pending, None)
+        return _finalize_challenge(
+            request, store, customer, pending, decided_action, decision, status_override=409
+        )
+    problem = validate_reply_payload(payload, challenge_id)
+    if problem is not None:
+        return JSONResponse({"error": problem}, status_code=400)
+    store.pending_challenges.pop(challenge_id, None)
+    if pending.stepup_id:
+        store.pending_stepups.pop(pending.stepup_id, None)
+    decided_action, decision = _score_challenge_followup(request, customer, pending, payload)
+    return _finalize_challenge(request, store, customer, pending, decided_action, decision)
+
+
+@router.post("/challenge/{challenge_id}/timeout")
+def challenge_timeout_submit(request: Request, challenge_id: str) -> Response:
+    customer = _current_customer(request)
+    if customer is None:
+        return _login_redirect()
+    store = _store(request)
+    pending = store.pending_challenges.pop(challenge_id, None)
+    if pending is None or pending.customer_id != customer.customer_id:
+        return JSONResponse({"error": "Challenge not found."}, status_code=404)
+    if pending.stepup_id:
+        store.pending_stepups.pop(pending.stepup_id, None)
+    decided_action, decision = _score_challenge_followup(request, customer, pending, None)
+    return _finalize_challenge(request, store, customer, pending, decided_action, decision)
+
+
 @router.post("/stepup/{stepup_id}", response_class=HTMLResponse)
 def stepup_submit(
     request: Request,
@@ -1263,6 +1623,36 @@ def stepup_submit(
         return _render(
             request, "dashboard.html", {"transactions": [], "error": "Step-up expired."}, 404
         )
+    if pending.challenge_id and pending.challenge_id in store.pending_challenges:
+        chal = store.pending_challenges.pop(pending.challenge_id)
+        decided_action, _ = _score_challenge_followup(request, customer, chal, None)
+        if decided_action in ("hold", "block"):
+            status, message, _ = _act_on_decision(
+                request,
+                customer,
+                chal.session_id,
+                chal.tx_event_id,
+                decided_action,
+                page=chal.page,
+                action=chal.action,
+                rail=chal.rail,
+                payee_type=chal.payee_type,
+                payee_id=chal.payee_id,
+                payee_name=chal.payee_name,
+                amount_inr=chal.amount_inr,
+                merchant_category=chal.merchant_category,
+                note=chal.note,
+                return_path=chal.return_path,
+                bill_key=chal.bill_key,
+                request_id=chal.request_id,
+            )
+            ctx = {"flash": message} if status == "pending" else {"error": message}
+            return _render(
+                request,
+                "stepup_done.html",
+                {**ctx, "return_path": pending.return_path},
+                status_code=403 if status == "declined" else 200,
+            )
 
     if decision == "approve":
         res = execute_payment(
@@ -1289,12 +1679,9 @@ def stepup_submit(
                 {"error": res.message, "return_path": pending.return_path},
                 status_code=400,
             )
-        if pending.bill_key and pending.bill_key in store.bills:
-            store.bills[pending.bill_key].status = "paid"
-        if pending.request_id:
-            for req in store.requests_by_customer.get(customer.customer_id, []):
-                if req.request_id == pending.request_id:
-                    req.status = "paid"
+        _mark_payment_side_effects(
+            store, customer.customer_id, pending.bill_key, pending.request_id
+        )
         if pending.tx_event_id:
             _log_payment_outcome(
                 request, customer, "/stepup", pending.tx_event_id, "step_up", "executed"

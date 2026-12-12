@@ -17,6 +17,7 @@ import pytest
 
 from common.state_store import StateStore
 from engine import decision_time, score
+from engine.score import score_with_timings
 from engine.tests.golden_store import golden_view
 from engine.tests.test_goldens import GOLDEN
 
@@ -56,9 +57,15 @@ def test_payment_outcome_is_never_read_by_the_scorer(prefix, status):
     # scorer must give the same answer as if neither were there.
     after = [*log, {**outcome, "timestamp_ms": pay["timestamp_ms"] + 5}]
     before = [{**outcome, "timestamp_ms": pay["timestamp_ms"] - 5}, *log]
-    plain = comparable(score(log, golden_view(facts, log)))
+
+    # No lane counts as late here (the replay hook): this test is about what the scorer reads,
+    # and a GC pause past the 10 ms budget would otherwise make two equal inputs differ.
+    def decide(events):
+        return comparable(score_with_timings(events, golden_view(facts, events), [])[0])
+
+    plain = decide(log)
     for changed in (after, before):
-        assert comparable(score(changed, golden_view(facts, changed))) == plain
+        assert decide(changed) == plain
 
 
 def test_the_engine_only_reads_the_store():

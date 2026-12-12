@@ -179,7 +179,7 @@ def test_each_trained_model_is_named_by_its_own_fingerprint(model, monkeypatch):
     meta = hand_meta()
     assert model.fingerprint == meta["content_sha256"][:12]
     monkeypatch.setattr(engine_score, "FUSION_MODEL", model)
-    assert f"fusion-test ({model.fingerprint})" in engine_score.models_version()
+    assert f"f:{model.fingerprint[:8]}" in engine_score.models_version()
 
 
 # --- inputs, calibration, points ------------------------------------------------------------
@@ -308,7 +308,7 @@ def test_every_golden_keeps_the_contract_with_fusion(with_model, folder):
     details = decision["details"]
     kind = "signup" if details["exposure_basis"] == "signup_default" else "fused"
     assert ("fusion" in details["degraded"]) == (kind == "signup")
-    assert "novelty" in details["degraded"]  # not built (PLAN 3.3): never claimed as measured
+    assert "novelty" not in details["degraded"]  # built (PLAN 3.3) and measured on every golden
     for entry in details["evidence"]:
         if CATALOGUE["codes"][entry["code"]]["direction"] == "info":
             assert entry["points"] == 0, entry["code"]
@@ -405,4 +405,4 @@ def test_without_a_model_fusion_is_degraded_as_before(monkeypatch):
     decision = score_golden(next(f for f in GOLDEN if f.name.startswith("G04")))
     assert decision_problems(decision) == []
     assert decision["details"]["p_fraud"] == 0.5
-    assert decision["details"]["degraded"][-2:] == ["fusion", "novelty"]
+    assert decision["details"]["degraded"] == ["fusion"]

@@ -35,6 +35,7 @@ one event loop no write can land in the middle of a decision.
 
 from __future__ import annotations
 
+import gc
 import json
 import os
 import time
@@ -46,10 +47,14 @@ from fastapi.responses import JSONResponse
 
 from common.state_store import FutureWriteError, StateStore, Write, rebuild
 from engine import decision_time
+from engine.continuity import fingerprint
 from engine.runtime import audit_record, log_problem
 from engine.score import score_with_timings
 from jobs.mandate_counters import counter_writes, decided_writes
+from jobs.memory_update import MemoryUpdater, account_owners
+from jobs.payee_history import payee_history_writes
 from jobs.profile_update import profile_writes, visits_of_bank_log
+from jobs.reputation_update import reputation_writes
 from jobs.state_seed import runs_start_ms, world_writes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -135,8 +140,21 @@ def create_app(
         as_of_ms = start_moment(state_dir, seed)
     store = build_store(state_dir, journal, seed, as_of_ms)
     store.served_ms = served_before(audit)
+    # The seeded store is millions of long-lived objects; a full collection walking them all
+    # took a decision past the 100 ms limit about once in 5,000. Freezing them leaves later
+    # collections only what requests create.
+    gc.collect()
+    gc.freeze()
     app = FastAPI(title="KYA scorer", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
+    # Cross-session memory's in-process sketches (3.15) and each open visit's decisions, which its
+    # agent's reputation learns from when the visit ends (3.16). Both live in this one process.
+    memory = MemoryUpdater(account_owners(state_dir) if seed is None else {})
+    decided: dict[str, list[list[str]]] = {}
+
+    def operator_of(agent_id: str) -> str | None:
+        card = store.written("agent_registry", agent_id, "card")
+        return card.get("operator_id") if card else None
 
     def counted(key: str, session_id: str) -> frozenset:
         """The payments of this visit already counted on this mandate, whatever their moment:
@@ -173,6 +191,8 @@ def create_app(
         record = {"session_id": events[0].get("session_id"), "decided_at_ms": at_ms}
         append_audit(audit, {**record, **audit_record(decision, lane_ms, overruns)})
         store.apply(counts)  # journalled first, like every write
+        codes = [i["code"] for i in decision["details"]["evidence"]]
+        decided.setdefault(str(events[0].get("session_id")), []).append(codes)
         return decision
 
     @app.post("/observe")
@@ -185,7 +205,15 @@ def create_app(
             if (problem := log_problem(events)) is not None:  # e.g. a far-future time
                 raise ValueError(problem)
             writes = [w for visit in visits_of_bank_log(events) for w in profile_writes(visit)]
+            writes += [
+                w for visit in visits_of_bank_log(events) for w in payee_history_writes(visit)
+            ]
             writes += counter_writes(events, counted)  # item 6, corrected to each outcome
+            visit = str(events[0].get("session_id"))
+            writes += reputation_writes(  # items 9 and 10
+                events, decided.pop(visit, []), fingerprint(events), operator_of
+            )
+            writes += memory.writes(events, store.written)  # item 8; last: it keeps state
         except (ValueError, KeyError, TypeError, ArithmeticError) as exc:  # 1e307 overflows
             return JSONResponse({"error": f"unreadable visit: {type(exc).__name__}"}, 400)
         applied = store.apply(writes)

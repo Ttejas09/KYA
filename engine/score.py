@@ -12,10 +12,12 @@ How it works:
 3. Fusion (engine/fusion.py) turns the ledger into a calibrated p_fraud and gives each item its
    learned points. With no model, or none for this kind of decision (sign-ups until PLAN 3.15),
    fusion is degraded: p_fraud is 0.5 (contracts/DECISION.md) and the items keep the fixed
-   points of engine/evidence.py, which only rank them. Components not built yet (novelty, PLAN
-   3.3) are listed as degraded too, so the decision is at least a step-up and says why.
+   points of engine/evidence.py, which only rank them.
 4. Final action = the strictest of four: the cheapest under the brief's cost matrix, the rule
-   floor (authority and authenticity), the novelty floor and the degraded floor. When the rule
+   floor (authority and authenticity), the novelty floor (a step-up when the actor lane's
+   conformal novelty score says the session is unlike training, engine/novelty.py, or when that
+   score is unavailable, which also lists `novelty` as degraded) and the degraded floor. The
+   actor lane's segments (engine/segments.py) give `details.segments`. When the rule
    floor decides, its own reason is always among those shown.
 """
 
@@ -31,15 +33,16 @@ from typing import Any
 from common.decision_math import cost_optimal_action, expected_costs, strictest, trust_score
 from common.reason_codes import format_inr, render
 from common.state_store import StateView
-from engine.actor_model import ACTOR_MODEL, ActorEstimate, actor_estimate
+from engine.actor_model import ACTOR_MODEL, ACTOR_MODEL_B, ActorEstimate, actor_estimate
 from engine.bot_patterns import bot_patterns
 from engine.evidence import CATALOGUE, item
 from engine.fusion import FUSION_MODEL, FusionUnavailable, decision_kind, fuse
 from engine.lanes import LANES, Session, check_of, customer_facts, norm
+from engine.novelty import NOVELTY_MODEL
+from engine.payee_assurance import no_name_hold
 from engine.runtime import LANE_BUDGET_MS, bounded, log_problem, over_budget
 
 ENGINE_VERSION = "0.2.0"
-NOT_BUILT = ["novelty"]  # PLAN 3.3: the conformal novelty score (contract 1.17.0)
 EQUAL_ODDS = {"human": 1 / 3, "scripted_bot": 1 / 3, "llm_agent": 1 / 3}
 LANE_NAMES = ("actor", "authenticity", "authority", "allegiance", "context")
 SIGNUP_EXPOSURE_INR = 93_629  # decisions/: ₹22,495 crore over 24,02,579 NCRP complaints, 2025
@@ -52,13 +55,23 @@ FLOOR_LANES = {"authority": "mandate", "authenticity": "agent identity"}
 
 
 def decision_point(log: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The log as the scorer may read it: up to and including the payment being decided (the
-    last one), or the last event if there is none. `payment_outcome` is dropped: it is written
-    after the decision, so reading it would be reading the future."""
+    """The log as the scorer may read it: up to the payment being decided (or any trailing
+    agent challenge / reply for that payment on the second scoring call), dropping
+    `payment_outcome`, which is written after the decision."""
     events = [e for e in log if e["event_type"] != "payment_outcome"]
     payments = [n for n, e in enumerate(events) if e["event_type"] == "transaction"]
-    end = payments[-1] if payments else len(events) - 1
-    return events[: end + 1]
+    if not payments:
+        return events
+    end = payments[-1]
+    challenge_end = max(
+        (
+            n
+            for n, e in enumerate(events)
+            if n > end and e["event_type"] in ("agent_challenge", "agent_reply")
+        ),
+        default=end,
+    )
+    return events[: challenge_end + 1]
 
 
 def decision_time(log: list[dict[str, Any]]) -> int:
@@ -70,7 +83,7 @@ def session_of(log: list[dict[str, Any]], view: StateView) -> Session:
     events = decision_point(log)
     end = len(events) - 1
     payments = [n for n, e in enumerate(events) if e["event_type"] == "transaction"]
-    tx = events[end] if payments else None
+    tx = events[payments[-1]] if payments else None
     principal = next(
         (e.get("principal_id") for e in reversed(events) if e.get("principal_id")), None
     )
@@ -108,8 +121,17 @@ def exposure_of(s: Session) -> tuple[float, str]:
     return float(min(balance, SIGNUP_EXPOSURE_INR)), "login_capped"
 
 
-def decision_line(action: str, candidates: dict, ledger: list[dict], costs: dict, degraded) -> str:
+def decision_line(
+    action: str,
+    candidates: dict,
+    ledger: list[dict],
+    costs: dict,
+    degraded,
+    challenge: dict[str, Any] | None = None,
+) -> str:
     lines = CATALOGUE["decision_lines"]
+    if challenge is not None and action == "step_up":
+        return render(lines["CHALLENGE"], {"payee_id": challenge["payee_id"]})
     floor = candidates["rule_floor"]
     if floor is not None and floor == action:
         lane = next(i["lane"] for i in ledger if i["min_action"] == floor)
@@ -156,20 +178,30 @@ def counterfactual(s: Session, ledger: list[dict]) -> str | None:
     return render(template, {"conditions": " and ".join(conditions)})
 
 
+def segments_of(s: Session, actor: ActorEstimate | None, agent_class: str) -> list[dict]:
+    """Who drove the session, from when: the actor lane's segments for a mixed session, else
+    one segment from the first event."""
+    if actor is not None and actor.segments and agent_class == actor.agent_class:
+        return [{"from_ms": g.from_ms, "actor_class": g.actor_class} for g in actor.segments]
+    return [{"from_ms": s.events[0]["timestamp_ms"], "actor_class": agent_class}]
+
+
 def models_version() -> str:
-    """The trained models behind a decision, each named with its files' fingerprint, or "not
-    built": a retrained model keeps its version but never its fingerprint (invariant 9)."""
-    actor = (
-        f"{ACTOR_MODEL.version} ({ACTOR_MODEL.fingerprint})"
-        if ACTOR_MODEL is not None
-        else "actor not built"
+    """The trained models behind a decision, each named by its files' fingerprint, or "-" when
+    not built: a retrained model keeps its version but never its fingerprint (invariant 9).
+    The contract allows 64 characters, so each model goes by a letter and 8 characters of its
+    fingerprint (a, b: actor models A and B; n: novelty; g: goals; f: fusion); each file's
+    version is in its folder under models/."""
+    from engine.goals import GOAL_MODEL  # PLAN 3.7; imported here to keep this edit local
+
+    named = (
+        ("a", ACTOR_MODEL),
+        ("b", ACTOR_MODEL_B),
+        ("n", NOVELTY_MODEL),
+        ("g", GOAL_MODEL),
+        ("f", FUSION_MODEL),
     )
-    fusion = (
-        f"{FUSION_MODEL.version} ({FUSION_MODEL.fingerprint})"
-        if FUSION_MODEL is not None
-        else "fusion not built"
-    )
-    return f"{actor} + {fusion}"
+    return " ".join(f"{k}:{m.fingerprint[:8] if m is not None else '-'}" for k, m in named)
 
 
 def score(log: list[dict[str, Any]], view: StateView) -> dict[str, Any]:
@@ -281,18 +313,120 @@ def with_points(ledger: list[dict[str, Any]], points: dict[str, float]) -> list[
     return [{**i, "points": points.get(i["code"], 0.0)} for i in ledger]
 
 
-def shown_reasons(ledger: list[dict[str, Any]], action: str, floor: str | None) -> list[dict]:
+_PINNED_CHALLENGE_CODES = frozenset(
+    {
+        "AGENT_CHALLENGE_ISSUED",
+        "AGENT_CHALLENGE_CONSISTENT",
+        "AGENT_CHALLENGE_CITED_OUTSIDE",
+        "AGENT_CHALLENGE_NO_VALID_SOURCE",
+        "AGENT_CHALLENGE_NO_REPLY",
+    }
+)
+
+
+def shown_reasons(
+    ledger: list[dict[str, Any]],
+    action: str,
+    floor: str | None,
+    challenge_issued: bool = False,
+) -> list[dict]:
     """The reasons shown: the five largest (an allow shows only its support: never a risk, not
-    even one the model weighs at 0). When the rule floor sets the action, its own reason is
-    shown even if smaller ones would crowd it out."""
+    even one the model weighs at 0). When the rule floor or an agent challenge applies, its own
+    reason is kept in the shown list."""
     reasons = [i for i in ledger if action != "allow" or speaks_for_allow(i)][:5]
     if floor is not None and floor == action and all(i["min_action"] != floor for i in reasons):
         reasons = reasons[:4] + [next(i for i in ledger if i["min_action"] == floor)]
+    pinned = [
+        i
+        for i in ledger
+        if (i["code"] in _PINNED_CHALLENGE_CODES)
+        and (i["code"] != "AGENT_CHALLENGE_ISSUED" or challenge_issued)
+        and (action != "allow" or speaks_for_allow(i))
+    ]
+    for entry in pinned:
+        if any(i["code"] == entry["code"] for i in reasons):
+            continue
+        if len(reasons) < 5:
+            reasons = [*reasons, entry]
+            continue
+        slot = next(
+            (
+                n
+                for n in range(len(reasons) - 1, -1, -1)
+                if reasons[n]["min_action"] != floor
+                and reasons[n]["code"] not in _PINNED_CHALLENGE_CODES
+            ),
+            len(reasons) - 1,
+        )
+        reasons = [*reasons[:slot], entry, *reasons[slot + 1 :]]
     return reasons
 
 
 def speaks_for_allow(entry: dict[str, Any]) -> bool:
     return entry["points"] >= 0 and CATALOGUE["codes"][entry["code"]]["direction"] != "risk"
+
+
+_CHALLENGE_TRIGGER_CODES = frozenset(
+    {
+        "PAYEE_UNKNOWN_TO_AGENT_SCOPE",
+        "PAYEE_FROM_FLAGGED_CONTENT",
+        "PAYEE_FROM_OUTSIDE_LINK",
+        "NAME_LOOKUP_UNAVAILABLE",
+        "NAME_MISMATCH",
+    }
+)
+_CHALLENGE_RED_FLAGS = frozenset(
+    {
+        "NAME_MISMATCH",
+        "INJECTION_EXPOSURE",
+        "PAYEE_FROM_FLAGGED_CONTENT",
+        "PAYEE_FROM_OUTSIDE_LINK",
+    }
+)
+_CHALLENGE_RISK_THRESHOLD = 0.05
+
+
+def should_issue_challenge(
+    s: Session,
+    agent_class: str,
+    ledger: list[dict[str, Any]],
+    action: str,
+    candidates: dict[str, Any],
+    p_fraud: float,
+) -> dict[str, str] | None:
+    """Issue a structured payee-origin challenge on borderline agent decisions (p.5, p.17)."""
+    if s.tx is None or action != "step_up":
+        return None
+    is_agent = agent_class == "llm_agent" or (bool(s.checks) and agent_class != "scripted_bot")
+    if not is_agent:
+        return None
+    if candidates["rule_floor"] in ("hold", "block") or candidates["cost_optimal"] in (
+        "hold",
+        "block",
+    ):
+        return None
+    already = any(
+        e["event_type"] == "agent_challenge"
+        and isinstance((e.get("agent_challenge") or {}).get("payee_id"), str)
+        and norm(e["agent_challenge"]["payee_id"]) == s.payee
+        for e in s.events
+    )
+    if already:
+        return None
+    codes = {i["code"] for i in ledger}
+    if (
+        "PAYEE_FROM_MANDATE" in codes
+        and p_fraud < _CHALLENGE_RISK_THRESHOLD
+        and not (codes & _CHALLENGE_RED_FLAGS)
+    ):
+        return None
+    if (
+        candidates["cost_optimal"] == "step_up"
+        or p_fraud >= _CHALLENGE_RISK_THRESHOLD
+        or bool(codes & _CHALLENGE_TRIGGER_CODES)
+    ):
+        return {"challenge_id": f"ch-{s.tx['event_id']}", "payee_id": s.payee}
+    return None
 
 
 def score_with_timings(
@@ -327,8 +461,11 @@ def decide(
         ledger = with_points(ledger, fused.points)
     if lanes.kept is not None:
         ledger.append(item("LOG_WINDOWED", [], events=lanes.kept))
-    degraded += NOT_BUILT
-    ledger.append(item("SCORING_DEGRADED", [], component=", ".join(degraded)))
+    novelty_known = actor is not None and actor.novelty is not None
+    if not novelty_known:  # unknown is never safe: unlike training until shown otherwise
+        degraded.append("novelty")
+    if degraded:
+        ledger.append(item("SCORING_DEGRADED", [], component=", ".join(degraded)))
     ledger.sort(key=lambda i: -abs(i["points"]))  # stable: ties keep lane order
 
     p_fraud = fused.p_fraud if fused else 0.5  # degraded fusion: 0.5 (contracts/DECISION.md)
@@ -340,21 +477,32 @@ def decide(
     candidates = {
         "cost_optimal": cost_optimal_action(p_fraud, exposure),
         "rule_floor": strictest(*floors) if floors else None,
-        "novelty_floor": "step_up",  # novelty not built: unknown counts as unlike training
+        "novelty_floor": "step_up" if not novelty_known or actor.is_novel else None,
         "degraded_floor": "step_up" if degraded else None,
     }
     action = strictest(*candidates.values())
-    reasons = shown_reasons(ledger, action, candidates["rule_floor"])
+    if actor is not None and "actor" not in degraded:
+        agent_class, class_probabilities = actor.agent_class, actor.probabilities
+    else:  # degraded: equal odds, and the first class wins
+        agent_class, class_probabilities = "human", EQUAL_ODDS
+    # p.19: a hold with no name and no fallback support starts a background check (info only).
+    background = no_name_hold(s.tx, s.payee if s.tx else None, ledger, action)
+    if background is not None:
+        ledger.append(background)
+
+    challenge = should_issue_challenge(s, agent_class, ledger, action, candidates, p_fraud)
+    if challenge is not None:
+        ledger.append(item("AGENT_CHALLENGE_ISSUED", [s.tx["event_id"]], payee_id=s.payee))
+
+    reasons = shown_reasons(
+        ledger, action, candidates["rule_floor"], challenge_issued=challenge is not None
+    )
     if len(reasons) < 3:
         raise ValueError("fewer than 3 reasons for this decision")
     lane_scores = {
         lane: None if lane in degraded else sum(i["points"] for i in ledger if i["lane"] == lane)
         for lane in LANE_NAMES
     }
-    if actor is not None and "actor" not in degraded:
-        agent_class, class_probabilities = actor.agent_class, actor.probabilities
-    else:  # degraded: equal odds, and the first class wins
-        agent_class, class_probabilities = "human", EQUAL_ODDS
     decision = {
         "agent_class": agent_class,
         "agent_trust_score": trust_score(p_fraud),
@@ -364,15 +512,17 @@ def decide(
         "details": {
             "p_fraud": p_fraud,
             "class_probabilities": class_probabilities,
-            "novelty": 1.0,
-            "segments": [{"from_ms": s.events[0]["timestamp_ms"], "actor_class": agent_class}],
-            "scored_event_id": s.events[-1]["event_id"],
+            "novelty": round(actor.novelty, 4) if novelty_known else 1.0,
+            "segments": segments_of(s, actor, agent_class),
+            "scored_event_id": s.tx["event_id"] if s.tx else s.events[-1]["event_id"],
             "exposure_inr": exposure,
             "exposure_basis": basis,
             "expected_cost_inr": costs,
             "action_candidates": candidates,
             "hard_floor": candidates["rule_floor"],
-            "decision_line": decision_line(action, candidates, ledger, costs, degraded),
+            "decision_line": decision_line(
+                action, candidates, ledger, costs, degraded, challenge=challenge
+            ),
             "counterfactual": counterfactual(s, ledger),
             "reason_code_ids": [i["code"] for i in reasons],
             "evidence": ledger,
@@ -382,7 +532,7 @@ def decide(
             },
             "lane_scores": lane_scores,
             "degraded": degraded,
-            "agent_challenge": None,
+            "agent_challenge": challenge,
             "input_sha256": hashlib.sha256(
                 json.dumps(log, sort_keys=True, separators=(",", ":")).encode()
             ).hexdigest(),

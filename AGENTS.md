@@ -107,7 +107,7 @@ KYA/
 | `engine/` | `common/` | `bank/`, `actors/`, `jobs/`, `simulation/`, `training/`, `evaluation/`, `console/`, `service/` |
 | `service/` | `common/`, `engine/`, `jobs/` | everything else; nothing imports `service/` |
 | `jobs/` | `common/` | `engine/` internals, `bank/`, `actors/` |
-| `bank/` | `common/`; reaches the service only over HTTP (`POST /score`, `POST /observe`) | `engine/` internals, `actors/` |
+| `bank/` | `common/`; `jobs/` (write-time jobs such as the injection scan, run when the bank writes an event); reaches the service only over HTTP (`POST /score`, `POST /observe`) | `engine/` internals, `actors/` |
 | `attacker_site/` | `common/`; reads `actors/attacks/` content | `engine/`, `bank/` |
 | `actors/` | `common/`; reaches the bank only through a browser or HTTP | `engine/`, `bank/` |
 | `simulation/` | `common/`; launches `actors/` as processes | `engine/` internals |

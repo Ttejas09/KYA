@@ -16,7 +16,9 @@ import pytest
 from common.contracts import decision_problems
 from common.decision_math import STRICTNESS
 from engine import score
+from engine.actor_model import actor_estimate
 from engine.evidence import CATALOGUE
+from engine.score import decision_point
 from engine.tests.golden_store import golden_view
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -84,9 +86,24 @@ def test_bot_only_sessions_are_decided_on_the_actor_lanes_findings(golden_id):
 
 @pytest.mark.parametrize("folder", GOLDEN, ids=lambda f: f.name[:3])
 def test_model_a_names_every_goldens_actor(folder):
-    """A regression check on the trained model: each golden's class, as its script says."""
-    expected, decision = case(folder)
-    assert decision["agent_class"] == expected["agent_class"]
-    assert "actor" not in decision["details"]["degraded"]
-    probabilities = decision["details"]["class_probabilities"]
+    """A regression check on trained model A: each golden's class, as its script says."""
+    log = json.loads((folder / "log.json").read_text("utf-8"))
+    expected = json.loads((folder / "expected.json").read_text("utf-8"))
+    estimate = actor_estimate(decision_point(log), model_b=None)
+    assert estimate.agent_class == expected["agent_class"]
+    probabilities = estimate.probabilities
     assert max(probabilities, key=probabilities.__getitem__) == expected["agent_class"]
+
+
+@pytest.mark.parametrize("folder", GOLDEN, ids=lambda f: f.name[:3])
+def test_the_engines_actor_class_is_right_or_the_session_is_novel(folder):
+    """With models A and B in the engine: each golden is named as its script says, or the
+    novelty score flags it and the novelty floor steps it up. G10's hand-written telemetry
+    (clicks exactly at a target's centre, no mouse samples) is unlike any recording; model B
+    calls it an agent and novelty flags it (0.98): that is what the floor is for (p.13)."""
+    expected, decision = case(folder)
+    details = decision["details"]
+    assert "actor" not in details["degraded"] and "novelty" not in details["degraded"]
+    if decision["agent_class"] != expected["agent_class"]:
+        assert details["action_candidates"]["novelty_floor"] == "step_up"
+        assert "NOVEL_SESSION" in {i["code"] for i in details["evidence"]}

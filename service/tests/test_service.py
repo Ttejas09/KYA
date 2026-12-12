@@ -174,3 +174,99 @@ def test_observe_counts_the_payment_on_its_mandate(seed, tmp_path):
     items = [json.loads(line)["item"] for line in journal.read_text("utf-8").split("\n") if line]
     # One more payment today, ₹1,840 this month, and the payment noted as counted (1.14.0).
     assert items.count("mandate_counters") == 3
+
+
+@needs_world
+def test_agent_challenge_two_calls_succeed_without_409_or_double_counting(
+    seed, tmp_path, monkeypatch
+):
+    import importlib
+
+    from common.ed25519 import public_jwk, sign_mandate, synthetic_key
+    from engine.actor_model import CLASS_CODES, ActorEstimate
+    from engine.evidence import item
+
+    app = TestClient(
+        create_app(STATE_DIR, journal=tmp_path / "j.jsonl", seed=seed, audit=tmp_path / "a.jsonl")
+    )
+    # Shift G02 to open a payment with a daily limit of 1 and broad payees (borderline).
+    log = shifted(golden_log("G02"), 0, principal="C1001")
+    log = [e for e in log if e["event_type"] != "payment_outcome"]
+    tx = [e for e in log if e["event_type"] == "transaction"][-1]
+    key = synthetic_key("principal C1001")
+    doc = {
+        "mandate_id": "M-TWO-CALL",
+        "version": 1,
+        "principal_id": "C1001",
+        "principal_key_id": public_jwk(key)["kid"],
+        "agent_id": tx["agent_id"],
+        "agent_key_thumbprint": tx["agent_mandate"]["agent_key_thumbprint"],
+        "purpose_code": "transfer",
+        "purpose_text": "Helper transfer",
+        "permitted_actions": ["transfer"],
+        "currency": "INR",
+        "max_amount_per_txn": 5_000,
+        "max_total_per_period": 10_000,
+        "period": "month",
+        "max_txn_per_day": 1,
+        "allowed_merchant_categories": [],
+        "allowed_payees": [],
+        "issued_at": tx["timestamp_ms"] - 60_000,
+        "valid_from": tx["timestamp_ms"] - 60_000,
+        "expires_at": tx["timestamp_ms"] + 86_400_000,
+        "nonce": "nonce-twocall-0001",
+    }
+    tx["agent_mandate"] = sign_mandate(doc, key)
+    tx["transaction"].update(
+        action="transfer",
+        amount=600.0,
+        payee_id="upi:fresh@okfake",
+        new_payee=True,
+        merchant_category=None,
+        rail="upi",
+        payee_type="person",
+    )
+
+    monkeypatch.setattr(
+        importlib.import_module("engine.score"),
+        "actor_estimate",
+        lambda ev: ActorEstimate(
+            {c: 0.94 if c == "llm_agent" else 0.03 for c in CLASS_CODES},
+            "llm_agent",
+            [item(CLASS_CODES["llm_agent"], [ev[-1]["event_id"]], signal="test")],
+        ),
+    )
+
+    first = app.post("/score", json={"events": log})
+    assert first.status_code == 200
+    d1 = first.json()
+    chal = d1["details"]["agent_challenge"]
+    assert d1["action"] == "step_up" and chal is not None
+
+    extended = [
+        *log,
+        {
+            "session_id": tx["session_id"],
+            "event_id": "e901",
+            "timestamp_ms": tx["timestamp_ms"] + 5,
+            "event_type": "agent_challenge",
+            "agent_challenge": {
+                "challenge_id": chal["challenge_id"],
+                "question": "payee_source",
+                "payee_id": chal["payee_id"],
+            },
+        },
+        {
+            "session_id": tx["session_id"],
+            "event_id": "e902",
+            "timestamp_ms": tx["timestamp_ms"] + 50,
+            "event_type": "agent_reply",
+            "agent_reply": {"challenge_id": chal["challenge_id"], "claimed_source": "none"},
+        },
+    ]
+    second = app.post("/score", json={"events": extended})
+    assert second.status_code == 200
+    d2 = second.json()
+    assert "MANDATE_DAILY_COUNT_EXCEEDED" not in codes(d2)
+    assert "AGENT_CHALLENGE_NO_VALID_SOURCE" in codes(d2)
+    assert d2["details"]["agent_challenge"] is None

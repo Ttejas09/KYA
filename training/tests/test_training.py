@@ -150,3 +150,29 @@ def test_an_edited_manifest_stops_training(tmp_path):
     assert integrity_problems(data) == ["data/splits/manifest.jsonl changed after the build"]
     with pytest.raises(DatasetChanged):
         load_dataset(data_dir=data)
+
+
+def test_model_b_reads_only_decisions_with_extended_telemetry(tmp_path):
+    """G08 is a plain-HTTP bot: no pointer, scroll or field telemetry, so the engine gives it to
+    model A and model B never trains on it (PLAN 3.2)."""
+    from engine.actor_features import ALL_FEATURES
+    from training.actor_b import SPEC_B
+
+    data = fake_split(tmp_path, [("S-a", "G02", "train", None), ("S-b", "G08", "train", None)])
+    sessions = load_dataset(data_dir=data)
+    a, b = build_samples(sessions), build_samples(sessions, SPEC_B)
+    assert set(a.session.tolist()) == {0, 1} and set(b.session.tolist()) == {0}
+    assert b.x.shape[1] == len(ALL_FEATURES)
+
+
+def test_novelty_training_reads_train_and_validation_only(tmp_path, monkeypatch):
+    """The novelty trainer loads train + validation only (invariant 6)."""
+    import training.novelty as novelty_training
+
+    asked = []
+    monkeypatch.setattr(
+        novelty_training, "load_dataset", lambda splits, data_dir: asked.append(splits) or []
+    )
+    with pytest.raises(Exception):  # noqa: B017 - stops once nothing is loaded
+        novelty_training.train_novelty(tmp_path)
+    assert asked == [("train", "validation")]

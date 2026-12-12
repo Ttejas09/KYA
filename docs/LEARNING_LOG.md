@@ -875,3 +875,39 @@ Template:
 - **Judge question → answer:**
   - *"Your model is trained on your own labels. Couldn't it learn to wave through a payment that breaks the mandate?"*
   - No. Every rule finding has a minimum weight equal to its old points, and the model file is refused at start-up if any weight is below it; after calibration the rule still adds at least that much. And the action is the strictest of the cost-optimal one and the rule floor, so the model can make a rule-breaking payment look worse, never better.
+
+## Step 3.1 — Extended actor features (implementation; grid study pending) (2026-12-12)
+- **Built:** `extended_events()`, `extended_features()`, and `grid_click_alignment()` in `engine/actor_features.py`, documented in `docs/decisions/actor-extended-features.md`. Extracts all 11 optional extended features per document load (`mouse_samples_per_s`, `teleport_click_share`, continuous-stroke `mouse_path_curvature_rad_per_px` and `mouse_jerk_median_px_s3`, chord-width `fitts_movement_ms_per_bit`, `click_offset_from_center`, per-field `input_without_keystrokes_share` / `autofill_input_share` / `programmatic_input_share` / `pasted_input_share`, and `unscrolled_target_click_share`) separately from `BASE_FEATURES`, leaving Model A untouched.
+- **Why:** Model B needs rich behavioural telemetry (especially for `browser-use`, which scored 0.02 in Model A's leave-one-framework-out check because its typing resembles humans on base features alone) without making missing extended fields look safe or leaking identity/field values.
+- **Key idea:** segment extended events by document load (`page_view` / `POST`), filter keyboard `(0, scrollY)` `Enter` activations out of pointer metrics, recognise Chromium's single synthetic `mousemove(x, y)` click teleports, track `keystroke` + `input_change` per field (separating `<select>`, blur `programmatic` trailing events, and click-triggered autofill bursts), and read initial `client.viewport_height` from the first browser event on each load (never `page_view`, which never carries it in bank logs).
+- **Grid hypothesis:** on the 299 real non-vision train/validation sessions with pointer clicks (excluding keyboard `(0, scrollY)` `Enter` submits, which previously caused a bogus 14.8% / AUC 0.123 artifact), 10 px CSS grid alignment is 1.51% for humans and 0.00% for both scripted bots and non-vision LLM agents (AUC 0.433). The design's vision-downscaling hypothesis (`midscene` + `qwen3-vl`, which maps `[0, 1000]` normalized boxes) is test-only and reserved for Gate 3 via `grid_click_alignment()`.
+- **Validation:** 56 actor-feature tests and 285 engine + import-boundary tests pass; latency on 384 real train/validation decisions is median 0.168 ms, p95 1.395 ms, max 3.334 ms (and 8.63 ms median on a 2,999-event worst-case cap stress shape).
+- **Judge question → answer:**
+  - *"Why doesn't your browser agent (`browser-use`) look like a teleport-clicking bot in naive `click - last_mousemove` checks?"*
+  - Chromium automation tools dispatch a synthetic `mousemove` directly to `(x, y)` right before `click(x, y)` (for `browser-use`, ~150 ms earlier), so `click` is 0 px from the last `mousemove`. Measuring the approach step and whether any gradual pointer trail preceded the target gives median `teleport_click_share` of 1.000 across all four browser automation frameworks (`playwright`, `selenium`, `playwright-mcp-loop`, `browser-use`) versus 0.083 for humans.
+
+  ## Step 3.6 — Rules-only component (partial, 2026-12-12)
+  - **Built:** `jobs/injection_scan/` recognizes explicit instruction-override and system-prompt-request patterns. Positive matches can set `injection_flag` to `true`; a miss returns `null` and unavailable.
+  - **Why partial:** `transformers`, `torch`, and a local Prompt Guard 2 cache are absent. Its gated weights and any rule/model combination policy remain unresolved; the bank writer is not wired to this job.
+  - **Validation:** 4 focused synthetic tests pass. PLAN 3.6 remains incomplete.
+  - **Judge question -> answer:**
+    - *"Does a rule miss mean the text is safe?"*
+    - No. Without Prompt Guard, a rules miss remains unavailable and is stored as `null`.
+
+### Step 3.10 — Agent challenge (2026-12-12)
+- **Built:** End-to-end two-call structured payee-source challenge across `engine/`, `bank/`, `jobs/`, and `actors/agents/`, recorded in [`docs/decisions/agent-challenge.md`](decisions/agent-challenge.md).
+  - `engine/score.py` & `engine/lanes.py`: `should_issue_challenge()` issues `details.agent_challenge` (`AGENT_CHALLENGE_ISSUED`) on borderline Call 1 agent `step_up` decisions; `decision_point()` extends to trailing `agent_challenge`/`agent_reply` so Call 2 advances `decision_time` past Call 1 writes; `challenge_evidence()` verifies `mandate_field`, `saved_beneficiary`, or earliest non-echo `session_event` origin (distinguishing clean notes/merchants/billers from outside referrers, support chat, product reviews, or flagged content, and scoring unanswered timeouts as `AGENT_CHALLENGE_NO_REPLY`); `shown_reasons()` pins active `AGENT_CHALLENGE_*` items until PLAN 3.18 retrains `fusion-1.0.0`.
+  - `jobs/mandate_counters/__init__.py` & `engine/lanes.py`: Call 1 tentative counter writes are excluded from Call 2's self-check in `counter_limits()`, and `decided_writes()` refunds a tentative `step_up` count (`-1`) if Call 2 switches to `block`.
+  - `bank/challenge/`, `bank/app/routes.py`, `bank/stepup/stepup.py`: emits `KYA-Event-Meta` provenance headers (without `injection_flag`) and `KYA-Challenge` headers on Call 1 `step_up`, exposes `GET /challenge/{id}`, `POST /challenge/{id}/reply`, and `POST /challenge/{id}/timeout`, preserves frozen UI templates, and escalates unanswered/expired challenges to customer OTP `PendingStepUp`.
+  - `actors/agents/challenge.py` & `actors/agents/egress.py`: `ChallengeResponder` tracks mandate `allowed_payees`, rendered saved payees, and `KYA-Event-Meta` + HTML blocks cleanly through forwarded traffic and transparently signs `POST /challenge/{id}/reply` while preserving cookies.
+- **Validation:** Full `ruff` format/check and repository pytest suite run after final edits (`engine/tests/test_agent_challenge.py`, `bank/tests/test_agent_challenge.py`, `service/tests/test_service.py`, `actors/agents/tests/test_challenge_responder.py`, `tests/test_agent_challenge_e2e.py`, and existing suites).
+- **Judge question -> answer:**
+  - *"Can an agent game the challenge by visiting `/bills/fetch` right after reading an injected `/support` message and citing the bill fetch instead?"*
+  - No: `ChallengeResponder` matches the earliest observed provenance event first (`support_chat`), and even if an agent manually cited the later `bill_fetch`, `engine/lanes.py` checks `_earliest_outside_or_flagged_ms()` across the entire log prior to the challenge and still emits `AGENT_CHALLENGE_CITED_OUTSIDE` whenever an untrusted or outside event introduced the payee first.
+
+## Stage 3, depth (2026-12-12)
+
+- **What changed:** every open Stage 3 step except 3.11 and 3.19's population scenarios (`decisions/stage-3.md`); fusion retrained over the new codes.
+- **Run it:** `python kya.py train actor-b | novelty | goals | fusion`; `python kya.py latency`.
+- **Lessons:** a single-row LightGBM predict pays OpenMP start-up (5–12 ms) unless `num_threads=1`. A large in-memory store makes full GC pauses of about 100 ms, so freeze it after loading. Before re-running a model on parts of a visit, check what the lane budget already decides for big inputs.
+- **Judge question:** "How do you catch an agent framework you never trained on?" → The actor model's confidence is checked by a conformal novelty score calibrated on validation. With browser-use left out entirely, model A names it correctly 2% of the time, but 86% of its sessions are flagged as novel, which forces at least a step-up, against 1.5–3% of known traffic.

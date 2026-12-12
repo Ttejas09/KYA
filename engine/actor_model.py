@@ -1,4 +1,4 @@
-"""The actor lane with model A (design p.12-13, PLAN 2.8): who is driving, and the evidence.
+"""The actor lane (design p.12-13, PLAN 2.8, 3.2-3.4): who is driving, and the evidence.
 
 How it works:
 1. **Loaded once.** models/actor_a/ (written by `python kya.py train actor-a`) is read when the
@@ -17,6 +17,19 @@ How it works:
    and a headless browser are reported as their own info findings.
 5. **Fail safe.** No model on disk, a broken file or any error: `actor_estimate` raises, and the
    scorer marks the actor lane degraded (at least a step-up, invariant 4).
+6. **Model A or B, by what the log holds** (PLAN 3.2). When the browser sent extended telemetry
+   (pointer paths, scrolls, how fields were filled), model B (models/actor_b/, base + extended
+   features) reads it; otherwise (a plain-HTTP bot, a base-only log) model A. With no model B
+   on disk, A reads every log: it is a valid model for any log, only with fewer signals.
+7. **Novelty** (PLAN 3.3, engine/novelty.py): how unlike validation the chosen model's
+   probabilities are; None when unavailable (the scorer then lists `novelty` as degraded).
+8. **Segments** (PLAN 3.4, engine/segments.py): change points in the timing, each segment
+   classed by the same models; the session class follows the labelling rule, and a change of
+   driver is the info finding MIXED_SESSION.
+9. **Extended info findings** where the telemetry clearly shows them (thresholds read off
+   train + validation, where no person's session crossed them): most clicks with no mouse
+   movement before them, fields filled with no keystrokes, a click on something never
+   scrolled into view. Info only, like every actor finding.
 """
 
 from __future__ import annotations
@@ -25,6 +38,7 @@ import hashlib
 import json
 import math
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -32,10 +46,29 @@ import lightgbm
 import numpy as np
 
 from common.reason_codes import format_inr
-from engine.actor_features import BASE_FEATURES, base_features, feature_vector
+from engine.actor_features import (
+    ALL_FEATURES,
+    BASE_FEATURES,
+    base_features,
+    extended_events,
+    extended_features,
+    feature_vector,
+    has_extended_telemetry,
+    untyped_field_count,
+)
 from engine.evidence import item
+from engine.novelty import NOVELTY_MODEL, NoveltyModel, NoveltyUnavailable, is_novel, novelty
+from engine.segments import Segment, segments_of, session_class
 
 MODEL_DIR = Path(__file__).resolve().parents[1] / "models" / "actor_a"
+MODEL_B_DIR = Path(__file__).resolve().parents[1] / "models" / "actor_b"
+IST = timezone(timedelta(hours=5, minutes=30))  # times read as Indian customers see them
+TELEPORT_SHARE = 0.5  # no person's session in train + validation reached half
+CLASS_WORDS = {
+    "human": "person",
+    "scripted_bot": "scripted bot",
+    "llm_agent": "language-model agent",
+}
 CLASS_CODES = {
     "human": "ACTOR_HUMAN",
     "scripted_bot": "ACTOR_SCRIPTED_BOT",
@@ -74,11 +107,22 @@ SIGNALS = {
     "pay_page_dwell_ms": lambda v: f"{v / 1000:.1f} s on the payment page",
     "log10_amount": lambda v: f"a payment of about ₹{format_inr(round(10**v - 1))}",  # log10(a+1)
     "pay_dwell_vs_other_pages": lambda v: f"{v:.1f}x the usual time on the payment page",
+    "mouse_samples_per_s": lambda v: f"{v:.1f} mouse samples a second",
+    "teleport_click_share": lambda v: f"{v:.0%} of clicks with no mouse movement before them",
+    "mouse_path_curvature_rad_per_px": lambda v: f"a mouse path turning {v:.3f} rad a pixel",
+    "mouse_jerk_median_px_s3": lambda v: f"mouse jerk of {v:,.0f} px/s³",
+    "fitts_movement_ms_per_bit": lambda v: f"aiming at {v:.0f} ms a bit (Fitts)",
+    "click_offset_from_center": lambda v: f"clicks {v:.0%} of the way from a target's centre",
+    "input_without_keystrokes_share": lambda v: f"{v:.0%} of fields filled with no keystrokes",
+    "autofill_input_share": lambda v: f"{v:.0%} of fields filled by browser autofill",
+    "programmatic_input_share": lambda v: f"{v:.0%} of fields set by script",
+    "pasted_input_share": lambda v: f"{v:.0%} of fields pasted",
+    "unscrolled_target_click_share": lambda v: f"{v:.0%} of clicks on things never in view",
 }
 
 
 class ActorModelUnavailable(RuntimeError):
-    """No usable model A on disk: the actor lane is degraded."""
+    """No usable actor model on disk: the actor lane is degraded."""
 
 
 @dataclass(frozen=True)
@@ -88,6 +132,7 @@ class ActorModel:
     temperature: float
     version: str
     fingerprint: str = ""  # 12 characters of the hash of both files: names this very training
+    features: tuple[str, ...] = BASE_FEATURES
 
 
 @dataclass(frozen=True)
@@ -95,35 +140,56 @@ class ActorEstimate:
     probabilities: dict[str, float]
     agent_class: str
     evidence: list[dict[str, Any]]
+    novelty: float | None = None  # None: unavailable (the scorer lists it as degraded)
+    is_novel: bool = True
+    segments: list[Segment] | None = None  # None: one driver throughout
+    model: str = ""  # the actor model's version and fingerprint
 
 
-def load_actor_model(folder: Path = MODEL_DIR) -> ActorModel:
+def load_actor_model(folder: Path = MODEL_DIR, features: tuple[str, ...] = BASE_FEATURES):
     meta_path, model_path = folder / "model.json", folder / "model.txt"
     if not meta_path.is_file() or not model_path.is_file():
-        raise ActorModelUnavailable("models/actor_a/ is missing: run `kya.py train actor-a`")
+        raise ActorModelUnavailable(f"models/{folder.name}/ is missing: run `kya.py train`")
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     text = model_path.read_text(encoding="utf-8")
     if hashlib.sha256(text.encode("utf-8")).hexdigest() != meta["model_sha256"]:
-        raise ActorModelUnavailable("models/actor_a/model.txt doesn't match its model.json")
-    if tuple(meta["features"]) != BASE_FEATURES:
-        raise ActorModelUnavailable("model A was trained on other features than the engine's")
+        raise ActorModelUnavailable(f"models/{folder.name}/model.txt doesn't match its model.json")
+    if tuple(meta["features"]) != features:
+        raise ActorModelUnavailable("the model was trained on other features than the engine's")
     return ActorModel(
         booster=lightgbm.Booster(model_str=text),
         classes=tuple(meta["classes"]),
         temperature=float(meta["temperature"]),
         version=meta["model_version"],
         fingerprint=hashlib.sha256(meta_path.read_bytes() + text.encode("utf-8")).hexdigest()[:12],
+        features=features,
     )
 
 
-def _load_once() -> ActorModel | None:
+def _load_once(folder: Path, features: tuple[str, ...]) -> ActorModel | None:
     try:
-        return load_actor_model()
+        return load_actor_model(folder, features)
     except (ActorModelUnavailable, OSError, ValueError, KeyError):
         return None  # scored as degraded, never as a guess
 
 
-ACTOR_MODEL = _load_once()
+ACTOR_MODEL = _load_once(MODEL_DIR, BASE_FEATURES)
+ACTOR_MODEL_B = _load_once(MODEL_B_DIR, ALL_FEATURES)
+
+
+def model_inputs(
+    events: list[dict[str, Any]], features: tuple[str, ...]
+) -> tuple[list[float], bool]:
+    """One model row for these events, and whether they carry extended telemetry. Training
+    (training/actor_model.py) and the engine both build rows here, so a feature means the same
+    thing at both ends."""
+    values: dict[str, float | None] = base_features(events)
+    extended = False
+    if features != BASE_FEATURES:
+        more = extended_features(events)
+        values |= more
+        extended = has_extended_telemetry(more)
+    return feature_vector(values, features), extended
 
 
 def calibrated(raw: np.ndarray, temperature: float) -> np.ndarray:
@@ -135,35 +201,114 @@ def calibrated(raw: np.ndarray, temperature: float) -> np.ndarray:
 
 def strongest_signal(model: ActorModel, row: np.ndarray, chosen: int, values: dict) -> str:
     """The feature whose value pushed hardest towards the chosen class, in words."""
-    width = len(BASE_FEATURES) + 1  # each class's contributions, then its bias
-    contributions = model.booster.predict(row, pred_contrib=True)[0]
-    mine = contributions[chosen * width : chosen * width + len(BASE_FEATURES)]
+    width = len(model.features) + 1  # each class's contributions, then its bias
+    contributions = model.booster.predict(row, pred_contrib=True, num_threads=1)[0]
+    mine = contributions[chosen * width : chosen * width + len(model.features)]
     for index in np.argsort(-mine):
-        name = BASE_FEATURES[int(index)]
+        name = model.features[int(index)]
         value = values[name]
         if mine[index] > 0 and value is not None and math.isfinite(value):
             return SIGNALS[name](value)
     return "no single signal stood out"
 
 
+def pick_model(
+    extended: bool, model: ActorModel | None, model_b: ActorModel | None
+) -> ActorModel | None:
+    return model_b if extended and model_b is not None else model
+
+
+def predict(model: ActorModel, values: dict[str, float | None]) -> tuple[np.ndarray, np.ndarray]:
+    row = np.array([feature_vector(values, model.features)], dtype=float)
+    return row, calibrated(model.booster.predict(row, num_threads=1)[0], model.temperature)
+
+
+def classify_part(model: ActorModel | None, model_b: ActorModel | None):
+    """A segment's class and its confidence, from the model its own telemetry calls for."""
+
+    def classify(part: list[dict[str, Any]]) -> tuple[str, float]:
+        more = extended_features(part)
+        chosen = pick_model(has_extended_telemetry(more), model, model_b)
+        _, probs = predict(chosen, base_features(part) | more)
+        return chosen.classes[int(np.argmax(probs))], float(np.max(probs))
+
+    return classify
+
+
 def actor_estimate(
-    events: list[dict[str, Any]], model: ActorModel | None = ACTOR_MODEL
+    events: list[dict[str, Any]],
+    model: ActorModel | None = ACTOR_MODEL,
+    model_b: ActorModel | None = ACTOR_MODEL_B,
+    novelty_model: NoveltyModel | None = NOVELTY_MODEL,
 ) -> ActorEstimate:
     """The class probabilities and the actor lane's findings for the decision-point events."""
     if model is None:
         raise ActorModelUnavailable("model A is not loaded")
-    values = base_features(events)
-    row = np.array([feature_vector(values)], dtype=float)
-    probs = calibrated(model.booster.predict(row)[0], model.temperature)
+    more = extended_features(events)
+    values = base_features(events) | more
+    used = pick_model(has_extended_telemetry(more), model, model_b)
+    row, probs = predict(used, values)
     chosen = int(np.argmax(probs))
-    agent_class = model.classes[chosen]
+    whole_class = used.classes[chosen]
     cited = [events[-1]["event_id"]] if events else []
-    signal = strongest_signal(model, row, chosen, values)
-    evidence = [item(CLASS_CODES[agent_class], cited, signal=signal)]
+    signal = strongest_signal(used, row, chosen, values)
+    evidence = [item(CLASS_CODES[whole_class], cited, signal=signal)]
     if values["automation_flag"] == 1.0:
         flagged = [e["event_id"] for e in events if (e.get("client") or {}).get("automation_flag")]
         evidence.append(item("AUTOMATION_FLAG_PRESENT", flagged[:1]))
     if values["headless_user_agent"] == 1.0:
         evidence.append(item("HEADLESS_BROWSER", cited))
-    probabilities = {c: float(p) for c, p in zip(model.classes, probs, strict=True)}
-    return ActorEstimate(probabilities, agent_class, evidence)
+    evidence += extended_findings(events, more, cited)
+
+    segments = segments_of(events, classify_part(model, model_b))
+    agent_class = whole_class
+    if segments is not None:
+        agent_class = session_class(segments)
+        before, after = segments[-2], segments[-1]
+        moment = datetime.fromtimestamp(after.from_ms / 1000, IST).strftime("%H:%M:%S")
+        changed_at = next(e["event_id"] for e in events if e["timestamp_ms"] >= after.from_ms)
+        evidence.append(
+            item(
+                "MIXED_SESSION",
+                [changed_at],
+                from_class=CLASS_WORDS[before.actor_class],
+                to_class=CLASS_WORDS[after.actor_class],
+                time=moment,
+            )
+        )
+
+    value, novel = None, True
+    try:
+        value = novelty(novelty_model, used.fingerprint, probs)
+        novel = is_novel(novelty_model, value)
+    except NoveltyUnavailable:
+        pass  # the scorer lists novelty as degraded: at least a step-up
+    if value is not None and novel:
+        evidence.append(item("NOVEL_SESSION", cited, novelty=f"{value:.2f}"))
+    probabilities = {c: float(p) for c, p in zip(used.classes, probs, strict=True)}
+    return ActorEstimate(
+        probabilities,
+        agent_class,
+        evidence,
+        novelty=value,
+        is_novel=novel,
+        segments=segments,
+        model=f"{used.version} ({used.fingerprint})",
+    )
+
+
+def extended_findings(
+    events: list[dict[str, Any]], more: dict[str, float | None], cited: list[str]
+) -> list[dict[str, Any]]:
+    """The extended telemetry's info findings, only where clearly present."""
+    out = []
+    teleport = more["teleport_click_share"]
+    if teleport is not None and teleport >= TELEPORT_SHARE:
+        out.append(item("TELEPORT_CLICKS", cited, share=round(teleport * 100)))
+    if more["input_without_keystrokes_share"]:  # None or 0: nothing to count
+        count = untyped_field_count(extended_events(events))
+        if count:
+            out.append(item("VALUES_WITHOUT_TYPING", cited, count=count))
+    if more["unscrolled_target_click_share"]:
+        out.append(item("ACTED_ON_UNSEEN_ELEMENT", cited))
+    return out

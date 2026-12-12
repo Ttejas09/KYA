@@ -112,7 +112,8 @@ def test_a_signed_agent_payment_is_verified_just_before_the_payment(tmp_path: Pa
     types = [e["event_type"] for e in events]
     paid = types.index("transaction")
     last_check = max(i for i, t in enumerate(types[:paid]) if t == "agent_identity")
-    assert set(types[last_check + 1 : paid]) <= {"page_view", "content_view"}
+    # (the payment request itself logs its payee name check just before the payment: PLAN 3.13)
+    assert set(types[last_check + 1 : paid]) <= {"page_view", "content_view", "name_lookup"}
     assert events[last_check]["page"] == "/bills/pay"
     assert events[last_check]["principal_id"] == "C0101"  # logged in by then
 

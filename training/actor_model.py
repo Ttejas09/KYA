@@ -58,7 +58,8 @@ from lightgbm import LGBMClassifier
 from sklearn.metrics import confusion_matrix, f1_score, log_loss
 from sklearn.model_selection import StratifiedGroupKFold
 
-from engine.actor_features import BASE_FEATURES, base_features, feature_vector
+from engine.actor_features import BASE_FEATURES
+from engine.actor_model import model_inputs
 from training.dataset import DATA, ROOT, Session, decision_inputs, load_dataset, read_session_log
 
 MODEL_VERSION = "actor_a-1.0.0"
@@ -92,6 +93,24 @@ FIXED = {
 }
 
 
+@dataclass(frozen=True)
+class ActorSpec:
+    """Which actor model is trained: its features, and where its files go. Model A reads every
+    decision; model B (training/actor_b.py) only those whose log carries extended telemetry,
+    because the engine uses B only there (engine/actor_model.py `model_inputs`)."""
+
+    name: str  # "A" or "B"
+    version: str
+    features: tuple[str, ...]
+    command: str
+    model_dir: Path
+    results: Path
+    extended_only: bool
+
+
+SPEC_A = ActorSpec("A", MODEL_VERSION, BASE_FEATURES, "actor-a", MODEL_DIR, RESULTS, False)
+
+
 @dataclass
 class Samples:
     """One row per decision: features, class index, weight, and whose session it is."""
@@ -104,15 +123,25 @@ class Samples:
     real: np.ndarray  # False for a generated copy's decisions
 
 
-def build_samples(sessions: list[Session]) -> Samples:
-    rows, ys, weights, owners, groups, real = [], [], [], [], [], []
-    per_class = Counter(s.label["actor_class"] for s in sessions)
-    class_weight = {c: len(sessions) / (len(CLASSES) * per_class[c]) for c in per_class}
+def build_samples(sessions: list[Session], spec: ActorSpec = SPEC_A) -> Samples:
+    """One row per decision the model would score. Model B skips decisions with no extended
+    telemetry (a plain-HTTP bot, a base-only log): the engine gives those to model A."""
+    kept: list[tuple[int, Session, list[list[float]]]] = []
     for index, session in enumerate(sessions):
-        decisions = decision_inputs(read_session_log(session))
+        rows_here = []
+        for events in decision_inputs(read_session_log(session)):
+            row, extended = model_inputs(events, spec.features)
+            if extended or not spec.extended_only:
+                rows_here.append(row)
+        if rows_here:
+            kept.append((index, session, rows_here))
+    rows, ys, weights, owners, groups, real = [], [], [], [], [], []
+    per_class = Counter(session.label["actor_class"] for _, session, _ in kept)
+    class_weight = {c: len(kept) / (len(CLASSES) * per_class[c]) for c in per_class}
+    for index, session, decisions in kept:
         actor_class = session.label["actor_class"]
-        for events in decisions:
-            rows.append(feature_vector(base_features(events)))
+        for row in decisions:
+            rows.append(row)
             ys.append(CLASSES.index(actor_class))
             weights.append(class_weight[actor_class] / len(decisions))
             owners.append(index)
@@ -268,8 +297,8 @@ def leave_one_framework_out(
     sessions: list[Session], samples: Samples, params: dict[str, Any]
 ) -> dict[str, Any]:
     """Design p.26: train on train + validation without one framework, then ask about it."""
-    frameworks = sorted({s.label["framework"] for s in sessions if s.label["framework"]})
     framework_of = np.array([sessions[i].label["framework"] for i in samples.session])
+    frameworks = sorted({f for f in framework_of if f})
     out = {}
     for framework in frameworks:
         held = framework_of == framework
@@ -293,12 +322,17 @@ def data_digest(data_dir: Path) -> str:
 
 
 def train_actor_a(data_dir: Path = DATA) -> dict[str, Any]:
-    sessions = load_dataset(("train", "validation"), data_dir)
+    return train_actor(SPEC_A, data_dir)
+
+
+def train_actor(spec: ActorSpec, data_dir: Path = DATA) -> dict[str, Any]:
+    sessions = load_dataset(("train", "validation"), data_dir)  # never test (invariant 6)
     train = [s for s in sessions if s.split == "train"]
     validation = [s for s in sessions if s.split == "validation"]
-    train_samples, validation_samples = build_samples(train), build_samples(validation)
+    train_samples = build_samples(train, spec)
+    validation_samples = build_samples(validation, spec)
     both = train + validation
-    both_samples = build_samples(both)
+    both_samples = build_samples(both, spec)
     frameworks = np.array([both[i].label["framework"] for i in both_samples.session])
 
     params, grid_scores = choose_settings(train_samples, both_samples, frameworks)
@@ -309,17 +343,19 @@ def train_actor_a(data_dir: Path = DATA) -> dict[str, Any]:
 
     lofo = leave_one_framework_out(both, both_samples, params)
     gains = model.booster_.feature_importance(importance_type="gain")
-    importance = sorted(zip(BASE_FEATURES, gains, strict=True), key=lambda kv: -kv[1])
+    importance = sorted(zip(spec.features, gains, strict=True), key=lambda kv: -kv[1])
 
     report = {
-        "model_version": MODEL_VERSION,
+        "model_version": spec.version,
         "data_digest": data_digest(data_dir),
         "train": {
-            "sessions": len(train),
-            "real": sum(not s.generated for s in train),
-            "generated": sum(s.generated for s in train),
+            "sessions": len(set(train_samples.session.tolist())),
+            "real": len(set(train_samples.session[train_samples.real].tolist())),
+            "generated": len(set(train_samples.session[~train_samples.real].tolist())),
             "decisions": int(len(train_samples.y)),
-            "by_class": dict(Counter(s.label["actor_class"] for s in train)),
+            "by_class": dict(
+                Counter(train[i].label["actor_class"] for i in set(train_samples.session.tolist()))
+            ),
         },
         "chosen_settings": params,
         "temperature": round(temperature, 4),
@@ -334,7 +370,7 @@ def train_actor_a(data_dir: Path = DATA) -> dict[str, Any]:
             "numpy": np.__version__,
         },
     }
-    write_model(model, temperature, params, report)
+    write_model(spec, model, temperature, params, report)
     return {k: v for k, v in report.items() if k != "grid"}
 
 
@@ -344,25 +380,43 @@ def write_text(path: Path, text: str) -> None:
 
 
 def write_model(
-    model: LGBMClassifier, temperature: float, params: dict[str, Any], report: dict[str, Any]
+    spec: ActorSpec,
+    model: LGBMClassifier,
+    temperature: float,
+    params: dict[str, Any],
+    report: dict[str, Any],
 ) -> None:
     booster_text = model.booster_.model_to_string()
-    write_text(MODEL_DIR / "model.txt", booster_text)
+    write_text(spec.model_dir / "model.txt", booster_text)
     meta = {
-        "model_version": MODEL_VERSION,
+        "model_version": spec.version,
         "classes": list(CLASSES),
-        "features": list(BASE_FEATURES),
+        "features": list(spec.features),
         "temperature": round(temperature, 6),
         "settings": params | {k: v for k, v in FIXED.items() if k != "verbose"},
         "data_digest": report["data_digest"],
         "model_sha256": hashlib.sha256(booster_text.encode("utf-8")).hexdigest(),
     }
-    write_text(MODEL_DIR / "model.json", json.dumps(meta, indent=1) + "\n")
-    write_text(RESULTS / "metrics.json", json.dumps(report, indent=1) + "\n")
-    write_text(MODEL_DIR / "MODEL_CARD.md", model_card(meta, report))
+    write_text(spec.model_dir / "model.json", json.dumps(meta, indent=1) + "\n")
+    write_text(spec.results / "metrics.json", json.dumps(report, indent=1) + "\n")
+    write_text(spec.model_dir / "MODEL_CARD.md", model_card(meta, report, spec))
 
 
-def model_card(meta: dict[str, Any], report: dict[str, Any]) -> str:
+CARD_SCOPE = {
+    "A": "from the brief's\nsix base event types only (design p.12-13, PLAN 2.8)",
+    "B": (
+        "from the base\nfeatures plus the extended browser telemetry (pointer paths, scrolls,"
+        " how each field was\nfilled; design p.13, PLAN 3.2), on decisions whose log carries"
+        " that telemetry"
+    ),
+}
+CARD_FEATURES = {
+    "A": "the 31 base features of engine/actor_features.py",
+    "B": "the 31 base and 11 extended features of engine/actor_features.py",
+}
+
+
+def model_card(meta: dict[str, Any], report: dict[str, Any], spec: ActorSpec = SPEC_A) -> str:
     v, before = report["validation"], report["validation_before_calibration"]
     lofo_rows = "\n".join(
         f"| {fw} | {r['true_class']} | {r['sessions']} | {r['recall']:.3f} | "
@@ -379,18 +433,18 @@ def model_card(meta: dict[str, Any], report: dict[str, Any]) -> str:
     recall = f"{r['human']} / {r['scripted_bot']} / {r['llm_agent']}"
     losses = f"{before['log_loss_per_decision']} / {v['log_loss_per_decision']}"
     errors = f"{before['calibration_error']} / {v['calibration_error']}"
-    return f"""# Model card: actor model A ({meta["model_version"]})
+    return f"""# Model card: actor model {spec.name} ({meta["model_version"]})
 
-Who is driving a banking session (a person, a scripted bot or an AI agent), from the brief's
-six base event types only (design p.12-13, PLAN 2.8). Generated by `python kya.py train actor-a`
-(training/actor_model.py); do not edit by hand.
+Who is driving a banking session (a person, a scripted bot or an AI agent), {CARD_SCOPE[spec.name]}.
+Generated by `python kya.py train {spec.command}` (training/actor_model.py); do not edit by hand.
 
 ## Intended use
 
 The actor lane of the KYA scorer: class probabilities for `agent_class`, the mixed-session rule
 and policy (an agent with no mandate). Being an agent is never a penalty by itself; the class
-never triggers a block alone (AGENTS.md invariant 12). Model B (base + extended features) is PLAN
-3.2; the novelty score that flags unseen frameworks is a separate component.
+never triggers a block alone (AGENTS.md invariant 12). The engine uses model B when the log
+carries extended telemetry and model A otherwise; the conformal novelty score over their class
+probabilities (models/novelty/) flags sessions unlike training.
 
 ## Data
 
@@ -399,7 +453,7 @@ never triggers a block alone (AGENTS.md invariant 12). Model B (base + extended 
   {t["decisions"]} decisions; by class {t["by_class"]}.
 - Validation: {v["sessions"]} real sessions, {v["decisions"]} decisions (calibration only).
 - Test: never read.
-- Features: the 31 base features of engine/actor_features.py (behaviour only; no identity
+- Features: {CARD_FEATURES[spec.name]} (behaviour only; no identity
   field, invariant 7). Missing features are NaN, which LightGBM treats as missing.
 
 ## Training

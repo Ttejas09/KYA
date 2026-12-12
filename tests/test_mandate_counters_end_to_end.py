@@ -27,6 +27,9 @@ def later(ms: int, status: str = "executed") -> list[dict]:
     """G02's visit `ms` later, ending with the outcome the bank logged for its payment."""
     out = copy.deepcopy(LOG)
     for e in out:
+        # The bank gives every visit its own id; a copy sharing G02's would look like the same
+        # visit scored twice (an agent challenge's second call), which counts its payment once.
+        e["session_id"] = f"{e['session_id']}-{ms}"
         e["timestamp_ms"] += ms
         if e["event_type"] == "payment_outcome":
             e["payment_outcome"]["status"] = status

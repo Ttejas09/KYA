@@ -45,7 +45,7 @@ from typing import Any
 
 import numpy as np
 
-from engine.evidence import CATALOGUE
+from engine.evidence import CATALOGUE, SUSCEPTIBILITY_FACTOR
 
 MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "fusion" / "model.json"
 POINTS_PER_NAT = 5 / math.log(2)  # trust-score points per unit of log-odds (p.19: 5 = 2x odds)
@@ -213,7 +213,8 @@ def fuse(
     if kind not in model.baselines:
         raise FusionUnavailable(f"fusion has no baseline for a {kind} decision")
     inputs = sorted({i["code"] for i in ledger if counts_in_fusion(i, signed_requests)})
-    raw = model.baselines[kind] + sum(model.weights[code] for code in inputs)
+    weights = susceptible_weights(model.weights, inputs)
+    raw = model.baselines[kind] + sum(weights[code] for code in inputs)
     p = calibrated(model, raw)
     rules = [code for code in inputs if code in RULE_MINIMUM]
     if rules:  # the rules still count after calibration (D2, p.12: score and action agree)
@@ -224,5 +225,26 @@ def fuse(
         p_fraud=p,
         raw_log_odds=raw,
         baseline_points=round(-POINTS_PER_NAT * model.baselines[kind], 2),
-        points={code: round(-POINTS_PER_NAT * model.weights[code], 2) for code in inputs},
+        points={code: round(-POINTS_PER_NAT * weights[code], 2) for code in inputs},
     )
+
+
+SUSCEPTIBILITY_CODE = "HIDDEN_INSTRUCTION_OBEYED"
+
+
+def susceptible_weights(weights: dict[str, float], inputs: list[str]) -> dict[str, float]:
+    """Susceptibility (p.17): when the agent obeyed the hidden instruction, every other
+    allegiance risk present weighs SUSCEPTIBILITY_FACTOR times its learned weight. Risk weights
+    are never below 0 (toward safety), so this can only raise p_fraud (invariant 2)."""
+    if SUSCEPTIBILITY_CODE not in inputs:
+        return weights
+    raised = dict(weights)
+    for code in inputs:
+        entry = CATALOGUE["codes"][code]
+        if (
+            code != SUSCEPTIBILITY_CODE
+            and entry["lane"] == "allegiance"
+            and entry["direction"] == "risk"
+        ):
+            raised[code] = weights[code] * SUSCEPTIBILITY_FACTOR
+    return raised
