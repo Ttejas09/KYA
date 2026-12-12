@@ -1,8 +1,0 @@
-# shown: python kya.py registry check data/state/agent_registry.json
-# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
-# clean: yes (a private copy of the pinned commit, made with git archive)
-# date: 2026-12-12T11:30:41+05:30
-# exit: 0
-# ---
-OK: data\state\agent_registry.json is a registry the bank would load.
-  > <repo>\.venv\Scripts\python.exe -m simulation.registry check data/state/agent_registry.json

@@ -1,9 +1,0 @@
----
-config:
-  look: handDrawn
----
-flowchart LR
-  S["a strategy<br/>any limit 1–200,000<br/>any amount 1–400,000"] --> C["hundreds of<br/>generated cases"]
-  C --> P{"over the limit,<br/>so blocked?"}
-  P -->|every case| OK["passed"]
-  P -->|a case fails| SH["shrink it to the<br/>smallest failing case:<br/>limit 1, amount 2"]

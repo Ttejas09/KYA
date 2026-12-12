@@ -1,9 +1,0 @@
-# shown: python kya.py test common/tests/test_event_contract.py common/tests/test_schema_patterns.py
-# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
-# clean: yes (a private copy of the pinned commit, made with git archive)
-# date: 2026-12-12T12:20:01+05:30
-# exit: 0
-# ---
-....................................................                     [100%]
-52 passed in 1.00s
-  > <repo>\.venv\Scripts\python.exe -m pytest -q common/tests/test_event_contract.py common/tests/test_schema_patterns.py -p no:cacheprovider

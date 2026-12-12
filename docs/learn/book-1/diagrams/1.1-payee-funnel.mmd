@@ -1,5 +1,0 @@
-flowchart TB
-  M["Typed, pasted or logged:<br/>' BBPS:CityPower/123 456 789 '<br/>'UPI:BillPay-Help@OKFake'<br/>'acct:5010 0012-345678@fake0000123'"]
-  M --> F["normalise_payee_id()<br/>trim · split at the first ':' ·<br/>lower-case the scheme · one rule per scheme"]
-  F --> C["One spelling each:<br/>bbps:citypower/123456789<br/>upi:billpay-help@okfake<br/>acct:50100012345678@FAKE0000123"]
-  F --> X["ValueError, never a guess:<br/>a space inside a UPI id<br/>an IFSC with the letter O<br/>no scheme, or an unknown one"]

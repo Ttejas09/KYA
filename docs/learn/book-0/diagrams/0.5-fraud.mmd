@@ -1,5 +1,0 @@
-flowchart LR
-  P["The plan:<br/>what the customer<br/>truly wanted"] --> Q["Did the<br/>submitted action<br/>match it?"]
-  A["The log:<br/>what was submitted<br/>(payment_outcome<br/>dropped first)"] --> Q
-  Q -- "yes" --> N["is_fraud: false<br/>S-000001 no attack<br/>S-000005 resisted"]
-  Q -- "no" --> Y["is_fraud: true<br/>S-000002 volunteer<br/>S-000003 stuffing<br/>S-000004 injected"]

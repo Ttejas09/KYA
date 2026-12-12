@@ -1,9 +1,0 @@
-# Captures for the chapter "The 12 invariants and their guards". Writer w0h.
-
-[0-invariants-strictest]
-shown = "python docs/learn/_tools/capture_scripts/0_invariants_strictest.py"
-script = "0_invariants_strictest.py"
-
-[0-invariants-guards]
-shown = "python kya.py test <five test files> -k \"<nine guards>\" -rA"
-kya = ["test", "tests/test_import_boundaries.py", "common/tests/test_decision_contract.py", "engine/tests/test_runtime.py", "engine/tests/test_authenticity.py", "engine/tests/test_actor_features.py", "-k", "engine_never_imports or strictest_candidate or degraded_forces or novelty_floor_can_only or class_alone_never or never_changes_a_feature or missing_is_none or at_least_three or replays_to_the_same", "-rA", "-p", "no:cacheprovider"]

@@ -1,9 +1,0 @@
-stateDiagram-v2
-  direction TB
-  state "Plain visit: nothing written" as Plain
-  state "Agent visit: every request checked" as Agent
-  [*] --> Plain: first request
-  Plain --> Agent: a request carries Signature,<br/>Signature-Input or KYA-Mandate
-  Agent --> Agent: any later request,<br/>signed or not
-  Plain --> [*]: visit ends
-  Agent --> [*]: visit ends

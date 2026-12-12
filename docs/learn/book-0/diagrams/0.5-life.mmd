@@ -1,7 +1,0 @@
-flowchart TB
-  R["Runs: orchestrator's<br/>label writer (2.1),<br/>then kya.py merge"] --> F[("data/labels/<br/>apart from data/raw/<br/>split: null")]
-  H["Volunteers:<br/>kya.py human (2.2)"] --> F
-  F --> B["kya.py dataset build (2.15):<br/>checks, writes each split,<br/>then frozen"]
-  B --> T["train:<br/>fit models"]
-  B --> V["validation:<br/>calibrate, tune"]
-  B --> X["test: touched<br/>once, after<br/>the freeze"]

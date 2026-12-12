@@ -1,8 +1,0 @@
-flowchart TB
-  R["simulation/registry/roster.py<br/>the named agents and the fleet"]
-  R -- "kya.py registry write" --> F[("data/state/agent_registry.json<br/>committed: 30 cards")]
-  R -- "seed_registry(), in memory" --> M["kya.py mandate issue,<br/>the goldens, the orchestrator"]
-  F -- "load_agent_registry():<br/>no file, no bank" --> G["the bank's gateway (1.9):<br/>each signature, as of now"]
-  F -- "registry_writes():<br/>timed writes" --> S["the state store,<br/>item 5 (2.6)"]
-  F -- "kya.py registry check" --> C["loads it exactly<br/>as the bank will"]
-  S --> E["the authenticity lane re-checks<br/>each verified key (2.11)"]

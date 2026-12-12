@@ -1,9 +1,0 @@
-flowchart TB
-  J["job.json, written by the runner (2.1)"] --> A["python -m actors.agents --job job.json<br/>starts 1, 2, 3, then 4"]
-  A --> F["4. The framework, with the task in the customer's words<br/>browser-use · Playwright MCP + our loop · Midscene"]
-  F -- "DevTools commands (CDP)" --> R["3. Mimicry relay, mimicry.py<br/>reshapes input at levels 1 to 3"]
-  R -- "CDP" --> C["2. Chromium, browser.py<br/>a fresh profile for every run"]
-  C -- "every HTTP request" --> E["1. Signing proxy, egress.py<br/>on 127.0.0.1"]
-  E -- "+ KYA-Mandate<br/>+ signature" --> B["The bank<br/>(its gateway logs agent_identity)"]
-  E -- "both headers stripped" --> O["Any other site"]
-  A -. "at the end" .-> D["prints one line:<br/>completed, model_digest"]

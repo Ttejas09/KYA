@@ -1,8 +1,0 @@
-# shown: python docs/learn/_tools/capture_scripts/2_primer_b_toy_auc.py
-# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
-# clean: yes (a private copy of the pinned commit, made with git archive)
-# date: 2026-12-12T16:33:28+05:30
-# exit: 0
-# ---
-good copies: pairs won 0.482, scikit-learn's AUC 0.482
-bad copies: pairs won 0.675, scikit-learn's AUC 0.675

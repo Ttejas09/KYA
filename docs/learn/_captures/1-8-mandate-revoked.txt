@@ -1,8 +1,0 @@
-# shown: python kya.py mandate issue --principal C0101 --agent A0011 --purpose utility_bill --text "Pay my CityPower bill" --action bill_payment --max-per-payment 5000 --max-per-period 5000 --period month --max-per-day 1 --category utilities --payee bbps:citypower/123456789 --issued-at "2026-11-02 10:00" --seed 7 --out <temporary folder>/m.json
-# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
-# clean: yes (a private copy of the pinned commit, made with git archive)
-# date: 2026-12-12T16:21:03+05:30
-# exit: 1
-# ---
-Not issued: agent A0011 was revoked before the issue time; a revoked agent can't be granted a mandate. `python kya.py registry list` shows every agent.
-  > <repo>\.venv\Scripts\python.exe -m simulation.mandates issue --principal C0101 --agent A0011 --purpose utility_bill --text Pay my CityPower bill --action bill_payment --max-per-payment 5000 --max-per-period 5000 --period month --max-per-day 1 --category utilities --payee bbps:citypower/123456789 --issued-at 2026-11-02 10:00 --seed 7 --out <temporary folder>/m.json

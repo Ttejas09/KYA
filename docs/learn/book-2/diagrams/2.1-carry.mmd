@@ -1,8 +1,0 @@
-flowchart TB
-  W1["World as of moment 1"] --> S1["Seed 1"]
-  S1 --> R1["Run 1 on laptop X"]
-  R1 --> C1["changes(): payments made,<br/>payees saved, bills and<br/>requests paid"]
-  C1 --> K[("carried, in<br/>progress.json")]
-  W2["World as of moment 2,<br/>at least 2 hours later"] --> S2["Seed 2"]
-  K --> S2
-  S2 --> R2["Run 2, on the same laptop"]

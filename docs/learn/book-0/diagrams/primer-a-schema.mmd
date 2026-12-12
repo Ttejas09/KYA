@@ -1,8 +1,0 @@
----
-config:
-  look: handDrawn
----
-flowchart LR
-  E["An event,<br/>written as JSON"] --> S{"The schema:<br/>which fields,<br/>which types,<br/>which values"}
-  S -- "every rule met" --> OK["valid:<br/>0 problems"]
-  S -- "a rule broken" --> NO["each problem<br/>named, one per line"]

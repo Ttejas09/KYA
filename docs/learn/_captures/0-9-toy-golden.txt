@@ -1,9 +1,0 @@
-# shown: python docs/learn/_tools/capture_scripts/0_9_toy_golden.py
-# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
-# clean: yes (a private copy of the pinned commit, made with git archive)
-# date: 2026-12-12T12:11:14+05:30
-# exit: 0
-# ---
-rebuild, same seed, against the saved file: True
-rebuild, same seed, against the edited file: False
-rebuild, new seed, against the saved file: False

@@ -1,8 +1,0 @@
-flowchart TB
-  T["transaction event written"] --> Q{"Scorer's action"}
-  Q -- "allow" --> E{"Rails accept?"}
-  E -- "yes" --> X["executed"]
-  E -- "no (e.g. too little balance)" --> D1["allow + declined"]
-  Q -- "step_up" --> P["confirmation page;<br/>outcome written when<br/>the person answers"]
-  Q -- "hold" --> H["pending"]
-  Q -- "block" --> D2["declined (403)"]

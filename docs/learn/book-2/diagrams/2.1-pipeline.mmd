@@ -1,8 +1,0 @@
-flowchart TB
-  W[("World files and the<br/>attack cards' metadata")] --> P["kya.py plan<br/>(the lead only)"]
-  P --> PF["One plan file per laptop:<br/>runs in simulated-time order"]
-  PF --> R["kya.py run: for each run,<br/>seed, fresh bank, actor,<br/>finish, labels, carry"]
-  R --> O["outbox zip per laptop:<br/>logs, labels, run records,<br/>world edits, machine note"]
-  O --> M["kya.py merge:<br/>every check before any write"]
-  M --> D[("data/raw, data/labels,<br/>data/runs.jsonl,<br/>data/state/run_world.json")]
-  D --> S["kya.py dataset build (2.15):<br/>data/splits/"]
