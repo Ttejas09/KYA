@@ -1,0 +1,10 @@
+stateDiagram-v2
+  direction TB
+  state "Open: one .jsonl file,<br/>kya_session cookie set" as Open
+  state "Finished: sorted by time,<br/>rewritten, sent to /observe" as Done
+  [*] --> Open: first request without<br/>a live visit cookie
+  Open --> Open: any request or<br/>telemetry batch
+  Open --> Done: POST /logout
+  Open --> Done: idle over 30 minutes<br/>(seen at the next request)
+  Open --> Done: the bank shuts down
+  Done --> [*]

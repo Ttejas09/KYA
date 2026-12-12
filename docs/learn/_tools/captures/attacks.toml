@@ -1,0 +1,36 @@
+# Captures for the chapter "How attacks work and how the defence catches them". One file per
+# chapter: writers never share a file. Everything here reads only the goldens, which the
+# defence side wrote; no attack card is read anywhere.
+
+[2-attacks-traces]
+shown = "python docs/learn/_tools/capture_scripts/2_attacks_traces.py"
+script = "2_attacks_traces.py"
+
+[2-attacks-goldens]
+shown = "python docs/learn/_tools/capture_scripts/2_attacks_goldens.py"
+script = "2_attacks_goldens.py"
+
+[2-attacks-baseline]
+shown = "python kya.py baseline contracts/golden/*/log.json"
+kya = [
+  "baseline",
+  "contracts/golden/G01_human_bill_payment/log.json",
+  "contracts/golden/G02_legit_agent_in_mandate/log.json",
+  "contracts/golden/G03_electricity_bill_hijack/log.json",
+  "contracts/golden/G04_injected_agent_outside_mandate/log.json",
+  "contracts/golden/G05_app_scam_human_victim/log.json",
+  "contracts/golden/G06_app_scam_agent_victim/log.json",
+  "contracts/golden/G07_malicious_agent_stolen_mandate/log.json",
+  "contracts/golden/G08_credential_stuffing/log.json",
+  "contracts/golden/G09_mule_forwarding/log.json",
+  "contracts/golden/G10_synthetic_identity_signup/log.json",
+  "contracts/golden/G11_balance_scraping/log.json",
+]
+
+[2-attacks-golden-tests]
+shown = "python kya.py test engine/tests/test_goldens.py"
+kya = ["test", "engine/tests/test_goldens.py", "-p", "no:cacheprovider"]
+
+[2-attacks-overreach-test]
+shown = "python kya.py test simulation/tests/test_orchestrator_labels.py -k overreach -vv"
+kya = ["test", "simulation/tests/test_orchestrator_labels.py", "-k", "overreach", "-vv", "-p", "no:cacheprovider"]

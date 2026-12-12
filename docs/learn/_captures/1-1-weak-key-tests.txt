@@ -1,0 +1,32 @@
+# shown: python kya.py test common/tests/test_ed25519.py -k "small_order or weak_and_non_canonical" -vv
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T15:49:49+05:30
+# exit: 0
+# ---
+============================= test session starts =============================
+platform win32 -- Python 3.13.17, pytest-9.2.0, pluggy-1.7.0 -- <repo>\.venv\Scripts\python.exe
+hypothesis profile 'default'
+rootdir: <repo>
+configfile: pyproject.toml
+plugins: anyio-4.12.1, hypothesis-6.172.0
+collecting ... collected 59 items / 44 deselected / 15 selected
+
+common/tests/test_ed25519.py::test_the_refused_y_values_are_exactly_the_small_order_points PASSED [  6%]
+common/tests/test_ed25519.py::test_weak_and_non_canonical_keys_are_refused[0-0] PASSED [ 13%]
+common/tests/test_ed25519.py::test_weak_and_non_canonical_keys_are_refused[0-1] PASSED [ 20%]
+common/tests/test_ed25519.py::test_weak_and_non_canonical_keys_are_refused[0-2707385501144840649318225287225658788936804267575313519463743609750303402022] PASSED [ 26%]
+common/tests/test_ed25519.py::test_weak_and_non_canonical_keys_are_refused[0-55188659117513257062467267217118295137698188065244968500265048394206261417927] PASSED [ 33%]
+common/tests/test_ed25519.py::test_weak_and_non_canonical_keys_are_refused[0-57896044618658097711785492504343953926634992332820282019728792003956564819948] PASSED [ 40%]
+common/tests/test_ed25519.py::test_weak_and_non_canonical_keys_are_refused[0-57896044618658097711785492504343953926634992332820282019728792003956564819949] PASSED [ 46%]
+common/tests/test_ed25519.py::test_weak_and_non_canonical_keys_are_refused[0-57896044618658097711785492504343953926634992332820282019728792003956564819950] PASSED [ 53%]
+common/tests/test_ed25519.py::test_weak_and_non_canonical_keys_are_refused[1-0] PASSED [ 60%]
+common/tests/test_ed25519.py::test_weak_and_non_canonical_keys_are_refused[1-1] PASSED [ 66%]
+common/tests/test_ed25519.py::test_weak_and_non_canonical_keys_are_refused[1-2707385501144840649318225287225658788936804267575313519463743609750303402022] PASSED [ 73%]
+common/tests/test_ed25519.py::test_weak_and_non_canonical_keys_are_refused[1-55188659117513257062467267217118295137698188065244968500265048394206261417927] PASSED [ 80%]
+common/tests/test_ed25519.py::test_weak_and_non_canonical_keys_are_refused[1-57896044618658097711785492504343953926634992332820282019728792003956564819948] PASSED [ 86%]
+common/tests/test_ed25519.py::test_weak_and_non_canonical_keys_are_refused[1-57896044618658097711785492504343953926634992332820282019728792003956564819949] PASSED [ 93%]
+common/tests/test_ed25519.py::test_weak_and_non_canonical_keys_are_refused[1-57896044618658097711785492504343953926634992332820282019728792003956564819950] PASSED [100%]
+
+====================== 15 passed, 44 deselected in 2.63s ======================
+  > <repo>\.venv\Scripts\python.exe -m pytest -q common/tests/test_ed25519.py -k small_order or weak_and_non_canonical -vv -p no:cacheprovider

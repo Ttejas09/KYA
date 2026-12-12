@@ -1,0 +1,18 @@
+# shown: python docs/learn/_tools/capture_scripts/1_12_anchors.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T15:50:47+05:30
+# exit: 0
+# ---
+kind      count (lakh)   value (Rs crore)   average (Rs)  shape     scale
+upi_p2p     570,240.59         15,453,251       2,709.95  TRANSFER  0.002116
+upi_p2m     944,342.65          5,930,000         627.95  PAYMENT   0.045402
+imps         56,249.68          7,139,110      12,691.82  TRANSFER  0.009910
+neft         96,198.05         44,361,464      46,114.72  TRANSFER  0.036008
+bbps         25,406.80          1,013,650       3,989.68  PAYMENT   0.288459
+
+TRANSFER  data mean     906,229.01   mean of the draws   1,280,666.27   ratio 1.4132
+PAYMENT   data mean      13,057.60   mean of the draws      13,831.02   ratio 1.0592
+
+share of payments chosen freely: upi_p2p 0.3480, upi_p2m 0.5762, imps 0.0280, neft 0.0478
+UPI's share of that count: 0.9242

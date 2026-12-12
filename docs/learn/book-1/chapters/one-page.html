@@ -1,0 +1,75 @@
+<section class="front">
+<h1 id="one-page">KYA on one page</h1>
+
+<p class="lede">Book 0 wrote down the formats. Book 1 builds the world those formats describe: the keys and signatures, a mock bank that writes real session logs, the agents' registry and the gateway that checks them, an attacker site, a frozen rule baseline and a synthetic population with six months of history. This section recaps KYA in one page, then shows where each of Stage 1's twelve steps fits.</p>
+
+<h2>What you'll be able to do after this book</h2>
+
+<p>Book 1 covers Stage 1, the foundations (<code>docs/PLAN.md</code>, "<span data-source="docs/PLAN.md:200">Stage 1: Foundations</span>"). After it you will be able to:</p>
+
+<ul>
+<li>sign and verify with Ed25519, and say why our code refuses five public keys the library alone would accept (1.1);</li>
+<li>work out an agent's key id from its public key, and read an HTTP message signature line by line (1.1);</li>
+<li>walk the mock bank's flows and say which events a visit writes from the browser and which from the server (1.2 to 1.6);</li>
+<li>issue a mandate signed by a customer's device key and check it with <code>python kya.py mandate issue</code> and <code>mandate check</code> (1.7);</li>
+<li>look an agent up in the registry as of a moment, and say why a revocation in the future must stay invisible (1.8);</li>
+<li>follow one signed request through the gateway to its <code>agent_identity</code> line, and say why the gateway never turns a request away (1.9);</li>
+<li>explain how the attacker site serves an attack page and its harmless twin without ever being told which is which (1.10);</li>
+<li>run the frozen rule baseline on a golden log and say what it misses (1.11);</li>
+<li>say where the <span data-source="simulation/principals/world.py:43">300</span> synthetic customers and their history come from, and why every payment kind has its own average (1.12).</li>
+</ul>
+
+<h2>KYA in one page</h2>
+
+<p>Book 0's "KYA on one page" sets out the problem in the brief's words and every part of the answer. Here is the short version, as a reminder.</p>
+
+<p>The scorer reads one banking session's event log and returns five fields (<code>AGENTS.md</code> §1): <code>agent_class</code> (<span data-source="AGENTS.md:17"><code>human</code> / <code>scripted_bot</code> / <code>llm_agent</code></span>), <code>agent_trust_score</code> (0 to 100, higher is safer), <code>action</code> (<span class="act allow">allow</span>, <span class="act step_up">step_up</span>, <span class="act hold">hold</span> or <span class="act block">block</span>), <code>reason_codes</code> (ranked plain-language reasons from the catalogue) and <code>scoring_latency_ms</code>. Everything else goes in one <code>details</code> object.</p>
+
+<p>Five lanes each answer one question (design p.1). The third column says what this book adds for each lane to read later.</p>
+
+<table class="compact">
+<thead><tr><th>Lane</th><th>Question (design p.1)</th><th>What Stage 1 gives it</th></tr></thead>
+<tbody>
+<tr><td><span class="lane actor">actor</span></td><td>"Who is driving: human, script or AI model?"</td><td>The bank's telemetry recorder (1.5) and server-side events (1.6): the behaviour it reads</td></tr>
+<tr><td><span class="lane authenticity">authenticity</span></td><td>"Is this the agent the mandate names?"</td><td>Ed25519 and request signatures (1.1), the registry (1.8), the gateway's <code>agent_identity</code> line (1.9)</td></tr>
+<tr><td><span class="lane authority">authority</span></td><td>"Is this action inside the signed mandate?"</td><td>Device keys and signed mandates, carried in the <code>KYA-Mandate</code> header onto every payment (1.7)</td></tr>
+<tr><td><span class="lane allegiance">allegiance</span></td><td>"Whose instructions is the agent following right now?"</td><td>The attacker site on another origin (1.10): outside pages an agent may read and act on</td></tr>
+<tr><td><span class="lane context">context</span></td><td>"How much is at stake, and is it normal for this customer?"</td><td>Payee ids that compare exactly (1.1) and six months of history per customer (1.12)</td></tr>
+</tbody>
+</table>
+
+<p>Then one scoring path (design p.9): every lane writes evidence items into a ledger; fusion turns the ledger into <code>p_fraud</code>, the probability that the session is fraud; each action gets an expected cost; and the final action is the strictest of four candidates.</p>
+
+<figure class="diagram" data-diagram="front-pipeline" data-width="66%"><figcaption>The scoring path at the pin, as in Book 0. Fusion, drawn dashed, is not built yet (PLAN 2.12), so <code>p_fraud</code> is 0.5 for every session.</figcaption></figure>
+
+<aside class="box real">
+<p>At the pin, <code>engine/score.py</code> fixes <span data-source="engine/score.py:225"><code>p_fraud = 0.5</code></span> and sets the novelty floor to <span data-source="engine/score.py:232"><code>"step_up"</code></span>, because neither fusion nor the novelty score exists yet. So no payment is ever allowed: in Book 0's running story the two legitimate goldens get <span class="act hold"><span data-source="docs/learn/_captures/0-front-story-decisions.txt:15">hold</span></span> (G01) and <span class="act hold"><span data-source="docs/learn/_captures/0-front-story-decisions.txt:26">hold</span></span> (G02), where the design wants <span class="act allow">allow</span>. Book 1 builds none of the scorer; it builds what the scorer will read.</p>
+</aside>
+
+<h2>Where Stage 1 fits</h2>
+
+<p>Stage 0 froze the formats, so the bank, the keys, the agents and the data could now be built at once against them. Stage 1 builds the world around one payment: who the customer is, how they hand an agent a mandate, what the agent sends, what the bank checks and writes down, and what an attacker can put in the agent's way.</p>
+
+<figure class="diagram" data-diagram="front-stage1" data-width="62%"><figcaption>Stage 1 around one payment. Each node is coloured by the lane that will read what it makes: context for the world, authority for the mandate, allegiance for the attacker site, authenticity for the gateway, actor for the pages and telemetry. The scorer itself comes in Stage 2.</figcaption></figure>
+
+<table class="compact">
+<thead><tr><th>Step</th><th>What it adds</th><th>Lane it serves</th><th>Built by</th></tr></thead>
+<tbody>
+<tr><td>1.1</td><td><span data-source="docs/PLAN.md:202">Shared crypto and normalisation</span>: Ed25519 that refuses weak keys, key thumbprints, RFC 9421 request signatures, payee ids that compare exactly</td><td><span class="lane authenticity">authenticity</span> <span class="lane context">context</span></td><td>the lead</td></tr>
+<tr><td>1.2 to 1.6</td><td>The mock bank: <span data-source="docs/PLAN.md:220">the brief's five flows</span>, the design's added flows, <span data-source="docs/PLAN.md:229">payment rails</span>, a <span data-source="docs/PLAN.md:233">telemetry recorder</span> and <span data-source="docs/PLAN.md:238">server-side logging</span>, one log per visit</td><td><span class="lane actor">actor</span> and every lane's input</td><td>Teammate 1; reviewed and merged by the lead</td></tr>
+<tr><td>1.7</td><td><span data-source="docs/PLAN.md:245">Keys and mandate issuance</span>: one device key per customer's phone, <code>kya.py mandate</code>, the <code>KYA-Mandate</code> header</td><td><span class="lane authority">authority</span></td><td>the lead</td></tr>
+<tr><td>1.8</td><td>The <span data-source="docs/PLAN.md:256">agent registry</span>, always read as of a moment</td><td><span class="lane authenticity">authenticity</span></td><td>the lead</td></tr>
+<tr><td>1.9</td><td><span data-source="docs/PLAN.md:268">Gateway signature verification</span>: one <code>agent_identity</code> line per agent request; it logs and never rejects</td><td><span class="lane authenticity">authenticity</span></td><td>the lead</td></tr>
+<tr><td>1.10</td><td>The <span data-source="docs/PLAN.md:292">attacker site</span>, on a separate origin, never told which page is the attack</td><td><span class="lane allegiance">allegiance</span></td><td>the defence side, under that rule</td></tr>
+<tr><td>1.11</td><td>The <span data-source="docs/PLAN.md:305">rule-based baseline</span>, frozen before any data existed</td><td><span class="lane neutral">none: the score to beat</span></td><td>the lead</td></tr>
+<tr><td>1.12</td><td><span data-source="docs/PLAN.md:317">Synthetic principals and histories</span>: PaySim's shapes, rupee averages per payment kind, the world and the agent fleet</td><td><span class="lane context">context</span></td><td>the lead</td></tr>
+</tbody>
+</table>
+
+<p>All twelve steps are done at the pin. One step was planned for a teammate but built elsewhere: the attacker site (1.10) was built by the defence side under one rule, that the site is never told which page is the attack, and the attack pages themselves were written by a blind author (step 2.5, in Book 2).</p>
+
+<h3>The gate</h3>
+
+<p>Stage 1 has no gate of its own. The first gate closes Stage 2 (<code>docs/PLAN.md</code>, line 77): "Gate 1, minimum version (end of Stage 2): <span data-source="docs/PLAN.md:77">the full pipeline runs end to end on the validation split</span>." Stage 1 is what that gate stands on: without a bank there are no logs, without the gateway no signature evidence, and without the world no customer to compare a payment with. At the pin Gate 1 isn't reached: fusion (2.12) is not started and 2.13 is in progress.</p>
+
+</section>

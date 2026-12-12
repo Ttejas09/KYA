@@ -1,0 +1,11 @@
+---
+config:
+  look: handDrawn
+---
+flowchart TB
+  B["The bank hands over one visit's<br/>papers, up to the payment"] --> C["The clerk<br/>(the service)"]
+  C -- "asks for the records<br/>as of the payment's moment" --> R[("The records room<br/>(the state store)")]
+  R -- "a sealed photocopy, or:<br/>too late, I've moved on" --> C
+  C --> J["The judge (the engine) reads the papers<br/>and the photocopy, and writes nothing"]
+  J --> V["The verdict and its reasons"]
+  V --> F["The clerk notes it in the register,<br/>then updates the records"]

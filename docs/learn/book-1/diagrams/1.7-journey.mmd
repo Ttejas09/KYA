@@ -1,0 +1,23 @@
+---
+config:
+  sequence:
+    actorMargin: 22
+    width: 124
+    noteMargin: 8
+    boxMargin: 6
+    messageMargin: 30
+---
+sequenceDiagram
+  autonumber
+  participant P as Customer's phone
+  participant A as Agent's proxy
+  participant B as Bank
+  participant S as Scorer
+  P->>A: signed mandate<br/>(JSON file)
+  Note over A: base64url into<br/>KYA-Mandate,<br/>then signs
+  A->>B: a payment<br/>+ KYA-Mandate
+  Note over B: reads the header:<br/>the object as sent,<br/>or unreadable
+  Note over B: logs transaction<br/>+ agent_mandate
+  B->>S: POST /score
+  Note over S: authority lane:<br/>signature, scope
+  S-->>B: action, reasons

@@ -1,0 +1,365 @@
+{
+ "headline": {
+  "sessions": {
+   "value": 137,
+   "ci95": [
+    137.0,
+    137.0
+   ]
+  },
+  "fraud": {
+   "value": 44,
+   "ci95": [
+    34.0,
+    54.0
+   ]
+  },
+  "macro_f1": {
+   "value": 0.987,
+   "ci95": [
+    0.9648,
+    1.0
+   ]
+  },
+  "recall/human": {
+   "value": 1.0,
+   "ci95": [
+    1.0,
+    1.0
+   ]
+  },
+  "recall/scripted_bot": {
+   "value": 1.0,
+   "ci95": [
+    1.0,
+    1.0
+   ]
+  },
+  "recall/llm_agent": {
+   "value": 0.9762,
+   "ci95": [
+    0.9398,
+    1.0
+   ]
+  },
+  "roc_auc/full": {
+   "value": 0.9271,
+   "ci95": [
+    0.8711,
+    0.974
+   ]
+  },
+  "pr_auc/full": {
+   "value": 0.8473,
+   "ci95": [
+    0.7271,
+    0.9418
+   ]
+  },
+  "roc_auc/unseen framework": {
+   "value": 0.5484,
+   "ci95": [
+    0.3067,
+    0.8033
+   ]
+  },
+  "pr_auc/unseen framework": {
+   "value": 0.0267,
+   "ci95": [
+    0.0101,
+    0.0986
+   ]
+  },
+  "roc_auc/unseen styles": {
+   "value": 0.3387,
+   "ci95": [
+    0.2912,
+    0.3823
+   ]
+  },
+  "pr_auc/unseen styles": {
+   "value": 0.0106,
+   "ci95": [
+    0.0097,
+    0.0421
+   ]
+  },
+  "cost_per_1000/KYA/dataset": {
+   "value": 1413128.4672,
+   "ci95": [
+    931857.4818,
+    1958337.9562
+   ]
+  },
+  "cost_per_1000/KYA/real": {
+   "value": 166155.4346,
+   "ci95": [
+    131481.277,
+    201430.5547
+   ]
+  },
+  "cost_per_1000/allow-all/dataset": {
+   "value": 38820993.7226,
+   "ci95": [
+    27183060.1296,
+    52331291.3777
+   ]
+  },
+  "cost_per_1000/allow-all/real": {
+   "value": 821.9463,
+   "ci95": [
+    663.4464,
+    1046.5483
+   ]
+  },
+  "cost_per_1000/rule baseline (v1.0.0)/dataset": {
+   "value": 18671341.3139,
+   "ci95": [
+    12782302.858,
+    24943883.5272
+   ]
+  },
+  "cost_per_1000/rule baseline (v1.0.0)/real": {
+   "value": 21685.195,
+   "ci95": [
+    15172.1516,
+    33634.2684
+   ]
+  },
+  "cost_per_1000/block every agent/dataset": {
+   "value": 26396117.5182,
+   "ci95": [
+    18670430.9544,
+    33596720.1168
+   ]
+  },
+  "cost_per_1000/block every agent/real": {
+   "value": 409152.3771,
+   "ci95": [
+    367875.0826,
+    449028.2304
+   ]
+  },
+  "reason_coverage": {
+   "value": 1.0,
+   "ci95": [
+    1.0,
+    1.0
+   ]
+  }
+ },
+ "mimicry_dial": {
+  "0": {
+   "sessions": 120,
+   "detected_as_software": 1.0,
+   "class_right": 0.9833333333333333,
+   "cost_per_1000": 1608321.6666666667
+  }
+ },
+ "ablation_ladder": {
+  "allow-all": {
+   "dataset": 38820993.72262774,
+   "real": 821.9463125454545
+  },
+  "rules": {
+   "dataset": 18671341.313868612,
+   "real": 21685.19502390616
+  },
+  "actor lane": {
+   "dataset": 1982937.0802919709,
+   "real": 216381.48961317498
+  },
+  "+ authority": {
+   "dataset": 1476726.2773722627,
+   "real": 159167.6818456989
+  },
+  "+ allegiance": {
+   "dataset": 1464317.5182481753,
+   "real": 140888.2362543011
+  },
+  "full system": {
+   "dataset": 1413128.4671532847,
+   "real": 166155.4346370088
+  }
+ },
+ "leave_one_framework_out": {
+  "actor_a": {
+   "browser-use": 0.0196,
+   "httpx": 0.6933,
+   "playwright": 0.9559,
+   "playwright-mcp-loop": 0.7021,
+   "selenium": 0.9275
+  },
+  "actor_b": {
+   "browser-use": 0.6471,
+   "playwright": 0.6912,
+   "playwright-mcp-loop": 1.0,
+   "selenium": 1.0
+  },
+  "novelty (A)": {
+   "browser-use": {
+    "flagged_novel": 0.8627,
+    "caught": 0.8627
+   },
+   "httpx": {
+    "flagged_novel": 1.0,
+    "caught": 1.0
+   },
+   "playwright": {
+    "flagged_novel": 0.9706,
+    "caught": 1.0
+   },
+   "playwright-mcp-loop": {
+    "flagged_novel": 0.9787,
+    "caught": 0.9787
+   },
+   "selenium": {
+    "flagged_novel": 0.8406,
+    "caught": 1.0
+   }
+  },
+  "novelty (B)": {
+   "browser-use": {
+    "flagged_novel": 1.0,
+    "caught": 1.0
+   },
+   "playwright": {
+    "flagged_novel": 0.7206,
+    "caught": 1.0
+   },
+   "playwright-mcp-loop": {
+    "flagged_novel": 1.0,
+    "caught": 1.0
+   },
+   "selenium": {
+    "flagged_novel": 1.0,
+    "caught": 1.0
+   }
+  }
+ },
+ "schema_stress": {
+  "extended (as recorded)": {
+   "roc_auc": 0.9270527859237537,
+   "pr_auc": 0.8473285329695611,
+   "cost_per_1000": 1413128.4671532847
+  },
+  "base": {
+   "roc_auc": 0.521871945259042,
+   "pr_auc": 0.37345063753118357,
+   "cost_per_1000": 1663316.788321168
+  },
+  "extended, no name lookup": {
+   "roc_auc": 0.8614369501466275,
+   "pr_auc": 0.7194526108919651,
+   "cost_per_1000": 1406924.0875912409
+  },
+  "base, no name lookup": {
+   "roc_auc": 0.521871945259042,
+   "pr_auc": 0.37345063753118357,
+   "cost_per_1000": 1663316.788321168
+  },
+  "automation flag lost by to_base()": {
+   "sessions": 42,
+   "of": 137
+  }
+ },
+ "cost_sensitivity": {
+  "default matrix": 1413128.4671532847,
+  "challenge cost (labelled variant)": {
+   "₹0": 1411522.6277372262,
+   "₹5": 1411924.0875912409,
+   "₹10": 1412325.5474452556,
+   "₹20": 1413128.4671532847
+  },
+  "fraud prevalence": {
+   "dataset": {
+    "KYA": 1413128.4671532847,
+    "allow-all": 38820993.72262774,
+    "rule baseline (v1.0.0)": 18671341.313868612,
+    "block every agent": 26396117.518248174
+   },
+   "1.00000%": {
+    "KYA": 204956.06011730206,
+    "allow-all": 1208744.5772727272,
+    "rule baseline (v1.0.0)": 601985.0920821116,
+    "block every agent": 1217758.8790322582
+   },
+   "0.10000%": {
+    "KYA": 170011.73504398827,
+    "allow-all": 120874.45772727273,
+    "rule baseline (v1.0.0)": 79359.7995307918,
+    "block every agent": 489517.82338709675
+   },
+   "0.01000%": {
+    "KYA": 166517.3025366569,
+    "allow-all": 12087.445772727273,
+    "rule baseline (v1.0.0)": 27097.270275659823,
+    "block every agent": 416693.71782258066
+   },
+   "0.00068%": {
+    "KYA": 166155.4346370088,
+    "allow-all": 821.9463125454545,
+    "rule baseline (v1.0.0)": 21685.19502390616,
+    "block every agent": 409152.37711301073
+   }
+  },
+  "non-monetary exposure": {
+   "x0.5": 763876.2773722628,
+   "x1": 1413128.4671532847,
+   "x2": 2711632.8467153283
+  }
+ },
+ "fairness": {
+  "assistive technology": {
+   "sessions": 0
+  },
+  "password manager": {
+   "sessions": 0
+  },
+  "neither": {
+   "sessions": 17,
+   "false_positive_hold_or_block": 0.058823529411764705,
+   "step_up": 0.29411764705882354
+  },
+  "all legitimate people": {
+   "sessions": 17,
+   "false_positive_hold_or_block": 0.058823529411764705,
+   "step_up": 0.29411764705882354
+  }
+ },
+ "grid_alignment": {
+  "human": {
+   "sessions": 17,
+   "pointer_clicks": 154,
+   "css_grid_10_share": 0.006493506493506494,
+   "norm1000_grid_10_share": 0.012987012987012988
+  },
+  "other software": {
+   "sessions": 105,
+   "pointer_clicks": 297,
+   "css_grid_10_share": 0.0,
+   "norm1000_grid_10_share": 0.006734006734006734
+  },
+  "screenshot agent (midscene)": {
+   "sessions": 15,
+   "pointer_clicks": 71,
+   "css_grid_10_share": 0.0,
+   "norm1000_grid_10_share": 0.014084507042253521
+  }
+ },
+ "frozen_at": {
+  "commit": "faca1c003391128f88112d36e30e0c8d60db4148",
+  "models": {
+   "models/actor_a/model.json": "da409e6fe3e3e87ef9b5287e135b4e0f29ca1e098a9fb211341ce6752fd429ec",
+   "models/actor_a/model.txt": "40df433e4107802deb5679c4967b8ba021169bd29f0a09e8c20da511032e4ddb",
+   "models/actor_b/model.json": "d73f4e4f60391ad4b8876d96ee8ea960008762dacdd7ea9cf3428da684ad7af2",
+   "models/actor_b/model.txt": "6249e84ee01500ccff394ebb913e4ca418a1013fe3d191a0318f7108d9e03623",
+   "models/fusion/model.json": "5017b854729bc4a696c1ff8ed6b750ff14eeac9a5d7a0d21f9e9dca40d90cfa2",
+   "models/goals/model.json": "deb8372403dc6125fa5975c846f74084f0fc594277ef89525d8c3ad80b5acb3a",
+   "models/novelty/model.json": "dd83ec503b8242e9ff5460db9263b8a006af303f72c46916cbfd503ba8542a8a"
+  },
+  "splits": "25a5cff695c5b9b5e3dc6b832486601131addb8b764e9b1f1fc66f72a0a9cc9f",
+  "manifest": "5995524334b91cd7c2e891c45265f9e8b55951aea3cc18f9d4aa61f8b22f1b60",
+  "catalogue": "a0d3e6e0bea5b9e570059cce0568b80bc5315237bb4abb56e44505abe17fc48b"
+ }
+}

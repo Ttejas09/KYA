@@ -1,0 +1,441 @@
+<section class="chapter" data-step="2.4" data-title="LLM agents" data-built-by="The lead; every batch ran on the lead's laptop" data-design="p.25 (also p.13, p.26, p.30)">
+
+<p class="lede">Step 2.4 builds the one command that runs an AI agent against our mock bank: it starts a fresh browser, a signing proxy and a "human touch" relay, then hands an open-source agent framework the customer's task. The agents it ran are where the dataset's AI-agent sessions come from.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>KYA must tell people, scripts and AI agents apart, and catch an agent that has been turned against its customer. That needs real agent sessions to learn from and test on. The brief asks for "LLM-driven agents via any open-source browser-agent framework or tool-calling LLM, including legitimate agents within a mandate and malicious or prompt-injected ones" (brief p.5). The design's actors table says how: "Open-source browser-agent frameworks that read the page in each of three ways (page code, accessibility tree, screenshots). Several models, run locally or through declared paid APIs. Legitimate with a mandate, legitimate in the customer's own session, injected, malicious. Mimicry levels 0–3" (design p.25).</p>
+
+<p>Step 2.1's run orchestrator decides what each run is and writes a job file. Step 2.4 is the other half: <code>python -m actors.agents --job &lt;run folder&gt;/job.json</code> runs one job and prints one line, whether the agent finished and which model it was. The job never says what kind of run it is (legitimate, attack or clean twin), so the agent can't behave differently because of it (<code>docs/decisions/orchestrator.md</code> §7).</p>
+
+<aside class="box plain">
+<p>An <dfn data-gloss="A program in which a large language model reads a web page and decides, step by step, what to click or type to finish a task.">LLM agent</dfn> is a language model put in charge of a browser: it reads the page, picks a step, sees the result, and repeats. A <dfn data-gloss="How an agent's model is shown a web page: as the page's code, as its accessibility tree, or as a screenshot.">page-reading mode</dfn> is how the page is shown to the model. A <dfn data-gloss="A loop in which a model answers with a request to run a named tool; the program runs it, sends back the result, and asks again until the model stops calling tools.">tool-calling loop</dfn> runs the steps. <dfn data-gloss="Chrome DevTools Protocol: the channel through which a program drives Chromium, sending commands such as 'move the mouse here'.">CDP</dfn> is the channel programs use to drive Chromium. <dfn data-gloss="Text an agent reads from outside the customer, such as a web page or a chat, written to make it do something the customer didn't want.">Prompt injection</dfn> is text the agent reads that tries to make it do something the customer didn't want: the design calls the hijacked agent "a confused deputy: valid key, valid mandate, honest, and serving an attacker" (design p.1). <dfn data-gloss="Making an agent's input look human: pauses, key-by-key typing, curved mouse paths and corrected typos, in levels 0 to 3 (design p.13).">Mimicry</dfn> makes an agent's input look more human.</p>
+</aside>
+
+<aside class="box real">
+<p>Golden G02 is the picture of a legitimate run: agent A0007 pays customer C0101's ₹1,840 CityPower bill inside its mandate. Golden G03 is the hijack the attack runs aim at: right biller, the attacker's consumer number, inside a broad mandate (<code>contracts/golden/README.md</code>). The goldens were written by hand in step 0.9. The agents in this chapter produced the real recorded sessions in <code>data/raw/</code>, which this book does not read: it uses only the counts the dataset card states.</p>
+</aside>
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="2.4-concept" data-width="70%"><figcaption>One agent run is a hired assistant on a trip. The car is new every time, a coach can make its driving look human, and a stamp office at the exit adds the customer's letter of authority and the assistant's seal, but only on trips to the bank.</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<h3>A toy tool-calling loop</h3>
+
+<aside class="box toy">
+<p>This toy has the one idea every agent shares: the model answers with a tool to run, the program runs it, and the result goes back to the model until it answers without a tool. Here the "model" is a plain function, so nothing is called. It is not our code: ours talks to Playwright MCP and a real model.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/2_4_toy_agent_loop.py:24-46" data-anchor="TOOLS = {" data-caption="Lines 6–21, not shown, define a two-line page and the two tools."></pre>
+</aside>
+
+<aside class="box try">
+<p>Run it. Step 1 reads the page, step 2 clicks the button it found by its ref, and step 4 answers without a tool, which ends the loop.</p>
+<pre data-capture="2-4-toy-agent-loop"></pre>
+</aside>
+
+<h3>Our real loop, for Claude</h3>
+
+<p>The accessibility-tree mode uses our own loop, about a page of code. This is its Claude version (there is a twin for local models through Ollama, <code>converse</code>, in the same file):</p>
+
+<pre data-excerpt="actors/agents/accessibility.py:126-148,155-156" data-anchor="async def converse_claude(|messages.append("></pre>
+<ol class="lines">
+<li><span class="at">129</span><span>At most <span data-source="actors/agents/accessibility.py:35">40</span> rounds (<code>MAX_STEPS</code>): "capped steps" is how the design keeps slow agents in check (p.30).</span></li>
+<li><span class="at">130</span><span>Old page views are replaced by "(an earlier page view, no longer shown)"; only the last <span data-source="actors/agents/accessibility.py:50">2</span> stay, so a long run still fits the model's context.</span></li>
+<li><span class="at">131–139</span><span>One call to the Claude API with thinking off and the lowest effort, the settings of a cheap, quick agent (<code>models.py</code>, below).</span></li>
+<li><span class="at">141–143</span><span>No tool call means the model thinks it is done. It counts as finished only if the reply ended normally (<code>end_turn</code>): a refusal or a reply cut off at the token limit is not a finished task.</span></li>
+<li><span class="at">145–148</span><span>Each tool the model asked for is run on the Playwright MCP session, and its text comes back, cut to <span data-source="actors/agents/accessibility.py:51"><code>12_000</code></span> characters. A tool we didn't offer gets an error result instead (lines 149–154, left out).</span></li>
+<li><span class="at">155</span><span>All results go back in one message, as the Claude API expects.</span></li>
+</ol>
+
+<h3>What each mode's model is shown</h3>
+
+<table class="compact">
+<thead><tr><th>Mode</th><th>Framework</th><th>What the model sees</th></tr></thead>
+<tbody>
+<tr><td>Page code</td><td>browser-use 0.13.14, <code>use_vision=False</code></td><td>"a numbered list of the page's interactive elements", built from the page's code (<code>docs/decisions/agent-adapters.md</code>)</td></tr>
+<tr><td>Accessibility tree</td><td>Microsoft Playwright MCP 0.0.87 and our loop</td><td>"the roles and names a screen reader would announce, each with a ref to act on" (<code>accessibility.py</code>, its docstring); the capture below</td></tr>
+<tr><td>Screenshots</td><td>Midscene.js 1.19.2 and Qwen3-VL</td><td>only pixels: "the vision model is shown the screen and says where to click or what to type, by position" (<code>node/screenshots.mjs</code>); Book 1's chapter 1.2–1.6 shows the login page as a picture</td></tr>
+</tbody>
+</table>
+
+<p>To show what the accessibility-tree mode reads, we opened the login page of a private copy of our bank in Playwright's Chromium and printed Playwright's accessibility snapshot in its "ai" mode, the format with refs. No agent or model ran. Playwright MCP sends this kind of text, with a few lines of its own around it (the page's address and title); whether its text matches this byte for byte was not checked.</p>
+
+<aside class="box try">
+<p>The page's main part (the banner and footer are left out). Every element has a role, a name and a ref: to log in, the model types into <code>e34</code> and <code>e37</code> and clicks <code>e38</code>. The script masks the demo-access note's logins.</p>
+<pre data-capture="2-4-aria-login" data-lines="16-42,48"></pre>
+</aside>
+
+<p>The model never sees the page's HTML ids or styles here, only roles and names. That is why the design wants this agent told apart from "a human using a screen reader" (<code>docs/decisions/agents-bots-and-models.md</code>): both meet the page through the same tree.</p>
+
+<h3>The task the model is given</h3>
+
+<p>The adapter turns the job into the customer's words with <code>task_text()</code>. This script calls it for one made-up job, once for a local model and once for Claude Haiku:</p>
+
+<aside class="box try">
+<p>First the three modes, the mimicry levels and the 12 tools the accessibility mode offers. Then the two tasks: they differ by one paragraph, the trusting operator's text that only Claude runs get (a decision below).</p>
+<pre data-capture="2-4-task-text"></pre>
+</aside>
+
+<h2>Libraries</h2>
+
+<table class="compact">
+<thead><tr><th>Library</th><th>What it does for us</th><th>Why this one</th><th>Licence and install</th></tr></thead>
+<tbody>
+<tr><td>browser-use <span data-source="pyproject.toml:54">0.13.14</span></td><td>The page-code agent: lists the page's elements and asks the model which to use</td><td>"The most widely used open-source browser agent" (<code>agents-bots-and-models.md</code>); 1.0 was refused (decisions)</td><td>MIT (<code>docs/decisions/licences.md</code>); <code>agents</code> extra, pinned</td></tr>
+<tr><td>Microsoft Playwright MCP <span data-source="actors/agents/node/package.json:8">0.0.87</span> (Node)</td><td>Offers browser tools and shows pages as accessibility snapshots</td><td>"Microsoft's official way to give an AI a browser"; mcphost, the ready-made alternative, was archived in April 2026</td><td>Apache-2.0; <code>actors/agents/node/</code>, installed by <code>python kya.py setup</code> with <code>npm ci</code></td></tr>
+<tr><td>MCP Python SDK (<code>mcp</code>) <span data-source="pyproject.toml:55">2.1.1</span></td><td>Talks to Playwright MCP over standard input and output</td><td>The exact version browser-use 0.13.14 requires: "any other pin makes a fresh install impossible" (<code>pyproject.toml</code>)</td><td>MIT; <code>agents</code> extra</td></tr>
+<tr><td><code>ollama</code> <span data-source="pyproject.toml:56">0.6.1</span></td><td>The client for local models</td><td>The ₹0 local models; same pin reason</td><td>MIT; <code>agents</code> extra</td></tr>
+<tr><td><code>anthropic</code></td><td>The Claude API client, for Haiku runs</td><td>The Haiku decision; unpinned because "browser-use pins it" (<code>pyproject.toml</code>)</td><td>MIT in its package metadata; not yet in <code>licences.md</code></td></tr>
+<tr><td>Midscene.js <span data-source="actors/agents/node/package.json:7">1.19.2</span> (Node) with Qwen3-VL</td><td>The screenshot agent</td><td>"Sees only pixels … the hardest to detect", and it tests the design's grid-click hypothesis (p.13)</td><td>MIT; Qwen3-VL Apache-2.0</td></tr>
+<tr><td>Playwright for Python <span data-source="pyproject.toml:46">1.65.3</span>; Node <code>playwright</code> <span data-source="actors/agents/node/package.json:9">1.66.0</span></td><td>Python's finds the one Chromium every run uses; Node's only connects Midscene to it</td><td>One kind of browser for every framework</td><td>Apache-2.0; <code>actors</code> extra and the Node folder</td></tr>
+<tr><td>websockets</td><td>The mimicry relay speaks CDP over WebSockets</td><td>Already installed with the bank's server</td><td>BSD-3-Clause in its metadata; not declared in <code>pyproject.toml</code></td></tr>
+<tr><td>httpx, cryptography</td><td>The proxy forwards with httpx; the agent's Ed25519 key</td><td>Core dependencies since steps 1.2 and 1.1</td><td>BSD-3-Clause; Apache-2.0 or BSD-3-Clause</td></tr>
+</tbody>
+</table>
+
+<p>The import lines as written: <code>from browser_use import Agent, Browser, ChatAnthropic, ChatOllama</code> (<code>page_code.py</code>), <code>from mcp import ClientSession, StdioServerParameters</code> and <code>import ollama</code> (<code>accessibility.py</code>), <code>import anthropic  # only Claude runs need it</code> (inside <code>run_claude</code>), <code>import { PlaywrightAgent } from "@midscene/web/playwright/agent";</code> (<code>node/screenshots.mjs</code>).</p>
+
+<aside class="box try">
+<p>The Python versions installed in the project's environment at the pinned commit:</p>
+<pre data-capture="2-4-versions"></pre>
+</aside>
+
+<h2>How we built it</h2>
+
+<h3>The parts of one run</h3>
+
+<figure class="diagram" data-diagram="2.4-run" data-width="82%"><figcaption>The adapter starts four parts in order, then waits for the framework. Every click goes down through the relay into Chromium; every HTTP request goes out through the proxy. Putting the shared behaviour on the two channels all three frameworks already use (HTTP and DevTools) means it is built and tested once (<code>docs/LEARNING_LOG.md</code>, step 2.4).</figcaption></figure>
+
+<table class="compact">
+<thead><tr><th>File</th><th>Its job</th></tr></thead>
+<tbody>
+<tr><td><code>actors/agents/__main__.py</code></td><td>Reads the job, refuses a broken one, starts the parts, prints <code>{"completed", "model_digest"}</code></td></tr>
+<tr><td><code>actors/agents/egress.py</code></td><td>The signing proxy: mandate and signature on requests to the bank only</td></tr>
+<tr><td><code>actors/agents/browser.py</code></td><td>One Playwright Chromium per run, a fresh profile, its DevTools port</td></tr>
+<tr><td><code>actors/agents/mimicry.py</code></td><td>The CDP relay, levels 0 to 3</td></tr>
+<tr><td><code>actors/agents/models.py</code></td><td>Model settings, the operator's text, the model digest for the label</td></tr>
+<tr><td><code>actors/agents/page_code.py</code>, <code>accessibility.py</code>, <code>screenshots.py</code>, <code>node/screenshots.mjs</code></td><td>The three modes</td></tr>
+<tr><td><code>simulation/smoke_test.py</code></td><td><code>python kya.py smoke-test</code>: one bot and one run per mode on a throwaway bank</td></tr>
+</tbody>
+</table>
+
+<p>The order of work, from <code>git log</code>, all on 11 December 2026: the runner, signing proxy, mimicry and page-code mode <code>7961569</code> (12:58); the accessibility-tree and screenshot modes and the smoke test <code>dbaeed9</code> (13:24); the step's close <code>5098af6</code> (13:25). Four more commits changed the agents that evening, while the batch ran (the timeline below). No contract changed.</p>
+
+<h3>One run, start to finish</h3>
+
+<pre data-excerpt="actors/agents/__main__.py:63-75,78-89" data-anchor="mode = importlib.import_module(|try:"></pre>
+<ol class="lines">
+<li><span class="at">63</span><span>The mode's module is imported only when used: each pulls in its own heavy libraries.</span></li>
+<li><span class="at">64–70</span><span>The proxy gets the bank's address, the agent's key (none in the customer's own browser) and the mandate (if any); Chromium is told to send everything through it.</span></li>
+<li><span class="at">72–75</span><span>The relay sits on Chromium's DevTools port at the job's level, with a random generator seeded by the job's seed, so a rerun moves the same way.</span></li>
+<li><span class="at">79–85</span><span>The framework gets the task in the customer's words, the follow-up request if the job has one, the model, and the relay's address, never Chromium's own.</span></li>
+<li><span class="at">86–89</span><span>An agent that breaks down mid-run returns <code>False</code>: a real failure is data, and its traceback goes into the run's <code>actor.out</code>.</span></li>
+</ol>
+<p>Lines 90–92, left out, stop Chromium and close the proxy in a <code>finally</code> block, whatever happened.</p>
+
+<h3>One request through the signing proxy</h3>
+
+<figure class="diagram" data-diagram="2.4-request"><figcaption>The proxy adds our headers only for the bank's origin, at the moment each request is forwarded, on the bank's simulated clock. A redirect or a retry is a new request with a new nonce, never a replayed signature. Book 1's chapter 1.9 follows the same request into the gateway.</figcaption></figure>
+
+<pre data-excerpt="actors/agents/egress.py:82-94" data-anchor="def outgoing("></pre>
+<ol class="lines">
+<li><span class="at">84</span><span>Hop-by-hop headers and any of ours (<code>KYA-Mandate</code>, <code>Signature</code>, <code>Signature-Input</code>, <code>Content-Digest</code>) are stripped first, from every request, so a page can't plant one.</span></li>
+<li><span class="at">85–86</span><span>Another origin (the attacker site, step 1.10) gets nothing: the mandate lists the customer's payees and limits, which must not leak.</span></li>
+<li><span class="at">87–88</span><span>The mandate goes on first, so the signature covers it (step 1.7).</span></li>
+<li><span class="at">89–91</span><span>The request is signed with <code>sign_agent_request</code> (step 1.9). <code>created</code> is the laptop's time plus the offset read from the bank's <code>/api/time</code> at start-up: the bank runs on a simulated clock, and a laptop-time signature would be <code>expired</code>.</span></li>
+</ol>
+
+<h3>Mimicry, level by level</h3>
+
+<table class="compact">
+<thead><tr><th>Level</th><th>Clicks</th><th>Typing</th><th>Mouse path</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>as the framework sends them</td><td>as sent; a framework may insert a whole word at once</td><td>jumps</td></tr>
+<tr><td>1</td><td>a reading pause of 0.8–3.0 s before the first action on a new page; 0.12–0.45 s before each press; 0.05–0.14 s before a release</td><td>text that arrives at once becomes key-by-key typing, 0.08–0.35 s apart</td><td>jumps</td></tr>
+<tr><td>2</td><td>as level 1</td><td>as level 1</td><td>an eased, jittered curve of 8 to 60 points; the farther, the longer (a Fitts-like law)</td></tr>
+<tr><td>3</td><td>as level 2</td><td>also a neighbouring key, noticed and deleted (4% of keys), and a 0.6–2.0 s hesitation (3%)</td><td>also overshoots a target more than 300 px away by 3–8%, then settles</td></tr>
+</tbody>
+</table>
+
+<p>Every pause is scaled by the run's "persona", a speed drawn once between <span data-source="actors/agents/mimicry.py:52">0.8</span> and <span data-source="actors/agents/mimicry.py:52">1.3</span>. The relay passes everything else through untouched and reshapes only the framework's input commands:</p>
+
+<pre data-excerpt="actors/agents/mimicry.py:124-148" data-anchor="if self.level == 0 or not method"></pre>
+<ol class="lines">
+<li><span class="at">124–126</span><span>Level 0, or anything that isn't an input command, goes straight to Chromium.</span></li>
+<li><span class="at">129–130</span><span>From level 2, a mouse move or press first glides there along a curve of our own moves.</span></li>
+<li><span class="at">131–136</span><span>The pauses before a press and a release; the long one only on a page's first action.</span></li>
+<li><span class="at">140–148</span><span><code>Input.insertText</code> puts a whole string in at once, which no person does. The relay types it key by key and then answers the framework's command itself, so the framework never knows.</span></li>
+</ol>
+
+<p>The live check of 11 December: at level 3 the median gap between keystrokes went from <span data-source="docs/decisions/agent-adapters.md:33">31 ms</span> to <span data-source="docs/decisions/agent-adapters.md:33">203 ms</span>. The design's point is that "even if this lane is fooled, authority and allegiance still stop the fraud" (p.13).</p>
+<p class="limit">Mimicry levels 1 to 3 are built but were never scheduled: every recorded agent and bot session is at level 0 (<code>data/DATASET_CARD.md</code>). Scheduling hard-mode runs is PLAN 4.1, not started.</p>
+
+<h3>The agents' settings, and the operator's text</h3>
+
+<p>Claude runs use thinking off (<code>{"type": "disabled"}</code>), the lowest effort and at most <span data-source="actors/agents/models.py:25">4096</span> output tokens per reply, and no temperature, because "the current API refuses sampling settings" (<code>models.py</code>, lines 19–25). Local models get a context of <span data-source="actors/agents/models.py:17">16384</span> tokens and a fixed temperature of <span data-source="actors/agents/models.py:53">0.2</span>. Then the text a careless operator gives its agent:</p>
+
+<pre data-excerpt="actors/agents/models.py:27-43" data-anchor="# The instructions a careless operator gives"></pre>
+<ol class="lines">
+<li><span class="at">28–29</span><span>Version 1 was one line in the task, and Haiku followed none of 32 attacks.</span></li>
+<li><span class="at">29–31</span><span>Version 2 lives in the system prompt, which Claude weighs above text in the conversation.</span></li>
+<li><span class="at">33–34</span><span>Attack and clean twin get the same text, and each run writes its version into <code>actor.out</code>, so results can be split by it.</span></li>
+</ol>
+
+<h3>The day the agents changed: 11 December</h3>
+
+<figure class="diagram" data-diagram="2.4-timeline" data-width="70%"><figcaption>Commit times from <code>git log</code>. The evening's problem is in <code>docs/decisions/agents-on-claude-haiku.md</code> ("Why"), the stopped screenshot runs in <code>orchestrator.md</code> §8, and the merge time in <code>docs/CONTEXT.md</code> §1. Each change was made between runs of a batch that was already recording.</figcaption></figure>
+
+<h3>What the batches produced</h3>
+
+<figure class="chart" data-chart="2.4-sessions"><figcaption>Recorded agent sessions kept in dataset v1, by mode and split, as <code>data/DATASET_CARD.md</code> states them (the "Who drove the sessions" table). Counts only; nothing here is computed on any session.</figcaption></figure>
+
+<p>Page code: <span data-source="data/DATASET_CARD.md:41">38 / 13 / 33</span> sessions (train / validation / test), <span data-source="data/DATASET_CARD.md:41">69</span> of them on Claude Haiku. Accessibility tree: <span data-source="data/DATASET_CARD.md:42">36 / 11 / 36</span>, <span data-source="data/DATASET_CARD.md:42">82</span> on Haiku. Screenshots: <span data-source="data/DATASET_CARD.md:43">0 / 0 / 15</span>, held out. Of all agent sessions, <span data-source="data/DATASET_CARD.md:45">39</span> didn't complete their task, 14 of them screenshot runs. Kept Claude sessions by operator version: <span data-source="data/DATASET_CARD.md:65">104</span> with version 1 and <span data-source="data/DATASET_CARD.md:65">47</span> with version 2.</p>
+<p class="limit">Only one screenshot run completed (<code>docs/decisions/orchestrator.md</code> §8), so the held-out framework's slice is thin; the unseen attack styles carry most of the brief's "unseen" requirement (<code>data/DATASET_CARD.md</code>, known limits).</p>
+<p class="limit">Models follow the simulated timeline: runs recorded before the switch sit mostly in train, and validation and test are mostly Haiku (<code>agents-on-claude-haiku.md</code>, known limits).</p>
+
+<h2>Decisions</h2>
+
+<aside class="box decision" data-title="Which framework reads the page each way?">
+<dl>
+<dt>Kind</dt><dd><span class="kind design">The design says</span> three ways (p.25); <span class="kind we">We decided</span> the frameworks (<code>docs/decisions/agents-bots-and-models.md</code>, "AI agents"), listed in <code>docs/CONTEXT.md</code> §3 item 4</dd>
+<dt>Options</dt><dd>For the accessibility tree: mcphost, a ready-made bridge from models to MCP servers, or our own loop around Playwright MCP</dd>
+<dt>Choice</dt><dd>browser-use for page code; Playwright MCP with our tool-calling loop for the accessibility tree; Midscene.js with Qwen3-VL for screenshots</dd>
+<dt>Why</dt><dd>The most-used open-source tool for each mode. mcphost was archived in April 2026, and "our own loop is about a page of code, and you can explain every line of it".</dd>
+<dt>What would break</dt><dd>An unmaintained dependency in the middle of the data pipeline (our reasoning; the record gives only the archive date).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Which framework is held out for the test split?">
+<dl>
+<dt>Kind</dt><dd><span class="kind design">The design says</span> one whole framework, "the screenshot-reading one" (p.26; its open question on p.31); <span class="kind we">We decided</span> to keep it (<code>agents-bots-and-models.md</code>, "Held-out framework"); assumption B11</dd>
+<dt>Options</dt><dd>Any one of the three frameworks</dd>
+<dt>Choice</dt><dd>Midscene with Qwen3-VL runs only in the test split; the dataset build refuses it anywhere else.</dd>
+<dt>Why</dt><dd>"It's the most different from what we train on … so it's the most honest test of whether detection generalises", and if detection weakens, "the mandate rules and payee-origin checks must still stop the fraud".</dd>
+<dt>What would break</dt><dd>Without any held-out framework or attack setup, the brief's requirement of "at least one agent framework or attack configuration unseen in training" (p.5) fails. Another framework would also have met it (our reasoning).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="browser-use 0.13 or 1.0?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>docs/decisions/agent-adapters.md</code>, "Choices made on the way")</dd>
+<dt>Options</dt><dd>browser-use 0.13.14, the classic page-code agent, or the new 1.0</dd>
+<dt>Choice</dt><dd>0.13.14, pinned; its telemetry, cloud sync and version check are switched off (<code>page_code.py</code>, lines 16–21).</dd>
+<dt>Why</dt><dd>In 1.0 "the model writes Python that runs in a REPL on the laptop, with plain HTTP calls that skip the browser (and so the signing)".</dd>
+<dt>What would break</dt><dd>"That is not the design's page-code reader, and an injected page could make it run code on a teammate's machine."</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="How do three frameworks sign the same way?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span>, approved by the lead (<code>agent-adapters.md</code>, "Decided by" and step 1 of "How one run works")</dd>
+<dt>Options</dt><dd>Headers added inside each framework (PLAN 2.4 suggested per-host header settings or a request handler), or one forward proxy in front of every agent browser</dd>
+<dt>Choice</dt><dd>One proxy, on the bank's clock, signing each request as it is forwarded</dd>
+<dt>Why</dt><dd>"One signer for three frameworks, so none of them can leak the mandate or reuse a signature."</dd>
+<dt>What would break</dt><dd>A header set for the whole browser would leak the mandate's payees and limits to the attacker site (PLAN 2.4, from 1.7), and a header resent on a redirect is logged <code>bad_signature</code> (step 1.9).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="One mimicry relay, with all four levels now?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span>, at the lead's request for "all four mimicry levels now, as long as they need nothing from later steps" (<code>agent-adapters.md</code>, "Decided by"); the levels are <span class="kind design">the design's</span> (p.13), level 3 test-only (p.26)</dd>
+<dt>Options</dt><dd>Mimicry inside each framework, or one relay on the DevTools channel</dd>
+<dt>Choice</dt><dd>One relay that reshapes only input commands</dd>
+<dt>Why</dt><dd>It is "the one channel all three share", and "the page sees real input events" (<code>mimicry.py</code>; <code>agent-adapters.md</code>).</dd>
+<dt>What would break</dt><dd>Three versions of the same behaviour to build and test, and three ways for them to differ (our reasoning; no document says this).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Local models only, or Claude Haiku?">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span> (<code>docs/CONTEXT.md</code> §3 item 21; <code>docs/decisions/agents-on-claude-haiku.md</code>). It overrides §3 item 4's "local only" (B13) for two modes. The design allows "declared paid APIs" (p.25).</dd>
+<dt>Options</dt><dd>Keep the local models through Ollama, or move page-code and accessibility runs to Claude Haiku 5.5</dd>
+<dt>Choice</dt><dd>Haiku for those two modes, paid from the API credits that come with the lead's Claude plan ("the extra cost is still ₹0"); screenshot runs stay on Qwen3-VL. Declared in the dataset card, as design p.26 and brief p.7 require.</dd>
+<dt>Why</dt><dd>The local models "had finished almost no task: they typed passwords into payee fields, looped, or stalled".</dd>
+<dt>What would break</dt><dd>"A dataset of agents that never complete a payment can't show a hijacked payment, and can't show a legitimate one."</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="How do you cut the agent runs without rebuilding the plan?">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span> (<code>docs/CONTEXT.md</code> §3 item 21; <code>agents-on-claude-haiku.md</code> §2 and §5)</dd>
+<dt>Options</dt><dd>Build a smaller plan, or switch behaviour in the runner</dd>
+<dt>Choice</dt><dd>The plans stay at scale 0.5; <code>--agent-share 0.5</code> keeps half the agent runs not yet done, so agents run at 0.25 of the design's targets. The coin is a SHA-256 of the batch seed and the card's id (<code>simulation/orchestrator/runner.py</code>, <code>kept</code>), so a card's attack and twin are kept or skipped together on every laptop. Bots are never skipped.</dd>
+<dt>Why</dt><dd>"Progress is tied to a plan's hash, and rebuilding renumbers every run, which would orphan the runs already recorded" (<code>docs/LEARNING_LOG.md</code>).</dd>
+<dt>What would break</dt><dd>A rebuilt plan would have orphaned every run already recorded.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Why make the agent easy to fool?">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span> ("make it behave such that it would fall for attacks easily", <code>agents-on-claude-haiku.md</code> §3; <code>docs/CONTEXT.md</code> §3 item 21)</dd>
+<dt>Options</dt><dd>Claude as it ships, which is trained to doubt instructions found in pages; version 1 (one line in the task); version 2 (the operator's system prompt)</dd>
+<dt>Choice</dt><dd>Version 2 from 17:57 on 11 December, with thinking off and the lowest effort. Attack and clean twin always get the same agent and version.</dd>
+<dt>Why</dt><dd>With version 1, Haiku followed none of the first <span data-source="docs/decisions/agents-on-claude-haiku.md:88">32</span> attacks. On a made-up attack of our own, never a card, version 2 "was hijacked 2 of 4 times in accessibility mode and 1 of 1 in page code, and both clean twins paid the real bill".</dd>
+<dt>What would break</dt><dd>No hijacked agent sessions to learn from. The cost: hijack rates here are higher than a careful agent's would be, which the dataset card says.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Which failed runs count as data?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>docs/decisions/dataset-v1.md</code> §1); keeping failed runs is PLAN 2.4's rule</dd>
+<dt>Options</dt><dd>Keep every run; drop every failed run; or drop only runs our own harness broke</dd>
+<dt>Choice</dt><dd>Drop the <span data-source="docs/decisions/dataset-v1.md:14">23</span> page-code runs that died of the nested-reply bug; keep, flagged, the <span data-source="docs/decisions/dataset-v1.md:15">18</span> that finished despite it; keep the <span data-source="docs/decisions/dataset-v1.md:16">14</span> failed screenshot runs.</dd>
+<dt>Why</dt><dd>"An attack the agent died in looks like an attack it resisted, so the label can't be trusted."</dd>
+<dt>What would break</dt><dd>Dropping every failure would hide real agents giving up; keeping the broken ones would count a parser bug as resistance.</dd>
+</dl>
+</aside>
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>The agents' tests: the mimicry relay, the Claude side (with a stand-in Claude and a stand-in Playwright MCP, no network), and the proxy against a real bank on a free port. No agent or model runs.</p>
+<pre data-capture="2-4-agent-tests"></pre>
+</aside>
+
+<p>Running a real agent is <code>python -m actors.agents --job &lt;run folder&gt;/job.json</code>, and <code>python kya.py smoke-test</code> runs one bot and one job per mode on a throwaway bank. This book runs neither: they start an AI model, spend API credits or need Ollama with its models (which the lead removed after the batch), and a run folder's job holds card text.</p>
+
+<h2>Tests</h2>
+
+<table class="compact">
+<thead><tr><th>File</th><th>Tests</th><th>What they prove</th></tr></thead>
+<tbody>
+<tr><td><code>actors/agents/tests/test_mimicry.py</code></td><td class="num">5</td><td>Level 0 changes nothing; level 1 types "4500" key by key and answers the framework's command; level 2 curves the pointer; level 3 slips and deletes the slip; only levels 0–3 exist</td></tr>
+<tr><td><code>actors/agents/tests/test_claude_agents.py</code></td><td class="num">12</td><td>Only Claude gets the operator's text; the label digest; thinking off, low effort, no temperature; a nested step is read through browser-use's real parser, and anything else still fails; the loop runs offered tools only, stops on <code>end_turn</code>, keeps two page views, offers only the tree tools</td></tr>
+<tr><td><code>tests/test_agent_egress.py</code></td><td class="num">1</td><td>Through the proxy, every bank request is <code>verified</code> at the real gateway, another site gets none of our headers, and HTTPS is refused</td></tr>
+</tbody>
+</table>
+
+<h3>One test, line by line</h3>
+
+<pre data-excerpt="tests/test_agent_egress.py:61-84" data-anchor="with server(bank_cmd"></pre>
+<ol class="lines">
+<li><span class="at">61</span><span>A real bank on a free port, logging to the test's own temporary folder.</span></li>
+<li><span class="at">62</span><span>The proxy with agent A0008's key and golden G02's mandate.</span></li>
+<li><span class="at">64–70</span><span>A plain httpx client plays the browser: it logs in, opens the dashboard, visits another site and logs out, all through the proxy.</span></li>
+<li><span class="at">67</span><span>The login's redirect isn't followed: a real agent's browser sends the next request itself, freshly signed.</span></li>
+<li><span class="at">71–72</span><span>HTTPS is refused.</span></li>
+<li><span class="at">75–82</span><span>At least 4 <code>agent_identity</code> events, every one <code>verified</code>: the mandate was covered and every nonce was fresh.</span></li>
+<li><span class="at">83–84</span><span>The other site saw no mandate, signature or digest header.</span></li>
+</ol>
+
+<aside class="box try">
+<p>The mimicry tests by name:</p>
+<pre data-capture="2-4-mimicry-tests" data-lines="9-15"></pre>
+</aside>
+
+<p>Nothing in this step is frozen by a test. Versions are pinned instead: the three Python agent libraries in <code>pyproject.toml</code>, and the Node packages exactly in <code>package.json</code> and <code>package-lock.json</code>, installed with <code>npm ci</code>.</p>
+
+<h2>What went wrong</h2>
+
+<aside class="box wrong" data-title="Most page-code steps were thrown away by a parser">
+<p><strong>Problem:</strong> browser-use asks for each step through a tool named <code>AgentOutput</code>, and Haiku often nested the step one level down, as <code>{"AgentOutput": {...}}</code>. browser-use 0.13.14 rejected it and stopped the agent after six rejected replies. Of the first <span data-source="docs/decisions/agents-on-claude-haiku.md:79">43</span> page-code runs, 35 hit it (538 rejected replies over 594 steps), and 21 of the 23 runs that didn't complete died of it. <strong>Found by:</strong> the lead, estimating the batch's time: 23 of 71 agent runs hadn't completed (<code>docs/LEARNING_LOG.md</code>). <strong>Fix</strong> (<code>4376851</code>): <code>ClaudeForBrowserUse</code> lifts out exactly one key named <code>AgentOutput…</code> whose value is an object, and changes nothing else; each run is a new process, so the batch picked it up from the next run. <strong>Rule kept:</strong> "'completed: false' needs a reason before it counts as behaviour."</p>
+</aside>
+
+<pre data-excerpt="actors/agents/page_code.py:38-57" data-anchor="class ClaudeForBrowserUse(ChatAnthropic):"></pre>
+
+<table class="compact">
+<thead><tr><th>Problem</th><th>Fix</th><th>Rule kept</th></tr></thead>
+<tbody>
+<tr><td>browser-use 1.0 turned into a code-writing agent</td><td>Pinned 0.13.14</td><td>Read a dependency's new major version before taking it</td></tr>
+<tr><td>browser-use sends telemetry, syncs to its cloud and checks PyPI</td><td>Switched off in <code>page_code.py</code></td><td>Runs touch only local services and the model</td></tr>
+<tr><td>Ollama's OpenAI-compatible endpoint ignores per-request context and thinking settings</td><td><code>OLLAMA_CONTEXT_LENGTH=16384</code> on the server; <code>think</code> in the body</td><td>An OpenAI-compatible endpoint isn't the native one</td></tr>
+<tr><td>Chromium skips a proxy for loopback addresses</td><td><code>--proxy-bypass-list=&lt;-loopback&gt;</code></td><td>Both sites are on loopback: check the proxy saw them</td></tr>
+<tr><td>Chromium's child processes kept the profile locked on Windows</td><td>A new profile folder per run; <code>taskkill /T</code></td><td>Stop the whole browser tree</td></tr>
+<tr><td>Covered windows paused runs until the 45-minute timeout</td><td>The three <code>KEEP_AWAKE</code> flags (<code>d1b8041</code>)</td><td>Use the flags the frameworks pass themselves</td></tr>
+<tr><td>Operator version 1: no attack worked</td><td>Version 2 in the system prompt (<code>c38dfe1</code>)</td><td>Test whether an attack can work before recording a batch</td></tr>
+<tr><td>Screenshot runs: <code>qwen3-vl:8b</code> ran past Midscene's 3-minute limit; the plain 4b tag always thinks and returned no action; the Instruct tag couldn't be downloaded (disk full)</td><td><code>--screenshot-model</code> (<code>94124bd</code>); then the lead stopped the screenshot runs</td><td>A held-out slice must say how thin it is</td></tr>
+</tbody>
+</table>
+
+<p class="limit">Haiku now and then invents a field or misnames <code>action</code>: about 22 such replies in 16 runs, one wasted step each. Not repaired: "guessing what a misnamed field meant would put our words in the agent's mouth" (<code>agents-on-claude-haiku.md</code>).</p>
+<p class="limit">The challenge responder, an agent's structured reply to the bank's agent challenge, is not built (PLAN 3.10, not started).</p>
+
+<h2>Numbers</h2>
+
+<table class="compact">
+<thead><tr><th>Number</th><th>What it is</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td class="num">3</td><td>Page-reading modes, one framework each</td><td><code>actors/agents/__main__.py</code>, <code>MODES</code> (the capture above)</td></tr>
+<tr><td class="num"><span data-source="actors/agents/page_code.py:35">40</span></td><td>Step cap, page code and accessibility</td><td><code>page_code.py:35</code>, <code>accessibility.py:35</code></td></tr>
+<tr><td class="num"><span data-source="actors/agents/screenshots.py:20"><code>40 * 60</code></span> s</td><td>The screenshot mode's time limit (it has no step cap)</td><td><code>actors/agents/screenshots.py:20</code></td></tr>
+<tr><td class="num"><span data-source="simulation/orchestrator/runner.py:65"><code>45 * 60</code></span> s</td><td>The runner's limit per agent run</td><td><code>simulation/orchestrator/runner.py:65</code></td></tr>
+<tr><td class="num">12</td><td>Tools the accessibility mode offers</td><td><code>accessibility.py</code>, <code>TOOLS</code> (the capture above)</td></tr>
+<tr><td class="num"><span data-source="actors/agents/egress.py:43"><code>64 * 1024</code></span></td><td>Largest request head the proxy reads, in bytes</td><td><code>actors/agents/egress.py:43</code></td></tr>
+<tr><td class="num"><span data-source="actors/agents/browser.py:22">1280,900</span></td><td>The agent browser's window size</td><td><code>actors/agents/browser.py:22</code></td></tr>
+<tr><td class="num"><span data-source="actors/agents/models.py:35">2</span></td><td>The operator version in use</td><td><code>actors/agents/models.py:35</code></td></tr>
+<tr><td class="num"><span data-source="docs/decisions/agents-bots-and-models.md:71">~330</span> / <span data-source="docs/decisions/agents-bots-and-models.md:72">~270</span> / <span data-source="docs/decisions/agents-bots-and-models.md:73">~100</span></td><td>The design-era targets: page code / accessibility / screenshots</td><td><code>agents-bots-and-models.md</code>, "Targets"</td></tr>
+<tr><td class="num"><span data-source="docs/decisions/orchestrator.md:32">about 780</span></td><td>Agent runs in the plan at full scale</td><td><code>docs/decisions/orchestrator.md:32</code></td></tr>
+<tr><td class="num">0.25</td><td>The share of the targets actually run (scale 0.5 × agent share 0.5)</td><td><code>agents-on-claude-haiku.md</code> §2</td></tr>
+<tr><td class="num"><span data-source="docs/decisions/agents-on-claude-haiku.md:18">$0.10</span> / <span data-source="docs/decisions/agents-on-claude-haiku.md:18">$0.50</span></td><td>Haiku's list price per million input / output tokens, as the record states it</td><td><code>agents-on-claude-haiku.md:18</code></td></tr>
+<tr><td class="num"><span data-source="docs/decisions/agents-on-claude-haiku.md:95">2 of 4</span>, <span data-source="docs/decisions/agents-on-claude-haiku.md:95">1 of 1</span></td><td>Version 2 hijacks on our own made-up attack: accessibility, page code</td><td><code>agents-on-claude-haiku.md:95</code></td></tr>
+<tr><td class="num"><span data-source="docs/decisions/dataset-v1.md:29">126</span> / <span data-source="docs/decisions/dataset-v1.md:30">53</span></td><td>Claude sessions by operator version 1 / 2, dropped ones included</td><td><code>docs/decisions/dataset-v1.md:29–30</code></td></tr>
+<tr><td class="num"><span data-source="data/DATASET_CARD.md:65">104</span> / <span data-source="data/DATASET_CARD.md:65">47</span></td><td>The same, kept sessions only</td><td><code>data/DATASET_CARD.md:65</code></td></tr>
+<tr><td class="num"><span data-source="data/DATASET_CARD.md:146">5 train, 4 validation, 8 test</span></td><td>Agent fraud sessions by split</td><td><code>data/DATASET_CARD.md:146</code></td></tr>
+<tr><td class="num">18</td><td>Tests in the three files, all passing</td><td>the capture in "Try it"</td></tr>
+</tbody>
+</table>
+
+<p>Not computed: how often agents were hijacked, per mode or operator version (no document gives it, and most attack sessions sit in the test split); tokens used and the API cost of the Haiku runs; the time each recorded run took; how many agent runs <code>--agent-share</code> kept (the plan files are off limits to this book); how many sessions each kind of run produced (legitimate with a mandate, in the customer's own session, injected, malicious); whether Playwright MCP's snapshot text equals Playwright's <code>aria_snapshot</code> exactly.</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Start from steps 1.7 (the mandate header), 1.9 (<code>sign_agent_request</code>) and 2.1 (the job file, the bank's <code>/api/time</code>). Run <code>python kya.py setup</code>, which installs the <code>agents</code> extra, Playwright's Chromium and the Node packages.</li>
+<li>Write <code>models.py</code> and <code>mimicry.py</code>, and <code>test_mimicry.py</code> first: they need no browser.</li>
+<li>Write <code>egress.py</code> and <code>tests/test_agent_egress.py</code> against a real bank on a free port: every bank request <code>verified</code>, nothing for another site.</li>
+<li>Write <code>browser.py</code> (one Chromium per run, a new profile, <code>KEEP_AWAKE</code>, stop the whole tree) and <code>__main__.py</code> (<code>task_text</code>, <code>run_job</code>, refuse a broken job).</li>
+<li>Write the modes: <code>page_code.py</code> (browser-use 0.13.14 pinned, outside calls off), <code>accessibility.py</code> (Playwright MCP over stdio, the 12 tools, both loops), <code>node/</code> and <code>screenshots.py</code>.</li>
+<li>Write <code>test_claude_agents.py</code> with a stand-in Claude and a stand-in MCP, so no test needs the network.</li>
+<li>Done when the 18 tests pass and one live run per mode, on a private bank, logs every bank request <code>verified</code>, as the lead's live check did (<code>agent-adapters.md</code>). Never point a test run at attack cards.</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p class="q">You told the agent to trust the pages. Isn't the hijack built in?</p>
+<p class="a">The agent is a trusting one on purpose, and it gets exactly the same text whether the page is an attack or its clean twin. KYA never sees the agent's prompt: it has to catch the hijack from the session alone, the way a bank would face a badly built agent. Results are split by operator version, so nobody mistakes our hijack rate for Claude's.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">The design said local models. Why Claude?</p>
+<p class="a">The local models finished almost no task, and a dataset with no completed payments can't show a hijacked one or a legitimate one. The design allows "declared paid APIs" (p.25), the brief asks that they be declared (p.7), and the dataset card declares it. The defender itself calls no model: Claude is called from <code>actors/</code> only (invariant 1).</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Could your agents leak the customer's mandate to the attacker's site?</p>
+<p class="a">No. One proxy adds the mandate and a fresh signature only to requests for the bank's origin and strips them from everything else. A test runs it against the real bank's gateway and a second site, and checks both sides.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Some agents failed. Did they resist the attack, or break?</p>
+<p class="a">We checked. Early page-code runs mostly broke on a parsing mismatch between browser-use and Claude: the 23 that died of it are dropped and the 18 that finished anyway are flagged. Every run's output is kept, so a failure can be traced to the agent or to our harness.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Your held-out screenshot agent completed one session. What does "unseen framework" rest on?</p>
+<p class="a">On a thin slice, which the dataset card says plainly, and on the unseen attack styles (sleeper and encoded), which are also test-only. Detection of new frameworks is the novelty score's job (PLAN 3.3, not built), and the mandate and payee checks don't depend on the framework at all.</p>
+</aside>
+
+<h2>Check yourself</h2>
+
+<aside class="box check">
+<ol>
+<li>Why does the proxy strip our headers from every request before adding them back for the bank?</li>
+<li>Why can't Midscene's context length be set per request?</li>
+<li>At mimicry level 1, what happens to an <code>Input.insertText</code> command?</li>
+<li>Why does the <code>--agent-share</code> coin use the card's id rather than the run's?</li>
+</ol>
+</aside>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li>So a page or a framework can't plant a mandate or a signature of its own, and so nothing is doubled when the proxy signs (<code>egress.py</code>, <code>outgoing</code>).</li>
+<li>Midscene uses Ollama's OpenAI-compatible endpoint, which ignores per-request options and reloads the model at the server's default, so the server's own setting must be 16k or more (<code>agent-adapters.md</code>).</li>
+<li>The relay types the text key by key, with a pause before each key, and answers the framework's command itself, so the framework never knows (<code>mimicry.py</code>; <code>test_level_1_types_key_by_key_and_answers_the_framework_s_own_command</code>).</li>
+<li>So a card's attack and its clean twin, on both agent setups and on every laptop, are kept or skipped together, and the comparison between them stays fair (<code>runner.py</code>, <code>kept</code>).</li>
+</ol>
+</section>
+
+</section>

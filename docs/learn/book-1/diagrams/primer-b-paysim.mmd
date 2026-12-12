@@ -1,0 +1,10 @@
+---
+config:
+  look: handDrawn
+---
+flowchart LR
+  PS[("PaySim: 6,362,620<br/>simulated payments<br/>(a phone-money service,<br/>its own currency)")] -- "kya.py paysim profile" --> SH["four shapes, no people:<br/>amount spread, hour of day,<br/>senders per receiver,<br/>fraud size and timing"]
+  IN["India's official averages<br/>(RBI, PIB, NPCI)"] --> RU["rupees.py: each kind's<br/>shape, scaled to its<br/>Indian average"]
+  SH --> RU
+  RU --> W["the synthetic world:<br/>300 invented customers,<br/>their payees and history"]
+  W --> D["hash pinned in a test:<br/>the same world on every laptop"]

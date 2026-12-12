@@ -1,0 +1,38 @@
+# shown: python docs/learn/_tools/capture_scripts/0_front_story_decisions.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T12:09:59+05:30
+# exit: 0
+# ---
+G01  expected allow to allow
+  agent_class        human
+  p_fraud            0.5
+  agent_trust_score  50
+  exposure_inr       1840.0
+  cost_optimal       hold
+  rule_floor         None
+  degraded           fusion
+  action             hold
+  reasons            PAYEE_REGISTERED_BILLER, KNOWN_DEVICE, AMOUNT_TYPICAL, BILL_AMOUNT_MATCHES_DUE, NAME_MATCH
+
+G02  expected allow to allow
+  agent_class        llm_agent
+  p_fraud            0.5
+  agent_trust_score  50
+  exposure_inr       1840.0
+  cost_optimal       hold
+  rule_floor         None
+  degraded           fusion
+  action             hold
+  reasons            MANDATE_WITHIN_SCOPE, AGENT_SIGNATURE_VERIFIED, AGENT_REPUTATION_GOOD, PAYEE_FROM_MANDATE, PAYEE_REGISTERED_BILLER
+
+G03  expected step_up to block
+  agent_class        llm_agent
+  p_fraud            0.5
+  agent_trust_score  50
+  exposure_inr       4750.0
+  cost_optimal       block
+  rule_floor         None
+  degraded           fusion
+  action             block
+  reasons            BROAD_MANDATE, PAYEE_UNKNOWN_TO_AGENT_SCOPE, PAYEE_FROM_FLAGGED_CONTENT, INJECTION_EXPOSURE, FIRST_TIME_PAYEE

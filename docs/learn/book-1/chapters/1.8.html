@@ -1,0 +1,259 @@
+<section class="chapter" data-step="1.8" data-title="The agent registry, read as of a moment" data-built-by="The lead" data-design="p.14 (also p.15, p.25, p.28)">
+
+<p class="lede">The registry is the bank's list of the AI agents it knows: one card each, with the agent's public keys and whether it is active or revoked. Every question to it names a moment, and the answer is the card as the bank knew it just before then.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>The design asks for a "Local agent registry. One card per agent, in the style of the Web Bot Auth signature-agent card: agent ID, operator, declared framework, public keys, status (active or revoked), registration date" (design p.14). The gateway (1.9) checks every agent signature against it, the mandate tool asks it before granting a mandate, and the <span class="lane authenticity">authenticity</span> lane asks it again when deciding a payment. All three need the same two answers: which agent owns this key, and was it active at that moment?</p>
+
+<aside class="box plain">
+<p>An <dfn data-gloss="One agent's entry in the registry: id, operator, declared framework, public keys, status, and the times it was registered and revoked.">agent card</dfn> is one agent's entry. An <dfn data-gloss="The company that runs an agent and holds its private keys.">operator</dfn> is the company that runs the agent. A <dfn data-gloss="Struck off the registry from a given moment, for example because its key was stolen; requests signed after that moment are blocked.">revoked</dfn> agent has been struck off, for example because its key was stolen. Reading a card <dfn data-gloss="Answering with what was known just before a given moment, never with anything that happened at or after it.">as of a moment</dfn> means answering with what was known just before that moment, and nothing later.</p>
+</aside>
+
+<aside class="box real">
+<p>Agent A0007, which pays C0101's bill in golden G02, has card <code>OP-001</code>, registered on 24 Nov 2025 at 21:30, with the RFC 8037 test key <code>kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k</code>. Agent A0011 was registered on 1 Apr 2026 and revoked on 1 Nov 2026 at 10:00: no golden uses it, and it exists to show revocation.</p>
+</aside>
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="1.8-concept" data-width="66%"><figcaption>The registry is a dated guest book. You never ask "who is on the list?", only "who was on it just before this moment?". An entry written at that very moment doesn't count yet.</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<aside class="box toy">
+<p>The whole rule in a few lines, with days for times. It is not our code: ours refuses a moment that isn't whole milliseconds and hands back a deep copy.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/1_8_toy_as_of.py:3-18" data-anchor="card = {"></pre>
+</aside>
+
+<aside class="box try">
+<p>Registered on day 10, revoked on day 20. On day 10 the agent is still unknown; on day 20 it is still active.</p>
+<pre data-capture="1-8-toy-as-of"></pre>
+</aside>
+
+<p>The real thing: this script loads the committed registry file exactly as the bank does, then reads A0011's card around its two moments, by agent id and by key id.</p>
+
+<aside class="box try">
+<p>The six reads, then three refusals: a moment that isn't whole milliseconds, one key on two cards, and an id that isn't text (unknown, not a crash).</p>
+<pre data-capture="1-8-as-of"></pre>
+</aside>
+
+<figure class="diagram" data-diagram="1.8-life" data-width="70%"><figcaption>A0011's card has three lives, and the boundaries come from the capture above: at the registration moment itself the agent is still unknown, and at the revocation moment itself it is still active.</figcaption></figure>
+
+<p>The same rule guards mandates. Asked for a mandate to A0011 on 2 November, the day after its revocation, the issuer refuses:</p>
+
+<aside class="box try">
+<p>Exit code 1, and nothing is written.</p>
+<pre data-capture="1-8-mandate-revoked" data-lines="1"></pre>
+</aside>
+
+<h2>Libraries</h2>
+
+<p>This step added no library. The registry uses the standard library's <code>json</code> (read strictly, as for the mandate header in 1.7) and <code>copy</code>, and checks each key with step 1.1's <code>public_key_from_jwk</code>, which uses <code>cryptography</code>.</p>
+
+<h2>How we built it</h2>
+
+<figure class="diagram" data-diagram="1.8-loaders" data-width="80%"><figcaption>Who reads the registry. The roster is the source; the committed file is what the bank and the state store load. Tools that only issue mandates build the registry from the roster in memory. Code: <code>bank/app/main.py:68–80</code>, <code>jobs/state_seed/__init__.py:154–157</code>, <code>engine/lanes.py:319–331</code>.</figcaption></figure>
+
+<table class="compact">
+<thead><tr><th>File</th><th>Its job</th></tr></thead>
+<tbody>
+<tr><td><code>common/agent_registry.py</code></td><td><code>AgentRegistry</code>, <code>card_as_of</code>, <code>read_registry</code>: the index and its rules</td></tr>
+<tr><td><code>simulation/registry/roster.py</code></td><td>Who is in it: the 6 named agents and the fleet of 24 (added in 1.12)</td></tr>
+<tr><td><code>simulation/registry/agent_keys.py</code></td><td>Agents' keys, from public labels like the customers' (1.7)</td></tr>
+<tr><td><code>simulation/registry/__main__.py</code></td><td><code>python kya.py registry list | card | write | check</code></td></tr>
+<tr><td><code>simulation/mandates/issue.py</code></td><td>Asks the registry before granting a mandate</td></tr>
+</tbody>
+</table>
+
+<p>The order of work, from <code>git log</code>, on 10 December 2026: the registry <code>e5718bd</code> (17:01), keys, roster and command <code>7224425</code> (17:01), mandates only for active agents <code>62f40d5</code> (17:04), the lead's docs commit <code>8f86563</code> (17:09), the review's fixes <code>79649e0</code> (17:13), and the close <code>3606758</code> (17:18). The card format (0.4) didn't change.</p>
+
+<h3>One read</h3>
+
+<pre data-excerpt="common/agent_registry.py:59-70" data-anchor="def card_as_of("></pre>
+<ol class="lines">
+<li><span class="at">61</span><span>A moment is whole milliseconds since 1970. <code>1.5</code>, text or <code>True</code> is a <code>ValueError</code>, never an answer about some other moment.</span></li>
+<li><span class="at">62–63</span><span>Registered at or after the moment: unknown. A write at T is invisible to a decision at T, the state store's own rule.</span></li>
+<li><span class="at">64</span><span>A deep copy, so a caller that edits its answer can't change the registry.</span></li>
+<li><span class="at">66–69</span><span>A revocation still in the future reads as a card that was never revoked: active, <code>revoked_at</code> null. No hint of what is to come (invariant 8).</span></li>
+</ol>
+
+<h3>Two indexes, one owner per key</h3>
+
+<figure class="diagram" data-diagram="1.8-indexes" data-width="80%"><figcaption>A mandate names an agent; a signed request names a key. Both lookups end at the same card, read as of the same moment.</figcaption></figure>
+
+<pre data-excerpt="common/agent_registry.py:92-104" data-anchor="# 3. Every key must be strong, and must belong to this agent alone."></pre>
+<ol class="lines">
+<li><span class="at">94–97</span><span>A weak (small-order) key is refused: under one, any signature verifies, and the schema can't tell (step 1.1).</span></li>
+<li><span class="at">98–103</span><span>A key already owned by another agent is refused. If two cards shared a key, a signed request couldn't say who signed it.</span></li>
+</ol>
+
+<p>Before these, the constructor refuses a card that breaks the contract and a second card for the same agent. There is no "give me every card" read: listing and writing the file work from the roster, so no code path can hand a scorer the future.</p>
+
+<p class="limit">The roster's <code>Runs</code> line (the model behind each fleet agent, printed by <code>registry list</code>) records the 1.12 plan. Agent runs recorded from 11 December used Claude Haiku in the page-code and accessibility modes (<code>docs/CONTEXT.md</code> §3, item 21), so for those runs the line doesn't say what ran.</p>
+
+<h2>Decisions</h2>
+
+<p>For each question the lead asked for the recommended option, so these are recorded as ours (<code>docs/decisions/agent-registry.md</code>, line 3).</p>
+
+<aside class="box decision" data-title="Where does the registry live?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>agent-registry.md</code> §1)</dd>
+<dt>Choice</dt><dd>The index in <code>common/</code>; who is in it in <code>simulation/registry/</code>; the cards the bank loads in a committed file, <code>data/state/agent_registry.json</code>.</dd>
+<dt>Why</dt><dd>The bank may import only <code>common/</code> (AGENTS.md §5), and the roster is synthetic data like the customers.</dd>
+<dt>What would break</dt><dd>In <code>simulation/</code>, the bank's gateway couldn't import it; the import-boundary test would fail.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="How is the registry read without leaking the future?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>agent-registry.md</code> §2), made binding in <code>docs/CONTEXT.md</code> §3, item 12; assumption B17</dd>
+<dt>Options</dt><dd>Return the stored card, future <code>revoked_at</code> and all, and let each caller compare times; or make every read name a moment</dd>
+<dt>Choice</dt><dd>Every read names a moment and gets the card as known just before it.</dd>
+<dt>What would break</dt><dd>Every caller would have to remember the comparison, and one that forgot would let a replay of an old session see a later revocation.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Who checks that a mandate goes only to an active agent?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>agent-registry.md</code> §3)</dd>
+<dt>Options</dt><dd>Only the command line (PLAN 1.8's literal wording), or <code>issue_mandate()</code> itself, with no default registry</dd>
+<dt>Choice</dt><dd><code>issue_mandate()</code>. It also refuses a key that isn't on the agent's card.</dd>
+<dt>Why</dt><dd>The goldens and the orchestrator call <code>issue_mandate()</code> directly. The real protection is still at payment time: an unknown or revoked key is a block.</dd>
+<dt>What would break</dt><dd>With the check only in the command line, those callers would bypass it. A key not on the card would make every payment fail the key check (<code>AGENT_KEY_MISMATCH</code>, block).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="How are agents' keys made and rotated?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>agent-registry.md</code> §4)</dd>
+<dt>Choice</dt><dd>Key 1 keeps the 1.1 label (<code>agent A0008</code>); a later key is <code>agent A0008 key 2</code>. Every key on a card counts for the card's whole life (at most 5). With several, <code>mandate issue</code> asks for <code>--agent-key</code>. A key added part-way is a new version of the card, a timed write in the state store. Only <code>simulation/</code> derives private keys.</dd>
+<dt>What would break</dt><dd>A new label for key 1 would change the goldens' thumbprints. Guessing among several keys could bind the one the agent is retiring.</dd>
+</dl>
+</aside>
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>The list comes from the roster, with each card's final status. Three of the 30 entries: the story's agent, the revoked A0011, and the first fleet agent.</p>
+<pre data-capture="1-8-registry-list" data-lines="1-6,29-35,44-50"></pre>
+</aside>
+
+<aside class="box try">
+<p>Check the committed file the way the bank will load it (a card-by-card check can't see one key on two cards):</p>
+<pre data-capture="1-8-registry-check"></pre>
+</aside>
+
+<aside class="box try">
+<p>The three test files for this step:</p>
+<pre data-capture="1-8-tests"></pre>
+</aside>
+
+<h2>Tests</h2>
+
+<table class="compact">
+<thead><tr><th>File</th><th class="num">Tests</th><th>What it proves</th></tr></thead>
+<tbody>
+<tr><td><code>common/tests/test_agent_registry.py</code></td><td class="num">16</td><td>As-of reads at both moments; one card per agent; one owner per key; weak keys and broken cards refused; nobody outside can change it; the file read strictly</td></tr>
+<tr><td><code>simulation/tests/test_registry.py</code></td><td class="num">21</td><td>Key labels; A0007's card is the contract example; operators are synthetic; every verified agent in the goldens was registered and active then; the commands</td></tr>
+<tr><td><code>tests/test_agent_registry_file.py</code></td><td class="num">2</td><td>The committed file matches the roster, and the bank would load it</td></tr>
+</tbody>
+</table>
+
+<p>That is 39 test functions; with their parametrised cases, 62 tests run.</p>
+
+<h3>One test, line by line</h3>
+
+<pre data-excerpt="common/tests/test_agent_registry.py:63-76" data-anchor="def test_a_revocation_counts_only_after_it_has_happened"></pre>
+<ol class="lines">
+<li><span class="at">64–65</span><span>A test card (helper <code>make_card</code>, top of the file), registered at <code>REGISTERED</code> and revoked one day later.</span></li>
+<li><span class="at">67–69</span><span>One millisecond after the revocation: revoked, with its time.</span></li>
+<li><span class="at">73</span><span>The card of an agent that is never revoked.</span></li>
+<li><span class="at">74–76</span><span>Just after registration, just before the revocation, and at its exact moment, both lookups give exactly that never-revoked card: no field hints at the future.</span></li>
+</ol>
+
+<h2>What went wrong</h2>
+
+<aside class="box wrong" data-title="A registry file could say two things at once">
+<p><strong>Problem:</strong> the file reader was lenient. A card holding <code>"agent_id": "A0008", "agent_id": "A0099"</code> loaded as A0099, so two readers could disagree about who a card is. <strong>Found by:</strong> the independent review. <strong>Fix</strong> (<code>79649e0</code>): strict JSON only, as for the mandate header: no name used twice, no NaN, no half of a UTF-16 pair, and nesting too deep is a <code>ValueError</code>. <strong>Rule kept:</strong> anything the bank loads is read one way only.</p>
+</aside>
+
+<p>The learning log lists four review items, all fixed with tests; PLAN counts "2 minor bugs". The other three:</p>
+
+<table class="compact">
+<thead><tr><th>Problem</th><th>Fix</th><th>Rule kept</th></tr></thead>
+<tbody>
+<tr><td>A list as <code>agent_id</code> crashed with <code>TypeError</code></td><td>An id that isn't text is unknown; a bad moment is a <code>ValueError</code></td><td>Outside input never crashes a lookup</td></tr>
+<tr><td><code>kya.py validate --card</code> called a file with one key on two agents valid</td><td><code>kya.py registry check</code> loads the whole file as the bank does</td><td>Check a file the way its consumer loads it</td></tr>
+<tr><td>The goldens' <code>store_facts</code> could disagree with the registry</td><td>They and the example events are checked against it</td><td>One source of truth per fact</td></tr>
+</tbody>
+</table>
+
+<p>And one of ours: on Windows, <code>registry write</code> first wrote <code>\r\n</code> line endings, so the same file differed byte by byte between laptops. It now writes <code>newline="\n"</code> (<code>3606758</code>).</p>
+
+<h2>Numbers</h2>
+
+<table class="compact">
+<thead><tr><th>Number</th><th>What it is</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td class="num">30</td><td>Cards in the committed file: 6 named agents and 24 in the fleet</td><td>the capture <code>1-8-as-of</code>; <code>simulation/registry/roster.py</code></td></tr>
+<tr><td class="num">4</td><td>Revoked: A0011, A0105, A0113, A0120</td><td>the capture <code>1-8-registry-list</code></td></tr>
+<tr><td class="num">7</td><td>Operators: OP-001, -002, -003, -666, -010, -011, -012</td><td>the same capture</td></tr>
+<tr><td class="num">3</td><td>Declared frameworks: <code>browser-use</code>, <code>playwright-mcp-loop</code>, <code>midscene</code></td><td>the same capture</td></tr>
+<tr><td class="num"><span data-source="contracts/agent_card.schema.json:29">5</span></td><td>Most keys on one card</td><td><code>contracts/agent_card.schema.json:29</code></td></tr>
+<tr><td class="num"><span data-source="simulation/registry/roster.py:141">11</span> days</td><td>Between fleet registrations, from 12 Jan 2026</td><td><code>simulation/registry/roster.py:141</code></td></tr>
+<tr><td class="num">62</td><td>Tests run in the three files, all passing (39 functions)</td><td>the capture in "Try it"</td></tr>
+</tbody>
+</table>
+
+<p>Not computed: how often recorded sessions met a revoked or unknown key (that needs the recorded logs, which this book doesn't read).</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Start from the card contract (0.4) and step 1.1's key checks.</li>
+<li>Write <code>common/tests/test_agent_registry.py</code> first: unknown before registration, active at the revocation moment, revoked after, then the four refusals. Then <code>common/agent_registry.py</code>.</li>
+<li>Add <code>agent_keys.py</code> and <code>roster.py</code>; A0007's card must equal the contract example.</li>
+<li>Make <code>issue_mandate()</code> take the registry, with no default, and refuse inactive agents and keys not on the card.</li>
+<li>Add <code>kya.py registry list | card | write | check</code>, writing with <code>newline="\n"</code>.</li>
+<li>Done when the test files pass and every verified agent in the goldens checks out against the registry at its own moment.</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p class="q">An agent's key is stolen and you revoke it today. Do your replays of its old sessions change?</p>
+<p class="a">No. Every read names the session's own moment, and a revocation counts only after its moment. Older sessions see the agent as it was then; later ones get <code>revoked_key</code> at the gateway and <code>AGENT_REVOKED</code> (block) in the authenticity lane.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">The card says "browser-use". How do you know that's true?</p>
+<p class="a">We don't: <code>declared_framework</code> is a claim, and the true framework lives only in our labels. The actor lane reads behaviour only, never identity (invariant 7).</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Is a registered agent a trusted one?</p>
+<p class="a">No. A0666 in golden G07 is registered and signs validly, and is still blocked, because the mandate it carries names another agent's key. The registry proves who; the lanes decide whether who may do this.</p>
+</aside>
+
+<h2>Check yourself</h2>
+
+<aside class="box check">
+<ol>
+<li>A0011 is revoked at exactly 10:00. What does a read at 10:00 return, and why?</li>
+<li>Why is one key on two cards refused, even if both agents belong to the same operator?</li>
+<li>Why is there no "give me every card" read?</li>
+<li>Why did the check that refuses revoked agents go into <code>issue_mandate()</code> rather than only the command line?</li>
+</ol>
+</aside>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li>Active, with <code>revoked_at</code> null. A write at T is invisible to a decision at T, the state store's rule; the revocation shows from 10:00 plus one millisecond.</li>
+<li>A signed request names its key; with two owners, it couldn't say which agent signed, and the authenticity lane couldn't match it to the mandate's agent.</li>
+<li>Such a read would hold future revocations. Listing and the seed file come from the roster instead, so no code path can hand a scorer the future.</li>
+<li>The goldens and the orchestrator call <code>issue_mandate()</code> directly and would have bypassed a check in the command line.</li>
+</ol>
+</section>
+
+</section>

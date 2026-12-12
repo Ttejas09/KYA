@@ -1,0 +1,23 @@
+# shown: python docs/learn/_tools/capture_scripts/1_7_header.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T15:52:40+05:30
+# exit: 0
+# ---
+header length 1,011 characters (cap 12,288)
+KYA-Mandate: eyJtYW5kYXRlX2lkIjoiTS1kZDYxYWQzYTU0NzIiLCJ2ZXJzaW9uIjoxLCJw...
+read back equal to what was sent: True
+
+no header at all     -> None
+two headers          -> {'unreadable_mandate': 'several'}
+12,289 characters    -> {'unreadable_mandate': 'too_large'}
+not base64url        -> {'unreadable_mandate': 'not_base64url'}
+not JSON             -> {'unreadable_mandate': 'not_json'}
+a name used twice    -> {'unreadable_mandate': 'not_json'}
+1e400                -> {'unreadable_mandate': 'not_json'}
+half a UTF-16 pair   -> {'unreadable_mandate': 'not_json'}
+a list               -> {'unreadable_mandate': 'not_an_object'}
+nested 9 deep        -> {'unreadable_mandate': 'too_deep'}
+
+realistic worst case (as the header test builds it): 6,619
+schema-legal, too big: refusing to issue a mandate too large to present: 15,418 characters in the KYA-Mandate header, above the limit of 12,288

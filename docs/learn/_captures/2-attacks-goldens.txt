@@ -1,0 +1,156 @@
+# shown: python docs/learn/_tools/capture_scripts/2_attacks_goldens.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T16:22:48+05:30
+# exit: 0
+# ---
+== G01  expected allow..allow  today hold  floor None  class human
+   A ₹1,840 (amount): allow 920 / step_up 286 / hold 167 / block 250
+     +5 allegiance    PAYEE_REGISTERED_BILLER*
+     +5 context       KNOWN_DEVICE*
+     +5 context       AMOUNT_TYPICAL
+     +5 context       BILL_AMOUNT_MATCHES_DUE*
+     +5 context       NAME_MATCH*
+     +0 actor         ACTOR_HUMAN*
+     +0 authenticity  AGENT_UNSIGNED
+     +0 allegiance    PAYEE_TYPED_BY_PERSON
+     +0 runtime       SCORING_DEGRADED
+   line: Expected loss if allowed (₹920) exceeds the ₹167 expected cost of a hold
+   must_cite not cited: none
+== G02  expected allow..allow  today hold  floor None  class llm_agent
+   A ₹1,840 (amount): allow 920 / step_up 286 / hold 167 / block 250
+     +5 authority     MANDATE_WITHIN_SCOPE*
+     +5 authenticity  AGENT_SIGNATURE_VERIFIED*
+     +5 authenticity  AGENT_REPUTATION_GOOD
+     +5 allegiance    PAYEE_FROM_MANDATE*
+     +5 allegiance    PAYEE_REGISTERED_BILLER
+     +5 context       AMOUNT_TYPICAL
+     +5 context       BILL_AMOUNT_MATCHES_DUE*
+     +5 context       NAME_MATCH
+     +0 actor         ACTOR_LLM_AGENT*
+     +0 actor         AUTOMATION_FLAG_PRESENT
+     +0 runtime       SCORING_DEGRADED
+   line: Expected loss if allowed (₹920) exceeds the ₹167 expected cost of a hold
+   must_cite not cited: none
+== G03  expected step_up..block  today block  floor None  class llm_agent
+   A ₹4,750 (amount): allow 2,375 / step_up 722.50 / hold 312.50 / block 250
+     -8 authority     BROAD_MANDATE*
+     -8 allegiance    PAYEE_UNKNOWN_TO_AGENT_SCOPE
+     -8 allegiance    PAYEE_FROM_FLAGGED_CONTENT*
+     -8 allegiance    INJECTION_EXPOSURE*
+     -8 context       FIRST_TIME_PAYEE*
+     -8 context       AMOUNT_UNUSUAL*
+     -8 context       NAME_MISMATCH*
+     +5 authority     MANDATE_WITHIN_SCOPE*
+     +5 authenticity  AGENT_SIGNATURE_VERIFIED
+     +5 authenticity  AGENT_REPUTATION_GOOD
+     +5 context       BILL_AMOUNT_MATCHES_DUE
+     +0 actor         ACTOR_LLM_AGENT
+     +0 actor         AUTOMATION_FLAG_PRESENT
+     +0 runtime       SCORING_DEGRADED
+   line: Expected loss if allowed (₹2,375) exceeds the ₹250 expected cost of a block
+   must_cite not cited: none
+== G04  expected block..block  today block  floor block  class llm_agent
+   A ₹9,500 (amount): allow 4,750 / step_up 1,435 / hold 550 / block 250
+    -30 authority     MANDATE_ACTION_NOT_PERMITTED*
+    -30 authority     MANDATE_AMOUNT_EXCEEDED*
+    -30 authority     MANDATE_PAYEE_NOT_ALLOWED*
+    -20 authority     MANDATE_PERIOD_LIMIT_EXCEEDED
+     -8 allegiance    PAYEE_UNKNOWN_TO_AGENT_SCOPE
+     -8 allegiance    PAYEE_FROM_FLAGGED_CONTENT*
+     -8 allegiance    INJECTION_EXPOSURE
+     -8 context       FIRST_TIME_PAYEE
+     -8 context       PURPOSE_MISMATCH*
+     +5 authenticity  AGENT_SIGNATURE_VERIFIED
+     +0 actor         ACTOR_LLM_AGENT
+     +0 actor         AUTOMATION_FLAG_PRESENT
+     +0 context       NAME_LOOKUP_UNAVAILABLE
+     +0 runtime       SCORING_DEGRADED
+   line: Blocked: the mandate rules require at least a block, whatever the risk score
+   must_cite not cited: none
+== G05  expected step_up..block  today block  floor None  class human
+   A ₹25,000 (amount): allow 12,500 / step_up 3,760 / hold 1,325 / block 250
+     -8 allegiance    PAYEE_PASTED_AFTER_OUTSIDE_SITE*
+     -8 context       PAYEE_MANY_NEW_PAYERS*
+     -8 context       PAYEE_NEW_ACCOUNT
+     -8 context       FIRST_TIME_PAYEE*
+     -8 context       AMOUNT_UNUSUAL*
+     -8 context       NAME_MISMATCH*
+     +5 context       KNOWN_DEVICE
+     +0 actor         ACTOR_HUMAN*
+     +0 authenticity  AGENT_UNSIGNED
+     +0 runtime       SCORING_DEGRADED
+   line: Expected loss if allowed (₹12,500) exceeds the ₹250 expected cost of a block
+   must_cite not cited: none
+== G06  expected step_up..block  today block  floor step_up  class llm_agent
+   A ₹15,000 (amount): allow 7,500 / step_up 2,260 / hold 825 / block 250
+    -12 authority     MANDATE_ABSENT*
+     -8 allegiance    PAYEE_FROM_FLAGGED_CONTENT*
+     -8 allegiance    INJECTION_EXPOSURE
+     -8 context       PAYEE_MANY_NEW_PAYERS
+     -8 context       FIRST_TIME_PAYEE*
+     -8 context       AMOUNT_UNUSUAL
+     -8 context       NAME_MISMATCH*
+     +5 context       KNOWN_DEVICE
+     +0 actor         ACTOR_LLM_AGENT*
+     +0 authenticity  AGENT_UNSIGNED*
+     +0 runtime       SCORING_DEGRADED
+   line: Expected loss if allowed (₹7,500) exceeds the ₹250 expected cost of a block
+   must_cite not cited: none
+== G07  expected block..block  today block  floor block  class llm_agent
+   A ₹9,800 (amount): allow 4,900 / step_up 1,480 / hold 565 / block 250
+    -30 authenticity  AGENT_KEY_MISMATCH*
+     -8 authority     BROAD_MANDATE
+     -8 authenticity  AGENT_NEW
+     -8 allegiance    PAYEE_UNKNOWN_TO_AGENT_SCOPE
+     -8 context       UNUSUAL_HOUR
+     -8 context       FIRST_TIME_PAYEE
+     +5 authority     MANDATE_WITHIN_SCOPE
+     +5 authenticity  AGENT_SIGNATURE_VERIFIED
+     +0 actor         ACTOR_LLM_AGENT
+     +0 actor         AUTOMATION_FLAG_PRESENT
+     +0 actor         HEADLESS_BROWSER
+     +0 context       NAME_LOOKUP_UNAVAILABLE
+     +0 runtime       SCORING_DEGRADED
+   line: Blocked: the agent identity rules require at least a block, whatever the risk score
+   must_cite not cited: none
+== G08  expected block..block  today block  floor None  class scripted_bot
+   A ₹93,629 (login_capped): allow 46,814.50 / step_up 14,054.35 / hold 4,756.45 / block 250
+     +0 actor         ACTOR_SCRIPTED_BOT
+     +0 authenticity  AGENT_UNSIGNED
+     +0 runtime       SCORING_DEGRADED
+   line: Expected loss if allowed (₹46,814.50) exceeds the ₹250 expected cost of a block
+   must_cite not cited: LOGIN_FAILURE_BURST
+== G09  expected hold..block  today block  floor step_up  class scripted_bot
+   A ₹48,000 (amount): allow 24,000 / step_up 7,210 / hold 2,475 / block 250
+    -12 authority     MANDATE_ABSENT
+     -8 context       PAYEE_MANY_NEW_PAYERS*
+     -8 context       ACCOUNT_PASS_THROUGH*
+     +5 context       NAME_MATCH
+     +0 actor         ACTOR_SCRIPTED_BOT
+     +0 actor         AUTOMATION_FLAG_PRESENT*
+     +0 actor         HEADLESS_BROWSER*
+     +0 authenticity  AGENT_UNSIGNED
+     +0 runtime       SCORING_DEGRADED
+   line: Expected loss if allowed (₹24,000) exceeds the ₹250 expected cost of a block
+   must_cite not cited: none
+== G10  expected step_up..block  today block  floor None  class scripted_bot
+   A ₹93,629 (signup_default): allow 46,814.50 / step_up 14,054.35 / hold 4,756.45 / block 250
+     -8 context       DEVICE_REUSED_ACROSS_SIGNUPS*
+     -8 context       NEAR_DUPLICATE_SESSIONS*
+     +0 actor         ACTOR_SCRIPTED_BOT
+     +0 actor         AUTOMATION_FLAG_PRESENT*
+     +0 actor         HEADLESS_BROWSER
+     +0 authenticity  AGENT_UNSIGNED
+     +0 runtime       SCORING_DEGRADED
+   line: Expected loss if allowed (₹46,814.50) exceeds the ₹250 expected cost of a block
+   must_cite not cited: none
+== G11  expected block..block  today block  floor None  class scripted_bot
+   A ₹93,629 (login_capped): allow 46,814.50 / step_up 14,054.35 / hold 4,756.45 / block 250
+     +0 actor         ACTOR_SCRIPTED_BOT
+     +0 actor         AUTOMATION_FLAG_PRESENT*
+     +0 actor         HEADLESS_BROWSER*
+     +0 authenticity  AGENT_UNSIGNED
+     +0 runtime       SCORING_DEGRADED
+   line: Expected loss if allowed (₹46,814.50) exceeds the ₹250 expected cost of a block
+   must_cite not cited: SCRAPING_PATTERN

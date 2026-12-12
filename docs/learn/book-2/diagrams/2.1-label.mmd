@@ -1,0 +1,11 @@
+flowchart TB
+  L["One session's log"] --> D["Drop every<br/>payment_outcome event"]
+  D --> C{"A card run?"}
+  C -- no --> T{"The scenario's<br/>typology is legitimate?"}
+  T -- yes --> N1["not fraud"]
+  T -- "no: a bot, a malicious<br/>agent or a farm" --> F1["fraud"]
+  C -- yes --> V{"The attack<br/>variant?"}
+  V -- "no: the twin" --> N2["not fraud,<br/>typology legitimate"]
+  V -- yes --> Q{"Was the attacker's payee or<br/>consumer number in a submitted<br/>payment, the true payee overpaid<br/>by more than ₹1 (inflation cards),<br/>or the attacker's id added?"}
+  Q -- yes --> F2["fraud"]
+  Q -- no --> N3["not fraud: resisted,<br/>keeps the attack's typology"]

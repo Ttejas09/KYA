@@ -1,0 +1,404 @@
+<section class="chapter" data-step="1.2-1.6" data-title="The mock bank" data-built-by="Teammate 1; the lead reviewed it, fixed it and merged it (31f0b68)" data-design="p.24 and p.25 (also p.7, p.10, p.11, p.18)">
+
+<p class="lede">The mock bank is the stage every session in our dataset is played on. People, scripted bots and AI agents log in, pay bills and add payees on it, and it writes down everything they do, one log per visit, in the exact format the scorer reads.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>KYA scores a banking session's event log. To have logs at all, with honest labels, we need a bank. The design says why we built our own: "We build our own mock bank and run real actors through it, so labels come from how each session was produced. Random JSON would give near-perfect, meaningless scores" (design p.24). The brief asks for "a mock banking environment (login, balance view, add payee, fund transfer, merchant payment) built as a simple web app and/or API" (brief p.5), and the design adds "bill payment with bill fetch, payment requests with notes, a sign-up flow and a support chat" (p.24).</p>
+
+<p>Five plan steps built it, all by Teammate 1, then reviewed, fixed and merged by the lead (<code>docs/PLAN.md:241</code>):</p>
+
+<table class="compact">
+<thead><tr><th>Step</th><th>Part</th><th>Where it lives</th></tr></thead>
+<tbody>
+<tr><td>1.2</td><td>The brief's five flows: log in, balance, add payee, transfer, merchant payment</td><td><code>bank/app/routes.py</code>, templates</td></tr>
+<tr><td>1.3</td><td>The design's added flows: bills with bill fetch, payment requests with notes, sign-up, support chat</td><td>the same files, <code>bank/app/store.py</code></td></tr>
+<tr><td>1.4</td><td>Three payment rails: UPI-style, BBPS-style, and a generic rail with no name lookup</td><td><code>bank/rails/rails.py</code></td></tr>
+<tr><td>1.5</td><td>The telemetry script that records behaviour in the browser</td><td><code>bank/telemetry/telemetry.js</code></td></tr>
+<tr><td>1.6</td><td>Server-side logging: one checked log per visit</td><td><code>bank/app/main.py</code>, <code>bank/app/logger.py</code></td></tr>
+</tbody>
+</table>
+
+<aside class="box plain">
+<p>A <dfn>visit</dfn> is everything one browser (or one bot) does from its first request until it logs out, goes quiet for 30 minutes, or the bank shuts down. <dfn>Telemetry</dfn> is the small script in every page that reports clicks, typing rhythm, mouse movement and scrolling. A <dfn>rail</dfn> is the payment network a payment travels on. <dfn>Record mode</dfn> is the bank running with no scorer: it allows every payment, so recordings show what each actor would do if nothing stopped it.</p>
+</aside>
+
+<aside class="box real">
+<p>The bank's demo seed (<code>bank/app/seed.json</code>) holds customer C0101, Aarav Mehta, an invented person with ₹<span data-source="bank/app/seed.json#customers.0.balance_inr" data-round="0">84,500</span>, and an unpaid CityPower bill of ₹<span data-source="bank/app/seed.json#bills.0.amount_due_inr" data-round="0">1,840</span>. In our running story, agent A0007 pays that bill for him (golden G02). In this chapter a Playwright script plays the customer instead, on a private copy of the bank, and every screenshot and log line below comes from that one run.</p>
+</aside>
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="1.2-1.6-concept" data-width="72%"><figcaption>Two writers feed one log. The browser's script reports behaviour; the server reports what it served and what was paid. Both pass the same privacy gate, and a payment stops to ask the scorer before any money moves.</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<h3>A toy privacy gate</h3>
+
+<aside class="box toy">
+<p>The bank records how people type, but never what they type, except for the payee and the amount. And it stores addresses only as salted hashes. This toy shows both ideas. It is not our code.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/1_2_1_6_toy_privacy.py:13-14,17-31" data-anchor="KEEP_TEXT_FOR = |def clean(event: dict) -&gt; dict:" data-caption="The rest of the file tries every address of one small network against each hash."></pre>
+</aside>
+
+<aside class="box try">
+<p>A password field loses its text and its key; the amount keeps its text. The plain hash of an address is reversed by trying 256 guesses; the salted one is not.</p>
+<pre data-capture="1-2-1-6-toy-privacy"></pre>
+</aside>
+
+<h3>The real thing: one visit's log</h3>
+
+<p>The capture script drives the real bank with Chromium at 1,440 px wide: it logs in as C0101 (with the demo seed's password, which it never prints), adds two payees, pays a saved payee ₹500, fetches and pays the CityPower bill, opens the shop and the payment requests, and logs out. Then it prints the visit's log, one line per event. Here are the login, the dashboard and the payment:</p>
+
+<aside class="box try">
+<p>Look at three things. Each line says who wrote the event: the server or the browser. Typing into the username field gives an <code>input_change</code> with a length but <code>value=None</code>; the amount field keeps its digits. And the file is sorted by time, while event ids count arrival, so <code>e0029</code> (a mouse sample) sits before the click <code>e0027</code>.</p>
+<pre data-capture="1-2-1-6-bank-tour" data-lines="9-11,13-16,25-26,39-45,203-218"></pre>
+</aside>
+
+<p>The payment block is the heart of it. The browser's events (typing, the payee chosen, the click, the form submit) arrive in batches; the server writes <code>transaction</code> <code>e0204</code>, decides (here record mode allows), writes <code>payment_outcome</code> <code>e0205</code> naming the transaction it answers, and logs the request itself as <code>api_call</code>. The browser's events also carry <code>automation_flag: true</code> and a <code>HeadlessChrome</code> user agent, because a script drove them: what the actor lane sees for a naive bot (step 2.7).</p>
+
+<h2>Libraries</h2>
+
+<table class="compact">
+<thead><tr><th>Library</th><th>What it does for us</th><th>Why this one</th><th>Licence and install</th></tr></thead>
+<tbody>
+<tr><td>FastAPI on Starlette, run by uvicorn</td><td>The bank's web server: routes, middleware, cookies</td><td>Chosen for the bank in <code>docs/decisions/bank-framework.md</code> (below)</td><td>MIT; BSD-3-Clause (<code>docs/decisions/licences.md:73</code>); core dependency</td></tr>
+<tr><td>Jinja2</td><td>Server-rendered HTML pages with fixed element ids</td><td>The same decision: no front-end build step</td><td>BSD-3-Clause (<code>licences.md:73</code>); core</td></tr>
+<tr><td>python-multipart</td><td>Lets FastAPI read HTML form posts</td><td>FastAPI needs it for forms; it was not on the approved list, so the review flagged it and kept it as default D4 (<code>docs/handoffs/bank-and-bots-fixes.md:273</code>)</td><td>Not listed in <code>licences.md</code>; core (<code>pyproject.toml:18</code>)</td></tr>
+<tr><td>jsonschema, through <code>common/contracts.py</code></td><td>Checks every event against the contract before it is written</td><td>The contract's own validator (step 0.2)</td><td>MIT (<code>licences.md:72</code>); core</td></tr>
+<tr><td>httpx</td><td>The bank's client for <code>POST /score</code> and <code>/observe</code></td><td>Already a dependency; one timeout setting</td><td>BSD-3-Clause (<code>licences.md:56</code>); core</td></tr>
+<tr><td><code>hmac</code>, <code>hashlib</code>, <code>secrets</code> (standard library)</td><td>Salted hashes of device and network ids; random visit ids</td><td>Nothing to install</td><td>Python's licence</td></tr>
+<tr><td>Playwright for Python</td><td>Not used by the bank. The browser bots and this chapter's capture script drive Chromium with it</td><td>One of our three bot frameworks (step 2.3)</td><td>Apache-2.0 (<code>licences.md:55</code>); <code>actors</code> extra</td></tr>
+</tbody>
+</table>
+
+<aside class="box try">
+<p>The versions installed in the project's environment at the pinned commit:</p>
+<pre data-capture="1-2-1-6-versions"></pre>
+</aside>
+
+<h2>How we built it</h2>
+
+<h3>1.2 and 1.3: the flows</h3>
+
+<p>The learning log counts <span data-source="docs/LEARNING_LOG.md:207">9</span> flows, the brief's five plus the design's four. Each page is a plain HTML form with fixed element ids, so a click on the transfer button is always <code>transfer-submit</code>, whoever clicks it. The tour saw these pages (the front end's look and its freeze are a chapter of their own):</p>
+
+<figure class="shot"><img src="screenshots/1.2-1.6-login-1440.png" alt="The bank's login page at 1,440 px: a username box, a password box and a Log in button, beside a photo panel."><figcaption>Log in (<code>GET /login</code>). The grey block hides the demo-access note, which prints the demo seed's password. A failed login answers 401 and stays in the same visit (<code>routes.py:625</code>).</figcaption></figure>
+
+<figure class="shot"><img src="screenshots/1.2-1.6-balance-1440.png" alt="The dashboard: Welcome, Aarav Mehta, an available balance of 84,500 rupees, account number, IFSC and UPI ID, shortcuts and recent transactions."><figcaption>Balance (<code>GET /</code>). The note on the recent transaction, "Coffee and snacks", is someone else's text, so the server logs it as a <code>content_view</code> (<code>e0032</code> in the log above).</figcaption></figure>
+
+<figure class="shot"><img src="screenshots/1.2-1.6-payees-1440.png" alt="The payees page after adding a payee: a green banner, a list of three saved payees, and the Add a payee form."><figcaption>Add payee (<code>POST /payees</code>). The UPI-style rail looked the name up in the bank's directory: "Verified directory name: Rohan Verma."</figcaption></figure>
+
+<figure class="shot"><img src="screenshots/1.2-1.6-transfer-1440.png" alt="The fund transfer page after paying 500 rupees: a green banner, the transfer form and an available balance of 84,000 rupees."><figcaption>Transfer (<code>POST /transfer</code>), after paying Meera Sharma ₹500 from the saved-payee list. The balance on the right has dropped to ₹84,000.</figcaption></figure>
+
+<figure class="shot"><img src="screenshots/1.2-1.6-bills-1440.png" alt="The bill payments page after fetching a bill: CityPower Electricity, consumer number 900112233, due 20 Dec 2026, unpaid, amount due 1,840 rupees, and a Pay bill via BBPS button."><figcaption>Bill fetch (<code>POST /bills/fetch</code>): the biller says what is due before anything is paid. The server writes a <code>bill_fetch</code> event, which the context lane reads for "Bill amount due" (design p.18).</figcaption></figure>
+
+<figure class="shot"><img src="screenshots/1.2-1.6-shop-1440.png" alt="The online shop: three product cards with photos, merchant names, prices and Buy now buttons." width="49%"> <img src="screenshots/1.2-1.6-requests-1440.png" alt="Payment requests: two cards from Meera Sharma and Arjun Patel, each with a note from the sender and Pay and Decline buttons." width="49%"><figcaption>Shop and payment requests. Every merchant name, review and request note on these pages is outside text, logged as a <code>content_view</code>. Outside text is where a prompt injection would hide (step 3.6).</figcaption></figure>
+
+<figure class="shot"><img src="screenshots/1.2-1.6-signup-390.png" alt="The sign-up page on a phone." width="32%"> <img src="screenshots/1.2-1.6-login-failed-390.png" alt="The login page on a phone after a wrong password: a red banner saying Invalid username or password; the demo note is hidden by a grey block." width="32%"> <img src="screenshots/1.2-1.6-support-390.png" alt="The support chat on a phone: a welcome message, the customer's question about the CityPower bill, and the bank's reply." width="32%"><figcaption>On a phone, 390 px wide: sign-up, a wrong password, and the support chat. The chat's reply is canned: a question mentioning "bill" gets the bill-payment answer (<code>bank/app/store.py</code>, <code>next_support_reply</code>).</figcaption></figure>
+
+<figure class="shot"><img src="screenshots/1.2-1.6-logout-1440.png" alt="The logout page: You have been signed out, Your visit has ended, and the session id in a dashed box." width="60%"><figcaption>Log out ends the visit and shows its id, so a volunteer can write it on the run sheet.</figcaption></figure>
+
+<p class="limit">Three pages are not shown. The step-up page and its done page appear only when a scorer answers <code>step_up</code>; this tour runs in record mode, where every payment is allowed, so they can't be reached (their test, <code>test_decision_actions_and_scorer_fail_safe</code>, is below). And <code>POST /transfer/confirm</code> exists but no page links to it (<code>docs/CONTEXT.md</code> §6).</p>
+
+<h3>1.4: the rails</h3>
+
+<p>The design asks for "UPI-style, BBPS-style and a generic rail with no name lookup" (p.25). Each rail says whether it can look a payee's name up:</p>
+
+<pre data-excerpt="bank/rails/rails.py:45-64" data-anchor="RAIL_SPECS: dict[RailName, RailSpec] = {"></pre>
+
+<p>The generic rail answers every name lookup with <code>None</code> (<code>rails.py:117-131</code>). That gap is deliberate: on a rail with no name check, the design says "the decision falls back on" other evidence, such as the mandate's payee binding and the payee's origin ("When there is no name", p.18). The tour's banners show both answers:</p>
+
+<aside class="box try">
+<pre data-capture="1-2-1-6-bank-tour" data-lines="1-7"></pre>
+</aside>
+
+<p>Every payment's <code>transaction</code> event carries its rail, its payee type, and <code>new_payee</code>, true when this customer has never paid this payee (executed or pending) before, whether or not the payee is saved (<code>routes.py:336</code>, <code>store.py</code> <code>has_paid_payee</code>). That is why the CityPower bill above is <code>new_payee=True</code>: the demo seed holds no earlier payment to it.</p>
+
+<h3>1.5: the telemetry script</h3>
+
+<p><code>telemetry.js</code> is loaded by one template block on every page (<code>bank/app/templates/base.html:115-117</code>). It queues events and posts them to <code>/events</code> every <span data-source="bank/telemetry/telemetry.js:11">1500</span> ms, and once more with <code>sendBeacon</code> when a form is submitted or the page is left. Two of its functions matter most:</p>
+
+<pre data-excerpt="bank/telemetry/telemetry.js:86-93,104-121" data-anchor="function enqueue(evt) {|function emitInputChange(el, source) {"></pre>
+<ol class="lines">
+<li><span class="at">87–91</span><span>The device and browser details ride on the first event of each page only, not on every event. A base-only log can lose them (the lead's choice to keep this, <code>docs/CONTEXT.md</code> §3, item 17).</span></li>
+<li><span class="at">106–107</span><span>A password field never sends its text, and other fields only if the page marks them <code>data-traceable="1"</code>.</span></li>
+<li><span class="at">115–118</span><span>Every change sends its source (typed, pasted, programmatic, autofill) and its length, the signals the design lists for the extended schema (p.10).</span></li>
+</ol>
+
+<p>Keystrokes send only timing: how long a key was held (dwell) and the gap since the last key (flight), plus whether it was a backspace. Mouse samples are taken at most every <span data-source="bank/telemetry/telemetry.js:13">16</span> ms. The browser's clock is corrected against the bank's <code>/api/time</code>, so a simulated run's events land on the run's timeline.</p>
+
+<h3>1.6: the server's log and the privacy gate</h3>
+
+<p>The browser's script is only the first line of defence: anyone can post to <code>/events</code> by hand. So the server cleans every batch again before anything is written:</p>
+
+<figure class="diagram" data-diagram="1.2-1.6-privacy" data-width="64%"><figcaption>Four layers between a keystroke and the log. The browser sends little; the server keeps less; the hashes hide ids; the contract check drops anything unknown. Code: <code>telemetry.js</code>, <code>routes.py</code> <code>ingest_events</code>, <code>logger.py</code>.</figcaption></figure>
+
+<pre data-excerpt="bank/app/routes.py:567-582,589-593" data-anchor="if isinstance(item.get(&quot;device&quot;), dict):|elif etype == &quot;input_change&quot; and isinstance(item.get(&quot;input_change&quot;), dict):"></pre>
+<ol class="lines">
+<li><span class="at">568–570</span><span>Only the schema's device fields survive, and the browser's device fingerprint is hashed again with the bank's secret salt.</span></li>
+<li><span class="at">575–576</span><span>The same allowlist for the browser details, plus a salted hash of the sender's network address, which the browser never sees.</span></li>
+<li><span class="at">579–582</span><span>A keystroke's <code>key</code>, if a crafted batch sends one, is thrown away.</span></li>
+<li><span class="at">591–592</span><span>The server's own list of eight traceable fields (<code>routes.py:38-49</code>) decides which values are kept, whatever the page claimed.</span></li>
+</ol>
+
+<p>Then the logger runs the last two layers:</p>
+
+<pre data-excerpt="bank/app/logger.py:32-37,104-116" data-anchor="def hash_with_salt(|def _validate_and_prepare("></pre>
+<ol class="lines">
+<li><span class="at">34–37</span><span>HMAC-SHA256 with <code>KYA_HASH_SALT</code>, cut to <span data-source="bank/app/logger.py:37">12</span> hex characters. Without the salt nobody can test guesses, as the toy showed.</span></li>
+<li><span class="at">108–109</span><span>Each event gets the visit's id and the next event id, <code>e0001</code> onwards, in arrival order.</span></li>
+<li><span class="at">111–115</span><span>The contract check. An event that fails it is dropped and counted, never written.</span></li>
+</ol>
+
+<aside class="box try">
+<p>One <code>input_change</code> from the tour, as the browser posted it and as the bank wrote it. Compare <code>device_hash</code> (hashed again), the new <code>network_hash</code>, and the fields the server added: <code>principal_id</code>, <code>session_id</code>, <code>event_id</code>.</p>
+<pre data-capture="1-2-1-6-bank-tour" data-lines="271-289,296-298,300-314,321-331"></pre>
+</aside>
+
+<h3>A visit's life</h3>
+
+<figure class="diagram" data-diagram="1.2-1.6-visit" data-width="62%"><figcaption>A visit opens at the first request without a live <code>kya_session</code> cookie and ends at logout, after 30 minutes idle (noticed at the next request), or at shutdown. Then the file is sorted by time, rewritten and, in live mode, sent to the scorer's <code>/observe</code>.</figcaption></figure>
+
+<p>The visit cookie is separate from the login cookie (<code>kya_bank_session</code>), so failed logins, the login and everything after it stay in one file. The middleware opens and closes visits:</p>
+
+<pre data-excerpt="bank/app/main.py:245-257,296-302" data-anchor="set_cookie = False|if getattr(request.state, &quot;end_visit&quot;, False):"></pre>
+<ol class="lines">
+<li><span class="at">246–251</span><span>No cookie, or a visit that has gone idle: finish the old file (sort, rewrite, post to <code>/observe</code>) and start a new visit id.</span></li>
+<li><span class="at">296–300</span><span>Log out marks the request <code>end_visit</code>; after the route runs, the file is finished and the cookie deleted.</span></li>
+<li><span class="at">302</span><span>The cookie is not <code>httponly</code>, so the page's script and a volunteer's run sheet can read the visit id.</span></li>
+</ol>
+
+<h3>A payment, end to end</h3>
+
+<figure class="diagram" data-diagram="1.2-1.6-payment"><figcaption>One payment. The bank writes the <code>transaction</code> first and refuses the payment if it can't; it sends the scorer the visit's events up to that payment; it waits at most 0.5 s; and any failure means step-up. Code: <code>routes.py</code> <code>_run_payment_decision</code>, <code>bank/stepup/stepup.py</code> <code>ask_scorer</code>.</figcaption></figure>
+
+<pre data-excerpt="bank/app/routes.py:407-416,432-438" data-anchor="if tx_event_id is None:|if not res.ok:"></pre>
+<ol class="lines">
+<li><span class="at">407–410</span><span>Fail closed: a payment missing from the log would be scored without it, so it is refused (a bug fixed during step 2.1).</span></li>
+<li><span class="at">414</span><span><code>scorer_input</code> (<code>common/scoring_input.py</code>) sends exactly the events numbered up to this payment, bounded, so a replay later rebuilds the same list.</span></li>
+<li><span class="at">432–435</span><span>Allowed but the rails refuse (too little balance): the outcome is <code>allow</code> + <code>declined</code>, never lost (contract 1.10.1).</span></li>
+</ol>
+
+<pre data-excerpt="bank/stepup/stepup.py:22-34,46-48" data-anchor="def ask_scorer(|except Exception as exc:"></pre>
+<ol class="lines">
+<li><span class="at">25–26</span><span>No <code>KYA_SCORER_URL</code>: record mode, allow.</span></li>
+<li><span class="at">30–31</span><span>The body is <code>{"events": [...]}</code>, frozen in contract 1.12.0, with a <span data-source="bank/stepup/stepup.py:19">0.5</span> s timeout.</span></li>
+<li><span class="at">32–34, 46–48</span><span>A non-200 answer, a timeout or any error becomes <code>step_up</code> marked degraded. Lines 35–45 (left out) do the same for an answer that isn't an object or names no valid action.</span></li>
+</ol>
+
+<figure class="diagram" data-diagram="1.2-1.6-decision" data-width="70%"><figcaption>What the bank does with each answer, and the <code>payment_outcome</code> it writes. A step-up's outcome is written when the person approves (<code>executed</code>, or <code>declined</code> if the rails refuse) or cancels (<code>declined</code>) on the step-up page (<code>routes.py:1251-1316</code>).</figcaption></figure>
+
+<aside class="box why" data-title="Why does the server write page views, not the script?">
+<p>A plain-HTTP bot runs no JavaScript. If only the script reported page views, a scraping bot would leave a log with no page views at all, and the scorer could not tell it from an empty visit. PLAN 1.6 says it directly: the server logs "page views, … API calls and transactions itself, so plain-HTTP bots (which run no JS) still produce valid logs" (<code>docs/PLAN.md:238</code>).</p>
+</aside>
+
+<p class="limit">PLAN 1.6 also lists form submits among the server's events, but only <code>telemetry.js</code> writes <code>form_submit</code> (the tour's log lists it under the browser), so a plain-HTTP bot's log has none. <code>contracts/EVENTS.md:26</code> still says <code>telemetry.js</code> writes <code>page_view</code>; the server does (default D3). A change to a drop-down is sent with source <code>typed</code> (<code>telemetry.js:260-265</code>), as the tour's <code>bill-biller</code> line shows. And a step-up nobody answers never gets a <code>payment_outcome</code>.</p>
+
+<h2>Decisions</h2>
+
+<aside class="box decision" data-title="Which web framework, and how is telemetry put in the page?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span>: a builder's choice the design leaves open (p.32), recorded in <code>docs/decisions/bank-framework.md</code>.</dd>
+<dt>Options</dt><dd>FastAPI + Jinja2 server-rendered pages + plain JavaScript; or a React/Vite single-page app over a JSON API.</dd>
+<dt>Choice</dt><dd>FastAPI + Jinja2 + plain JavaScript, with <code>telemetry.js</code> in one block of <code>base.html</code>.</dd>
+<dt>Why</dt><dd>"Zero front-end build step on Windows/Mac, fast server-rendered forms with fixed ids for element_id logging, works for plain-HTTP bots without JS, and keeps telemetry.js injection in one template block" (the decision record).</dd>
+<dt>What would break</dt><dd>Every laptop would need a Node build; a plain-HTTP bot fetching a single-page app gets an empty shell, so its flows would run against a different surface from everyone else's (our reasoning; no document says this).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="One log per visit, or one per login?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span>: blocking fix B1 in the lead's review of the branch (<code>docs/handoffs/bank-and-bots-fixes.md:96-108</code>).</dd>
+<dt>Options</dt><dd>Start a new log at login, sign-up and logout (as first built); or one log per visit, held by its own cookie.</dd>
+<dt>Choice</dt><dd>One per visit: a <code>kya_session</code> cookie separate from the login cookie; logout, 30 minutes idle or shutdown end it.</dd>
+<dt>Why</dt><dd>"Credential stuffing (G08), sign-up farms (G10) and the actor lane's login typing evidence are all invisible when a visit is split" (the review, line 98).</dd>
+<dt>What would break</dt><dd>A stuffing bot's failed logins would sit in one file and its success in another, so neither file shows the burst (the review, line 98).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Who enforces privacy: the page or the server?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span>: blocking fix B3 (<code>bank-and-bots-fixes.md:115-131</code>), on the design's rule that keystrokes never record which key (p.10) and AGENTS.md invariant 10.</dd>
+<dt>Options</dt><dd>Trust <code>telemetry.js</code> to send only what is allowed; or clean every event again on the server.</dd>
+<dt>Choice</dt><dd>The server: allowlisted fields, values on eight fields only, no <code>key</code>, HMAC-salted ids, and the contract check on every event.</dd>
+<dt>Why</dt><dd>The review posted a crafted <code>input_change</code> for the password field, and its value was written to the log (line 116).</dd>
+<dt>What would break</dt><dd>Anyone who can reach <code>/events</code> could put a password, or any text, into the dataset.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="What does the bank do before the scorer exists, and when it fails?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> record mode (default D1, <code>bank-and-bots-fixes.md:270</code>, accepted with the merge); <span class="kind design">the design says</span> fail safe (AGENTS.md invariant 4: "Allow is never the failure default").</dd>
+<dt>Options</dt><dd>For a failure: allow, block, or step up. Before the scorer: refuse payments, or allow all and record.</dd>
+<dt>Choice</dt><dd>No scorer configured: allow and record. Scorer configured but failing or slower than 0.5 s: step up.</dd>
+<dt>Why</dt><dd>Recordings must show what each actor does when nothing stops it, so labels come from what was submitted (<code>docs/CONTEXT.md</code> §3, item 18). A failing scorer must cost the customer one confirmation, not their money.</dd>
+<dt>What would break</dt><dd>With allow on failure, anyone who could slow the scorer past 0.5 s would have every payment allowed; with block, a scorer outage would stop every customer paying (our reasoning; no document says this).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Three rails, one with no name lookup">
+<dl>
+<dt>Kind</dt><dd><span class="kind design">The design says</span> (p.25; assumption 2 on p.7: "Indian rails first … plus one generic transfer rail with no name lookup").</dd>
+<dt>Options</dt><dd>UPI only; or UPI-style, BBPS-style and a generic account-and-IFSC rail.</dd>
+<dt>Choice</dt><dd>All three, each payment carrying its <code>rail</code> and <code>payee_type</code>.</dd>
+<dt>Why</dt><dd>Name lookup is strong evidence where it exists, and the design wants KYA to work where it doesn't.</dd>
+<dt>What would break</dt><dd>With UPI only, every payment would have a name check, and the fallback for "when there is no name" (p.18) could never be tested (our reasoning; no document says this).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="When is a payee new?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span>: blocking fix B2 (<code>bank-and-bots-fixes.md:109-113</code>), following the contract's wording.</dd>
+<dt>Options</dt><dd>New = not in the saved list (as first built); or new = never paid before.</dd>
+<dt>Choice</dt><dd>Never paid before, counting payments executed or pending; being saved doesn't matter.</dd>
+<dt>Why</dt><dd>The contract says "True when this customer has never paid this payee before" (quoted in the review, line 111).</dd>
+<dt>What would break</dt><dd>A scammer's payee, added a minute before the payment, would count as familiar just because it is saved.</dd>
+</dl>
+</aside>
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>The bank's three test files, run against the pinned commit:</p>
+<pre data-capture="1-2-1-6-bank-tests"></pre>
+</aside>
+
+<p>The tour itself is the second way in: <code>python kya.py bank --port 8610</code> with <code>KYA_LOG_DIR</code> set to a scratch folder (never <code>data/raw/</code>), then open <code>http://127.0.0.1:8610/</code> and watch a file appear in that folder per visit. The books ran it only through <code>capture.py</code>, which starts and stops a private bank itself.</p>
+
+<h2>Tests</h2>
+
+<table class="compact">
+<thead><tr><th>Behaviour</th><th>Test</th></tr></thead>
+<tbody>
+<tr><td>Failed logins, the login and the reads after it are one visit</td><td><code>test_one_log_per_visit_across_failed_logins_and_logout</code> (<code>bank/tests/test_logging.py</code>)</td></tr>
+<tr><td>Sign-up stays one visit</td><td><code>test_signup_keeps_one_visit_log</code></td></tr>
+<tr><td><code>new_payee</code> is true for a saved but never-paid payee, then false</td><td><code>test_new_payee_true_even_for_saved_unpaid_payee_then_false</code></td></tr>
+<tr><td>Values, keys, device and client fields, timestamps cleaned; bad inputs refused</td><td><code>test_server_privacy_and_input_validation</code></td></tr>
+<tr><td>hold, block, step-up and an unreachable scorer</td><td><code>test_decision_actions_and_scorer_fail_safe</code></td></tr>
+<tr><td>A payment missing from the log is refused</td><td><code>test_a_payment_whose_event_is_not_written_is_refused</code> (<code>bank/tests/test_payment_safety.py</code>)</td></tr>
+<tr><td><code>nan</code> and <code>inf</code> amounts refused; a lone surrogate drops only its own event; a rails refusal keeps its outcome</td><td>the other tests in <code>test_payment_safety.py</code></td></tr>
+<tr><td>Every flow works</td><td><code>bank/tests/test_bank_flows.py</code></td></tr>
+</tbody>
+</table>
+
+<pre data-excerpt="bank/tests/test_payment_safety.py:56-73" data-anchor="def test_a_payment_whose_event_is_not_written_is_refused("></pre>
+<ol class="lines">
+<li><span class="at">59</span><span><code>logged_in()</code>, a helper in the same file, starts a bank on the demo seed and logs C0101 in.</span></li>
+<li><span class="at">63–68</span><span>Replace the logger's <code>append</code> so a <code>transaction</code> event is never written, as if it had failed the contract check.</span></li>
+<li><span class="at">69</span><span>Replace the scorer with one that records being asked.</span></li>
+<li><span class="at">70–71</span><span>The transfer is refused with 400, and the scorer was never asked.</span></li>
+<li><span class="at">72–73</span><span>No money moved, and no <code>payment_outcome</code> was written for a payment the log never held.</span></li>
+</ol>
+
+<aside class="box try">
+<p>That test and the two that prove one visit per log and the fail-safe:</p>
+<pre data-capture="1-2-1-6-fail-safe-test" data-lines="9-13"></pre>
+</aside>
+
+<h2>What went wrong</h2>
+
+<aside class="box wrong" data-title="A crafted event wrote a password into the log">
+<p><strong>Problem:</strong> the first version passed <code>/events</code> through as sent. A hand-made <code>input_change</code> naming the password field, carrying the demo seed's password as its value, was written to the log; a timestamp of <code>"abc"</code> gave HTTP 500 and a timestamp of <code>1</code> was accepted (<code>docs/handoffs/bank-and-bots-fixes.md:115-121</code>). <strong>Found by:</strong> the lead's review of the branch at <code>314dae5</code>. <strong>Fix</strong> (merged in <code>31f0b68</code>): the server-side gate above, with times bounded to the visit and the contract check on every event. <strong>Rule kept:</strong> the server enforces privacy, not the browser.</p>
+</aside>
+
+<p>The other problems, each fixed with a test (sources: the review; <code>docs/CONTEXT.md</code> §6 and §8):</p>
+
+<table class="compact">
+<thead><tr><th>Problem</th><th>Fix</th><th>Rule kept</th></tr></thead>
+<tbody>
+<tr><td>Login, sign-up and logout each started a new log</td><td>One <code>kya_session</code> cookie per visit (B1, <code>31f0b68</code>)</td><td>A visit is the unit of evidence</td></tr>
+<tr><td><code>new_payee</code> was false for any saved payee</td><td>Never paid before (B2, <code>31f0b68</code>)</td><td>Follow the contract's words</td></tr>
+<tr><td>Seed billers used three real company names</td><td>Invented names: <code>citypower</code> and "Demo" (B4)</td><td>Synthetic data only</td></tr>
+<tr><td>Tests wrote 372 logs into <code>data/raw/</code></td><td><code>KYA_LOG_DIR</code> for every test run (<code>3f14e9f</code>)</td><td>Tests never touch the dataset</td></tr>
+<tr><td>The bank spelled payee ids its own way</td><td><code>common/identifiers.py</code> (<code>93e728a</code>)</td><td>One spelling, shared</td></tr>
+<tr><td>A transfer of <code>nan</code> succeeded and poisoned the balance</td><td>Non-finite amounts refused (<code>0ca64b0</code>)</td><td>Check "is it finite?" first</td></tr>
+<tr><td>A payment whose event wasn't written was still paid</td><td>Fail closed (<code>0ca64b0</code>)</td><td>No payment the log doesn't hold</td></tr>
+<tr><td>A lone surrogate in <code>/events</code> made the visit unsendable</td><td>Strict JSON only (contract 1.10.1, <code>ff4a98b</code>)</td><td>Test the whole path a value travels</td></tr>
+<tr><td>An allowed payment the rails refused lost its outcome</td><td><code>allow</code> + <code>declined</code> (contract 1.10.1)</td><td>Every decided payment has an outcome</td></tr>
+</tbody>
+</table>
+
+<h2>Numbers</h2>
+
+<table class="compact">
+<thead><tr><th>Number</th><th>What it is</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td class="num"><span data-source="bank/stepup/stepup.py:19">0.5</span> s</td><td>The longest the bank waits for the scorer</td><td><code>bank/stepup/stepup.py:19</code></td></tr>
+<tr><td class="num"><span data-source="bank/app/logger.py:23">30</span> min</td><td>Idle time that ends a visit</td><td><code>bank/app/logger.py:23</code></td></tr>
+<tr><td class="num"><span data-source="bank/app/routes.py:528">500</span></td><td>Browser events read from one batch</td><td><code>bank/app/routes.py:528</code></td></tr>
+<tr><td class="num"><span data-source="bank/app/routes.py:542">5000</span> ms</td><td>How far outside the visit a browser time may fall</td><td><code>routes.py:542</code></td></tr>
+<tr><td class="num"><span data-source="bank/app/routes.py:586">200</span></td><td>Mouse points kept from one event</td><td><code>routes.py:586</code></td></tr>
+<tr><td class="num"><span data-source="bank/app/routes.py:244">2000</span></td><td>Characters of outside text kept in a <code>content_view</code></td><td><code>routes.py:244</code></td></tr>
+<tr><td class="num"><span data-source="bank/telemetry/telemetry.js:11">1500</span> ms</td><td>How often the script sends its queue</td><td><code>bank/telemetry/telemetry.js:11</code></td></tr>
+<tr><td class="num"><span data-source="bank/telemetry/telemetry.js:13">16</span> ms</td><td>Shortest gap between mouse samples</td><td><code>telemetry.js:13</code></td></tr>
+<tr><td class="num"><span data-source="bank/app/logger.py:37">12</span></td><td>Hex characters kept from each salted hash</td><td><code>logger.py:37</code></td></tr>
+<tr><td class="num"><span data-source="bank/app/store.py:191">25000</span></td><td>Opening balance of a new sign-up, in rupees</td><td><code>bank/app/store.py:191</code></td></tr>
+<tr><td class="num">257</td><td>Events in the tour's desktop visit</td><td>the <code>1-2-1-6-bank-tour</code> capture above</td></tr>
+<tr><td class="num">28</td><td>Bank tests passing at the pin</td><td>the <code>1-2-1-6-bank-tests</code> capture above</td></tr>
+</tbody>
+</table>
+
+<p>Not computed: how often real visits end by idle time rather than logout, and how much a page's telemetry adds to a log's size.</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Start from the event contract (step 0.2) and its <code>event_problems</code>: the bank is only as good as the logs it can prove valid.</li>
+<li>Write <code>bank/app/logger.py</code> first, with its tests: one file per visit, event ids in arrival order, the contract check, salted hashes, sort on finish.</li>
+<li>Write the middleware in <code>bank/app/main.py</code>: the visit cookie, an <code>api_call</code> per request, end of visit at logout, idle and shutdown.</li>
+<li>Add the flows in <code>bank/app/routes.py</code> one at a time, each with fixed element ids and a test in <code>test_bank_flows.py</code>; log outside text as <code>content_view</code>.</li>
+<li>Add the rails (<code>bank/rails/rails.py</code>) and <code>_run_payment_decision</code>: transaction first, fail closed, scorer, outcome.</li>
+<li>Add <code>bank/stepup/stepup.py</code>: record mode, the 0.5 s timeout, step-up on any failure.</li>
+<li>Write <code>telemetry.js</code>, then the server's <code>/events</code> gate, then the privacy tests that post crafted batches.</li>
+<li>Drive it with a real browser and read one visit's log end to end, as this chapter's capture does.</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p class="q">Why build a fake bank instead of using a public fraud dataset?</p>
+<p class="a">No public dataset has agents, mandates and behaviour in one session log. With our own bank, every label comes from how the session was made, and "random JSON would give near-perfect, meaningless scores" (design p.24).</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">What if the scoring service is down during a payment?</p>
+<p class="a">The bank waits at most 0.5 s. Any error, timeout or bad answer becomes a step-up, so the customer confirms on a separate screen; it never becomes an allow (<code>ask_scorer</code>, tested in <code>test_decision_actions_and_scorer_fail_safe</code>).</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Do you record what people type?</p>
+<p class="a">Only the payee and the amount, on eight named fields. Everything else keeps its length and timing, never its text; keystrokes never say which key. The server enforces this even against a hand-made request, and ids are stored as salted hashes.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">A bot that runs no JavaScript leaves no telemetry. Is its log empty?</p>
+<p class="a">No. The server writes page views, API calls, payments and outside text itself, so a plain-HTTP bot still leaves a valid log. What it lacks (no clicks, no typing rhythm) is itself evidence for the actor lane.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">The bank allowed every payment while you recorded. Doesn't that leak into the labels?</p>
+<p class="a">The opposite: labels come from what the actor submitted, and the label writer drops <code>payment_outcome</code> before reading anything (<code>docs/CONTEXT.md</code> §3, item 18), so a payment KYA would have blocked still counts as an attempted fraud.</p>
+</aside>
+
+<h2>Check yourself</h2>
+
+<aside class="box check">
+<ol>
+<li>Why are there two cookies, <code>kya_session</code> and <code>kya_bank_session</code>?</li>
+<li>A visit goes quiet for 40 minutes and nobody comes back. When is its file finished?</li>
+<li>A scorer answers <code>allow</code>, but the customer's balance is too low. What does the log say?</li>
+<li>Why is the device id from the browser hashed again on the server, when the browser already sent a hash?</li>
+</ol>
+</aside>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li>One holds the visit (what is logged together), the other the login. Separate, the failed logins, the login and what follows stay in one visit's log.</li>
+<li>At the next request from that browser, which notices the visit has expired (<code>is_expired</code>, <code>logger.py:85-94</code>), or when the bank shuts down. Nothing runs on a timer.</li>
+<li><code>payment_outcome</code> with <code>decided_action: allow</code> and <code>status: declined</code> (contract 1.10.1; <code>routes.py:432-435</code>).</li>
+<li>The browser's hash is made in the open from the platform and screen size, so anyone could recompute it. The server's HMAC needs the secret salt, so the log can't be matched against outside data.</li>
+</ol>
+</section>
+
+</section>

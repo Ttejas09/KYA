@@ -1,0 +1,9 @@
+flowchart TB
+  A["12:58 · 7961569 · runner, signing proxy,<br/>mimicry levels 0 to 3, page-code mode"] --> B["13:24 · dbaeed9 · accessibility-tree<br/>and screenshot modes, smoke test"]
+  B --> C["13:25 · 5098af6 · 2.4 closed:<br/>all three modes on local models (Ollama)"]
+  C --> D["evening · the local models finish<br/>almost no task"]
+  D --> E["16:48 · d1b8041 · Claude Haiku for page code<br/>and accessibility; 0.25 of the targets"]
+  E --> F["17:42 · 4376851 · fix: read the step<br/>Claude nests under the tool's name"]
+  F --> G["18:02 · c38dfe1 · operator version 2,<br/>in the system prompt"]
+  G --> H["20:13 · 94124bd · --screenshot-model;<br/>then the screenshot runs are stopped"]
+  H --> I["21:00 · the first batch is merged<br/>into data/"]

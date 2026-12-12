@@ -1,0 +1,12 @@
+# shown: python docs/learn/_tools/capture_scripts/2_14_toy_percentiles.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T16:03:45+05:30
+# exit: 0
+# ---
+decisions 100
+mean   2.54 ms
+p50    1.50 ms
+p95    4.01 ms
+p99    5.72 ms
+max   97.00 ms

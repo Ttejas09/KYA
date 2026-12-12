@@ -1,0 +1,8 @@
+flowchart TB
+  L["The visit's log, as the bank keeps it<br/>(sorted by time)"] --> A["events_seen_by_scorer:<br/>only events numbered up to<br/>the payment's own"]
+  A --> P["capped_pointers: at most 1,000<br/>mouse samples, each kept one<br/>carrying the gap it now covers"]
+  P --> W{"more than<br/>3,000 events?"}
+  W -- no --> S["sent as they are"]
+  W -- yes --> K["the last 3,000, plus every<br/>event the bank's server wrote"]
+  S --> E["POST /score. The engine bounds again:<br/>the same rules change nothing.<br/>A windowed log cites LOG_WINDOWED"]
+  K --> E

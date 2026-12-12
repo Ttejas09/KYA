@@ -1,0 +1,10 @@
+# shown: python docs/learn/_tools/capture_scripts/2_primer_a_toy_journal.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T16:21:43+05:30
+# exit: 0
+# ---
+as of 1500: {'C0101 payments': 1}
+as of 2500: {'C0101 payments': 2}
+as of 3500: {'C0101 payments': 2, 'C0102 payments': 1}
+after a crash, as of 3500: {'C0101 payments': 2}

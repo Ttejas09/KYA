@@ -1,0 +1,10 @@
+---
+config:
+  look: handDrawn
+---
+flowchart LR
+  BR["A browser,<br/>bot or agent"] -- "HTTP request" --> UV["uvicorn:<br/>the server process,<br/>listens on a port"]
+  UV --> FA["FastAPI:<br/>finds the route, reads<br/>path and form fields"]
+  FA --> FN["Your function<br/>for that route"]
+  FN --> J2["Jinja2:<br/>fills the HTML page,<br/>escaping what it inserts"]
+  J2 -- "HTML response" --> BR

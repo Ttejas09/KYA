@@ -1,0 +1,12 @@
+# shown: python docs/learn/_tools/capture_scripts/1_7_device_keys.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T15:52:12+05:30
+# exit: 0
+# ---
+device 1: label 'principal C0101'              key id 6NI1SZoLUvsPi35CvRjMBRUXBfVTA3fF8-l7-x45QHA
+device 2: label 'principal C0101 device 2'     key id EE8vdAocVGIrDFJzxhliQos6ir5pWglG4eOcdcumzPs
+G02's mandate names 6NI1SZoLUvsPi35CvRjMBRUXBfVTA3fF8-l7-x45QHA
+same as device 1: True
+what the bank stores: ['added_at', 'device', 'key', 'principal_id', 'revoked_at'] with key fields ['crv', 'kid', 'kty', 'x']
+customer 'C0101 device 2': not a customer id: 'C0101 device 2'

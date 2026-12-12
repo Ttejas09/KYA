@@ -1,0 +1,261 @@
+<section class="chapter" data-step="0.1" data-title="Repo skeleton and tooling" data-built-by="The lead" data-design="none of its own (p.2, p.22 and p.28–29 stand behind it)">
+
+<p class="lede">Before any code, the repo needed a shape: one Python version on every laptop, one command script for every job, one folder per job, and a test that stops one folder reaching into another. Step 0.1 built that shape.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>KYA is built by several people at once, on Windows and Mac laptops, and the judges must be able to rebuild it from the repo alone: the submission needs a "Code repository with README: setup steps, how to run the demo, and how to reproduce every reported number" (brief p.11). If each laptop runs a different Python, or each person types different commands, results drift and nobody can say why.</p>
+
+<p>The design adds two rules the repo's shape must protect: "No LLM in the decision path. The defender cannot itself be prompt-injected." (design p.2) and "No network calls anywhere in the scoring path." (design p.22). A rule in a document can be broken by one careless <code>import</code>; step 0.1 turned these into a test that fails.</p>
+
+<p>The step is commit <code>9e1600a</code> (9 December 2026). It added <code>pyproject.toml</code>, <code>kya.py</code>, <code>.gitattributes</code>, <code>.env.example</code> and <code>tests/test_import_boundaries.py</code>. Its "Done when" in <code>docs/PLAN.md</code>: "<code>python kya.py test</code> runs, and the boundary test passes on the empty tree."</p>
+
+<aside class="box plain">
+<p>An <dfn data-gloss="A top-level folder of the repo with one job and its own tests, such as bank/ or engine/.">area</dfn> is a top-level folder with one job, such as <code>bank/</code> or <code>engine/</code>. A <dfn data-gloss="A private copy of Python and its libraries for one project (.venv), so installing for KYA can't break anything else.">virtual environment</dfn> (<code>.venv</code>) is a private copy of Python and its libraries for one project. A <dfn data-gloss="One script that knows every command a project needs; ours is kya.py.">task runner</dfn> is one script that knows every command the project needs; ours is <code>kya.py</code>. An <dfn data-gloss="A rule about which area's code may import which other area's code, checked by tests/test_import_boundaries.py.">import boundary</dfn> is a rule about which area's code may use which other area's code.</p>
+</aside>
+
+<aside class="box real">
+<p>In the running story, the mock bank (<code>bank/</code>) logs customer C0101's ₹1,840 CityPower bill payment, and the scorer (<code>engine/</code>) decides it. The two never import each other. The bank reaches the scorer only over HTTP (<code>POST /score</code>), and both speak the formats in <code>contracts/</code> through the helpers in <code>common/</code> (<code>AGENTS.md</code> §5).</p>
+</aside>
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="0.1-rooms" data-width="62%"><figcaption>Picture the repo as a building with a room for each job (<code>AGENTS.md</code> §5). Every room may use the shared room; the bank reaches the scorer only through its front door, an HTTP request. The boundary test is the guard at every other door. Around them sit <code>tests/</code>, <code>docs/</code> and <code>console/</code> (not started).</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<aside class="box toy">
+<p>The toy holds two made-up files as text. Python's <code>ast</code> module turns each into a <dfn data-gloss="A tree that describes a piece of Python source code (its imports, functions, calls), built without running it.">syntax tree</dfn> without running it; the toy walks the tree, finds each import, and flags one its table forbids.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/0_1_toy_boundary.py:3-23" data-anchor="import ast"></pre>
+</aside>
+
+<aside class="box try">
+<p>The engine's file imports the bank, which the table forbids; the bank's imports only <code>common</code>.</p>
+<pre data-capture="0-1-toy-boundary"></pre>
+</aside>
+
+<p>Our real check is <code>tests/test_import_boundaries.py</code>. The next script loads that file, points it at a temporary folder holding the eleven areas, plants <code>engine/demo.py</code> (it imports <code>httpx</code> and the bank) and <code>bank/demo.py</code> (it imports the engine), then calls the test's own functions:</p>
+
+<aside class="box try">
+<p>Each failure names the file, the line and the forbidden import.</p>
+<pre data-capture="0-1-boundary-demo"></pre>
+</aside>
+
+<aside class="box try">
+<p>And on the real repo at the pinned commit (<code>kya.py</code> adds <code>-q</code>, so each test is a dot):</p>
+<pre data-capture="0-1-boundary-tests"></pre>
+</aside>
+
+<p>One test is left out on purpose. These captures run in a private copy of the pinned commit that never holds <code>attacker_site/</code>, because the books never read it, so <code>test_every_area_folder_is_in_the_table</code> would fail there. On the lead's full checkout the whole suite passed after step 2.11: 1,647 passed, 17 skipped (<code>docs/CONTEXT.md</code> §1).</p>
+
+<h2>Libraries</h2>
+
+<table class="compact">
+<thead><tr><th>Library</th><th>What it does for us</th><th>Why this one</th><th>Licence and install</th></tr></thead>
+<tbody>
+<tr><td><code>argparse</code>, <code>subprocess</code>, <code>venv</code></td><td><code>kya.py</code> reads the command, makes <code>.venv</code>, starts each tool</td><td>Nothing to install before setup exists</td><td>Python's standard library</td></tr>
+<tr><td><code>ast</code></td><td>The boundary test reads imports from syntax trees</td><td>Running a file to find its imports could start a server or call out</td><td>Python's standard library</td></tr>
+<tr><td>pytest</td><td>Runs every test; <code>kya.py test</code> passes options to it</td><td>Named in <code>AGENTS.md</code> §8</td><td>MIT (<code>docs/decisions/licences.md</code>); <code>dev</code> extra</td></tr>
+<tr><td>ruff</td><td>Checks style and formats code (<code>kya.py lint</code>)</td><td>One fast tool for both jobs; named in <code>AGENTS.md</code> §8</td><td>MIT (same file); <code>dev</code> extra</td></tr>
+<tr><td>setuptools</td><td>Builds the project for <code>pip install -e .</code></td><td>The build backend <code>pyproject.toml</code> names (lines 1–3)</td><td>Not in <code>licences.md</code>; fetched by pip during the install, not kept in <code>.venv</code></td></tr>
+</tbody>
+</table>
+
+<p>Step 0.1 added no runtime dependency: its <code>pyproject.toml</code> had <code>dependencies = []</code>, and each later step adds what it needs.</p>
+
+<aside class="box try">
+<pre data-capture="0-1-versions"></pre>
+</aside>
+
+<h2>How we built it</h2>
+
+<table class="compact">
+<thead><tr><th>File</th><th>Its job</th></tr></thead>
+<tbody>
+<tr><td><code>pyproject.toml</code></td><td>Python pinned to 3.13, dependencies and extras, pytest's and ruff's settings</td></tr>
+<tr><td><code>kya.py</code></td><td>The one command script; every command starts a tool with <code>.venv</code>'s Python</td></tr>
+<tr><td><code>tests/test_import_boundaries.py</code></td><td>The import table of <code>AGENTS.md</code> §5 as code, plus invariant 1 for the engine</td></tr>
+<tr><td><code>.gitattributes</code>, <code>.gitignore</code></td><td>LF line endings in git; <code>.env</code>, <code>data/raw/</code> and other generated data kept out (<code>.gitignore</code> came 4 minutes earlier, in <code>3c10114</code>)</td></tr>
+<tr><td><code>.env.example</code></td><td>The names of local settings; the real <code>.env</code> is never committed</td></tr>
+<tr><td><code>conftest.py</code> (root)</td><td>Added later, in <code>3f14e9f</code>: every test's logs go to temporary folders</td></tr>
+</tbody>
+</table>
+
+<p>Later commits grew the skeleton: <code>kya.py validate</code> came with step 0.2 (<code>7d3e16e</code>), the <code>service</code> area and <code>jobs</code> for training and evaluation with step 0.7 (<code>42d8acf</code>), exact pins for the agent libraries in <code>1f176e7</code>, and every later step added its own command.</p>
+
+<figure class="diagram" data-diagram="0.1-dispatch" data-width="80%"><figcaption>What happens when you type <code>python kya.py</code> and a command (<code>kya.py</code>: <code>main</code>, <code>load_env_file</code>, <code>cmd_setup</code>, <code>not_built</code>, <code>not_set_up</code>, <code>run</code>). Every tool runs with <code>.venv</code>'s Python from the repo root, and the command is printed first, so nothing happens out of sight.</figcaption></figure>
+
+<p>The end of <code>main()</code> decides who may receive options <code>kya.py</code> doesn't know, and who may read <code>.env</code>:</p>
+
+<pre data-excerpt="kya.py:67-68,400-408" data-anchor="# Commands that never read .env|# Anything kya.py doesn't know"></pre>
+<ol class="lines">
+<li><span class="at">67–68</span><span>Tests must never see the real salt that hides device ids, and setup runs before anything exists.</span></li>
+<li><span class="at">402</span><span><code>parse_known_args</code> keeps unknown options aside instead of failing, so <code>python kya.py test -k mandate</code> reaches pytest whole.</span></li>
+<li><span class="at">403–404</span><span>Only commands that wrap another tool get them; anywhere else an unknown option is a typo, and it stops.</span></li>
+<li><span class="at">406–407</span><span><code>load_env_file</code> fills only names the shell left unset and skips empty values (<code>kya.py:71-85</code>).</span></li>
+</ol>
+
+<p>Setup must also find Python 3.13 on any laptop. On the lead's laptop plain <code>python</code> is 3.14 (<code>docs/CONTEXT.md</code> §4), so <code>find_python()</code> (<code>kya.py:94-112</code>) asks each candidate in turn (the running Python, <code>py -V:3.13</code>, <code>py -3.13</code>, <code>python3.13</code>, <code>python3</code>, <code>python</code>) for its version, and takes the first that answers exactly <code>3.13</code>.</p>
+
+<p>The import table is plain data:</p>
+
+<pre data-excerpt="tests/test_import_boundaries.py:20-36" data-anchor="# Area -&gt; other areas it may import."></pre>
+<ol class="lines">
+<li><span class="at">22</span><span><code>common</code> may import no other area: everything depends on it, so it depends on nothing.</span></li>
+<li><span class="at">29–31</span><span>Training and evaluation replay sessions through the engine and rebuild memory with the same after-session updaters (<code>jobs</code>) as the live service, so replays match.</span></li>
+<li><span class="at">33–34</span><span><code>service</code> owns the state store. No area lists it, so nothing can import it.</span></li>
+</ol>
+
+<figure class="diagram" data-diagram="0.1-imports" data-width="78%"><figcaption>The table as arrows: 16 allowed imports, counted from <code>tests/test_import_boundaries.py:21-35</code> (the five areas in one box have one arrow each). Nothing points to <code>service/</code>. The dotted note is <code>BANNED_IN_ENGINE</code> (lines 40–56): 15 modules that call a network or run a model. Serving <code>POST /score</code> with FastAPI is allowed: "that's receiving a request, not calling out" (line 39).</figcaption></figure>
+
+<pre data-excerpt="pyproject.toml:10-11,93-94" data-anchor="# One Python version on every laptop|# importlib mode lets two areas" data-caption="pip refuses any Python but 3.13; kya.py repeats the version (kya.py:50). Each area keeps its own unit tests, so two areas may each have a test file with the same name."></pre>
+
+<h2>Decisions</h2>
+
+<aside class="box decision" data-title="Why exactly one Python version?">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span> (<code>docs/CONTEXT.md</code> §3, item 6)</dd>
+<dt>Options</dt><dd>Any Python 3; a range such as 3.11 and up; exactly 3.13.</dd>
+<dt>Choice</dt><dd>Exactly 3.13: <code>requires-python = "&gt;=3.13,&lt;3.14"</code>, and <code>find_python()</code> looks for that version by name.</dd>
+<dt>Why</dt><dd>"One Python version on every laptop, so every result reproduces exactly." (<code>pyproject.toml:10</code>)</dd>
+<dt>What would break</dt><dd>The lead's laptop starts Python 3.14 for <code>python</code>; without the pin, <code>.venv</code> would be built on whatever ran setup, and two laptops could disagree with no visible reason (our reasoning; no document records such a failure).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Why a Python script and not make?">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span> (<code>docs/CONTEXT.md</code> §3, item 5)</dd>
+<dt>Options</dt><dd>A Makefile; separate shell and PowerShell scripts; one Python script.</dd>
+<dt>Choice</dt><dd><code>python kya.py COMMAND</code> for every job; commands a later step builds are listed from day one.</dd>
+<dt>Why</dt><dd>"Windows has no <code>make</code>, and teammates who don't code should only ever need to type <code>python kya.py &lt;command&gt;</code>." (<code>kya.py:33-34</code>)</dd>
+<dt>What would break</dt><dd>Windows teammates couldn't run a Makefile, and two script sets would drift apart (our reasoning; no document says this).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Why is the import table a test?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>AGENTS.md</code> §5: "<code>tests/test_import_boundaries.py</code> enforces this table."; no <code>docs/decisions</code> file)</dd>
+<dt>Options</dt><dd>A written rule; code review; a test run by every <code>kya.py test</code>.</dd>
+<dt>Choice</dt><dd>A test that reads every file's imports from its syntax tree.</dd>
+<dt>Why</dt><dd>"if <code>bank/</code> ever imports <code>engine/</code> internals, the tests fail" (<code>docs/LEARNING_LOG.md</code>, step 0.1), so teammates can work in parallel safely.</dd>
+<dt>What would break</dt><dd>One network or model import in <code>engine/</code> would make the defender reachable from outside and prompt-injectable (design p.2; invariant 1). A review can miss one line; the test can't.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Why LF line endings in git?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (commit <code>9e1600a</code>; <code>.gitattributes:1-3</code>)</dd>
+<dt>Options</dt><dd>Leave it to each laptop's Git settings; force LF for every text file.</dd>
+<dt>Choice</dt><dd><code>* text=auto eol=lf</code>; pictures, PDFs and zips marked binary.</dd>
+<dt>Why</dt><dd>"Without this, Windows and Mac teammates would see "changes" that are only line endings." (<code>.gitattributes:2</code>)</dd>
+<dt>What would break</dt><dd>Hash-pinned files would differ byte by byte between laptops. Files our code writes need <code>newline="\n"</code> as well (<code>docs/CONTEXT.md</code> §7).</dd>
+</dl>
+</aside>
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>Every command <code>kya.py</code> knows at the pinned commit, from its help. <code>eval</code> and <code>demo</code> are placeholders for steps 4.6 and 5.2: they print which step builds them and stop.</p>
+<pre data-capture="0-1-kya-help" data-lines="1-2,46-47"></pre>
+</aside>
+
+<p><code>python kya.py setup</code> and <code>python kya.py lint</code> are not run in this book: setup changes the environment, and lint reads folders the books never open. Run both on your own checkout.</p>
+
+<h2>Tests</h2>
+
+<table class="compact">
+<thead><tr><th>Test</th><th>What it proves</th></tr></thead>
+<tbody>
+<tr><td><code>test_area_imports_only_allowed_areas</code> (11 cases)</td><td>No area imports an area the table doesn't allow</td></tr>
+<tr><td><code>test_engine_never_imports_network_or_llm_code</code></td><td>Nothing under <code>engine/</code> imports a banned module or anything under one</td></tr>
+<tr><td><code>test_every_area_folder_is_in_the_table</code></td><td>Every area in the table has a folder</td></tr>
+<tr><td><code>tests/test_kya_env_file.py</code> (2 tests)</td><td><code>.env</code> fills only what the shell left unset, and setup, test and lint never read it</td></tr>
+</tbody>
+</table>
+
+<p>One test, line by line. Line 74, just above it, is the decorator <code>@pytest.mark.parametrize("area", sorted(AREAS))</code>: pytest runs the test once per area, so a failure names its area.</p>
+
+<pre data-excerpt="tests/test_import_boundaries.py:75-83" data-anchor="def test_area_imports_only_allowed_areas(area: str)"></pre>
+<ol class="lines">
+<li><span class="at">76</span><span>An area may always import itself.</span></li>
+<li><span class="at">78–80</span><span>For every <code>.py</code> file in the area, take the first part of each imported module: <code>bank.app.routes</code> becomes <code>bank</code>.</span></li>
+<li><span class="at">81</span><span>Only our own areas count; <code>json</code> or <code>fastapi</code> are ignored here.</span></li>
+<li><span class="at">83</span><span>Collect every offender before failing, so one run lists them all.</span></li>
+</ol>
+
+<h2>What went wrong</h2>
+
+<aside class="box wrong" data-title="Tests wrote their sessions into the real dataset folder">
+<p><strong>Problem:</strong> bank and bot tests started banks that logged into the real <code>data/raw/</code>, which held 372 test sessions, "a silent way for test traffic to reach the dataset" (commit <code>3f14e9f</code>). <strong>Found by:</strong> the bug-fix round after step 1.1 (<code>docs/CONTEXT.md</code> §1). <strong>Fix:</strong> <code>KYA_LOG_DIR</code> moves the bank's log folder, and a root <code>conftest.py</code> points it at a temporary folder for every test run (later also the scorer's journal and audit log, <code>conftest.py:29-45</code>). <strong>Rule kept:</strong> tests never write into real data folders, because "a test session mixed into the training data would be a silent label leak" (<code>conftest.py:3-4</code>).</p>
+</aside>
+
+<p>Also: <code>kya.py setup</code> once failed on every fresh laptop, because the pins for <code>mcp</code> and <code>ollama</code> clashed with what <code>browser-use</code> 0.13.14 requires; they are now exact (<code>1f176e7</code>). And <code>argparse</code>'s <code>REMAINDER</code> didn't pass options starting with <code>-</code>, hence <code>parse_known_args</code> (<code>docs/CONTEXT.md</code> §7).</p>
+
+<p class="limit">The boundary test reads only <code>import</code> statements (<code>tests/test_import_boundaries.py:59-67</code>): a run-time <code>importlib.import_module("httpx")</code> would slip through.</p>
+<p class="limit"><code>test_every_area_folder_is_in_the_table</code> checks table to folder only (lines 96–99): a new top-level folder missing from the table is not caught, though the comment suggests it is.</p>
+<p class="limit"><code>.env.example</code> still says "No API keys are needed" (lines 2–3), but page-code and accessibility agents moved to Claude Haiku (<code>docs/CONTEXT.md</code> §3, item 21), and <code>ANTHROPIC_API_KEY</code> is missing from it.</p>
+<p class="limit"><code>pyproject.toml</code>'s package list (lines 63–74) leaves out <code>service</code>; <code>python -m service</code> works only because <code>kya.py</code> runs every tool from the repo root (<code>kya.py:91</code>).</p>
+
+<h2>Numbers</h2>
+
+<table class="compact">
+<thead><tr><th>Number</th><th>What it is</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td class="num"><span data-source="pyproject.toml:11">3.13</span></td><td>The one Python version</td><td><code>pyproject.toml:11</code></td></tr>
+<tr><td class="num">24</td><td>Commands in <code>kya.py</code>: 22 built, 2 placeholders</td><td>the <code>--help</code> capture, counted</td></tr>
+<tr><td class="num">11</td><td>Areas in the import table</td><td><code>tests/test_import_boundaries.py:21-35</code>, counted</td></tr>
+<tr><td class="num">16</td><td>Allowed imports between areas</td><td>the same lines, counted</td></tr>
+<tr><td class="num">15</td><td>Modules banned under <code>engine/</code></td><td><code>tests/test_import_boundaries.py:41-55</code>, counted</td></tr>
+<tr><td class="num">13</td><td>Tests in the boundary file</td><td>"collected 13 items", pytest at the pin</td></tr>
+<tr><td class="num">5</td><td>Extras setup installs: <span data-source="kya.py:140"><code>.[dev,data,models,actors,agents]</code></span></td><td><code>kya.py:140</code></td></tr>
+</tbody>
+</table>
+
+<p>Not computed: how long setup takes on a fresh laptop (never run for this book), and the whole suite's result at the pinned commit (the books run only narrow tests).</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Install Python 3.13. Write <code>pyproject.toml</code>: <code>requires-python</code>, empty <code>dependencies</code>, a <code>dev</code> extra (pytest, ruff), pytest's <code>testpaths</code> and importlib mode, ruff's rules.</li>
+<li>Write <code>.gitattributes</code> (<code>* text=auto eol=lf</code>), <code>.gitignore</code> (<code>.venv/</code>, <code>.env</code>, <code>data/raw/</code>) and <code>.env.example</code> with names only.</li>
+<li>Write <code>kya.py</code>: <code>find_python</code>, <code>setup</code>, <code>test</code>, <code>lint</code>, the pass-through rule, and placeholders that name their step.</li>
+<li>Write the boundary test before any area has code: <code>ALLOWED</code> from <code>AGENTS.md</code> §5, <code>BANNED_IN_ENGINE</code>, <code>imports_in</code>, three tests. Then plant a forbidden import in a throwaway copy and watch it fail.</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p class="q">How do you guarantee the scorer itself can't be prompt-injected?</p>
+<p class="a">It contains no language model and makes no network call, and a test enforces that: every file in <code>engine/</code> is read and any of 15 network or model libraries fails the build. Its honest limit: it reads import statements, so a run-time import needs a review to catch.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Can we rebuild your system on our laptop?</p>
+<p class="a">Install Python 3.13, then <code>python kya.py setup</code> and <code>python kya.py test</code>. The Python version, the agent libraries and Playwright are pinned, and every command is one line on Windows or Mac.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Why can't the bank call the scorer as a Python function? It would be faster.</p>
+<p class="a">Then the bank would depend on the engine's insides. Over HTTP the bank sees only the decision, as a real bank would, and the scorer sees only the event log, which is all the brief gives it (brief p.4).</p>
+</aside>
+
+<h2>Check yourself</h2>
+
+<aside class="box check">
+<ol>
+<li>Which areas may <code>service/</code> import, and which area may import <code>service/</code>?</li>
+<li>Which three <code>kya.py</code> commands never read <code>.env</code>, and why?</li>
+<li>Why does the boundary test parse files instead of importing them?</li>
+</ol>
+</aside>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li><code>common</code>, <code>engine</code> and <code>jobs</code>. None: <code>service</code> is in no area's allowed set.</li>
+<li><code>setup</code>, <code>test</code> and <code>lint</code>: tests must never see the real salt, and setup runs before anything exists (<code>kya.py:67</code>).</li>
+<li>Importing a file runs it. Parsing finds its imports without running anything, so the check can't start a server or call a network.</li>
+</ol>
+</section>
+
+</section>

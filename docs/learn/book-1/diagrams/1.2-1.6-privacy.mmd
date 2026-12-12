@@ -1,0 +1,9 @@
+flowchart TB
+  K["Browser script (telemetry.js)"] --> K1["keystrokes: dwell and flight only;<br/>passwords and untraceable fields<br/>send length, never text"]
+  K1 --> S["Server intake (POST /events)"]
+  S --> S1["6 browser types, at most 500 per batch,<br/>times inside the visit, allowlisted fields;<br/>key dropped, value kept on 8 fields only"]
+  S1 --> H["Salted hashes"]
+  H --> H1["device_hash re-hashed,<br/>network_hash added (HMAC-SHA256)"]
+  H1 --> C["Contract check (event_problems)"]
+  C --> C1["unknown fields or types:<br/>the event is dropped and counted"]
+  C1 --> W["Written to the visit's log"]

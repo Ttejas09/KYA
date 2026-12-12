@@ -1,0 +1,11 @@
+---
+config:
+  look: handDrawn
+---
+flowchart LR
+  S["scenarios.py<br/>(the source)"] --> F[("files written by<br/>kya.py golden,<br/>committed")]
+  S --> M["the test reruns it:<br/>fresh text, in memory"]
+  F --> C{"same<br/>bytes?"}
+  M --> C
+  C --> P["yes:<br/>pass"]
+  C --> X["no: fail,<br/>stale"]

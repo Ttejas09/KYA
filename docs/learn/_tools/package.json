@@ -1,0 +1,10 @@
+{
+  "name": "kya-learning-books-tools",
+  "private": true,
+  "description": "Doc tooling for the KYA learning books (docs/learn). Paged.js lays out the pages; Mermaid draws the diagrams. The build reads the copies in vendor/, so it runs offline after one install.",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "mermaid": "^12.4.1",
+    "pagedjs": "^0.4.3"
+  }
+}

@@ -933,3 +933,12 @@ Template:
 - **Judge question → answer:**
   - *"Your hot list blocked nothing new. Why have it?"*
   - On validation every fraud that reached a hot-listed payee was already blocked by other evidence, so the list added no saving there. We report it apart from the headline, as the design says. Its value is against a campaign that beats the other lanes, which the test split's unseen styles probe.
+
+## 4.5 and 4.10: the freeze and the single test run (2026-12-12)
+
+- **What:** `kya.py latency` on a quiet machine gave p95 5.57 ms. Then `eval freeze` (tag `results-freeze-faca1c00`) and one `eval --split test`. Hard mode, 4.3 and 4.4 were not run, by the lead's decision (hard mode is a stretch goal in the brief).
+- **Lesson:** a calibrated score with a floor (D4: p ≥ 1.67%) wins at the dataset's prevalence but loses to allow-all at the real one, because step-up friction on millions of legitimate sessions outweighs the rare fraud. Report the cost at the real prevalence next to the dataset one, always.
+- **Lesson:** count the positives before quoting a subset's AUC. The unseen-style AUC of 0.34 rests on one fraud session.
+- **Judge question → answer:**
+  - *"At the real fraud rate you cost more than doing nothing. Why deploy this?"*
+  - Our p_fraud is bounded below by validation size (58 decisions), and we froze the scorer without a prior shift. Deployed, the prior shift to the real prevalence lowers every p by the same factor, so small legitimate payments are allowed while rule floors still block. We show the sweep and the break-even prevalence rather than hide the number.

@@ -1,0 +1,11 @@
+flowchart TB
+  K["Kaggle: ealaxi/paysim1"] -->|"paysim fetch<br/>licence check, SHA-256"| R[("data/external/paysim/<br/>raw CSV, git-ignored")]
+  R -->|"paysim profile<br/>hash check, six columns"| P["paysim_profile.json<br/>committed, CC BY-SA 4.0"]
+  P -->|"paysim report"| D["docs/datasets/paysim.pdf<br/>provenance"]
+  P --> U["rupees.py<br/>shape x scale = rupees"]
+  O["RBI, PIB, NPCI figures<br/>quoted in rupees.py"] --> U
+  U --> W["world.py: customers, people,<br/>shops, billers"]
+  T["roster.py: the agent fleet"] --> W
+  W --> H["history.py: sessions,<br/>1 May to 31 Dec 2026"]
+  H -->|"world write"| F[("data/state/world/<br/>five files, git-ignored")]
+  F -.->|"world check"| C["test_world.py pins<br/>one SHA-256 over all five"]

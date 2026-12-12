@@ -1,0 +1,231 @@
+<section class="chapter" data-step="0.7" data-title="The state-store spec" data-built-by="The lead" data-design="p.5, p.16, p.18–19 (also p.21–22, p.32)">
+
+<p class="lede">The state store is the scorer's memory of the past: what the bank already knew before a session began. Step 0.7 wrote its rules down before any of it was built: the twelve things it holds, who writes each one and when, and one rule that keeps the future out.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>The brief asks for a service "that takes one session's event log and returns a decision" (brief p.4). Many of the design's checks need more than one session: a customer's usual payees and hours, how many payments a mandate has made today, an agent's past sessions, how many strangers paid one account this hour. The design settles it: "The scorer reads a read-only state store as of the session's timestamp, never later. Its contents and update rules are documented as part of the API" (design p.5). Step 0.7 is that documentation: <code>contracts/STATE_STORE.md</code>, a decision record, and one new event.</p>
+
+<aside class="box plain">
+<p>The <dfn data-gloss="Data the scorer keeps between sessions (profiles, counters, the agent registry) and reads, but never writes, while it decides.">state store</dfn> is what the scorer remembers between sessions. <dfn data-gloss="Using information the decision could not have had at the time (a label, or something that happened later), so results look better than they will be live.">Leakage</dfn> is the danger it brings: a fact from after the moment being decided creeping into the decision, so the scorer looks cleverer in testing than it will ever be live. An answer is <dfn data-gloss="Computed only from what was true before a given moment, as a live system at that moment would see it.">point-in-time</dfn> when it uses only what was true before a given moment. Every change to the store is a write stamped with <dfn data-gloss="The moment a state-store write became true, in milliseconds since 1970.">effective_ms</dfn>, the moment it became true. The scorer reads through a <dfn data-gloss="A read-only window on the state store as of one moment.">view</dfn>, and every write also goes to a <dfn data-gloss="An append-only file of every state-store write, in order, so the memory can be rebuilt after a restart.">journal</dfn> file, so the memory can be rebuilt after a restart.</p>
+</aside>
+
+<p>This chapter is about the specification. The code that obeys it came later: <code>common/state_store.py</code> and the <code>service/</code> endpoints in step 2.6, the mandate counters in step 2.9, both explained in Book 2. Four later contract versions changed the spec; the last table in "How we built it" lists them.</p>
+
+<aside class="box real">
+<p>Golden G01: customer C0101 pays ₹1,840 to the biller <code>bbps:citypower/123456789</code> by hand. Its <code>expected.json</code> lists what the bank already knew: CityPower as a registered biller, a median bill of ₹1,800, the known device <code>dh_c0101_laptop</code>, usual hours 18:00 to 22:00. The store must answer those facts when G01 is decided, and nothing from after that payment.</p>
+</aside>
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="0.7-concept"><figcaption>The store is a diary that won't be read backwards. Every line carries the moment it became true. Ask what the bank knew at 10:00, and it answers only if all its lines are older; once it holds a line from 10:00 or later, it refuses, because it can't forget what it learned.</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<aside class="box toy">
+<p>The toy keeps every fact with the moment it became true and refuses a question about a moment it has moved past. Our store also queues seed facts until time reaches them, hands out read-only copies, and makes an old view fail once anything new arrives.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/0_7_toy_store.py:5-15" data-anchor="class ToyStore:" data-caption="The rest of the file writes one fact at moment 900, asks, writes a second fact at 1030, and asks three more times."></pre>
+</aside>
+
+<aside class="box try">
+<p>Run it. Once the second fact arrives at 1030, the store can no longer answer for 1000 or for 1030 itself; it can for 1031.</p>
+<pre data-capture="0-7-toy-store"></pre>
+</aside>
+
+<p>Our store follows the same rule. The figure below is drawn by calling it: each dot or cross on the two lower rows is a real call to <code>StateStore.view()</code> at the pinned commit.</p>
+
+<figure class="chart" data-chart="0.7-timeline"><figcaption>A seed fact (C0101 registers the CityPower biller) at T−60 s, a second one still queued at T+60 s (hollow), and a visit that ends at T+30 s. Before that visit's update is applied, a view as of T is answered. After it, views as of T and T+30 s are refused, and T+40 s is answered; the line under a dot shows the writes it sees. The moments are made up; nothing is measured.</figcaption></figure>
+
+<p>The refusal is a few lines in <code>view()</code>, written in step 2.6 to the 0.7 spec:</p>
+
+<pre data-excerpt="common/state_store.py:218,224-234" data-anchor="def view(self, as_of_ms: int) -&gt; StateView:|if isinstance(as_of_ms, bool)"></pre>
+<ol class="lines">
+<li><span class="at">224–225</span><span>A moment is whole milliseconds. <code>True</code> is refused too: in Python a <code>bool</code> is an <code>int</code>.</span></li>
+<li><span class="at">226</span><span>Seed facts from before T enter first, so the answer holds everything that had happened by then.</span></li>
+<li><span class="at">227–231</span><span>The rule: if the newest write is at or after T, refuse. The service answers 409, and the bank applies step-up to any answer but a decision.</span></li>
+<li><span class="at">232–234</span><span>Remember the latest moment answered (a late write may not reach back before it, 1.13.0), then hand out a read-only view.</span></li>
+</ol>
+
+<h2>Libraries</h2>
+
+<p>None: step 0.7 is a specification. The one it weighed, Redis, was turned down (see Decisions). The store built to it uses only Python's standard library.</p>
+
+<h2>How we built it</h2>
+
+<p>Step 0.7 is one commit, <code>42d8acf</code> (9 December 2026, 16:15), contract version 1.4.0. It wrote <code>contracts/STATE_STORE.md</code> and <code>docs/decisions/state-store.md</code>, added the <code>payment_outcome</code> event (schema, the check <code>_outcome_problems</code> in <code>common/contracts.py</code>, an example), and created the area <code>service/</code>. <span class="kind we">We decided</span> that a new area owns the store, because "the state store lives in memory, so one process must own it … The engine can't do that job, because the engine may not import <code>jobs/</code>" (<code>service/AGENTS.md</code> as written then). <code>tests/test_import_boundaries.py</code> lets <code>service</code> import <code>common</code>, <code>engine</code> and <code>jobs</code>, and nothing import it; the engine stays a pure library that is handed a view.</p>
+
+<pre data-excerpt="contracts/STATE_STORE.md:9-12" data-anchor="- **Every change to the store is a write"></pre>
+<ol class="lines">
+<li><span class="at">9–10</span><span>A seed fact is written at its own time, an after-session update at the moment the session ended. T is the event being decided: the last <code>transaction</code>, or the last event.</span></li>
+<li><span class="at">11</span><span>The heart of the spec. The store doesn't trust callers to ask in order; it refuses.</span></li>
+<li><span class="at">12</span><span>A session never sees its own updates.</span></li>
+</ol>
+
+<h3>What the store holds</h3>
+
+<p><span class="kind we">We decided</span> what stays out. PLAN's outline for 0.7 listed injection flags and name-lookup results among the store's contents, but these, like bills due, signature checks, probes and agent challenges, already arrive as events in the session's own log, "with their own timestamps, so they're point-in-time automatically" (<code>STATE_STORE.md</code>, line 17; the design puts name lookups and bill fetches at payee entry, p.21). Storing them would need a timed write for each and a time check on every read. That leaves twelve items, counted from the table on lines 29–40 (<code>ITEMS</code> in <code>common/state_store.py</code> names the same twelve):</p>
+
+<figure class="diagram" data-diagram="0.7-bands" data-width="90%"><figcaption>The twelve items in three bands, by who writes them (<code>STATE_STORE.md</code>, "Written by, when"), each coloured by the lane that reads it: <span class="lane authority">authority</span> 1, 6; <span class="lane authenticity">authenticity</span> 5, 9, 10; <span class="lane allegiance">allegiance</span> 3; <span class="lane context">context</span> the rest. "Then updated": an updater writes after a session (2, 3, 7), or a registration or revocation arrives (5). Item 6 is written when a payment is decided and corrected when its visit ends. Reputation counts rule hits, never labels (assumption B7). The hot list (dashed), built from confirmed fraud, appears only in the campaign-immunity study (design p.19).</figcaption></figure>
+
+<h3>Who writes, who reads, and when</h3>
+
+<figure class="diagram" data-diagram="0.7-score-observe"><figcaption>One payment, then the end of its visit. The engine only reads, through a view. Writes happen right after a decision, when the service counts a payment it didn't block (step 6, added in 1.14.0), and when the finished visit reaches <code>POST /observe</code> (steps 8 and 9, by the after-session updaters in <code>jobs/</code>), each journalled before memory changes. Code: <code>service/app.py</code> (step 2.6).</figcaption></figure>
+
+<p>Between those moments the bank writes <code>payment_outcome</code>, the one event step 0.7 added (<span class="kind we">we decided</span>, contract 1.4.0): without it, a counter couldn't tell a declined payment from an executed one. Its statuses are executed, declined and pending; block never executes, so only a hold may stay pending. The schema says why the scorer must never read it:</p>
+
+<pre data-excerpt="contracts/event.extended.schema.json:378" data-anchor="&quot;description&quot;: &quot;What the bank did with a payment"></pre>
+
+<p>The engine drops it before reading anything:</p>
+
+<pre data-excerpt="engine/score.py:47-54" data-anchor="def decision_point("></pre>
+
+<h3>Replaying the past</h3>
+
+<figure class="diagram" data-diagram="0.7-replay"><figcaption>Training and evaluation must see each session as a live bank would have. The spec gives them one queue, in time order, with three kinds of entry (lines 59–66). A visit that ends while another runs changes only decisions made after it ended. "Then its counter writes" came in 1.14.0.</figcaption></figure>
+
+<p class="limit">At the pinned commit the full replay (seed, decide and observe) is not built; it is planned with fusion, step 2.12, which is not started. Only the latency harness replays visits in time order, with seed writes and no observe writes (<code>evaluation/latency/__init__.py</code>).</p>
+
+<table class="compact">
+<thead><tr><th>Version</th><th>Step</th><th>How the spec changed after Stage 0 (<code>contracts/CHANGELOG.md</code>)</th></tr></thead>
+<tbody>
+<tr><td>1.10.1</td><td>2.1</td><td>An allowed payment the rails refuse ends <code>declined</code>; 0.7 said allow always executes</td></tr>
+<tr><td>1.12.0</td><td>2.6</td><td>"The state store as built": the real calls (<code>schedule</code>, <code>advance_to</code>, <code>apply</code>, <code>view</code>, <code>rebuild</code>) in place of 0.7's <code>store.apply</code>, <code>store.view</code>, <code>view.&lt;item&gt;(key)</code>; seven write operations; each item's fields; the service's answers</td></tr>
+<tr><td>1.13.0</td><td>2.9, 2.6</td><td>Mandate counters keyed on the signed document; the profile counts only executed payments; late writes; start-up up to <code>KYA_STATE_AS_OF</code></td></tr>
+<tr><td>1.14.0</td><td>2.9</td><td>Counters written when a payment is decided, corrected at <code>/observe</code>, for the customer on the payment's own <code>transaction</code></td></tr>
+</tbody>
+</table>
+
+<h2>Decisions</h2>
+
+<aside class="box decision" data-title="In memory, or Redis?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>docs/decisions/state-store.md</code>); the design leaves it to the builder: "In-memory state store or Redis" (p.32).</dd>
+<dt>Options</dt><dd>Python dictionaries in one process, with a journal file; or Redis, a separate key-value server.</dd>
+<dt>Choice</dt><dd>In memory, owned by the KYA service; every write also appended to <code>data/state/journal.jsonl</code>, so a restart rebuilds memory by replaying it.</dd>
+<dt>Why</dt><dd>No network calls in the scoring path (invariant 1; design p.22). The design's latency plan puts state lookups under 1 ms (p.21). Our data is small, and point-in-time correctness becomes one check.</dd>
+<dt>What would break</dt><dd>"A Redis call goes over a socket", breaking the no-network rule, and a point-in-time replay would need versioned keys or snapshots (the record's options table). The cost the record accepts: one process owns the store, so many scorer copies at production scale would need a shared store.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="How is &quot;never later&quot; enforced?">
+<dl>
+<dt>Kind</dt><dd><span class="kind design">The design says</span> "as of the session's timestamp, never later" (p.5); <span class="kind we">we decided</span> how (<code>STATE_STORE.md</code> line 11; assumption B2).</dd>
+<dt>Options</dt><dd>Trust every caller to ask in time order; or make the store refuse.</dd>
+<dt>Choice</dt><dd>Every write carries <code>effective_ms</code>; a view as of T is refused while the store holds any write at or after T.</dd>
+<dt>Why</dt><dd>"Leakage is therefore impossible by construction, rather than avoided by being careful" (line 11).</dd>
+<dt>What would break</dt><dd>With trust alone, one replay that scored sessions out of order would quietly read their future, and every result built on it would look better than live (our reasoning; no document says this).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Which payments count against a mandate's limits?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>STATE_STORE.md</code> line 44; assumption B6).</dd>
+<dt>Options</dt><dd>Executed only; executed and pending; every payment decided.</dd>
+<dt>Choice</dt><dd>Executed and pending; declined and blocked payments don't count.</dd>
+<dt>Why</dt><dd>"A spending limit should be judged against all money that has moved or may still move" (line 44).</dd>
+<dt>What would break</dt><dd>Counting only executed payments, money on hold could move later while the limit ignored it; counting blocked attempts, an attacker's refused payments would use up the customer's limit (our reasoning; no document says this).</dd>
+</dl>
+</aside>
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>The example log holding every event type, <code>payment_outcome</code> included, passes the contract:</p>
+<pre data-capture="0-7-validate-all-events"></pre>
+</aside>
+
+<h2>Tests</h2>
+
+<p>The spec ends with five tests any implementation must pass (lines 118–123): a write at T is invisible to a decision at T; a view is refused once a write at T or later exists; the engine can't write through a view; replaying the journal gives the same store; <code>payment_outcome</code> is never read by the scorer. They were written in step 2.6, with the store:</p>
+
+<aside class="box try">
+<pre data-capture="0-7-five-tests" data-lines="7,9-14,23,25"></pre>
+</aside>
+
+<pre data-excerpt="common/tests/test_state_store.py:51-57" data-anchor="def test_a_view_is_refused_once_the_store_holds_a_write_at_or_after_it"></pre>
+<ol class="lines">
+<li><span class="at">52–53</span><span>An empty store; one write applied at T (1,000,000 ms; the helper <code>w()</code> saves a payee for customer C1001).</span></li>
+<li><span class="at">54–56</span><span>Asking as of T, one millisecond before, or a day before must each raise. The day-earlier case is the replay that goes back in time.</span></li>
+<li><span class="at">57</span><span>One millisecond after the newest write is fine.</span></li>
+</ol>
+
+<p>The <code>never_read</code> test adds an executed, declined or pending outcome to goldens G01, G03 and G04, even sorted before the payment, and checks the decision doesn't change. Nothing in 0.7 is frozen; the spec changes only as a contract change (version, changelog, tests and examples in one commit; AGENTS.md §9).</p>
+
+<h2>What went wrong</h2>
+
+<aside class="box wrong" data-title="An agent that never logged out escaped its mandate's daily limit">
+<p><strong>Problem:</strong> as 0.7 wrote it, mandate counters were updated only after each session, at <code>POST /observe</code>. A visit is observed only when it ends, and the visit cookie is the client's to keep or drop, so an agent that never logged out was scored against empty counters every time. <strong>Found by:</strong> the independent review of step 2.9. <strong>Fix</strong> (<code>fb5a636</code>, contract 1.14.0): the service counts each payment it doesn't block when it decides, and <code>/observe</code> corrects the count to the outcome. <strong>Rule kept:</strong> a decision never counts towards itself, and applying a visit twice changes nothing.</p>
+</aside>
+
+<table class="compact">
+<thead><tr><th>Problem</th><th>Fix</th><th>Rule kept</th></tr></thead>
+<tbody>
+<tr><td>Counters keyed on <code>mandate_id</code>, which a forgery can copy, so its payments could fill a genuine mandate's limits (found by the 1.7 review; the design's "cached by mandate_id", p.15, has the same weakness)</td><td>Key = SHA-256 of the signed bytes plus the signature (<code>68e9356</code>, 1.13.0)</td><td>Never key a cache or counter on <code>mandate_id</code> alone</td></tr>
+<tr><td>A late <code>/observe</code> reached back before decisions already made, so replays differed from live (the 2.6 review)</td><td>It takes effect from the latest decided moment (<code>68e9356</code>, 1.13.0)</td><td>A replay sees what the live scorer saw</td></tr>
+<tr><td>A payment counted for the last customer signed in during the visit (the 2.9 review)</td><td>The <code>principal_id</code> on its own <code>transaction</code> (<code>fb5a636</code>)</td><td>A payment belongs to its own event's customer</td></tr>
+</tbody>
+</table>
+
+<h2>Numbers</h2>
+
+<table class="compact">
+<thead><tr><th>Number</th><th>What it is</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td class="num"><span data-source="contracts/CHANGELOG.md:126">12</span></td><td>Items in the store</td><td><code>CHANGELOG.md:126</code>; rows 29–40 of <code>STATE_STORE.md</code>, counted</td></tr>
+<tr><td class="num">7</td><td>Write operations: <span data-source="common/state_store.py:60"><code>"set", "add", "min", "max", "include", "exclude", "append"</code></span></td><td><code>common/state_store.py:60</code></td></tr>
+<tr><td class="num"><span data-source="contracts/STATE_STORE.md:106">2 MiB</span></td><td>The largest log <code>/score</code> accepts</td><td><code>STATE_STORE.md:106</code></td></tr>
+<tr><td class="num"><span data-source="results/latency/latency.json#steps.3.p50_ms">0.088</span> / <span data-source="results/latency/latency.json#steps.3.p95_ms">0.151</span> ms</td><td>State-store and counter lookups, p50 / p95, on the i7-13620H (design target: under 1 ms, p.21)</td><td><code>results/latency/latency.json</code>, <code>steps[3]</code></td></tr>
+<tr><td class="num">15</td><td>Cases the five required tests run, all passing</td><td>the capture in "Tests"</td></tr>
+</tbody>
+</table>
+
+<p>Not computed: the store's size in memory, and any replay result with observe writes (the full replay isn't built).</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Start from step 0.6's decision contract and the 0.2 event schema.</li>
+<li>Write <code>contracts/STATE_STORE.md</code>: the one rule, what comes through the log, the table of items (key, contents, writer and when, reader, design page), who writes and reads, the replay queue, the interface, and the tests an implementation must pass.</li>
+<li>Write <code>docs/decisions/state-store.md</code>: options (in memory or Redis), choice, why, trade-off.</li>
+<li>Write the <code>payment_outcome</code> tests first (an outcome follows its transaction and fits the action), then add the event to <code>event.extended.schema.json</code>, <code>_outcome_problems</code> to <code>common/contracts.py</code>, and an example to <code>all_event_types.json</code>.</li>
+<li>Create <code>service/AGENTS.md</code>, and let <code>service</code> import <code>common</code>, <code>engine</code> and <code>jobs</code> in <code>tests/test_import_boundaries.py</code>.</li>
+<li>Bump the contract to 1.4.0 with a changelog line. Done when the outcome and boundary tests pass and <code>python kya.py validate contracts/examples/all_event_types.json</code> prints <code>valid</code>. The store's code is step 2.6.</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p class="q">How do you know your evaluation never saw the future?</p>
+<p class="a">The store refuses. A view as of T is refused while the store holds any write from T on; a test asks for T, one millisecond before and a day before a write at T, and all three raise. Labels never enter the store; updates come only from observed events, in time order (design p.5).</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Why not Redis? Banks use it.</p>
+<p class="a">A Redis call is a network call, and our scoring path makes none (design p.22). In memory, the lookups measured p95 0.151 ms against the design's 1 ms. The cost is one owning process; with many scorer copies, a shared store would be the next step, and our record says so.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">The bank tells you whether the payment went through. Doesn't that help you score?</p>
+<p class="a">It would, which is why the scorer never reads it: <code>payment_outcome</code> is written after the decision and the engine drops it first. A test adds one to three goldens, even sorted before the payment, and the decision doesn't change.</p>
+</aside>
+
+<h2>Check yourself</h2>
+
+<aside class="box check">
+<ol>
+<li>The store holds a write at exactly 10:00:00.000. Can the scorer get a view as of 10:00:00.000?</li>
+<li>Name two facts that reach the scorer through the log rather than the store, and say why that is safe.</li>
+<li>Visit A ends at 10:05 while visit B, started at 10:00, is still going. B's payment is decided at 10:03, visit C's at 10:20. Which sees A's updates?</li>
+</ol>
+</aside>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li>No. A view as of T is refused once the store holds any write at T or later; the earliest view it can give is 10:00:00.001.</li>
+<li>Any two of: injection flags, name-lookup results and bills due, signature checks, probes and agent challenges. They are events with their own timestamps in the session's log, so the scorer sees only those from before the payment it decides.</li>
+<li>Only C. A's updates are written at 10:05, when it ended, so a decision at 10:03 can't see them and one at 10:20 does.</li>
+</ol>
+</section>
+
+</section>

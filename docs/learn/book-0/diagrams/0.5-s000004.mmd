@@ -1,0 +1,4 @@
+flowchart LR
+  A["Segment 1: human<br/>from_ms<br/>1765503000000"] -- "+40 s" --> B["Segment 2:<br/>llm_agent<br/>from_ms<br/>1765503040000"]
+  B --> C["The agent<br/>pays the<br/>attacker"]
+  C --> D["Label:<br/>llm_agent,<br/>is_fraud: true"]

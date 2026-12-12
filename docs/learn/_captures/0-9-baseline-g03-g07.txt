@@ -1,0 +1,12 @@
+# shown: python kya.py baseline contracts/golden/G03_electricity_bill_hijack/log.json contracts/golden/G07_malicious_agent_stolen_mandate/log.json
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T12:14:59+05:30
+# exit: 0
+# ---
+Rule baseline 1.0.0: block on a mandate breach; step up on an automation flag or a new payee above ₹10,000
+contracts\golden\G03_electricity_bill_hijack\log.json: step_up (decided at e016)
+    step_up  e001       the browser reports it is automated (navigator.webdriver)
+contracts\golden\G07_malicious_agent_stolen_mandate\log.json: step_up (decided at e013)
+    step_up  e001       the browser reports it is automated (navigator.webdriver)
+  > <repo>\.venv\Scripts\python.exe -m evaluation.baselines contracts/golden/G03_electricity_bill_hijack/log.json contracts/golden/G07_malicious_agent_stolen_mandate/log.json

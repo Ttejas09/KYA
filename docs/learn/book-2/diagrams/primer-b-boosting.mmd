@@ -1,0 +1,10 @@
+---
+config:
+  look: handDrawn
+---
+flowchart LR
+  B["start:<br/>even odds"] --> T1["tree 1<br/>short-gap share ≤ 0.33?<br/>nudges each visit"]
+  T1 --> T2["tree 2<br/>aims at what tree 1<br/>still gets wrong"]
+  T2 --> D["… tree 50"]
+  D --> S["add up every<br/>tree's nudge"]
+  S --> P["a probability<br/>P(script)"]

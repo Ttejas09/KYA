@@ -1,0 +1,113 @@
+<section class="front">
+<h1 id="primers-a">Before you start: the ideas this book uses</h1>
+
+<p class="lede">Stage 1 rests on a few ideas from outside the project: digital signatures, key ids, signed web requests, salted hashes and a Python web framework. Each primer below gives one idea in plain words, a picture, a toy or a real run, and one line on where KYA uses it. Book 0's primers covered JSON, schemas, canonical bytes, log-odds and expected cost; they aren't repeated here.</p>
+
+<h2 id="primer-ed25519">Public-key cryptography and Ed25519</h2>
+
+<aside class="box plain">
+<p>A <dfn data-gloss="Two keys made together: a private key kept secret, and a public key anyone may hold.">key pair</dfn> is two keys made together. The private key stays with its owner and makes <dfn data-gloss="A short value computed from a message and a private key; anyone with the public key can check it.">signatures</dfn>; the public key goes to everyone and checks them. A signature binds one exact sequence of bytes to one key: change a single byte of the message, or of the signature, and the check fails. Without the private key, nobody can make a signature that passes, as long as the public key is sound (the next primer shows what happens when it isn't).</p>
+<p><dfn data-gloss="A signature scheme on an elliptic curve (RFC 8032): 32-byte keys, 64-byte signatures, and the same signature every time for the same message and key.">Ed25519</dfn> is the signature scheme KYA uses: public keys are 32 bytes, signatures 64 bytes, and signing the same message twice gives the same signature, so no random number generator can let a signer down.</p>
+</aside>
+
+<figure class="diagram" data-diagram="primer-a-signing" data-width="78%"><figcaption>Signing and checking. Only the signer can make the signature; anyone holding the public key can check it.</figcaption></figure>
+
+<aside class="box toy">
+<p>The <code>cryptography</code> library on its own, with a key made from a fixed phrase. It leaves out what our code adds: keys written as JSON (the third primer), weak keys refused (the next primer), and mandates turned into exact bytes before signing (Book 0).</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/1_primer_a_toy_ed25519.py:19-26" data-anchor="private_key = toy_key(" data-caption="The toy signs one payment instruction."></pre>
+<pre data-capture="1-primer-a-toy-ed25519"></pre>
+</aside>
+
+<p><strong>Where KYA uses it:</strong> <code>common/ed25519.py</code> (step 1.1). A customer's device key signs each mandate (1.7), and an agent's key signs each request it sends the bank (1.9). Our code writes signatures as text, 64 bytes in <span data-source="common/ed25519.py:31">86</span> characters of base64url.</p>
+
+<h2 id="primer-small-order">Why small-order keys are dangerous</h2>
+
+<aside class="box plain">
+<p>An Ed25519 public key is a point on a curve. Points can be added, and a handful of them are <dfn data-gloss="A curve point that returns to the neutral point after at most 8 additions to itself. As a public key it lets a signature pass without any private key.">small-order points</dfn>: add one to itself at most 8 times and you are back at the start, the neutral point. Use one as a public key and a <dfn data-gloss="R = the neutral point and S = 0: a signature anyone can write down without a key.">trivial signature</dfn>, which anyone can write down without a key, can pass the check. "Verified" would then prove nothing. There are eight such points, sharing five y values, and our code refuses all five before it checks anything.</p>
+</aside>
+
+<figure class="chart" data-chart="primer-a-small-order"><figcaption>One trivial signature tried on 64 messages under each weak key: how often the <code>cryptography</code> library alone accepted it, and how often our <code>verify()</code> did. Numbers from the capture below, recorded at the pin, not measured on live traffic.</figcaption></figure>
+
+<aside class="box real">
+<pre data-capture="1-primer-a-small-order"></pre>
+<p>The library takes each weak key and accepts the trivial signature on some messages: all 64 for <code>y = 1</code>, the neutral point itself, and fewer for the others. Chapter 1.1 works out each point's order: <code>y = p - 1</code> is of <span data-source="docs/learn/_captures/1-1-small-order.txt:8">order 2</span>, <code>y = 0</code> of <span data-source="docs/learn/_captures/1-1-small-order.txt:9">order 4</span>, and the last two of order 8. For a key of order n, the check passes whenever a number computed from the message is a multiple of n, so about one message in n gets through: roughly half, a quarter and an eighth, which is what the counts show. Ours accepts none, because it refuses the key first:</p>
+<pre data-excerpt="common/ed25519.py:33-40,74-77" data-anchor="# Weak public keys.|y = int.from_bytes(raw" data-caption="The five y values, and the check that refuses them before any signature is read."></pre>
+</aside>
+
+<p><strong>Where KYA uses it:</strong> every public key in KYA, on a mandate or a request, is read through <code>public_key_from_jwk</code>, so a weak key never reaches the check. The independent review of step 1.1 found that small-order keys verified any message (<code>docs/CONTEXT.md</code>, line 500: "<span data-source="docs/CONTEXT.md:500">small-order keys verifying any message</span>"); chapter 1.1 tells that story.</p>
+
+<h2 id="primer-thumbprint">JWK and RFC 7638 thumbprints</h2>
+
+<aside class="box plain">
+<p>A <dfn data-gloss="JSON Web Key: a key written as a JSON object. An Ed25519 public key has kty OKP, crv Ed25519 and x, the 32 key bytes in base64url.">JWK</dfn> writes a key as a small JSON object. An Ed25519 public key needs three members: <code>kty</code> (<code>"OKP"</code>), <code>crv</code> (<code>"Ed25519"</code>) and <code>x</code>, the 32 key bytes as 43 characters of base64url. A <dfn data-gloss="RFC 7638: SHA-256 of the key's required members as sorted, spaceless JSON, written in base64url. The same key always gives the same id.">thumbprint</dfn> is a name computed from the key itself: keep only the required members, write them sorted with no spaces, hash with SHA-256, and write the hash in base64url. Anyone holding the public key gets the same 43-character id, so no one has to hand ids out, and two different keys can't share one.</p>
+</aside>
+
+<aside class="box real">
+<p>Agent A0007's key id, worked out step by step and then by our function. Extra members and their order change nothing; one changed character of the key changes everything.</p>
+<pre data-capture="1-primer-a-thumbprint"></pre>
+<pre data-excerpt="common/jwk.py:45-50" data-anchor="def jwk_thumbprint(" data-caption="Our thumbprint: the three members, canonical bytes (Book 0's primer), SHA-256, base64url."></pre>
+</aside>
+
+<p><strong>Where KYA uses it:</strong> a key's thumbprint is its id everywhere: the <code>kid</code> on an agent's card (1.8), the <code>principal_key_id</code> and <code>agent_key_thumbprint</code> in a mandate (1.7), and the <code>keyid</code> on a signed request, which the gateway looks up in the registry (1.9).</p>
+
+<h2 id="primer-http-signatures">HTTP message signatures (RFC 9421) and Web Bot Auth</h2>
+
+<aside class="box plain">
+<p>A web request isn't one fixed string of bytes: proxies add headers, and the same request can be written in more than one way. <dfn data-gloss="RFC 9421: a way to sign chosen parts of an HTTP request (its components), so the receiver can check them.">HTTP message signatures</dfn> (RFC 9421) sign only chosen parts of it, its <dfn data-gloss="One signed part of a request: @method, @authority (the host), @path, @query, or a named header.">components</dfn>: the method, the host (<code>@authority</code>), the path, and any headers named. Both sides write the same text from those parts, the <dfn data-gloss="The exact text both sides rebuild from the covered components and the signature's parameters; the signature is over its bytes.">signature base</dfn>, one line per component and a last line of parameters (when it was made, when it expires, a one-time nonce, the key id). The signer signs those bytes; the receiver rebuilds them from the request it got and checks.</p>
+<p><dfn data-gloss="An IETF draft that applies RFC 9421 to bots and agents: tag web-bot-auth, keyid = the key's JWK thumbprint, created and expires required.">Web Bot Auth</dfn> is a draft that applies this to bots and agents. The one we follow is <span data-source="docs/CONTEXT.md:261"><code>draft-meunier-webbotauth-httpsig-protocol-00</code></span> (<code>docs/CONTEXT.md</code> §5): it requires <code>created</code>, <code>expires</code>, <code>keyid</code> and <code>tag="web-bot-auth"</code>.</p>
+</aside>
+
+<figure class="diagram" data-diagram="primer-a-http-signature" data-width="48%"><figcaption>One signed request, from the parts chosen to the bank's check.</figcaption></figure>
+
+<aside class="box real">
+<p>The smallest signature our code makes: a GET request covering only the three parts every agent signature must cover. Chapter 1.1 signs a full payment, body and all.</p>
+<pre data-capture="1-primer-a-signature-base"></pre>
+</aside>
+
+<p><strong>Where KYA uses it:</strong> <code>common/http_signatures.py</code> implements RFC 9421 (1.1); <code>common/web_bot_auth.py</code> sets our policy, such as which parts a request must cover (lines 60–70); the bank's gateway checks every agent request and writes what it found (1.9).</p>
+
+<h2 id="primer-hmac">HMAC, and why device ids are hashed with a salt</h2>
+
+<aside class="box plain">
+<p>A <dfn data-gloss="A function that turns any input into a fixed-length fingerprint; the same input always gives the same output, and the output doesn't give the input back.">hash</dfn> such as SHA-256 turns any input into a fixed-length fingerprint. The same input always gives the same fingerprint, which is useful: the scorer can tell "this is the device we saw last week" without storing the device's id. But a plain hash hides nothing from someone who can guess: they hash their guess and compare. An <dfn data-gloss="A hash keyed with a secret: the same input and the same secret give the same output, and without the secret no one can recompute it.">HMAC</dfn> mixes a secret into the hash, here called the salt. Same id and same salt, same fingerprint; without the salt, nobody can recompute it, and a deployment with a different salt gives unrelated fingerprints.</p>
+</aside>
+
+<aside class="box toy">
+<p>A made-up device id and two made-up salts. It leaves out where the salt comes from: in the bank it is the <code>KYA_HASH_SALT</code> setting, kept out of the repo.</p>
+<pre data-capture="1-primer-a-toy-hmac"></pre>
+</aside>
+
+<aside class="box real">
+<pre data-excerpt="bank/app/logger.py:32-45" data-anchor="def hash_with_salt(" data-caption="The bank's own version: every device and network id is hashed before anything is written."></pre>
+</aside>
+
+<p><strong>Where KYA uses it:</strong> the bank's logger (1.6) writes device ids as <code>dh_</code> and network ids as <code>nh_</code> followed by 12 hex characters, never the raw ids. Every laptop that records sessions must use the same salt, or the same device would look like two.</p>
+
+<h2 id="primer-fastapi">FastAPI, uvicorn and Jinja2</h2>
+
+<aside class="box plain">
+<p>The mock bank is a Python web app built from three libraries. <dfn data-gloss="A Python web framework: one function per route; it reads path and form fields into the function's arguments and refuses requests that miss one.">FastAPI</dfn> maps each address (a route) to a Python function, reads path and form fields into its arguments, and refuses a request that misses one (HTTP 422). <dfn data-gloss="The server process that listens on a port and hands each HTTP request to a Python web app (ASGI).">uvicorn</dfn> is the server: it listens on a port and hands each request to the app. <dfn data-gloss="A template engine: fills placeholders in an HTML page, escaping what it inserts so it can't become markup.">Jinja2</dfn> fills an HTML page from a template, escaping whatever it inserts, so a value can't turn into markup.</p>
+</aside>
+
+<figure class="diagram" data-diagram="primer-a-fastapi" data-width="92%"><figcaption>One request through the bank's three libraries.</figcaption></figure>
+
+<aside class="box toy">
+<p>A bill page and a pay form in one small app, called in-process with FastAPI's test client, so no server or port is needed. The second request shows Jinja2 escaping <code>&lt;i&gt;</code>; the last shows FastAPI refusing a form with no consumer number.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/1_primer_a_toy_fastapi.py:9-23" data-anchor="pages = Environment(" data-caption="The whole app: one template, one page, one form."></pre>
+<pre data-capture="1-primer-a-toy-fastapi"></pre>
+</aside>
+
+<aside class="box decision" data-title="Which web framework for the mock bank?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>docs/decisions/bank-framework.md</code>; a builder's choice, design p.32)</dd>
+<dt>Options</dt><dd>FastAPI with Jinja2 pages and plain JavaScript; or a React single-page app over a JSON API.</dd>
+<dt>Choice</dt><dd>FastAPI + Jinja2 + plain JavaScript, with <code>telemetry.js</code> loaded from one block of the base template.</dd>
+<dt>Why</dt><dd>"Zero front-end build step on Windows/Mac", forms with fixed <code>id</code>s for <code>element_id</code> logging, and pages that work for plain-HTTP bots without JavaScript (the same record).</dd>
+<dt>What would break</dt><dd>A single-page app renders in the browser, so a plain-HTTP bot would get an empty shell, and every laptop would need a front-end build.</dd>
+</dl>
+</aside>
+
+<p><strong>Where KYA uses it:</strong> the bank (<code>bank/app/main.py</code>, <code>routes.py</code> and its templates), which <code>python kya.py bank</code> starts as <code>uvicorn bank.app.main:app</code>; the scorer's service, from Stage 2, is a FastAPI app too. Versions installed at the pin:</p>
+<pre data-capture="1-primer-a-versions"></pre>
+
+</section>

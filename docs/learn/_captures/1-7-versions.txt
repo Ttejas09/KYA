@@ -1,0 +1,8 @@
+# shown: python docs/learn/_tools/capture_scripts/versions.py cryptography
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T15:53:51+05:30
+# exit: 0
+# ---
+Python 3.13.17
+cryptography 51.0.1

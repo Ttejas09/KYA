@@ -1,0 +1,7 @@
+flowchart TB
+  A["G04 padded to 30,000 events:<br/>15,000 mouse moves of 20 samples each,<br/>15,000 keystrokes, then G04's own 15"] --> B["Arrived by the payment<br/>(events_seen_by_scorer)"]
+  B --> C["Pointer cap: 300,000 mouse samples<br/>thinned to at most 1,000;<br/>a move left with no sample is dropped"]
+  C --> D{"More than 3,000<br/>events left?"}
+  D -- "no" --> F["Sent whole"]
+  D -- "yes" --> E["Keep the last 3,000,<br/>plus every event the bank's server wrote"]
+  E --> G["Sent: 3,000 events<br/>186 mouse moves, 2,799 keystrokes, 9 server events;<br/>the ledger cites LOG_WINDOWED"]

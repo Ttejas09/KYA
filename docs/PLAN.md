@@ -11,7 +11,7 @@
 >
 > No calendar dates are used. Move as fast as the gates allow.
 
-Legend: `[ ]` not started · `[~]` in progress · `[x]` done
+Legend: `[ ]` not started · `[~]` in progress · `[x]` done · `[-]` not run by the lead's decision (reason in its record)
 Owners: **L** = lead · **TEAM** = teammate-ready (self-contained, works from `contracts/`, lead reviews)
 Each step cites the design pages it implements as **(p.N)**.
 
@@ -730,21 +730,21 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 - **From 2.5:** the attack cards fill bank forms through links keyed by each field's `name`. Shifting page code may rotate ids and structure, but those names must keep working.
 
-### [ ] 4.3 Red-team round (TEAM, the attack builder) (p.27)
+### [-] 4.3 Red-team round (TEAM, the attack builder) (p.27)
 - Tune mimicry and injection against the finished system once, and report the results before and after.
 
 - **From 2.5:** the attack builder is the blind author (`decisions/attack-authorship.md`). For this round only, it may see the live bank and the system's decisions on its own cards, and nothing else of the defence.
 
-### [ ] 4.4 Slow lane, optional (L) (p.6)
+### [-] 4.4 Slow lane, optional (L) (p.6)
 - LLM review of held payments.
 - Outside the scoring path, and switched off in every evaluation.
 
-### [ ] 4.5 Freeze and the single test run (L) (p.26)
+### [x] 4.5 Freeze and the single test run (L) (p.26)
 - **From 3.1:** in this one test-split run, also report `grid_click_alignment()` on the screenshot agents (midscene + Qwen3-VL), either way (`decisions/actor-extended-features.md`).
 - Tag the repo and record the versions and data hashes.
 - Run the test split once. Memory replays from observed events, in time order.
 
-### [~] 4.6 Required metrics (L) (p.26–27)
+### [x] 4.6 Required metrics (L) (p.26–27)
 - **Built (2026-12-12):** `kya.py eval` (4.6–4.9 together, `decisions/stage-4.md`); run on validation. The test numbers come from the single 4.5 run.
 - Macro-F1 and per-class recall, with hard mode reported per level.
 - ROC-AUC and PR-AUC, malicious vs legitimate, on the full test split, the unseen framework and the unseen styles.
@@ -754,7 +754,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Reason-code coverage.
 - 95% bootstrap intervals throughout.
 
-### [~] 4.7 Robustness studies (L) (p.27)
+### [x] 4.7 Robustness studies (L) (p.27)
 - **Mimicry dial.**
 - **Ablation ladder:** allow-all → rules → actor → authority → allegiance → full system.
 - **Leave-one-framework-out matrix.**
@@ -767,17 +767,17 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
   - exposure values for non-monetary sessions.
 - **Fairness slice.**
 
-### [~] 4.8 Campaign immunity scenario (L) (p.19, p.28)
+### [x] 4.8 Campaign immunity scenario (L) (p.19, p.28)
 - Kept apart from the headline numbers.
 
-### [~] 4.9 Show pieces (L + TEAM) (p.28)
+### [x] 4.9 Show pieces (L + TEAM) (p.28)
 - The decision map.
 - The electricity-bill hijack replay, with the trust line falling at the injection event.
 - The latency histogram.
 
-### [ ] 4.10 Final latency check on the named CPU (L) (p.22)
+### [x] 4.10 Final latency check on the named CPU (L) (p.22)
 
-**Gate 3, results frozen.**
+**Gate 3, results frozen** (2026-12-12, tag `results-freeze-faca1c00`; results and the not-run steps 4.3, 4.4 and hard mode in `decisions/stage-4.md` §5–6).
 
 ---
 

@@ -1,0 +1,26 @@
+# shown: python docs/learn/_tools/capture_scripts/1_front_end_shots.py --bank http://127.0.0.1:<free port> --log-dir <temporary folder> --shots docs/learn/book-1/screenshots
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T15:56:50+05:30
+# exit: 0
+# ---
+Custom properties on :root: 36, of which colours: 30
+  --jade-950 #082B22         --jade-900 #0B3B2E         --jade-800 #0C4A3A
+  --jade-700 #0F5C47         --jade-100 #D7EAE2         --jade-50 #EDF5F1
+  --brass-400 #D4A85A        --brass-600 #A57A2A        --brass-700 #7F5A14
+  --brass-50 #FBF3E2         --mist #B9CCC4             --ink #14211C
+  --ink-muted #4A5A53        --ink-subtle #6A7A73       --line #DCE3DF
+  --line-strong #75857E      --canvas #F4F6F4           --surface #FFFFFF
+  --success-700 #1B6E46      --success-50 #E6F4EC       --success-200 #BFE0CC
+  --danger-700 #B3261E       --danger-50 #FCEBEA        --danger-200 #F1C4C0
+  --warning-800 #7A4A00      --warning-50 #FFF4E0       --warning-200 #F0D9AE
+  --info-700 #1F5C99         --info-50 #E8F1FB          --info-200 #C5D9F0
+Typefaces the page loaded:
+  IBM Plex Mono 400
+  IBM Plex Sans 400
+  IBM Plex Sans 500
+  IBM Plex Sans 600
+  IBM Plex Serif 400
+  IBM Plex Serif 500
+#account-balance holds: ₹84,500.00
+Saved front-end-dashboard.png (1440 x 900 beside 390 x 844)

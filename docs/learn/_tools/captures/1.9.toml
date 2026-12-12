@@ -1,0 +1,38 @@
+# Captures for chapter 1.9 (the pilot). One file per chapter: writers never share a file.
+
+# Every terminal capture the books print. capture.py runs only these, and only safe ones
+# (see its docstring). "shown" is the command as a reader would type it.
+
+[gateway-tests]
+shown = "python kya.py test bank/tests/test_gateway.py bank/tests/test_gateway_in_bank.py common/tests/test_web_bot_auth.py"
+kya = ["test", "bank/tests/test_gateway.py", "bank/tests/test_gateway_in_bank.py", "common/tests/test_web_bot_auth.py", "-p", "no:cacheprovider"]
+
+[gateway-replay-test]
+shown = "python kya.py test bank/tests/test_gateway.py -k \"replay or nonce\" -vv"
+kya = ["test", "bank/tests/test_gateway.py", "-k", "replay or nonce", "-vv", "-p", "no:cacheprovider"]
+
+[gateway-demo]
+shown = "python docs/learn/_tools/capture_scripts/gateway_demo.py"
+script = "gateway_demo.py"
+
+[toy-signing]
+shown = "python docs/learn/_tools/capture_scripts/toy_signing.py"
+script = "toy_signing.py"
+
+[gateway-live]
+shown = "python docs/learn/_tools/capture_scripts/live_gateway.py --bank http://127.0.0.1:<free port> --log-dir <temporary folder>"
+script = "live_gateway.py"
+bank = true
+
+[registry-check]
+shown = "python kya.py registry check data/state/agent_registry.json"
+kya = ["registry", "check", "data/state/agent_registry.json"]
+
+[versions-gateway]
+shown = "python docs/learn/_tools/capture_scripts/versions.py cryptography fastapi starlette uvicorn httpx"
+script = "versions.py"
+args = ["cryptography", "fastapi", "starlette", "uvicorn", "httpx"]
+
+[registry-list]
+shown = "python kya.py registry list"
+kya = ["registry", "list"]

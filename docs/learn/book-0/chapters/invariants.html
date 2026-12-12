@@ -1,0 +1,153 @@
+<section class="chapter" data-id="ch-invariants" data-kicker="Stage 0" data-status="in-progress" data-title="The 12 invariants and their guards" data-design="p.2, p.20 (also p.12, p.14, p.21–22, p.26)">
+
+<p class="lede">Twelve rules in <code>AGENTS.md</code> §6 may never break. Each one is only as good as the test that fails when it does. This chapter pairs every rule with its guards at the pinned commit, and shows where a guard is still missing.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>A design promise such as "machine learning can only tighten" (design p.2) is a sentence until code makes it true and a test makes it stay true. We call that test a <dfn data-gloss="A test that fails if an invariant is ever broken, so a change that breaks the rule cannot pass the suite.">guard</dfn>. The guards are spread across the areas' own test folders; <code>tests/AGENTS.md</code> plans three cross-area files (<code>test_contracts.py</code>, <code>test_golden_end_to_end.py</code>, <code>test_invariants.py</code>) that don't exist at the pin. The status is "in progress" because eight of the twelve rules still have a gap a judge could find (table below).</p>
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="invariants-concept" data-width="80%"><figcaption>The strictest of four (design p.20). A model's opinion enters only through the cost-optimal candidate, so it can add strictness but never remove what a rule demands.</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<p>The rule fits in one line: the final action is the most severe of four candidates. Our real code is just as short (<code>common/decision_math.py</code>, lines 55–60: <code>strictest()</code> takes the maximum by strictness and ignores a candidate that doesn't apply). This script feeds made-up p_fraud values into the real functions:</p>
+
+<aside class="box try">
+<pre data-capture="0-invariants-strictest"></pre>
+</aside>
+
+<p>The first case is invariant 2: a confident model says allow, the mandate rule says block, block wins. The last is the engine at the pin: fusion isn't built, so p_fraud is 0.5 and a ₹1,840 payment is held, which is why the legitimate goldens G01 and G02 are not allowed yet (<code>docs/decisions/scorer-before-training.md</code>).</p>
+
+<h2>Libraries</h2>
+
+<p>Python's <code>ast</code> reads every <code>import</code> in <code>engine/</code> for invariant 1; pytest runs the guards; Hypothesis (MPL-2.0, unmodified, as a test tool: <code>docs/decisions/licences.md</code>) generates the mandate breaches for invariant 2. No new dependency.</p>
+
+<h2>How we built it</h2>
+
+<pre data-excerpt="engine/score.py:225-235" data-anchor="p_fraud = 0.5  # fusion degraded (contracts/DECISION.md)"></pre>
+<ol class="lines">
+<li><span class="at">225</span><span>At the pin fusion is not built (PLAN 2.12), so every decision uses p = 0.5.</span></li>
+<li><span class="at">228–234</span><span>The four candidates. The rule floor is the strictest <code>min_action</code> in the ledger; only authority and authenticity items carry one.</span></li>
+<li><span class="at">232</span><span>The novelty score isn't built either, so its floor is always step-up: an unknown session counts as unlike training. Together with line 225, nothing is allowed at the pin.</span></li>
+</ol>
+
+<table class="compact">
+<thead><tr><th>#</th><th>The rule (short)</th><th>Guards at the pin</th><th>Gap at the pin</th></tr></thead>
+<tbody>
+<tr><td class="num">1</td><td>No LLM, no network in <code>engine/</code></td><td><code>tests/test_import_boundaries.py</code>:86 against 15 banned modules (40–56)</td><td>Static imports only: an <code>importlib</code> call would pass</td></tr>
+<tr><td class="num">2</td><td>ML can only tighten</td><td><code>test_decision_contract.py</code>:175, 215; <code>test_authority_proof.py</code>:177 (400 cases), 202; <code>test_authenticity.py</code>:141; <code>test_runtime.py</code>:90</td><td>No fusion model yet, so only the combining rule is tested, not a trained model's output</td></tr>
+<tr><td class="num">3</td><td>Missing is never safe</td><td><code>test_decision_contract.py</code>:239; <code>test_actor_features.py</code>:81; <code>test_reason_codes.py</code>:79</td><td>No test that removing a field never softens a decision</td></tr>
+<tr><td class="num">4</td><td>Fail safe</td><td><code>test_decision_contract.py</code>:201; <code>test_actor_model.py</code>:110; <code>test_runtime.py</code>:90; <code>test_review_fixes.py</code>:47; <code>service/tests/test_service.py</code>:75, 85; <code>bank/tests/test_logging.py</code>:227</td><td>None found</td></tr>
+<tr><td class="num">5</td><td>3+ reasons from the catalogue, always</td><td><code>test_decision_contract.py</code>:257, 308; <code>test_reason_codes.py</code>:23; <code>engine/tests/test_goldens.py</code>:45</td><td>Checked per decision; no count over all decisions is written</td></tr>
+<tr><td class="num">6</td><td>No leakage</td><td><code>test_state_view.py</code>:42; <code>test_orchestrator_labels.py</code>:140; <code>training/tests/test_training.py</code>:81, 130; <code>test_shortcuts.py</code>:73; <code>test_dataset.py</code>:133, 287, 344; <code>test_label_contract.py</code>:166</td><td>"Test split touched once" is a process rule no test can see; memory (3.15) not built</td></tr>
+<tr><td class="num">7</td><td>Actor features are behavioural</td><td><code>test_actor_features.py</code>:57, 75; <code>test_actor_model.py</code>:93</td><td>None found</td></tr>
+<tr><td class="num">8</td><td>Point-in-time state</td><td><code>common/tests/test_state_store.py</code>:31, 51; <code>test_state_view.py</code>:78; <code>test_agent_registry.py</code>:63</td><td>None found</td></tr>
+<tr><td class="num">9</td><td>Reproducible</td><td><code>test_runtime.py</code>:110; <code>test_service.py</code>:141; <code>tests/test_golden_sessions.py</code>:52; <code>test_bots.py</code>:176</td><td>None found</td></tr>
+<tr><td class="num">10</td><td>Synthetic data only</td><td><code>test_event_contract.py</code>:79, 85; <code>test_golden_sessions.py</code>:193; <code>simulation/tests/test_world.py</code>:99, 116; <code>test_registry.py</code>:86; <code>test_humans.py</code>:248</td><td>Name matching (3.13) not built; the consent-form template holds names (chapter 0.12)</td></tr>
+<tr><td class="num">11</td><td>Fast, bounded, nothing loaded per request</td><td><code>evaluation/tests/test_latency.py</code>:25, 70; <code>test_actor_model.py</code>:39; <code>test_mandate_rules.py</code>:51</td><td>Measured on one laptop; "no network" is invariant 1's static check</td></tr>
+<tr><td class="num">12</td><td>Fairness</td><td><code>test_authenticity.py</code>:141; <code>test_reason_codes.py</code>:73</td><td>Probes (4.2) not built, so "nothing a person can see" has no guard</td></tr>
+</tbody>
+</table>
+<p>Test files are under the area named, for example <code>common/tests/</code> or <code>engine/tests/</code>; the number is the test's line at the pin.</p>
+
+<h2>Decisions</h2>
+
+<aside class="box decision" data-title="What happens to a rule when its lane runs late?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>docs/decisions/engine-runtime.md</code> §2)</dd>
+<dt>Options</dt><dd>Wait for the lane; drop all its evidence; drop its evidence but keep every rule floor</dd>
+<dt>Choice</dt><dd>Each lane gets 10 ms. Over budget, its evidence counts 0 points, but "any item carrying a rule floor (<code>min_action</code>) is kept, so a slow authority lane still blocks".</dd>
+<dt>Why</dt><dd>Invariants 2 and 4 together: a slow laptop may make a decision stricter (degraded, step-up), never softer.</dd>
+<dt>What would break</dt><dd>Dropping everything would turn a late mandate breach from block into the degraded step-up; waiting would break the p.21 budget.</dd>
+</dl>
+</aside>
+
+<table class="compact">
+<thead><tr><th>Question</th><th>Kind</th><th>Answer</th></tr></thead>
+<tbody>
+<tr><td>How do model and rules combine?</td><td><span class="kind design">The design says</span> (p.2, p.20)</td><td>The strictest of four; "No model output can relax an action the rules require."</td></tr>
+<tr><td>What does a part that isn't built do?</td><td><span class="kind we">We decided</span> (<code>scorer-before-training.md</code>)</td><td>It is listed as degraded: fusion gives p = 0.5, novelty gives a step-up floor</td></tr>
+<tr><td>How far may the actor class alone go?</td><td><span class="kind lead">The lead chose</span> (CONTEXT §3, item 24)</td><td>A step-up at most, for a bot or an AI agent paying with no mandate; never a block (invariant 12)</td></tr>
+</tbody>
+</table>
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>Nine guards from five files, each named as it passes (the feature guard runs once per golden; ten of its lines are left out):</p>
+<pre data-capture="0-invariants-guards" data-lines="4-11,22-23"></pre>
+</aside>
+
+<h2>Tests</h2>
+
+<p>Everything in the table is a test; this chapter adds none. The guard of invariant 4 at <code>engine/tests/test_runtime.py</code>:90 was left out of the run above: chosen alone with these files, it failed twice in this session on a busy machine because the actor lane also went over its 10 ms budget. The project's full-suite run after 2.11 had no failures (CONTEXT §1), and CONTEXT notes that wall-clock tests flake under load.</p>
+<p class="limit">A guard that depends on the machine being quiet is weaker than one that doesn't; <code>test_runtime.py</code>:100 asserts the exact list of late lanes.</p>
+
+<h2>What went wrong</h2>
+
+<table class="compact">
+<thead><tr><th>Problem (found by)</th><th>Rule it broke</th><th>Fix and guard</th></tr></thead>
+<tbody>
+<tr><td>A crafted mandate crashed the authority lane, softening a block to the degraded step-up (independent review, scoring core)</td><td>2, 4</td><td>A broken authority lane on a mandate adds <code>MANDATE_MALFORMED</code>, a block; <code>test_review_fixes.py</code>:47</td></tr>
+<tr><td>A signature check with no details crashed outside the lanes, turning a block into a 503 step-up (independent review, 2.11)</td><td>2, 4</td><td>Checks are read once, safely (<code>check_of</code>); a broken authenticity lane on a signed visit adds <code>AGENT_SIGNATURE_INVALID</code>; <code>test_authenticity.py</code>:227</td></tr>
+</tbody>
+</table>
+
+<h2>Numbers</h2>
+
+<table class="compact">
+<thead><tr><th>Number</th><th>What it is</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td class="num"><span data-source="results/latency/latency.json#total_ms.p95">5.073</span> ms</td><td>p95 of the whole decision, 556 visits × 50 at the pin (target <span data-source="results/latency/latency.json#target_p95_ms">30.0</span> ms)</td><td><code>results/latency/latency.json</code></td></tr>
+<tr><td class="num"><span data-source="results/latency/latency.json#total_ms.max">33.626</span> ms</td><td>The slowest of those <span data-source="results/latency/latency.json#decisions_timed">27800</span> decisions (limit <span data-source="results/latency/latency.json#limit_ms">100.0</span> ms)</td><td>the same file</td></tr>
+<tr><td class="num">400</td><td>Generated breaches per run of the authority proof</td><td><code>engine/tests/test_authority_proof.py</code>, line 175</td></tr>
+<tr><td class="num">15</td><td>Modules banned in <code>engine/</code></td><td><code>tests/test_import_boundaries.py</code>, lines 41–56</td></tr>
+<tr><td class="num">10 ms</td><td>Each lane's budget</td><td><code>engine/runtime.py</code>, line 41</td></tr>
+</tbody>
+</table>
+
+<p>Not computed: how often a trained model would have relaxed a rule (no trained fusion model at the pin), and the share of all decisions with three or more reasons (checked one decision at a time).</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Write the rule first in <code>AGENTS.md</code> §6, with the design page it comes from.</li>
+<li>Put the rule where it can't be skipped: the strictest of four in <code>decide</code>, the contract checks in <code>decision_problems()</code>.</li>
+<li>Write a guard that breaks the rule on purpose and must fail; run the whole suite before every commit.</li>
+<li>For each gap in the table, either write the guard or record the limit.</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p class="q">Can your machine learning ever unblock a mandate breach?</p>
+<p class="a">No. The model's view enters only as the cost-optimal candidate, and the action is the strictest of four, so a breach's block floor always wins; 400 generated breaches per run check it (<code>test_authority_proof.py</code>). Even a lane that runs late keeps its rule floor.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">What happens if a lane crashes?</p>
+<p class="a">It is marked degraded and its evidence counts 0 points; the action is at least step-up with "Scoring degraded" as a reason, A crashed authority lane on a payment carrying a mandate, or a crashed authenticity lane on a signed visit, blocks instead.</p>
+</aside>
+
+<h2>Check yourself</h2>
+
+<aside class="box check">
+<ol>
+<li>At the pin, why is a ₹1,840 legitimate payment held?</li>
+<li>Which invariant has no guard at all at the pin, and why?</li>
+<li>A model says p_fraud = 0.01 and the mandate's amount is exceeded. What is the action?</li>
+</ol>
+</aside>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li>Fusion isn't built, so p = 0.5, and at that p hold is the cheapest action for amounts from about ₹650 to ₹3,500.</li>
+<li>The probe half of invariant 12: the probes (PLAN 4.2) don't exist yet.</li>
+<li>Block: the rule floor is the strictest candidate.</li>
+</ol>
+</section>
+
+</section>

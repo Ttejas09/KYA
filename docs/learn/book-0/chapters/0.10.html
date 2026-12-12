@@ -1,0 +1,191 @@
+<section class="chapter" data-step="0.10" data-title="Decisions and assumptions" data-built-by="The lead" data-design="p.7–8 and p.31–32">
+
+<p class="lede">One page lists every assumption KYA makes: the design's eleven and the ones we added while building. Each one carries a status word and points at the file or test that makes it true, and a test checks that every pointer still leads somewhere.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>The brief says it plainly (p.7): "Where something is unspecified, make a reasonable assumption and state it in your report. <span data-source="docs/decisions/assumptions.md:3">Documented assumptions will not be penalised.</span>" The design lists eleven assumptions of its own (p.7–8) and says "each can be changed without redesign". It also leaves five open questions for the team and six choices to the builder (p.31–32). A judge will ask "what did you assume?" and then "how do we know you really did it?". This step answers both in one place: <code>docs/decisions/assumptions.md</code>.</p>
+
+<aside class="box plain">
+<p>An <dfn data-gloss="Something we take as true because the brief or design leaves it open, written down with its reason and where it is enforced.">assumption</dfn> is a choice we make where the brief is silent. A <dfn data-gloss="One short file in docs/decisions/ that records one choice: the question, the options, the decision and why.">decision record</dfn> is one short file in <code>docs/decisions/</code> that records how one question was settled. A <dfn data-gloss="One of four words on each assumption: enforced, decided, justified or pending.">status word</dfn> says how strong each claim is: a test makes it true, or it is only written down, or it rests on a cited source, or it waits on a later step.</p>
+</aside>
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="0.10-ladder"><figcaption>Every claim on the page gets one of four status words, and each word says what kind of evidence stands behind it.</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<aside class="box toy">
+<p>A page of pointers is only useful while the pointers lead somewhere. This toy finds the relative links in a Markdown page and reports the ones whose file doesn't exist. Our real test does the same over every Markdown file in the repository.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/0_10_toy_links.py:3-14" data-anchor="import re"></pre>
+<pre data-capture="0-10-toy-links"></pre>
+</aside>
+
+<h2>Libraries</h2>
+
+<p>None beyond the standard library's <code>re</code> and <code>pathlib</code>, and pytest for the link test. The page itself is plain Markdown.</p>
+
+<h2>How we built it</h2>
+
+<h3>One file per decision</h3>
+
+<p><code>docs/decisions/</code> holds one short file per decision. Its README gives the template every record follows:</p>
+
+<pre data-excerpt="docs/decisions/README.md:8-14" data-anchor="# "></pre>
+
+<p>At the pin there are 29 such files beside the README (the capture below counts them): exposure values, fraud prevalence, licences, the registry, the gateway, the orchestrator and so on. Later chapters cite them by name.</p>
+
+<h3>One page for every assumption</h3>
+
+<p><code>assumptions.md</code> has three parts: the design's eleven assumptions (A1–A11), a table of the ones we added (B1, B2, …), and the status of the design's open questions and builder choices. Each design assumption is written the same way: what the design says, what we decided, where the repository enforces it, and a status line using one of four words:</p>
+
+<pre data-excerpt="docs/decisions/assumptions.md:8-12" data-anchor="**Status words:**"></pre>
+
+<aside class="box real">
+<p>A4 shows why the status word matters. The design says an agent with no mandate, working in the customer's own browser, gets "at least a step-up" (p.7). The rule floor is a fact: <code>MANDATE_ABSENT</code> carries a minimum of step-up in the catalogue, and a test checks it. But the floor only fires once the actor lane recognises an agent, and that is a probability. So the page reports the step-up as a measured rate, "<span data-source="docs/decisions/assumptions.md:42">not as one of our 100% guarantees</span>". Its status line reads "enforced (the floor); measured (the detection)".</p>
+</aside>
+
+<p>The B table grew with the build. Each step that made a new assumption added a row in the same commit. Chart 0.10-b-growth reads the page at every commit that changed it:</p>
+
+<figure class="chart" data-chart="0.10-b-growth"><figcaption>B rows on <code>assumptions.md</code> after each commit that touched it, oldest at the top. Step 0.10 started with 14; at the pin there are 27.</figcaption></figure>
+
+<h3>Is the evidence real?</h3>
+
+<p>A pointer to a test is only evidence if the test exists. This script reads the page at the pin, counts the A and B entries, prints each A's status, and looks for a <code>def</code> of every test name the page cites:</p>
+
+<pre data-capture="0-10-evidence"></pre>
+
+<p>Every test the page names exists. Note A9 and A10: two statuses are still "pending", and one of them is out of date (see "What went wrong").</p>
+
+<h3>The link test</h3>
+
+<p><code>tests/test_doc_links.py</code> finds every relative link in every Markdown file, outside code blocks, and fails if its file is missing:</p>
+
+<pre data-excerpt="tests/test_doc_links.py:29-38,54-61" data-anchor="def relative_links(|@pytest.mark.parametrize"></pre>
+<ol class="lines">
+<li><span class="at">33</span><span>A line starting with three backticks opens or closes a code block; links inside one are examples, not pointers.</span></li>
+<li><span class="at">37</span><span>Outside links (http, mailto) and links inside the same page (#) are skipped: the test can't fetch the web.</span></li>
+<li><span class="at">54</span><span>One test case per Markdown file, named after its path, so a failure says which page broke.</span></li>
+<li><span class="at">59</span><span>A link like <code>file.md#section</code> is checked for the file only.</span></li>
+</ol>
+
+<h2>Decisions</h2>
+
+<aside class="box decision" data-title="A list of assumptions, or claims with evidence?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span>, in step 0.10 (<code>docs/LEARNING_LOG.md</code>, step 0.10, "Key ideas")</dd>
+<dt>Options</dt><dd>A plain list of what we assumed, or each assumption with a status word and the file or test that enforces it, plus a test that the links stay valid</dd>
+<dt>Choice</dt><dd>Status word + "Where" for every entry, and <code>tests/test_doc_links.py</code></dd>
+<dt>Why</dt><dd>The judge's second question is "how do we know you actually did it?" (the step's judge question in the learning log). A named test answers it in one line.</dd>
+<dt>What would break</dt><dd>A plain list can't be checked, so a claim that stopped being true would read exactly like one that is (our reasoning; no document says this).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="How strong is A4's step-up?">
+<dl>
+<dt>Kind</dt><dd><span class="kind design">The design says</span> "at least a step-up" (p.7); <span class="kind we">we decided</span> how to report it (<code>assumptions.md:42</code>)</dd>
+<dt>Options</dt><dd>Report it as one of our 100% guarantees, or report the floor as enforced and the detection as a measured rate</dd>
+<dt>Choice</dt><dd>The floor is enforced; the detection is measured</dd>
+<dt>Why</dt><dd>The floor depends on the actor lane recognising an agent, which is a model's probability.</dd>
+<dt>What would break</dt><dd>The design lists "Claiming '100%' for anything that is not a deterministic check" as an anti-goal (p.8): a failure even if the system works.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="The paid-API budget">
+<dl>
+<dt>Kind</dt><dd><span class="kind design">The design asks</span> it as an open question (p.31); <span class="kind lead">the lead chose</span> twice (CONTEXT §3, items 4 and 21)</dd>
+<dt>Options</dt><dd>Local models only, at ₹0; or a paid API for some agent runs</dd>
+<dt>Choice</dt><dd>First "<span data-source="docs/CONTEXT.md:196">local models through Ollama only, with no paid APIs</span>". Then, on 2026-12-11, page-code and accessibility-tree agents moved to Claude Haiku, paid from the API credits of the lead's plan; screenshot runs stayed on a local model (<code>docs/decisions/agents-on-claude-haiku.md</code>).</dd>
+<dt>Why</dt><dd>The local models "<span data-source="docs/decisions/agents-on-claude-haiku.md:9">had finished almost no task</span>" (<code>agents-on-claude-haiku.md:8–10</code>).</dd>
+<dt>What would break</dt><dd>"A dataset of agents that never complete a payment can't show a hijacked payment, and can't show a legitimate one" (<code>agents-on-claude-haiku.md:11</code>).</dd>
+</dl>
+</aside>
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>Run the three link-test cases that matter here: the page itself, the test of the checker, and a broken link on purpose.</p>
+<pre data-capture="0-10-link-tests" data-lines="8,10"></pre>
+</aside>
+
+<h2>Tests</h2>
+
+<p>Three tests in <code>tests/test_doc_links.py</code>. The parametrised one checks every page. <code>test_the_checker_really_finds_links</code> guards the checker itself: it asserts that <code>assumptions.md</code> yields at least 20 links, because a pattern that matched nothing would make every page "pass". <code>test_a_broken_link_is_caught</code> writes a page with a missing file, an outside link, a same-page link and a link inside a code block, and expects only the missing file back.</p>
+
+<p class="limit">The link test checks that files exist, not that what the page says about them is still true. Test names in backticks are not links, so a renamed test would not fail it either (the evidence script above checks those, and finds every one).</p>
+
+<h2>What went wrong</h2>
+
+<aside class="box wrong">
+<p>Every link on the page passes, yet several statements were out of date at the pin. The step-closing checklist updates <code>docs/CONTEXT.md</code> (<code>.claude/commands/done.md:11</code>), not this page, so a status changed elsewhere stays stale here until someone edits it by hand.</p>
+</aside>
+
+<table>
+<thead><tr><th>Where</th><th>The page says</th><th>At the pin</th></tr></thead>
+<tbody>
+<tr><td><code>assumptions.md:132</code> (B13)</td><td>"<span data-source="docs/decisions/assumptions.md:132">every AI agent runs on local open models through Ollama</span>"</td><td>Two agent modes run on Claude Haiku (CONTEXT §3, item 21)</td></tr>
+<tr><td><code>assumptions.md:160</code></td><td>Paid-API budget: "<span data-source="docs/decisions/assumptions.md:160">₹0, local models only</span>"</td><td>The same change</td></tr>
+<tr><td><code>assumptions.md:90</code> (A9)</td><td>"<span data-source="docs/decisions/assumptions.md:90">pending 0.12 (consent form)</span>"</td><td>PLAN 0.12 is ticked done (<code>PLAN.md:184</code>)</td></tr>
+<tr><td><code>assumptions.md:166</code></td><td>The bank's framework is "<span data-source="docs/decisions/assumptions.md:166">to be recorded in a decision file</span>"</td><td><code>bank-framework.md</code> exists</td></tr>
+<tr><td><code>assumptions.md:171</code></td><td>Reason-code wording: "<span data-source="docs/decisions/assumptions.md:171">Catalogue 1.1.0</span>"</td><td>The catalogue is <span data-source="contracts/reason_codes.toml:25">1.2.0</span></td></tr>
+<tr><td><code>assumptions.md:172</code></td><td>"<span data-source="docs/decisions/assumptions.md:172">Cedar or plain Python for mandate rules</span>": still PLAN 2.9</td><td>Plain Python, kept by the lead (<code>CONTEXT.md:78</code>)</td></tr>
+<tr><td><code>decisions/README.md:22</code></td><td>"<span data-source="docs/decisions/README.md:22">the eighteen we added</span>"</td><td>27 B rows</td></tr>
+</tbody>
+</table>
+
+<h2>Numbers</h2>
+
+<table>
+<thead><tr><th>What</th><th>Value</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td>The design's assumptions</td><td>11</td><td>capture 0-10-evidence; design p.7–8</td></tr>
+<tr><td>Assumptions we added, at step 0.10</td><td>14</td><td><code>docs/LEARNING_LOG.md:156</code>; chart 0.10-b-growth</td></tr>
+<tr><td>Assumptions we added, at the pin</td><td>27</td><td>capture 0-10-evidence</td></tr>
+<tr><td>Tests the page cites by name, and found</td><td>38 and 38</td><td>capture 0-10-evidence</td></tr>
+<tr><td>Decision files beside the README</td><td>29</td><td>capture 0-10-evidence</td></tr>
+<tr><td>Open questions and builder choices in the design</td><td>5 and 6</td><td>design p.31–32</td></tr>
+</tbody>
+</table>
+
+<p>Not computed: how many of the 27 B rows are enforced (the B table has no status column).</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Make <code>docs/decisions/</code> with a README holding the template (title, date, design page, question, options, decision, why).</li>
+<li>Copy the design's eleven assumptions (p.7–8) into <code>assumptions.md</code>. Under each write what the design says, what you decided, where it is enforced, and one status word.</li>
+<li>Add a table for your own assumptions: the assumption, why, and where.</li>
+<li>Add the open questions (p.31) and builder choices (p.32), each with its answer or the step that will answer it.</li>
+<li>Write <code>tests/test_doc_links.py</code>: a link pattern, code blocks skipped, outside links skipped, one case per Markdown file, and a test of the checker.</li>
+<li>Whenever a step makes a new assumption, add its row in the same commit, and re-read the statuses when a step closes.</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p><strong>"What did you assume, and how do we know you did it?"</strong> Open <code>docs/decisions/assumptions.md</code>. Each assumption names the file or test that enforces it: keystroke privacy is <code>test_a_keystroke_can_never_carry_the_key</code>, the cost matrix is <code>test_reproduces_the_designs_threshold_table</code>. It cites 38 tests by name, and all 38 exist. A link checker keeps its file links valid.</p>
+</aside>
+
+<aside class="box judge">
+<p><strong>"Your page says a ₹0 budget, but your agents ran on Claude. Which is it?"</strong> The lead changed it on 2026-12-11 for two agent modes, because the local models finished almost no task; the record is <code>agents-on-claude-haiku.md</code>. Lines 132 and 160 of <code>assumptions.md</code> were not updated at the pin, and we say so.</p>
+</aside>
+
+<h2>Check yourself</h2>
+
+<ol>
+<li>What are the four status words, and which one needs a test?</li>
+<li>The link test passes on <code>assumptions.md</code> at the pin. Name a stale statement it cannot catch, and say why.</li>
+<li>Whose decision is the paid-API budget: the design's, ours, or the lead's?</li>
+</ol>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li>Enforced, decided, justified and pending. "Enforced" means a contract or test makes it true.</li>
+<li>For example A9's "pending 0.12": every link on that line still leads to a file, and the checker never reads what the line claims.</li>
+<li>The design leaves it open (p.31); the lead chose it, first local-only and then Claude Haiku for two agent modes (CONTEXT §3, items 4 and 21).</li>
+</ol>
+</section>
+
+</section>

@@ -1,0 +1,24 @@
+# shown: python kya.py test bank/tests/test_gateway.py -k "replay or nonce" -vv
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T11:30:56+05:30
+# exit: 0
+# ---
+============================= test session starts =============================
+platform win32 -- Python 3.13.17, pytest-9.2.0, pluggy-1.7.0 -- <repo>\.venv\Scripts\python.exe
+hypothesis profile 'default'
+rootdir: <repo>
+configfile: pyproject.toml
+plugins: anyio-4.12.1, hypothesis-6.172.0
+collecting ... collected 31 items / 24 deselected / 7 selected
+
+bank/tests/test_gateway.py::test_a_replayed_nonce_fails PASSED           [ 14%]
+bank/tests/test_gateway.py::test_signatures_that_break_the_policy_are_malformed[no nonce-<lambda>] PASSED [ 28%]
+bank/tests/test_gateway.py::test_signatures_that_break_the_policy_are_malformed[short nonce-<lambda>] PASSED [ 42%]
+bank/tests/test_gateway.py::test_only_a_verified_request_uses_up_its_nonce PASSED [ 57%]
+bank/tests/test_gateway.py::test_the_nonce_memory_forgets_what_has_expired PASSED [ 71%]
+bank/tests/test_gateway.py::test_a_signed_body_stripped_on_the_way_fails_and_spares_the_nonce PASSED [ 85%]
+bank/tests/test_gateway.py::test_a_nonce_is_kept_until_the_last_second_its_signature_could_pass PASSED [100%]
+
+====================== 7 passed, 24 deselected in 0.33s =======================
+  > <repo>\.venv\Scripts\python.exe -m pytest -q bank/tests/test_gateway.py -k replay or nonce -vv -p no:cacheprovider

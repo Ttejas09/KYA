@@ -1,0 +1,12 @@
+---
+config:
+  look: handDrawn
+---
+flowchart LR
+  E["a visit's events, in time order<br/>page_view at 0 ms<br/>click at 1,400 ms<br/>keystroke at 1,720 ms …"] --> G["the gaps between them<br/>1,400 · 320 · 230 ms …"]
+  G --> M["median gap"]
+  G --> Q["share of gaps<br/>under 150 ms"]
+  G --> S["spread over<br/>gap sizes, in bits"]
+  M --> V["one row of numbers<br/>a model can read"]
+  Q --> V
+  S --> V

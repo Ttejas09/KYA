@@ -1,0 +1,247 @@
+<section class="chapter" data-step="0.3" data-title="The mandate and its signed bytes" data-built-by="The lead" data-design="p.11 (also p.3, p.14, p.15, p.16)">
+
+<p class="lede">A mandate is the customer's signed permission slip for one AI agent: which payments it may make, to whom, how much and until when. Step 0.3 fixed its format and, above all, the exact bytes the customer's key signs, so that changing a single character makes the signature fail.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>The brief asks for it. The scorer's input includes "any attached agent mandate" (brief p.4), and "Teams define their own mandate format, for example a signed token stating principal, permitted amount, merchants, frequency and expiry", with AP2, Google's Agent Payments Protocol, as a reference (brief p.5). The design defines ours on p.11: "A mandate is a JSON object signed with Ed25519 by the principal's device key over its canonical form."</p>
+
+<p>Two lanes read it. The <span class="lane authority">authority</span> lane blocks a payment above the mandate's limit, to a payee it doesn't list, or under a signature that doesn't verify (design p.15); the <span class="lane authenticity">authenticity</span> lane blocks a request signed by a key other than the one the mandate names (design p.14). Both need a signature over bytes that every program produces in exactly the same way.</p>
+
+<aside class="box plain">
+<p>The <dfn data-gloss="The customer on whose behalf an agent acts; in a mandate, principal_id.">principal</dfn> is the customer. A <dfn data-gloss="The customer's signed permission slip for one agent: purpose, limits, bound payees, validity and an Ed25519 signature (design p.11).">mandate</dfn> is their permission slip for one agent. Their phone holds a <dfn data-gloss="A customer's Ed25519 key on one of their phones; it signs mandates, and the bank keeps only its public half.">device key</dfn> and signs the slip with <dfn data-gloss="A signature scheme: a 32-byte private key signs, its public half checks, and a signature is 64 bytes.">Ed25519</dfn>. A signature covers bytes, not meaning, so signer and checker must write the slip as the very same bytes: the <dfn data-gloss="The one agreed way of writing a JSON value as bytes (RFC 8785): keys sorted, no spaces, UTF-8.">canonical form</dfn>. What the key actually signs is the <dfn data-gloss="For a mandate: the label KYA-MANDATE-v1 and a newline, then the canonical JSON of the mandate without its signature field.">signed bytes</dfn>.</p>
+</aside>
+
+<aside class="box real">
+<p>In golden G02, customer C0101 gives agent A0007 mandate <code>M-0101</code>: bill payments only, at most ₹5,000 a payment and a month, one payment a day, only to <code>bbps:citypower/123456789</code>. The agent's ₹1,840 bill payment (event <code>e014</code>) carries it. This chapter uses the contract's own example, <code>M-0001</code> from customer C0042 to the same agent: the same shape, and a test pins its signed bytes.</p>
+</aside>
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="0.3-concept" data-width="84%"><figcaption>A mandate is a sealed permission slip. Anyone may read it; change one figure and the seal breaks, although the slip still looks right. "Well formed" and "genuine" are two different checks.</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<aside class="box toy">
+<p>The seal covers one fixed way of writing the slip, so the same slip in another order still checks; any changed figure breaks it; a label in front ties the seal to slips only.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/0_3_toy_mandate.py:8-10,13-14,17-22,25-30" data-anchor="phone_key = |def signed_bytes(|def seal_holds(|slip = " data-caption="A fresh key is made on each run, so the seal differs every time; the three answers don't."></pre>
+</aside>
+
+<pre data-capture="0-3-toy-mandate"></pre>
+
+<p>The real mandate has 22 fields, which design p.11 puts in six groups. Here is the contract's example, <code>contracts/examples/mandate.example.json</code>, with the rule <code>contracts/mandate.schema.json</code> sets for each field (long values shortened with "…").</p>
+
+<table class="compact">
+<thead><tr><th>Group</th><th>Fields</th><th>In the example</th><th>Rule</th></tr></thead>
+<tbody>
+<tr><td>Identity</td><td><code>mandate_id</code>, <code>version</code></td><td><code>M-0001</code>, <code>1</code></td><td>An id; the format's version, always 1</td></tr>
+<tr><td></td><td><code>principal_id</code>, <code>principal_key_id</code></td><td><code>C0042</code>, <code>s5HosX5z…TfI</code></td><td>The customer, and which of their device keys signed</td></tr>
+<tr><td></td><td><code>agent_id</code>, <code>agent_key_thumbprint</code></td><td><code>A0007</code>, <code>kPrK_qmx…rS4k</code></td><td>The one agent allowed, and the key it signs requests with</td></tr>
+<tr><td>Purpose</td><td><code>purpose_code</code>, <code>purpose_text</code></td><td><code>utility_bill</code>, "Pay my monthly electricity bill"</td><td>One of 4 codes; at most <span data-source="contracts/mandate.schema.json:42">200</span> characters</td></tr>
+<tr><td>Scope</td><td><code>permitted_actions</code>, <code>currency</code></td><td><code>["bill_payment"]</code>, <code>INR</code></td><td>At least one payment kind, no repeats</td></tr>
+<tr><td></td><td><code>max_amount_per_txn</code>, <code>max_total_per_period</code>, <code>period</code></td><td><code>5000</code>, <code>5000</code>, <code>month</code></td><td>Whole rupees, 1 to <span data-source="contracts/mandate.schema.json:97">10000000</span>; a payment's limit no larger than the period's; a day, week or month in India time</td></tr>
+<tr><td></td><td><code>max_txn_per_day</code>, <code>allowed_merchant_categories</code></td><td><code>1</code>, <code>["utilities"]</code></td><td>1 to <span data-source="contracts/mandate.schema.json:57">1000</span>; an empty list means no merchant payments</td></tr>
+<tr><td>Payee binding</td><td><code>allowed_payees</code></td><td><code>["bbps:citypower/123456789"]</code></td><td>Written as events write them; empty means any payee</td></tr>
+<tr><td>Validity</td><td><code>issued_at</code>, <code>valid_from</code>, <code>expires_at</code></td><td><code>1765400000000</code> twice, <code>1768000000000</code></td><td>Milliseconds since 1970; <code>expires_at</code> is the first moment it no longer works</td></tr>
+<tr><td></td><td><code>nonce</code>, <code>step_up_above</code></td><td><code>q8Jz3kV1xYp0RmT6</code>, <code>3000</code></td><td>16 to 64 characters, so no two mandates are alike; the optional approval threshold</td></tr>
+<tr><td>Proof</td><td><code>signature</code></td><td><code>Qa86VXCJ…yvDQ</code></td><td>Exactly <span data-source="contracts/mandate.schema.json:89">86</span> base64url characters</td></tr>
+</tbody>
+</table>
+
+<p>Any field the schema doesn't name is refused (<span data-source="contracts/mandate.schema.json:8"><code>"additionalProperties": false</code></span>). An empty <code>allowed_payees</code> makes a <dfn data-gloss="A mandate with an empty allowed_payees list: any payee in its categories may be paid, so more is at risk if the agent is hijacked.">broad mandate</dfn>, as in golden G03 (design p.11, p.16). The script below calls our own functions on the example and checks its signature with the public half of C0042's synthetic device key, whose seed is the SHA-256 of a public label, so anyone can rebuild it (the lead's choice in step 1.1, <code>docs/decisions/signatures-and-keys.md</code> §3).</p>
+
+<aside class="box try">
+<pre data-capture="0-3-signed-bytes"></pre>
+</aside>
+
+<p>Keys sorted, no spaces, no <code>signature</code> (a signature can't cover itself). The SHA-256 equals the lock in <code>contracts/examples/canonical_vectors.json</code>, so any change to how the bytes are made fails a test.</p>
+
+<h2>Libraries</h2>
+
+<table class="compact">
+<thead><tr><th>Library</th><th>What it does for us</th><th>Why this one</th><th>Licence and install</th></tr></thead>
+<tbody>
+<tr><td><code>json</code></td><td>Writes the canonical form</td><td>For the values we allow, sorted keys and no spaces give RFC 8785's bytes (<code>common/canonical.py</code>, lines 7–10)</td><td>Standard library</td></tr>
+<tr><td>cryptography</td><td>Ed25519 signing and checking (step 1.1)</td><td>Chosen over PyNaCl as "the more common choice" (<code>signatures-and-keys.md</code> §1)</td><td>Apache-2.0 or BSD-3-Clause; core dependency since 1.1</td></tr>
+<tr><td>jsonschema</td><td>Checks a mandate against its schema</td><td>Already checks event logs (step 0.2)</td><td>MIT; core dependency</td></tr>
+</tbody>
+</table>
+
+<p>Step 0.3 itself added no dependency: until step 1.1 the example carried a placeholder signature. Licences are from <code>docs/decisions/licences.md</code>; the versions installed at the pinned commit:</p>
+
+<pre data-capture="0-3-versions"></pre>
+
+<h2>How we built it</h2>
+
+<figure class="diagram" data-diagram="0.3-signing"><figcaption>How the 86 characters are made, and how they are checked. Signer and checker both run <code>mandate_signing_bytes()</code>, so a copy re-spelled on the way still gives the same 668 bytes, and a copy with any field changed does not.</figcaption></figure>
+
+<table class="compact">
+<thead><tr><th>File</th><th>Its job</th></tr></thead>
+<tbody>
+<tr><td><code>contracts/mandate.schema.json</code>, <code>MANDATE.md</code>, <code>examples/</code></td><td>The format for programs and for people; the example; four vectors written by hand from RFC 8785, and the example's lock</td></tr>
+<tr><td><code>common/canonical.py</code>, <code>common/contracts.py</code></td><td>The signed bytes; <code>mandate_problems()</code>: the schema, then three checks that compare two fields (dates in order, a payment no larger than its period, a step-up that can fire)</td></tr>
+<tr><td><code>common/ed25519.py</code> (step 1.1)</td><td><code>sign_mandate()</code> writes the device's key id into <code>principal_key_id</code>, then signs; <code>mandate_signature_valid()</code> returns False, never raises</td></tr>
+</tbody>
+</table>
+
+<p>Commit order, from <code>git log</code>: on 9 December 2026 the format, canonical form, vectors and checks (<code>c0fbaa3</code>, contract 1.1.0, placeholder signature); the example names A0007's RFC 8037 key (<code>bb81729</code>, 1.2.0); a real signature by C0042's synthetic key (<code>6139f91</code>, 1.8.0). Each time the lock changed, <code>contracts/CHANGELOG.md</code> says why.</p>
+
+<pre data-excerpt="common/canonical.py:26,30-35,49-53,56-59" data-anchor="def check_signable(|if isinstance(value, int):|def canonical_bytes(|def mandate_signing_bytes(" data-caption="Left out (lines 27–29, 36–46): text, true/false and null pass as they are; lists and objects are checked item by item, keys must be plain ASCII text, and any other type is refused."></pre>
+<ol class="lines">
+<li><span class="at">30–33</span><span>Whole numbers pass up to <span data-source="common/canonical.py:19">9_007_199_254_740_991</span> (2<sup>53</sup> − 1), the largest every JSON reader holds exactly.</span></li>
+<li><span class="at">34–35</span><span>Any decimal is refused: "use whole rupees".</span></li>
+<li><span class="at">52</span><span>The canonical form for our values: keys sorted, no spaces, and ₹ kept as UTF-8, not a <code>\u</code> escape.</span></li>
+<li><span class="at">58–59</span><span>Leave out <code>signature</code>, then put the label first: <span data-source="common/canonical.py:23"><code>b"KYA-MANDATE-v1\n"</code></span>, 15 bytes.</span></li>
+</ol>
+
+<figure class="chart" data-chart="0.3-validity"><figcaption>When the example can be used, in India time. A payment at <code>expires_at</code> is already too late. Two calendar months at ₹5,000 each give the ₹10,000 that <code>mandate check</code> prints as "At risk" (the blast radius, step 3.17). Computed by our code at the pinned commit (<code>period_id</code>, <code>blast_radius</code>), not measured.</figcaption></figure>
+
+<h2>Decisions</h2>
+
+<aside class="box decision" data-title="What exactly does the customer's key sign?">
+<dl>
+<dt>Kind</dt><dd><span class="kind design">The design says</span> "over its canonical form" (p.11); <span class="kind we">we decided</span> which form (<code>contracts/MANDATE.md</code>, "Exactly what gets signed")</dd>
+<dt>Options</dt><dd>The file's text as written; a home-made sorted dump; RFC 8785</dd>
+<dt>Choice</dt><dd>The label, then RFC 8785 JSON without <code>signature</code>; no decimals anywhere</dd>
+<dt>Why</dt><dd>RFC 8785 is a published rule any language can follow. The label means "a mandate signature can then never be passed off as a signature for something else, such as a signed web request" (<code>MANDATE.md</code>).</dd>
+<dt>What would break</dt><dd>Signed as written, a genuine mandate would fail once any program wrote it out again (<code>common/ed25519.py</code>, lines 139–141, warns of exactly this).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Why whole rupees, and India-time periods?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (B3 in <code>docs/decisions/assumptions.md</code>)</dd>
+<dt>Options</dt><dd>Decimals, paise or whole rupees; rolling windows, UTC or India-time calendar periods (our list; B3 records only the choice)</dd>
+<dt>Choice</dt><dd>Whole rupees; a calendar day, a Monday-to-Sunday week or a calendar month in India time</dd>
+<dt>Why</dt><dd>"Signed data never holds decimals; one unambiguous period" (B3).</dd>
+<dt>What would break</dt><dd>One decimal written two ways gives two sets of bytes. A UTC day starts at 05:30 India time, so "one payment a day" would reset mid-morning (our reasoning). Why paise were not chosen is not recorded.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Is a broken mandate an error in the log?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (B4; <code>MANDATE.md</code>, "A bad mandate still gets logged")</dd>
+<dt>Choice</dt><dd>No. The event schema keeps <code>agent_mandate</code> an open object, and the authority lane judges it (<code>MANDATE_MALFORMED</code> or <code>MANDATE_SIGNATURE_INVALID</code>, both <span class="act block">block</span>).</dd>
+<dt>Why</dt><dd>"If the log were rejected, the scorer would never see the attack, so it couldn't block it" (<code>MANDATE.md</code>).</dd>
+<dt>What would break</dt><dd>A forger could hide a payment by breaking the mandate's format.</dd>
+</dl>
+</aside>
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>Is the example genuine? <code>mandate check</code> describes it, finds the signing device from <code>principal_key_id</code>, and verifies the signature.</p>
+<pre data-capture="0-3-mandate-check" data-lines="1,6,10-12"></pre>
+</aside>
+
+<aside class="box try">
+<p>A capture script writes a copy with both limits raised to ₹50,000 into a temporary folder and runs both commands on it. The repo file is never touched.</p>
+<pre data-capture="0-3-copies" data-lines="22-23,25,27,33,39,41"></pre>
+</aside>
+
+<p>Well formed is not genuine. To make your own, run <code>python kya.py mandate issue … --out m.json</code> (options in <code>simulation/mandates/__main__.py</code>), change one character, and check it again.</p>
+
+<h2>Tests</h2>
+
+<p>The three test files at the pin: <code>test_canonical.py</code> (9 functions), <code>test_mandate_contract.py</code> (15) and <code>test_examples_agree.py</code> (3, from step 0.4), 59 tests with their parametrized cases.</p>
+
+<pre data-capture="0-3-tests"></pre>
+
+<table class="compact">
+<thead><tr><th>What is proven</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>Our code matches four vectors written by hand from RFC 8785 before the code; decimals, 2<sup>60</sup>, non-ASCII keys, sets and bytes are refused; a raised limit, a swapped payee or 1 ms more on the expiry changes the bytes; the example's bytes are locked</td><td><code>test_canonical.py</code></td></tr>
+<tr><td>Every required field is required; unknown fields, bad payees, dates out of order and an unreachable step-up are refused; a forged mandate still makes a valid log</td><td><code>test_mandate_contract.py</code></td></tr>
+<tr><td>The customer really signed the example</td><td><code>test_examples_agree.py</code></td></tr>
+</tbody>
+</table>
+
+<pre data-excerpt="common/tests/test_mandate_contract.py:109-119" data-anchor="def test_a_log_carrying_a_forged_mandate_is_still_a_valid_log"></pre>
+<ol class="lines">
+<li><span class="at">111–112</span><span>Load the example session and find its payment.</span></li>
+<li><span class="at">113–116</span><span>Give a copy of the mandate a decimal limit and a made-up signature, and attach it, as the bank logs whatever the agent presents.</span></li>
+<li><span class="at">118–119</span><span>The mandate is bad, but the log is valid, so the scorer sees it and the authority lane can block it.</span></li>
+</ol>
+
+<h2>What went wrong</h2>
+
+<aside class="box wrong" data-title="A mandate could turn a block into a step-up">
+<p><strong>Problem:</strong> in step 1.7 the bank's header reader accepted <code>1e400</code>, lone surrogates and names used twice, as Python's <code>json</code> does. The log was written, then couldn't be sent to the scorer, so the payment fell back to the degraded <span class="act step_up">step_up</span> instead of a <span class="act block">block</span>. <strong>Found by:</strong> the independent review of step 1.7. <strong>Fix</strong> (before 1.7 was committed; contract 1.10.0): only strict JSON is read, and anything else is logged as <code>{"unreadable_mandate": "not_json"}</code>, which is <code>MANDATE_MALFORMED</code>. <strong>Rule kept:</strong> test the whole path a value travels, not each piece (<code>docs/LEARNING_LOG.md</code>, step 1.7).</p>
+</aside>
+
+<table class="compact">
+<thead><tr><th>Problem</th><th>Fix</th><th>Rule kept</th></tr></thead>
+<tbody>
+<tr><td>The format allows mandates longer than the 12,288-character header (1.7 review)</td><td>The issuer refuses one that wouldn't fit</td><td>Well formed isn't presentable</td></tr>
+<tr><td>Design p.15 caches the rules "by mandate_id", but anyone can copy a genuine id into a forgery (1.7 review), whose payments would then fill the genuine limits</td><td>We decided to key counters and caches on the signed document, <code>mandate_key</code> (2.9, <code>docs/decisions/mandate-counters.md</code> §1)</td><td>An id is only a name</td></tr>
+</tbody>
+</table>
+
+<p class="limit">A limit written as <code>5000.0</code> passes <code>mandate_problems()</code>, because JSON Schema counts a number with no fraction as an integer, yet our canonical form refuses every float, so it can't be put in signed form. It is still caught, because its signature check returns False. Read from <code>engine/lanes.py</code> lines 209–213 (not run end to end here), the lane would cite <code>MANDATE_SIGNATURE_INVALID</code> rather than <code>MANDATE_MALFORMED</code>; both block.</p>
+
+<pre data-capture="0-3-whole-float"></pre>
+
+<h2>Numbers</h2>
+
+<table class="compact">
+<thead><tr><th>Number</th><th>What it is</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td class="num">22</td><td>Fields in a mandate; 21 required (all but <code>step_up_above</code>)</td><td>counted in <code>contracts/mandate.schema.json</code></td></tr>
+<tr><td class="num">668</td><td>Signed bytes of the example</td><td>the same capture</td></tr>
+<tr><td class="num"><span data-source="common/ed25519.py:31">86</span></td><td>Characters in a signature, for 64 bytes</td><td><code>common/ed25519.py:31</code></td></tr>
+<tr><td class="num"><span data-source="contracts/MANDATE.md:60">12,288</span></td><td>Most characters in the <code>KYA-Mandate</code> header (step 1.7)</td><td><code>contracts/MANDATE.md:60</code></td></tr>
+<tr><td class="num">₹10,000</td><td>Most that could move under the example before it expires</td><td>the <code>mandate check</code> capture</td></tr>
+<tr><td class="num">59</td><td>Tests in the three files, all passing</td><td>the tests capture</td></tr>
+</tbody>
+</table>
+
+<p>Not computed: our fields against AP2's own mandate fields (AP2's specification wasn't read for this book), and an independent RFC 8785 implementation's output on the example.</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Start from step 0.2's <code>contracts/event.base.schema.json</code>; the mandate reuses its shared definitions (ids, key thumbprints, payee ids, times).</li>
+<li>Write the canonical vectors by hand from RFC 8785, then <code>test_canonical.py</code>, then <code>common/canonical.py</code>.</li>
+<li>Write <code>mandate.schema.json</code>, <code>mandate_problems()</code> and <code>validate --mandate</code>, test first; then the example, its locked SHA-256, and an open <code>agent_mandate</code> in the event schema.</li>
+<li>Done when the tests pass and <code>mandate check</code> says OK for the example and "SIGNATURE DOES NOT VERIFY" for a copy with one figure changed (after step 1.1 signs it).</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p class="q">Can a hijacked agent raise its own spending limit?</p>
+<p class="a">No. The limit is inside the signed bytes, so ₹5,000 changed to ₹50,000 no longer verifies: <code>MANDATE_SIGNATURE_INVALID</code>, a block (design p.15). The tampered copy in "Try it" shows it.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Why not simply sign the JSON file?</p>
+<p class="a">One object can be written many ways, and every copy the bank makes would risk breaking a genuine signature. We sign one canonical form (RFC 8785) that any program rebuilds exactly, checked against vectors written by hand.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">What if another agent copies a genuine mandate?</p>
+<p class="a">The mandate names the agent's key. A request signed with any other key is blocked as a stolen mandate (design p.14). Golden G07: agent A0666 signs validly but carries the mandate granted to A0010.</p>
+</aside>
+
+<h2>Check yourself</h2>
+
+<aside class="box check">
+<ol>
+<li>Which bytes does the customer's device key sign?</li>
+<li>Does <code>python kya.py validate --mandate</code> prove a mandate is genuine?</li>
+<li>Why are limits whole rupees?</li>
+<li>What does <code>"allowed_payees": []</code> mean?</li>
+</ol>
+</aside>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li>The 15-byte label <code>KYA-MANDATE-v1</code> and a newline, then the RFC 8785 JSON of the mandate without its <code>signature</code>: 668 bytes for the example.</li>
+<li>No, it checks the format only; the tampered copy passes it. <code>mandate check</code> and the lanes verify the signature.</li>
+<li>Every program must write signed data the same way, and decimals aren't (B3).</li>
+<li>Any payee in the allowed categories: a broad mandate, with more at risk if the agent is hijacked (design p.16).</li>
+</ol>
+</section>
+
+</section>

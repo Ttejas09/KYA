@@ -1,0 +1,10 @@
+---
+config:
+  look: handDrawn
+---
+flowchart LR
+  P["The customer's phone<br/>writes a permission slip<br/>and seals it: the seal<br/>covers every character"]
+  P --> C1["Copy 1, as sealed:<br/>₹5,000 a payment"]
+  P --> C2["Copy 2, one figure<br/>changed: ₹50,000<br/>a payment"]
+  C1 --> R1["Looks like a slip? yes<br/>Seal unbroken? yes<br/>The agent may act,<br/>within the slip"]
+  C2 --> R2["Looks like a slip? yes<br/>Seal unbroken? no<br/>Any payment that<br/>carries it is blocked"]

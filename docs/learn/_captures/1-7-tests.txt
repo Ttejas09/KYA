@@ -1,0 +1,10 @@
+# shown: python kya.py test common/tests/test_mandate_header.py bank/tests/test_mandate_on_payments.py simulation/tests/test_device_keys.py simulation/tests/test_issue_mandate.py simulation/tests/test_mandate_cli.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T15:53:33+05:30
+# exit: 0
+# ---
+........................................................................ [ 68%]
+.................................                                        [100%]
+105 passed in 38.87s
+  > <repo>\.venv\Scripts\python.exe -m pytest -q common/tests/test_mandate_header.py bank/tests/test_mandate_on_payments.py simulation/tests/test_device_keys.py simulation/tests/test_issue_mandate.py simulation/tests/test_mandate_cli.py -p no:cacheprovider

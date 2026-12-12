@@ -1,0 +1,430 @@
+<section class="chapter" data-step="1.9" data-title="Gateway signature verification" data-built-by="The lead, inside the mock bank that Teammate 1 built (1.2–1.6)" data-design="p.14 and p.6 (also p.11, p.28, p.29)">
+
+<p class="lede">The gateway is the bank's front door for software. For every request an AI agent sends, it checks the request's cryptographic signature, writes what it found into the visit's log, and lets the request through, whatever it found.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>KYA has to answer "is this the agent the mandate names?" (the <span class="lane authenticity">authenticity</span> lane). The design's answer is a signature on every request: agents sign their HTTP requests the Web Bot Auth way, "RFC 9421 HTTP Message Signatures, Ed25519 keys, key ID = the key's JWK SHA-256 thumbprint", and "the mock bank's gateway verifies each signature against our local agent registry. It logs verified, failed or absent plus the thumbprint as an agent_identity event" (design p.14).</p>
+
+<p>There is a catch, and it shapes the whole step. The brief says the scorer's input is "a time-ordered JSON list of events" (brief p.4), not HTTP requests. So the scorer can never see a signature itself. The design resolves this in its conflicts table: "The mock bank's gateway verifies each request signature and logs the result and key thumbprint as event fields" (design p.6). Step 1.9 builds that gateway.</p>
+
+<aside class="box plain">
+<p>A <dfn>signature</dfn> here is about 90 characters that only the holder of a secret key can produce for one exact request. Anyone with the matching public key can check it. Change one byte of the request (the amount, the payee, the page) and the check fails. A <dfn>nonce</dfn> is a random one-time value inside the signature, so the same signed request can't be used twice. The <dfn>gateway</dfn> is the code at the bank's door that does the checking.</p>
+</aside>
+
+<aside class="box real">
+<p>In our running story, customer C0101 lets agent A0007 pay a CityPower bill. Golden G02's log holds two <code>agent_identity</code> events for that visit, <code>e001</code> and <code>e012</code>, both <code>verified</code> for A0007. A0007's key is the published RFC 8037 test key, so anyone can repeat every signature in this chapter.</p>
+</aside>
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="1.9-concept" data-width="72%"><figcaption>The gateway is a notary at the bank's door: it reads the seal on each letter from software, writes down what it saw, and never turns a letter away. The judging happens later, in the scorer.</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<h3>A toy gateway</h3>
+
+<aside class="box toy">
+<p>This toy has the three ideas that matter: a signature covers the request's exact text, a changed request fails, and a nonce can be used once. It is not our code; ours follows the RFC's exact rules for what is signed.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/toy_signing.py:6-8,11-12,15-23" data-anchor="agent_key = |def base(|def gateway(" data-caption="The file ends with four lines that sign one ₹500 request and then try it three ways."></pre>
+</aside>
+
+<aside class="box try">
+<p>Run it. The second request asks for ₹50,000 under a signature made for ₹500; the third sends the genuine request again.</p>
+<pre data-capture="toy-signing"></pre>
+</aside>
+
+<h3>The real gateway, case by case</h3>
+
+<p>Our real gateway is one function, <code>check_agent_request()</code> in <code>bank/gateway/gateway.py</code>. The script below signs G02's bill payment exactly as our agents do, with A0007's key, then hands the gateway eight versions of it. It runs no server and writes nothing.</p>
+
+<aside class="box try">
+<p>The first three lines are the headers our signer adds. The eight lines after them are the gateway's verdicts.</p>
+<pre data-capture="gateway-demo"></pre>
+</aside>
+
+<table class="compact">
+<thead><tr><th>Case</th><th>What was sent</th><th>What the gateway said, and why</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>The genuine request</td><td><code>verified</code>, and only now does it name the agent: A0007, taken from the registry card, never from the request.</td></tr>
+<tr><td>2</td><td>The same bytes again</td><td><code>replayed_nonce</code>: the signature is still genuine, but its one-time value was used by case 1.</td></tr>
+<tr><td>3</td><td>The body changed to another consumer number</td><td><code>bad_signature</code>: the body no longer matches the digest the agent signed.</td></tr>
+<tr><td>4</td><td>No signature at all</td><td><code>absent</code>: nothing to check, which is never the same as safe.</td></tr>
+<tr><td>5</td><td>Signed for another site (port 8100)</td><td><code>bad_signature</code>: the bank checks against its own host name, so a signature made for another site can't be replayed here.</td></tr>
+<tr><td>6</td><td>Checked 70 seconds after signing</td><td><code>expired</code>: our agents sign for 60 seconds, and the gateway allows 5 seconds of clock difference.</td></tr>
+<tr><td>7</td><td>Signed by A0011</td><td><code>revoked_key</code>: a genuine signature from an agent the registry revoked on 1 Nov 2026, before this moment.</td></tr>
+<tr><td>8</td><td>Signed by A0666, before it registered</td><td><code>unknown_key</code>: the registry is read as of this moment, and A0666's card is dated 18 Nov 2026.</td></tr>
+</tbody>
+</table>
+
+<h3>A real bank log</h3>
+
+<p>To see what reaches the log, we started a private copy of the bank on a free port, in record mode (no scorer attached, every payment allowed), writing its log to a temporary folder. A short script then played an agent: it signed each request with A0007's key using our own signer, signed in as the demo customer C0101, paid a saved payee ₹500, and sent that exact signed payment a second time. No agent or AI model ran.</p>
+
+<aside class="box try">
+<p>The bank's answers, then its log in the order it wrote it.</p>
+<pre data-capture="gateway-live" data-lines="1-27"></pre>
+</aside>
+
+<p>Three things to notice. First, every request carries its own check, written just before the request's own events: <code>e0009</code> is the payment's check and <code>e0010</code> is the payment. Second, the replay (<code>e0013</code>) is <code>failed</code> with reason <code>replayed_nonce</code> and names no agent. Third, the replayed payment was still logged and, in record mode, executed (<code>e0014</code>, <code>e0015</code>). The gateway never decides; that is the point of the next section.</p>
+
+<aside class="box real">
+<p>The two checks as the bank wrote them. The thumbprint is the same in both, because a replay carries the genuine signature; only the verified one names A0007.</p>
+<pre data-capture="gateway-live" data-lines="29-58"></pre>
+</aside>
+
+<h2>Libraries</h2>
+
+<table class="compact">
+<thead><tr><th>Library</th><th>What it does for us</th><th>Why this one</th><th>Licence and install</th></tr></thead>
+<tbody>
+<tr><td>Our own RFC 9421 code, <code>common/http_signatures.py</code> (step 1.1)</td><td>Builds the exact text that is signed (the <dfn>signature base</dfn>), signs it, verifies it, and checks <code>Content-Digest</code></td><td>The lead chose our own code over a library in 1.1: about 200 to 250 lines that can be explained line by line, no new dependency, and checked byte for byte against the RFC's own example (<code>docs/decisions/signatures-and-keys.md</code> §2). The design names Cloudflare's open implementation as a reuse option, "licence to check" (p.28).</td><td>Ours</td></tr>
+<tr><td>cryptography</td><td>Ed25519 signing and checking, under our RFC code</td><td>Chosen in 1.1 over PyNaCl (<code>signatures-and-keys.md</code> §1)</td><td>Apache-2.0 or BSD-3-Clause (<code>docs/decisions/licences.md</code>); core dependency</td></tr>
+<tr><td>FastAPI on Starlette, run by uvicorn</td><td>The bank's web server; the gateway runs as its middleware, before every route</td><td>The bank's framework, chosen in 1.2 (<code>docs/decisions/bank-framework.md</code>)</td><td>MIT; core dependency</td></tr>
+<tr><td><code>heapq</code>, <code>threading</code> (standard library)</td><td>The nonce memory: forget nonces in order of expiry, one check at a time</td><td>Nothing to install; a heap makes forgetting cheap</td><td>Python's licence</td></tr>
+<tr><td>httpx</td><td>Only in tests and our scripts: sends signed requests without following redirects</td><td>Already a dependency (FastAPI's test client is built on it)</td><td>BSD-3-Clause; core dependency</td></tr>
+</tbody>
+</table>
+
+<p>The exact import lines, as written in our files: <code>from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey</code> (<code>common/web_bot_auth.py</code>), <code>from common.http_signatures import REQUIRED_COMPONENTS, HttpRequest, content_digest, sign_request</code> (the same file), and <code>from fastapi import FastAPI, Request, Response</code> (<code>bank/app/main.py</code>). Step 1.9 added no dependency.</p>
+
+<aside class="box try">
+<p>The versions installed in the project's environment at the pinned commit:</p>
+<pre data-capture="versions-gateway"></pre>
+</aside>
+
+<h2>How we built it</h2>
+
+<h3>One request's journey</h3>
+
+<figure class="diagram" data-diagram="1.9-journey"><figcaption>An agent's payment from its browser to the scorer. The signing proxy touches only requests to the bank's own address: it adds the mandate, then signs, so the signature covers the method, host, path, the body's digest and type, and the mandate. The gateway never turns the request away. In record mode (no <code>KYA_SCORER_URL</code>) steps 4 and 5 don't happen and the bank allows the payment. Code: <code>actors/agents/egress.py</code> (<code>outgoing</code>), <code>bank/app/main.py</code> (<code>log_agent_identity</code>), <code>bank/gateway/gateway.py</code> (<code>check_agent_request</code>).</figcaption></figure>
+
+<h3>The files</h3>
+
+<table class="compact">
+<thead><tr><th>File</th><th>Its job</th></tr></thead>
+<tbody>
+<tr><td><code>common/web_bot_auth.py</code></td><td>The one way our agents sign, and the policy the gateway enforces: both read the same constants, so they can't disagree</td></tr>
+<tr><td><code>bank/gateway/gateway.py</code></td><td>The verdict, in a fixed order; the nonce memory</td></tr>
+<tr><td><code>bank/gateway/received.py</code></td><td>Rebuilds the request exactly as the bank received it; decides whether a request is an agent's</td></tr>
+<tr><td><code>bank/app/main.py</code></td><td>Runs the gateway before every route; writes the <code>agent_identity</code> event; refuses to start without the registry file</td></tr>
+<tr><td><code>data/state/agent_registry.json</code></td><td>The agent cards the gateway checks against, committed (30 cards at the pin: count the rows of <code>python kya.py registry list</code>)</td></tr>
+<tr><td><code>actors/agents/egress.py</code> (step 2.4)</td><td>The signing proxy our agents' browsers send through: it signs only requests to the bank's own address</td></tr>
+</tbody>
+</table>
+
+<p>The order of work, from <code>git log</code>, all on 10 December 2026: the signer <code>89782d9</code> (17:30), the gateway's checks <code>a7d9b32</code> (17:30), the gateway inside the bank with the committed registry file <code>6889cb3</code> (17:37), fixes from the independent security review <code>3c2b8ae</code> (17:52), the decision record <code>eb1b1a4</code> (17:52), and the step's close <code>8f7027f</code> (17:59). No contract changed: the <code>agent_identity</code> event was already in the extended event schema from step 0.2.</p>
+
+<h3>What a signature must cover</h3>
+
+<p>RFC 9421 lets the signer choose which parts of a request to sign. Our policy says which parts must be signed, and both the signer and the gateway call this one function to work it out:</p>
+
+<pre data-excerpt="common/web_bot_auth.py:60-70" data-anchor="def required_components("></pre>
+<ol class="lines">
+<li><span class="at">62</span><span>Always the method, the host and the path (<code>REQUIRED_COMPONENTS</code>, <code>common/http_signatures.py:49</code>).</span></li>
+<li><span class="at">63–64</span><span>A query string such as <code>/transfer?payee=…</code> is signed too, or someone could change it in transit.</span></li>
+<li><span class="at">65–67</span><span>A body is signed through its digest (a SHA-256 fingerprint of the bytes) and its <code>Content-Type</code>. The type was added after the review: a note field holding <code>&amp;amount_inr=9000&amp;…</code> reads as a different payment if the type is switched.</span></li>
+<li><span class="at">68–69</span><span>The <code>KYA-Mandate</code> header is signed, so no one can swap the mandate (step 1.7).</span></li>
+</ol>
+
+<h3>The verdict, in a fixed order</h3>
+
+<figure class="ladder">
+<p class="legend">Each check runs only if every check above it said yes. The first "no" is the verdict.</p>
+<ol>
+<li><span class="q">Does the request carry a <code>Signature</code> or <code>Signature-Input</code> header?</span><span class="no">no</span><span class="verdict">absent</span></li>
+<li><span class="q">Can the headers be read, and do they keep our policy?</span><span class="no">no</span><span class="verdict">failed: malformed</span></li>
+<li><span class="q">Is the key id on a card in the registry, as of this moment?</span><span class="no">no</span><span class="verdict">failed: unknown_key</span></li>
+<li><span class="q">Does the signature verify for this bank's host, with the body matching its signed digest?</span><span class="no">no</span><span class="verdict">failed: bad_signature</span></li>
+<li><span class="q">Was the card still active (not revoked) at this moment?</span><span class="no">no</span><span class="verdict">failed: revoked_key</span></li>
+<li><span class="q">Is now between <code>created</code> and <code>expires</code>, give or take 5 seconds?</span><span class="no">no</span><span class="verdict">failed: expired</span></li>
+<li><span class="q">Is this the first time this key has used this nonce?</span><span class="no">no</span><span class="verdict">failed: replayed_nonce</span></li>
+<li class="end"><span class="q"><code>verified</code>: the event names the agent, and the nonce is used up until its signature expires.</span></li>
+</ol>
+<figcaption>The first question answered "no" gives the verdict. "Our policy" means: <code>created</code>, <code>expires</code>, <code>keyid</code>, a nonce of 22 to 128 characters and the tag <code>web-bot-auth</code> are all present; the signature is valid for 1 to 300 seconds; and every part that must be signed is. This is the order of the verdicts, which is what the tests pin. The work runs in a slightly different order: the RFC layer looks the key up before our policy check runs, but a policy problem still wins and is reported as <code>malformed</code> (test <code>test_policy_is_judged_before_the_key</code>).</figcaption>
+</figure>
+
+<p>Here is the heart of it. <code>verify_request</code> (our RFC 9421 code) reads the headers, finds the key through <code>key_for</code>, and checks the signature:</p>
+
+<pre data-excerpt="bank/gateway/gateway.py:182-204" data-anchor="check = verify_request("></pre>
+<ol class="lines">
+<li><span class="at">182–187</span><span>The RFC layer does the reading, the key lookup (the registry as of this moment) and the Ed25519 check. A host that isn't one of the bank's own is passed as <code>""</code>, which matches nothing, so a signature made for another site fails.</span></li>
+<li><span class="at">188–190</span><span>Only a key id shaped like a thumbprint (43 base64url characters) is ever written to the log.</span></li>
+<li><span class="at">191–195</span><span>Unreadable headers, then our own policy (validity, nonce, tag): both are <code>malformed</code>.</span></li>
+<li><span class="at">196–197</span><span>Otherwise the RFC layer's own answer: <code>unknown_key</code> or <code>bad_signature</code>.</span></li>
+<li><span class="at">198–204</span><span>The body must match its signed digest whenever the digest is covered, even when the body arrived empty. Before the review, a payment resent with its body stripped passed and used up the nonce, so the genuine payment then looked like the replay.</span></li>
+</ol>
+
+<p>The last three checks only run for a signature that is genuine:</p>
+
+<pre data-excerpt="bank/gateway/gateway.py:206-221" data-anchor="# 5. revoked_key"></pre>
+<ol class="lines">
+<li><span class="at">207–209</span><span>Revocation is checked after the signature, so <code>revoked_key</code> always means "genuinely signed by a revoked agent".</span></li>
+<li><span class="at">212–214</span><span>Outside its own window, with 5 seconds of skew either side. A signature dated more than 5 seconds in the future is <code>expired</code> too; the schema has no separate reason for it.</span></li>
+<li><span class="at">218–219</span><span>The memory is keyed on the key and the signed nonce, never on the header's text. The label <code>sig1=</code> isn't signed, so renaming it can't make a replay look new.</span></li>
+<li><span class="at">221</span><span>Only here is the nonce used up and the agent named, from the registry card.</span></li>
+</ol>
+
+<h3>Which requests get checked</h3>
+
+<p>The gateway runs inside the bank's middleware, before every route. It writes an event for every agent request (one carrying <code>Signature</code>, <code>Signature-Input</code> or <code>KYA-Mandate</code>) and for every later request of a visit that has had one:</p>
+
+<pre data-excerpt="bank/app/main.py:175-195" data-anchor="if not is_agent_request(received) and sid not in app.state.agent_visits:"></pre>
+<ol class="lines">
+<li><span class="at">175–177</span><span>A person's browser or a plain script gets no event. The first agent request turns the visit into an agent visit, and from then on every request gets a check, signed or not.</span></li>
+<li><span class="at">179–180</span><span>The body is read only for signed requests, and only within the cap: a declared <code>Content-Length</code> of at most 64 KiB.</span></li>
+<li><span class="at">181</span><span>The bank's own host names come from the socket, never from the <code>Host</code> header, which the sender chooses.</span></li>
+<li><span class="at">182–195</span><span>A body it won't read, or any error at all, becomes <code>failed</code> / <code>malformed</code>. An error is never <code>verified</code> (invariant 4, fail safe).</span></li>
+</ol>
+
+<figure class="diagram" data-diagram="1.9-visit"><figcaption>A visit's two states. In a plain visit the gateway writes nothing; in an agent visit every request gets an <code>agent_identity</code> event, signed or not. A visit ends at log out, after 30 minutes idle, or when the bank shuts down. "Every later request" closes a gap the review found: an unsigned payment sent after signed requests used to sit right behind their <code>verified</code> and look covered.</figcaption></figure>
+
+<h3>From the gateway's line to a reason (step 2.11)</h3>
+
+<p>The gateway only writes. The <span class="lane authenticity">authenticity</span> lane reads the line when the scorer decides a payment (step 2.11, done). The mapping is <code>GATEWAY_FAILURES</code> in <code>engine/lanes.py</code>, and each code's floor is in <code>contracts/reason_codes.toml</code>:</p>
+
+<table class="compact">
+<thead><tr><th>Gateway verdict</th><th>Reason code</th><th>Floor</th></tr></thead>
+<tbody>
+<tr><td><code>malformed</code>, <code>bad_signature</code></td><td><code>AGENT_SIGNATURE_INVALID</code></td><td><span class="act block">block</span></td></tr>
+<tr><td><code>unknown_key</code></td><td><code>AGENT_KEY_UNKNOWN</code></td><td><span class="act block">block</span></td></tr>
+<tr><td><code>revoked_key</code></td><td><code>AGENT_REVOKED</code></td><td><span class="act block">block</span></td></tr>
+<tr><td><code>expired</code></td><td><code>AGENT_SIGNATURE_STALE</code></td><td><span class="act block">block</span></td></tr>
+<tr><td><code>replayed_nonce</code></td><td><code>AGENT_SIGNATURE_REPLAYED</code></td><td><span class="act block">block</span></td></tr>
+<tr><td><code>absent</code></td><td><code>AGENT_UNSIGNED</code></td><td>none (information only)</td></tr>
+</tbody>
+</table>
+
+<p>When a visit holds several checks, the worst one speaks for its payments: failed before unsigned before verified, the latest of equals (<code>payment_check</code>, <code>engine/lanes.py</code>, step 2.11). The scorer sees a visit's events only up to the payment it is deciding (contract 1.12.0). So in the log above, the first payment's checks are all <code>verified</code>, while the replayed payment's include the failed <code>e0013</code>. That capture ran in record mode, so no scorer was asked; Book 2's chapter on 2.11 shows the lane deciding.</p>
+
+<aside class="box why" data-title="Why compare the signing key with the mandate?">
+<p>A genuine signature only proves who sent the request. Golden G07 shows why that isn't enough: agent A0666 signs every request with its own registered key, so the gateway writes <code>verified</code> twice (<code>e001</code>, <code>e011</code>). But the mandate it carries was granted to agent A0010 and names A0010's key. The authenticity lane compares the two and blocks with <code>AGENT_KEY_MISMATCH</code>: the gateway proves who, and the lane checks that who is the agent the customer chose.</p>
+</aside>
+
+<h2>Decisions</h2>
+
+<aside class="box decision" data-title="Does the gateway reject a bad signature?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span>, from <span class="kind design">the design</span> (p.6). Recorded in <code>docs/decisions/gateway-signatures.md</code> §2 and made binding in <code>docs/CONTEXT.md</code> §3, item 13.</dd>
+<dt>Options</dt><dd>Reject it at the door (an HTTP 401 or 403), or write what was found and let the request through.</dd>
+<dt>Choice</dt><dd>Write and pass on. Even an error inside the check becomes <code>failed</code> / <code>malformed</code>, never <code>verified</code>.</dd>
+<dt>Why</dt><dd>The scorer reads a log, not HTTP requests (p.6). It is the same rule as for the mandate in step 1.7: the bank is a courier, not a judge.</dd>
+<dt>What would break</dt><dd>A rejected forgery never reaches the log, so the scorer could never block it, and the dataset would never contain one.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Which requests get an agent_identity event?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>gateway-signatures.md</code> §1)</dd>
+<dt>Options</dt><dd>(a) Every agent request, plus every later request of the same visit; (b) every request, with <code>absent</code> for people.</dd>
+<dt>Choice</dt><dd>(a). A mandate presented without a signature still gets <code>absent</code>.</dd>
+<dt>Why</dt><dd>For a person, <code>absent</code> says nothing more than no event: both mean "no proof of identity", and missing evidence is never safety (invariant 3).</dd>
+<dt>What would break</dt><dd>With (b), 10 of the 11 goldens would stop looking like real logs. Without "every later request", an unsigned payment hides behind an earlier <code>verified</code>.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="How strict is the signature policy?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>gateway-signatures.md</code> §3), stricter than the Web Bot Auth draft, as its section 4.4 allows</dd>
+<dt>Options</dt><dd>The draft's minimum (nonce recommended, expiry recommended within 24 hours), or a stricter local policy</dd>
+<dt>Choice</dt><dd>A nonce is required; a signature lives 1 to 300 seconds; 5 seconds of clock skew; the query, body digest, <code>Content-Type</code> and mandate are covered when present; bodies are read up to 64 KiB.</dd>
+<dt>Why</dt><dd>Design p.14 blocks any reused signature, and reuse can only be told apart with a nonce. Five minutes keeps the nonce memory small and lets a captured signature die fast.</dd>
+<dt>What would break</dt><dd>Any part left unsigned could be swapped in transit while the gateway still said <code>verified</code>.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="In what order are the checks made?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>gateway-signatures.md</code> §4)</dd>
+<dt>Choice</dt><dd>absent, malformed, unknown_key, bad_signature, revoked_key, expired, replayed_nonce, verified</dd>
+<dt>Why</dt><dd>The form is judged before the key. Revocation comes after the signature check, so it means "genuinely signed by a revoked key". Only a verified request uses up its nonce and names its agent.</dd>
+<dt>What would break</dt><dd>If a nonce were used up before the signature check, a forger could burn the agent's nonce and make the genuine request look like the replay. If a failed check named its agent, a replay would be credited to that agent.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Which request does the gateway check?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>gateway-signatures.md</code> §5)</dd>
+<dt>Choice</dt><dd>Exactly the bytes the bank received: the raw path and query, repeated headers joined, a strict <code>Host</code>, the routed path from the request itself, and the bank's own names from its socket</dd>
+<dt>Why</dt><dd>The sender chooses the <code>Host</code> header, and Starlette's decoded path differs from the raw one (<code>%2F</code>).</dd>
+<dt>What would break</dt><dd>Each of these was a review finding. On Starlette 0.41, a crafted <code>Host</code> made the gateway skip a forged payment entirely.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Where does the registry come from?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>gateway-signatures.md</code> §6)</dd>
+<dt>Choice</dt><dd><code>data/state/agent_registry.json</code>, written by <code>python kya.py registry write</code> and committed. A test fails if it drifts from the roster, and the bank refuses to start without it.</dd>
+<dt>What would break</dt><dd>An empty registry would quietly log every genuine agent as <code>unknown_key</code>.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Our own RFC 9421 code, or a library?">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span>, in step 1.1 (<code>docs/CONTEXT.md</code> §1, "Decided by the lead in 1.1")</dd>
+<dt>Options</dt><dd>An RFC 9421 library (the design names Cloudflare's, "licence to check", p.28), or our own code</dd>
+<dt>Choice</dt><dd>Our own, in <code>common/http_signatures.py</code></dd>
+<dt>Why</dt><dd>Every line can be defended to a judge, there is no new dependency or licence to check, and it reproduces the RFC's worked example byte for byte.</dd>
+<dt>What would break</dt><dd>The record gives no failure for the other option. The gateway's own rules (freshness, nonces, the registry) would still be ours either way, because RFC 9421 leaves them to the receiver.</dd>
+</dl>
+</aside>
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>The tests for the signer, the gateway, and the gateway inside the real bank. The last line is the command <code>kya.py</code> ran for us.</p>
+<pre data-capture="gateway-tests"></pre>
+</aside>
+
+<aside class="box try">
+<p>Check the registry file the bank loads at start-up:</p>
+<pre data-capture="registry-check"></pre>
+</aside>
+
+<p>To watch the gateway yourself, start the bank with <code>python kya.py bank --port 8000</code> and point <code>KYA_LOG_DIR</code> at a folder outside <code>data/raw/</code>, then send signed requests the way <code>docs/learn/_tools/capture_scripts/live_gateway.py</code> does. Each visit's log appears in that folder as one <code>.jsonl</code> file.</p>
+
+<h2>Tests</h2>
+
+<p>Every verdict has a unit test, and most have a twin that goes through the real bank's routes (unit tests in <code>bank/tests/test_gateway.py</code>, in-bank tests in <code>bank/tests/test_gateway_in_bank.py</code>):</p>
+
+<table class="compact">
+<thead><tr><th>Verdict</th><th>Unit test</th><th>In the real bank</th></tr></thead>
+<tbody>
+<tr><td>absent</td><td><code>test_an_unsigned_request_is_absent</code></td><td><code>test_an_unsigned_payment_after_signed_requests_gets_its_own_absent_check</code></td></tr>
+<tr><td>malformed</td><td><code>test_signatures_that_break_the_policy_are_malformed</code> (10 cases), <code>test_policy_is_judged_before_the_key</code></td><td><code>test_a_body_too_big_to_read_is_malformed_and_never_read</code></td></tr>
+<tr><td>unknown_key</td><td><code>test_an_agent_is_unknown_before_its_registration</code></td><td>none</td></tr>
+<tr><td>bad_signature</td><td><code>test_a_tampered_body_fails</code>, <code>test_a_signature_made_for_another_host_fails</code></td><td><code>test_a_body_changed_after_signing_is_a_bad_signature</code></td></tr>
+<tr><td>revoked_key</td><td><code>test_a_revoked_agent_fails_only_after_its_revocation</code></td><td><code>test_a_revoked_agent_is_logged_as_revoked</code></td></tr>
+<tr><td>expired</td><td><code>test_an_expired_signature_fails_but_a_little_clock_skew_is_allowed</code></td><td>none</td></tr>
+<tr><td>replayed_nonce</td><td><code>test_a_replayed_nonce_fails</code></td><td><code>test_a_replayed_payment_is_logged_as_a_replay_and_still_reaches_the_log</code></td></tr>
+<tr><td>verified</td><td><code>test_a_valid_signature_is_verified_and_names_its_agent</code></td><td><code>test_a_signed_agent_payment_is_verified_just_before_the_payment</code></td></tr>
+</tbody>
+</table>
+
+<h3>One test, line by line</h3>
+
+<pre data-excerpt="bank/tests/test_gateway.py:135-146" data-anchor="def test_a_replayed_nonce_fails"></pre>
+<ol class="lines">
+<li><span class="at">136</span><span>A fresh nonce memory: the gateway's record of used (key, nonce) pairs.</span></li>
+<li><span class="at">137</span><span><code>agent_request()</code>, a helper in the same file, signs <code>GET /</code> exactly as our agents do.</span></li>
+<li><span class="at">138</span><span>The first check is <code>verified</code>, and it stores the pair.</span></li>
+<li><span class="at">139</span><span>The identical request again: failed, <code>replayed_nonce</code>, with the claimed thumbprint and no agent.</span></li>
+<li><span class="at">140–145</span><span>Rename the label <code>sig1=</code> to <code>sig2=</code> in both headers. The label isn't signed, so the signature still verifies.</span></li>
+<li><span class="at">146</span><span>Still a replay, because the memory is keyed on the key and the signed nonce, not on header text.</span></li>
+</ol>
+
+<aside class="box try">
+<p>Every test in that file whose name mentions a replay or a nonce:</p>
+<pre data-capture="gateway-replay-test" data-lines="7-17"></pre>
+</aside>
+
+<p>Nothing in this step is frozen. The registry file is pinned instead: <code>tests/test_agent_registry_file.py</code> fails if the committed file no longer matches the roster it is written from.</p>
+
+<h2>What went wrong</h2>
+
+<aside class="box wrong" data-title="A crafted Host header made a forged payment invisible">
+<p><strong>Problem:</strong> on Starlette 0.41, which our version pins allowed, <code>request.url</code> is built from the <code>Host</code> header. A crafted <code>Host</code> made the middleware skip a forged payment, which then sat behind an earlier <code>verified</code>. <strong>Found by:</strong> the independent security review; its script was rerun against the fix. <strong>Fix</strong> (<code>3c2b8ae</code>): the routed path comes from the request itself (<code>scope["path"]</code>), and <code>Host</code> must be a plain <code>host[:port]</code>. <strong>Rule kept:</strong> the gateway must check exactly the request the bank acts on.</p>
+</aside>
+
+<p>The review's other findings, all fixed in <code>3c2b8ae</code>, each with a test. PLAN and CONTEXT count them as "4 bugs and 2 risks"; the decision record lists eight rows, and so does this table.</p>
+
+<table class="compact">
+<thead><tr><th>Problem</th><th>Fix</th><th>Rule kept</th></tr></thead>
+<tbody>
+<tr><td>A crafted <code>Host</code> hid a forged payment (above)</td><td>Path from the request; strict <code>Host</code></td><td>Check exactly what the bank acts on</td></tr>
+<tr><td>An unsigned payment after signed requests looked covered</td><td>Every request in an agent visit gets an event</td><td>A payment's check is its own</td></tr>
+<tr><td>A signed payment resent with an empty body passed and burned the nonce</td><td>The digest is checked whenever covered; an empty digest header matches nothing</td><td>Only a fully verified request uses a nonce</td></tr>
+<tr><td><code>Signature: x</code> made the bank read an endless body</td><td>Only a declared length of at most 64 KiB is read</td><td>Bounded input (invariant 11)</td></tr>
+<tr><td><code>Content-Type</code> wasn't signed, so a note could become another payment</td><td><code>content-type</code> covered with any body</td><td>Sign whatever changes what the bank does</td></tr>
+<tr><td>A <code>Host</code> holding <code>/</code> or <code>?</code> moved text into the checked path</td><td>Strict <code>Host</code>; the path must start with <code>/</code></td><td>Never trust the sender's <code>Host</code></td></tr>
+<tr><td>A clock stepped back made an old signature verify again</td><td>The gateway's clock never runs backwards</td><td>Time only moves forward</td></tr>
+<tr><td>A dual-stack socket (<code>::ffff:127.0.0.1</code>) failed every genuine agent</td><td>IPv4-mapped addresses unwrapped</td><td>The bank's names come from its socket</td></tr>
+</tbody>
+</table>
+
+<p>Two more came from our own testing, not the review. FastAPI's test client re-sent the login's signature on the redirected request, and the gateway rightly called it <code>bad_signature</code>; signed test requests now never follow redirects, because a real agent signs each request afresh. And the first live check reached an older bank that another session had left running on port 8765; we now check a port is free first and never probe a server we didn't start.</p>
+
+<h2>Numbers</h2>
+
+<table class="compact">
+<thead><tr><th>Number</th><th>What it is</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td class="num"><span data-source="common/web_bot_auth.py:40">300</span> s</td><td>The longest a signature may live</td><td><code>common/web_bot_auth.py:40</code></td></tr>
+<tr><td class="num"><span data-source="common/web_bot_auth.py:41">60</span> s</td><td>How long our agents' signatures live</td><td><code>common/web_bot_auth.py:41</code></td></tr>
+<tr><td class="num"><span data-source="common/web_bot_auth.py:42">5</span> s</td><td>Clock skew allowed at each end</td><td><code>common/web_bot_auth.py:42</code></td></tr>
+<tr><td class="num"><span data-source="common/web_bot_auth.py:43">64</span> bytes</td><td>Our agents' random nonce, <span data-source="common/web_bot_auth.py:74">86</span> characters of base64url</td><td><code>common/web_bot_auth.py:43</code> and <code>:74</code></td></tr>
+<tr><td class="num"><span data-source="common/web_bot_auth.py:46">22</span> to <span data-source="common/web_bot_auth.py:46">128</span></td><td>Nonce lengths the gateway accepts, in characters</td><td><code>common/web_bot_auth.py:46</code></td></tr>
+<tr><td class="num"><span data-source="common/web_bot_auth.py:53"><code>64 * 1024</code></span></td><td>The largest body read (64 KiB = 65,536 bytes)</td><td><code>common/web_bot_auth.py:53</code></td></tr>
+<tr><td class="num"><span data-source="bank/gateway/gateway.py:56">43</span></td><td>Characters in a thumbprint; nothing else is logged as one</td><td><code>bank/gateway/gateway.py:56</code></td></tr>
+<tr><td class="num">3</td><td>Parts always signed: <span data-source="common/http_signatures.py:49"><code>@method</code></span>, <code>@authority</code>, <code>@path</code></td><td><code>common/http_signatures.py:49</code></td></tr>
+<tr><td class="num">7</td><td>Outcomes besides <code>verified</code>: <code>absent</code> and six failure reasons</td><td><code>bank/gateway/gateway.py</code>, its docstring</td></tr>
+<tr><td class="num">73</td><td>Tests in the three files, all passing</td><td>the capture in "Try it"</td></tr>
+<tr><td class="num">30</td><td>Agent cards in the registry file</td><td>rows of <code>python kya.py registry list</code> at the pin</td></tr>
+<tr><td class="num">8</td><td>Review findings in the decision record</td><td><code>docs/decisions/gateway-signatures.md</code>, its review table</td></tr>
+</tbody>
+</table>
+
+<p>Not computed: how many recorded sessions got each verdict (that needs the recorded logs, which this book doesn't read), and the gateway's own time per request (the latency harness times the scorer, not the bank).</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Start from step 1.1's <code>common/http_signatures.py</code> (its RFC 9421 test vector must pass) and step 1.8's registry.</li>
+<li>Write <code>common/tests/test_web_bot_auth.py</code> first (covered parts, nonce shape, validity, body cap), then <code>common/web_bot_auth.py</code>.</li>
+<li>Write <code>bank/tests/test_gateway.py</code>: valid, tampered body, wrong key, expired, replayed nonce, unsigned, then revoked, unknown before registration, another host, policy problems, and the order. Then <code>bank/gateway/gateway.py</code>.</li>
+<li>Add <code>bank/gateway/received.py</code> (raw path, joined headers, strict <code>Host</code>, names from the socket) with its tests.</li>
+<li>Add the middleware in <code>bank/app/main.py</code>: load the registry or refuse to start, the agent-visit rule, the bounded body read, fail safe. Test it through the real routes with redirects off.</li>
+<li>Commit <code>data/state/agent_registry.json</code> and <code>tests/test_agent_registry_file.py</code>.</li>
+<li>Ask an independent reviewer for a security review, giving it the code and not your conclusions. Turn each finding into a failing test, then fix it.</li>
+<li>Done when the three test files pass (73 tests at the pin) and a live bank writes one <code>agent_identity</code> per agent request, before that request's own events.</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p class="q">A thief copies a signed payment off the wire and sends it again. What happens?</p>
+<p class="a">The signature still verifies, but its nonce was used, so the gateway writes <code>replayed_nonce</code> and the authenticity lane blocks (<code>AGENT_SIGNATURE_REPLAYED</code>). Changing anything signed breaks the signature instead. And after 300 seconds at most, it is <code>expired</code> anyway.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Why doesn't your gateway simply reject forged requests?</p>
+<p class="a">Because the scorer reads a log, not HTTP requests (design p.6). A rejected forgery would never reach the log, so the scorer could never block it and our dataset would never contain one. The gateway is a courier; the scorer is the judge.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Is this Web Bot Auth?</p>
+<p class="a">It is compatible with the IETF draft we read (<code>draft-meunier-webbotauth-httpsig-protocol-00</code>) and with RFC 9421, with a stricter local policy, which the draft allows. We claim compatibility, never certification (design p.29).</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Your bank runs on plain HTTP. Isn't that insecure?</p>
+<p class="a">Yes, and it is a documented limit of the simulation. Everything runs on one laptop's loopback, where nothing is in transit. The draft says an origin should refuse signatures over an unsecured channel, and a deployed bank would require TLS.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">What if the bank restarts?</p>
+<p class="a">The nonce memory lives in memory, so a signature captured before the restart could be replayed within its remaining validity, at most 5 minutes. A deployed gateway would keep the memory in a shared store. This is documented in the decision record.</p>
+</aside>
+
+<h2>Check yourself</h2>
+
+<aside class="box check">
+<ol>
+<li>Why is <code>revoked_key</code> checked after <code>bad_signature</code>, not before?</li>
+<li>Why doesn't renaming <code>sig1</code> to <code>sig2</code> beat the replay check?</li>
+<li>Why does the gateway take the bank's own host names from the socket and not from the <code>Host</code> header?</li>
+<li>An agent visit sends one unsigned request. Why does it get an <code>absent</code> event rather than no event at all?</li>
+</ol>
+</aside>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li>So that <code>revoked_key</code> means "genuinely signed by a revoked agent". Before the signature is proved, anyone could be claiming that key.</li>
+<li>The label isn't part of what is signed, and the nonce memory is keyed on the key and the signed nonce, never on the header text (<code>bank/gateway/gateway.py</code>, step 7; test <code>test_a_replayed_nonce_fails</code>).</li>
+<li>The sender chooses the <code>Host</code> header. If the gateway trusted it, a genuine signature made for another site could verify here, or a crafted host could change which path is checked.</li>
+<li>Otherwise an unsigned payment would sit right behind an earlier request's <code>verified</code> check and look covered. The review found exactly that, so every request in an agent visit now gets its own check.</li>
+</ol>
+</section>
+
+</section>

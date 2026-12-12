@@ -1,0 +1,18 @@
+# shown: python kya.py validate contracts/golden/*/label.json --label
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T12:11:15+05:30
+# exit: 0
+# ---
+valid    contracts\golden\G01_human_bill_payment\label.json  (label schema)
+valid    contracts\golden\G02_legit_agent_in_mandate\label.json  (label schema)
+valid    contracts\golden\G03_electricity_bill_hijack\label.json  (label schema)
+valid    contracts\golden\G04_injected_agent_outside_mandate\label.json  (label schema)
+valid    contracts\golden\G05_app_scam_human_victim\label.json  (label schema)
+valid    contracts\golden\G06_app_scam_agent_victim\label.json  (label schema)
+valid    contracts\golden\G07_malicious_agent_stolen_mandate\label.json  (label schema)
+valid    contracts\golden\G08_credential_stuffing\label.json  (label schema)
+valid    contracts\golden\G09_mule_forwarding\label.json  (label schema)
+valid    contracts\golden\G10_synthetic_identity_signup\label.json  (label schema)
+valid    contracts\golden\G11_balance_scraping\label.json  (label schema)
+  > <repo>\.venv\Scripts\python.exe -m common.contracts contracts/golden/G01_human_bill_payment/label.json contracts/golden/G02_legit_agent_in_mandate/label.json contracts/golden/G03_electricity_bill_hijack/label.json contracts/golden/G04_injected_agent_outside_mandate/label.json contracts/golden/G05_app_scam_human_victim/label.json contracts/golden/G06_app_scam_agent_victim/label.json contracts/golden/G07_malicious_agent_stolen_mandate/label.json contracts/golden/G08_credential_stuffing/label.json contracts/golden/G09_mule_forwarding/label.json contracts/golden/G10_synthetic_identity_signup/label.json contracts/golden/G11_balance_scraping/label.json --label

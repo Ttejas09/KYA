@@ -1,0 +1,18 @@
+# Captures for chapter 2.1, the run orchestrator and label writer. One file per chapter.
+# Never plan, run or merge: those read attack cards, spend credits or write data/.
+
+[2-1-toy-label]
+shown = "python docs/learn/_tools/capture_scripts/2_1_toy_label.py"
+script = "2_1_toy_label.py"
+
+[2-1-plan-facts]
+shown = "python docs/learn/_tools/capture_scripts/2_1_plan_facts.py"
+script = "2_1_plan_facts.py"
+
+[2-1-validate-seed]
+shown = "python kya.py validate --bank-seed contracts/examples/bank_seed.example.json bank/app/seed.json"
+kya = ["validate", "--bank-seed", "contracts/examples/bank_seed.example.json", "bank/app/seed.json"]
+
+[2-1-label-tests]
+shown = "python kya.py test simulation/tests/test_orchestrator_labels.py -vv"
+kya = ["test", "simulation/tests/test_orchestrator_labels.py", "-vv", "-p", "no:cacheprovider"]

@@ -1,0 +1,6 @@
+flowchart LR
+  C["cost-optimal: the cheapest<br/>action under the brief's<br/>matrix, at p_fraud = 0.5"] --> S
+  R["rule floor: the strictest<br/>min_action in the ledger<br/>(authority, authenticity)"] --> S
+  N["novelty floor: step_up<br/>(novelty not built, so<br/>every visit counts as novel)"] --> S
+  D["degraded floor: step_up<br/>when anything degraded<br/>(fusion, on every decision)"] --> S
+  S["strictest()<br/>allow &lt; step_up<br/>&lt; hold &lt; block"] --> A["the action"]

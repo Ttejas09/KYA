@@ -1,0 +1,17 @@
+---
+config:
+  look: handDrawn
+---
+flowchart TB
+  subgraph laptop["The laptop"]
+    subgraph py["Python 3.13, installed once (python.org)"]
+      direction LR
+      subgraph venv[".venv: this project's own box"]
+        direction TB
+        core["core: jsonschema, fastapi,<br/>cryptography and 4 more"]
+        extras["extras on request: dev,<br/>data, models, actors, agents"]
+        core ~~~ extras
+      end
+      other["another project's box,<br/>its own packages"]
+    end
+  end

@@ -1,0 +1,118 @@
+<section class="front">
+<h1 id="primers-a">Before you start: the ideas this book uses</h1>
+
+<p class="lede">Five ideas come up in almost every chapter of this book: contracts written in JSON Schema, files written in TOML, canonical JSON for signing, log-odds for the trust score, and expected cost for the action. Each gets two pages here: the idea in plain words, a picture, a toy example that runs, and where KYA uses it.</p>
+
+<h2>Contracts and JSON Schema</h2>
+
+<aside class="box plain">
+<p>A <dfn data-gloss="A written agreement on the exact shape of some data (which fields, which types, which values), checked by a program, so parts built separately can't quietly disagree.">contract</dfn> is an agreement on the shape of data passed between parts built at different times or by different people: which fields an event must have, what type each one is, which values are allowed. <dfn data-gloss="A standard way to write a data shape as JSON, so a program (here the jsonschema library) can check any JSON document against it.">JSON Schema</dfn> is a standard language for writing that agreement down, itself in JSON, so a program can check any document against it and name every rule it breaks.</p>
+</aside>
+
+<figure class="diagram" data-diagram="primer-a-schema" data-width="80%"><figcaption>A schema is a checker you write once: every event either meets all its rules or comes back with each broken rule named.</figcaption></figure>
+
+<aside class="box toy">
+<p>A three-field event schema, checked with the same <code>jsonschema</code> library our validator uses. The bad event breaks three rules at once, and each is named.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/0_primer_a_toy_schema.py:5-24" data-anchor="schema = {"></pre>
+<pre data-capture="0-primer-a-toy-schema"></pre>
+</aside>
+
+<aside class="box real">
+<p>The top of our base event contract. The same three ideas: required fields, no field the contract doesn't name, and the brief's six event types as the only allowed values.</p>
+<pre data-excerpt="contracts/event.base.schema.json:7-23" data-anchor="&quot;type&quot;: &quot;object&quot;,"></pre>
+</aside>
+
+<p><strong>Where KYA uses it:</strong> every event, mandate, agent card, label and decision has a schema in <code>contracts/</code> (steps 0.2 to 0.6), and <code>common/contracts.py</code> checks documents against them with the standard Draft 2020-12 checker, changed in one place only (line 86: how a pattern's final <code>$</code> is read).</p>
+
+<h2>TOML</h2>
+
+<aside class="box plain">
+<p><dfn data-gloss="A plain-text file format for settings and tables of facts, built to be easy for people to read and edit; Python reads it with the standard library's tomllib.">TOML</dfn> is a plain-text format for settings and lists of facts, meant to be easy for a person to read and edit by hand: a heading in square brackets starts a table, and each line under it is <code>name = value</code>. Python's standard library reads it with <code>tomllib</code>, so no extra package is needed.</p>
+</aside>
+
+<figure class="diagram" data-diagram="primer-a-toml" data-width="80%"><figcaption>TOML text in, a plain Python dictionary out: a heading such as [codes.X] becomes nested keys.</figcaption></figure>
+
+<aside class="box toy">
+<p>Two catalogue-like entries in TOML, read with <code>tomllib</code>. A key that isn't written is simply absent, so <code>.get()</code> gives <code>None</code>.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/0_primer_a_toy_toml.py:7-24" data-anchor="text = &quot;&quot;&quot;"></pre>
+<pre data-capture="0-primer-a-toy-toml"></pre>
+</aside>
+
+<aside class="box real">
+<p>One entry of our reason-code catalogue, and the function that loads the whole file once.</p>
+<pre data-excerpt="contracts/reason_codes.toml:87-92" data-anchor="[codes.MANDATE_AMOUNT_EXCEEDED]"></pre>
+<pre data-excerpt="common/reason_codes.py:33-36" data-anchor="@cache"></pre>
+</aside>
+
+<p><strong>Where KYA uses it:</strong> the reason-code catalogue (step 0.8), which holds <span data-source="contracts/reason_codes.toml:25">1.2.0</span> as its version and 95 codes at the pin (counted from its <code>[codes.…]</code> headings), and the volunteers' task cards (step 0.12, <code>actors/humans/task_cards.toml</code>).</p>
+
+<h2>Canonical JSON, and why signed bytes must be exact</h2>
+
+<aside class="box plain">
+<p>A digital signature covers <em>bytes</em>, not meaning. The same JSON object can be written in many ways (keys in another order, extra spaces, line breaks), and each way is different bytes, so a signature made over one spelling fails on another. Signer and checker must therefore agree on one spelling, the <dfn data-gloss="The one agreed byte spelling of a JSON value (RFC 8785: keys sorted, no spaces), so a signature made over it can be checked by anyone who rebuilds the same bytes.">canonical form</dfn>. RFC 8785 defines one for JSON: keys sorted, no spaces, every value written exactly one way.</p>
+</aside>
+
+<figure class="diagram" data-diagram="primer-a-canonical" data-width="72%"><figcaption>Two spellings of one object give two different hashes; their canonical forms are the same bytes, so they give one hash. The hashes are the toy's real output below, cut to 8 characters.</figcaption></figure>
+
+<aside class="box toy">
+<p>One object, two spellings, two hashes (the first 16 hex characters of SHA-256); then one canonical form and one hash. Change one digit of the limit and the hash changes completely. The toy's <code>canonical()</code> matches RFC 8785 only for whole numbers and plain keys, which is all a mandate may hold.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/0_primer_a_toy_canonical.py:11-28" data-anchor="a = {"></pre>
+<pre data-capture="0-primer-a-toy-canonical"></pre>
+</aside>
+
+<aside class="box real">
+<p>Our canonical form and the bytes a customer's device key signs: a label first, so a mandate signature can never be reused as a signature for anything else, then the mandate without its signature.</p>
+<pre data-excerpt="common/canonical.py:49-59" data-anchor="def canonical_bytes"></pre>
+</aside>
+
+<p><strong>Where KYA uses it:</strong> signing and checking every mandate (step 0.3). <code>check_signable</code> (<code>common/canonical.py</code>, line 26) refuses decimals, keys that aren't plain ASCII and integers beyond 2<sup>53</sup> − 1, the values JSON readers don't all write the same way; so <code>json.dumps</code> with sorted keys gives exactly RFC 8785's bytes for everything we sign. <code>contracts/MANDATE.md</code> (line 87) states what this buys: change one character, such as ₹5,000 to ₹50,000, and the signature check fails.</p>
+
+<h2>Log-odds: every 5 points doubles the odds</h2>
+
+<aside class="box plain">
+<p>A probability of fraud <var>p</var> can also be said as <dfn data-gloss="How many legitimate cases there are for each fraudulent one: (1 − p) / p. Even odds are 1:1.">odds</dfn>: how many legitimate cases for each fraudulent one, (1 − <var>p</var>) / <var>p</var>. At <var>p</var> = 0.5 the odds are 1:1. Count how many times the odds have doubled from 1:1 (that count is log<sub>2</sub> of the odds), give each doubling 5 points, and start from 50: that is the trust score. Halving the odds takes 5 points away. The score is then rounded and kept between 0 and 100.</p>
+</aside>
+
+<aside class="box toy">
+<p>From a probability to odds, to doublings, to points, by hand.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/0_primer_a_toy_odds.py:5-9" data-anchor="print(&quot;p fraud"></pre>
+<pre data-capture="0-primer-a-toy-odds"></pre>
+</aside>
+
+<figure class="chart" data-chart="primer-a-trust-score"><figcaption>The trust score for every probability of fraud from 0.001 to 0.999, computed by <code>trust_score()</code> in <code>common/decision_math.py</code> at the pinned commit, not measured. The curve is flattest near <var>p</var> = 0.5 and steepest near 0 and 1, where a small change in <var>p</var> changes the odds a lot.</figcaption></figure>
+
+<aside class="box real">
+<p>Our function, and its answer for five probabilities. The design's sample output (p.12) pairs <var>p</var> = 0.93 with a score of 28, but the formula gives 31: the test <code>test_design_sample_output_numbers_do_not_match_the_formula</code> records it, and our example decision uses 0.955, which does give 28.</p>
+<pre data-excerpt="common/decision_math.py:63-75" data-anchor="def trust_score"></pre>
+<pre data-capture="0-primer-a-trust-scores"></pre>
+</aside>
+
+<p><strong>Where KYA uses it:</strong> every decision's <code>agent_trust_score</code> (step 0.6), and the points of every evidence item, which sit on the same scale: "5 points doubles or halves the odds" (<code>contracts/DECISION.md</code>, line 27).</p>
+
+<h2>Expected cost and the action matrix</h2>
+
+<aside class="box plain">
+<p>Every action has a price. If the payment is legitimate, a step-up costs some friction, a hold more, a block the most. If it is fraud, the bank loses some share of the amount, all of it if the payment is allowed. Weigh each price by how likely it is, add them up, and you have the action's <dfn data-gloss="An action's cost averaged over what might be true: (chance it's legitimate × cost if legitimate) + (chance it's fraud × loss if fraud).">expected cost</dfn>. The cheapest action wins; on an exact tie the stricter one wins.</p>
+</aside>
+
+<aside class="box toy">
+<p>Insure a parcel or not: one parcel in 20 goes missing, and insurance costs a sure ₹30. Risking it costs 5% of the value on average, so cheap parcels go uninsured and dear ones insured, with a tie at ₹600.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/0_primer_a_toy_cost.py:6-12" data-anchor="p_lost = 0.05"></pre>
+<pre data-capture="0-primer-a-toy-cost"></pre>
+</aside>
+
+<aside class="box real">
+<p>The brief's default cost table (brief p.6), as our code holds it, and the expected cost of each action. <var>A</var> is the amount at stake.</p>
+<pre data-excerpt="common/decision_math.py:20-22,32-52" data-anchor="# The brief's default|def expected_costs"></pre>
+</aside>
+
+<figure class="chart" data-chart="primer-a-cost"><figcaption>The expected cost of each action against the amount at <var>p</var> = 0.5, computed by <code>expected_costs()</code> in <code>common/decision_math.py</code> at the pinned commit, not measured. The thick part of each line is where that action is cheapest; the cheapest action changes at ₹28.57, ₹650 and ₹3,500.</figcaption></figure>
+
+<aside class="box try">
+<p>Our functions at <code>p_fraud</code> 0.5 (fusion's value until it is built): four amounts (the last two from the running story), then the three amounts where the cheapest action changes, each solved from the cost table and checked one rupee below and at the amount.</p>
+<pre data-capture="0-primer-a-costs"></pre>
+</aside>
+
+<p><strong>Where KYA uses it:</strong> the cost-optimal action, the first of the four candidates for every decision (step 0.6, design p.20). At the pin <code>p_fraud</code> is 0.5 for every session, so these three amounts decide every payment's cost-optimal action, as "The running story" shows.</p>
+
+</section>

@@ -1,0 +1,28 @@
+# shown: python docs/learn/_tools/capture_scripts/1_primer_b_rails.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T15:55:25+05:30
+# exit: 0
+# ---
+The bank's rails (bank/rails/rails.py, RAIL_SPECS):
+  upi      name lookup: yes  Instant VPA transfer with verified name lookup.
+  bbps     name lookup: yes  Bharat Bill Payment System with biller and consumer lookup.
+  generic  name lookup: no   Bank account transfer with no name lookup.
+
+The five kinds of payment in the synthetic world (rupees.py, KINDS):
+  kind     action            rail     payee      average  share of count
+  upi_p2p  transfer          upi      person      ₹2,710  34.8%
+  upi_p2m  merchant_payment  upi      merchant      ₹628  57.6%
+  imps     transfer          generic  person     ₹12,692  2.8%
+  neft     transfer          generic  person     ₹46,115  4.8%
+  bbps     bill_payment      bbps     biller      ₹3,990  (a monthly calendar)
+
+One payee id per rail, as a customer might type it (format_payee_id):
+  upi      'BillPay-Help@OKFAKE' -> upi:billpay-help@okfake
+  generic  '5010 0012 345678' + IFSC 'fake0000123' -> acct:50100012345678@FAKE0000123
+  bbps     '123456789' + biller 'CityPower' -> bbps:citypower/123456789
+
+Name lookup with every one of those ids in the directory (lookup_payee_name):
+  upi      upi:billpay-help@okfake          -> <the name on file>
+  generic  acct:50100012345678@FAKE0000123  -> None
+  bbps     bbps:citypower/123456789         -> <the name on file>

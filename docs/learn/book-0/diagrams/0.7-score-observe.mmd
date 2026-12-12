@@ -1,0 +1,26 @@
+---
+config:
+  sequence:
+    actorMargin: 90
+    width: 96
+    height: 34
+    noteMargin: 4
+    boxMargin: 2
+    messageMargin: 12
+---
+sequenceDiagram
+  autonumber
+  participant B as Mock bank
+  participant S as KYA service
+  participant St as State store
+  participant E as Engine
+  B->>S: POST /score (up to the payment)
+  S->>St: view(T), T = payment time
+  St-->>S: read-only view, or 409
+  S->>E: score(log, view)
+  E-->>S: the decision
+  S->>St: count the payment
+  S-->>B: action, reasons
+  Note over B,S: the bank acts and logs payment_outcome
+  B->>S: POST /observe (the visit ended)
+  S->>St: updaters' writes, journal first

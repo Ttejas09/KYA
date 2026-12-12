@@ -1,0 +1,9 @@
+---
+config:
+  look: handDrawn
+---
+flowchart LR
+  T["pytest finds<br/>test_*.py files"] --> Run["runs each<br/>test_… function"] --> Q{"every<br/>assert true?"}
+  Q --> Pass["yes: a dot,<br/>passed"]
+  Q --> Fail["no: an F,<br/>values shown"]
+  R["ruff check reads<br/>without running"] --> Out["each problem:<br/>file, line, rule code"]

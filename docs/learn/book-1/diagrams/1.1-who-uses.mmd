@@ -1,0 +1,21 @@
+---
+config:
+  sequence:
+    actorMargin: 22
+    width: 132
+    noteMargin: 8
+    boxMargin: 6
+    messageMargin: 30
+---
+sequenceDiagram
+  participant P as Customer's phone
+  participant A as Agent
+  participant B as Bank
+  participant S as Scorer
+  Note over P: sign_mandate()
+  P->>A: the signed mandate
+  Note over A: sign_request(),<br/>through 1.9's signer
+  A->>B: a request with<br/>Signature-Input, Signature
+  Note over B: verify_request()<br/>→ agent_identity,<br/>payee_id spelled by<br/>common/identifiers.py
+  B->>S: the visit's log
+  Note over S: mandate_signature_valid(),<br/>normalise_payee_id()

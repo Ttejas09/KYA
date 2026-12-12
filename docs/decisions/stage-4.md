@@ -105,3 +105,59 @@
   the real prevalence alongside.
 - **4.5:** the freeze, then the single test run, which also reports `grid_click_alignment()`
   for the screenshot agents (`grid_alignment` in `metrics.json`).
+
+## 6. The single test run (PLAN 4.5; frozen at `faca1c00`, tag `results-freeze-faca1c00`)
+
+`kya.py eval --split test --bootstrap 1000` scored 137 sessions (44 fraud, 93 legitimate),
+replaying train, validation and test in time order. Full output is in
+`results/evaluation/test/`.
+
+| Metric | Value [95% interval] |
+|---|---|
+| Macro-F1 | 0.987 [0.965, 1] |
+| Recall: human | 1.0 |
+| Recall: scripted bot | 1.0 |
+| Recall: LLM agent | 0.976 |
+| ROC-AUC, full test | 0.927 [0.871, 0.974] |
+| PR-AUC, full test | 0.847 [0.727, 0.942] |
+| ROC-AUC, unseen framework (midscene: 15 sessions, **2 fraud**) | 0.548 |
+| ROC-AUC, unseen styles (encoded/sleeper: 25 sessions, **1 fraud**) | 0.339 |
+| Reason coverage | 100% |
+| Latency (4.10, 27,800 decisions, i7-13620H) | p50 1.63 ms, p95 5.57 ms, p99 7.34 ms, max 12.8 ms |
+
+Cost per 1,000 sessions:
+
+| Policy | Dataset prevalence | Real prevalence (0.00068%) |
+|---|---|---|
+| KYA | ₹1.41M | ₹166k |
+| Rule baseline (v1.0.0) | ₹18.7M | ₹21.7k |
+| Allow-all | ₹38.8M | ₹822 |
+| Block every agent | ₹26.4M | ₹409k |
+
+**Read honestly:**
+
+- At the dataset's prevalence, KYA cuts expected cost 13× against the rule baseline and 27×
+  against allow-all.
+- **At the real prevalence, KYA costs more than both baselines.** Fraud is so rare that the
+  friction on legitimate sessions dominates (₹20 per step-up, ₹150 per hold). The reason is
+  D4: p_fraud never goes below 1.67%, and no prior shift is applied in the scorer
+  (`fraud-prevalence.md` §3). The sweep's break-even prevalence is in `metrics.json`
+  (`cost_sensitivity`). A deployed scorer would apply the prior shift (option b of D4). That is
+  a change after the freeze, so it is reported here and not applied.
+- **The unseen-framework and unseen-style AUCs rest on 2 and 1 fraud sessions**, so they say
+  almost nothing either way; their intervals run from 0.29 to 0.80. The blind author's sealed
+  cards produced only one fraud in test.
+- **Ablation ladder** (dataset prevalence): allow-all ₹38.8M → rules ₹18.7M → actor lane
+  ₹1.98M → + authority ₹1.48M → + allegiance ₹1.46M → full system ₹1.41M.
+- **Schema stress:** base-only logs give AUC 0.52 (extended 0.927; without the name lookup
+  0.861). The brief's six event types alone do not carry the signal. Most of it is in
+  extended telemetry and the mandate context.
+- **Fairness:** all 17 legitimate people in test used neither assistive technology nor a
+  password manager, so that slice can't be compared. 1 of the 17 was held or blocked (5.9%),
+  and 5 were stepped up (29%).
+- **Campaign immunity:** 11 fraud sessions and 0 legitimate ones hit the hot list. All 11 were
+  already blocked, so it saves nothing on test.
+- **Grid check (from 3.1):** on a 1,000-step normalised grid, screenshot agents land 1.4% of
+  their pointer clicks, people 1.3% and other software 0.7%. There is no grid signal; the
+  hypothesis is not supported.
+- **Hard mode:** not run (stretch goal, §5).

@@ -1,0 +1,19 @@
+# shown: python docs/learn/_tools/capture_scripts/1_12_world_stats.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T15:52:04+05:30
+# exit: 0
+# ---
+sessions 61,114  payments 43,764  no payment 17,350  by an agent 8,114
+kind      payments  share   mean (Rs)  official  median (Rs)
+upi_p2p     14,513  33.2%       2,631     2,710          862
+upi_p2m     22,161  50.6%         617       628          352
+imps           994   2.3%      12,790    12,692        4,204
+neft         1,686   3.9%      43,305    46,115       13,948
+bbps         4,410  10.1%       4,250     3,990        2,153
+chosen freely: upi_p2p 36.9% (India 34.8%), upi_p2m 56.3% (India 57.6%), imps 2.5% (India 2.8%), neft 4.3% (India 4.8%)
+usual payees paid 935: payers 1-4 ours 49.6% / 23.2% / 11.2% / 7.8% | PaySim 50.1% / 20.9% / 11.2% / 6.7%
+people paid once (whole timeline): 2,062
+customers changing phone 36, keeping two devices 20
+customers using 1 / 2 / 3 agents: 113 / 118 / 69
+agent take-ups after 1 Nov: 27

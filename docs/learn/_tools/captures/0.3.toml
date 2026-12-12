@@ -1,0 +1,38 @@
+# Captures for chapter 0.3, the mandate and its signed bytes. One file per chapter.
+
+[0-3-toy-mandate]
+shown = "python docs/learn/_tools/capture_scripts/0_3_toy_mandate.py"
+script = "0_3_toy_mandate.py"
+
+[0-3-signed-bytes]
+shown = "python docs/learn/_tools/capture_scripts/0_3_signed_bytes.py"
+script = "0_3_signed_bytes.py"
+
+[0-3-validate-mandate]
+shown = "python kya.py validate --mandate contracts/examples/mandate.example.json"
+kya = ["validate", "--mandate", "contracts/examples/mandate.example.json"]
+
+[0-3-mandate-check]
+shown = "python kya.py mandate check contracts/examples/mandate.example.json"
+kya = ["mandate", "check", "contracts/examples/mandate.example.json"]
+
+[0-3-copies]
+shown = "python docs/learn/_tools/capture_scripts/0_3_copies.py"
+script = "0_3_copies.py"
+
+[0-3-tests]
+shown = "python kya.py test common/tests/test_canonical.py common/tests/test_mandate_contract.py common/tests/test_examples_agree.py"
+kya = ["test", "common/tests/test_canonical.py", "common/tests/test_mandate_contract.py", "common/tests/test_examples_agree.py", "-p", "no:cacheprovider"]
+
+[0-3-tamper-test]
+shown = "python kya.py test common/tests/test_canonical.py -k \"changing or never_change\" -vv"
+kya = ["test", "common/tests/test_canonical.py", "-k", "changing or never_change", "-vv", "-p", "no:cacheprovider"]
+
+[0-3-versions]
+shown = "python docs/learn/_tools/capture_scripts/versions.py cryptography jsonschema"
+script = "versions.py"
+args = ["cryptography", "jsonschema"]
+
+[0-3-whole-float]
+shown = "python docs/learn/_tools/capture_scripts/0_3_whole_float.py"
+script = "0_3_whole_float.py"

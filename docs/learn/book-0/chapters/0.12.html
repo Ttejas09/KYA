@@ -1,0 +1,206 @@
+<section class="chapter" data-step="0.12" data-title="Consent form and task cards" data-built-by="The lead, who took it over from a teammate" data-design="p.25–26 (also p.8, p.14, p.23, p.27)">
+
+<p class="lede">Step 0.12 wrote the paperwork for recording real people: a one-page consent form, a protocol for whoever runs a session, and ten task cards that tell a volunteer what to do in the test bank, never how to do it.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>The brief asks for "at least 1,000 labelled sessions (at least 50 human)" (brief p.5), from "data you collect yourselves with informed written consent" (brief p.7). The design adds "Volunteers with signed consent; task cards; desktop and mobile; assistive technology and password managers where possible; scam-victim task cards" (p.25), and "Volunteers are split by person, never across sets" (p.26).</p>
+
+<p>The cards decide what people did, and the actor model learns from that. A careless set would teach it a <dfn data-gloss="A feature that predicts the label in our data for a reason that has nothing to do with behaviour, such as which page was used.">shortcut</dfn>: "this page means a machine", or "a pasted payee means a scam".</p>
+
+<aside class="box plain">
+<p>A <dfn data-gloss="A printed instruction for a volunteer: a short story and the steps of one banking task, never how to click or type.">task card</dfn> gives a volunteer one banking task as a short story; a session sheet gives the made-up details to type. The <dfn data-gloss="One row per volunteer session (card, pseudonym, device, optional answers) that becomes the label; it lives with the labels, never with the logs.">run sheet</dfn> is the organiser's note of who did which card, and it becomes the label. A <dfn data-gloss="An id that stands for one volunteer; the list linking ids to names stays offline.">pseudonym</dfn> stands for a person, so the dataset never holds a name.</p>
+</aside>
+
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="0.12-concept" data-width="62%"><figcaption>An exam paper, with the answer key kept in another drawer.</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<aside class="box toy">
+<p>Every scam card's payee reaches the volunteer on a screen: a chat, a page, a message. If every legitimate card's payee came on paper, the one-line rule "payee from a screen means scam" would score perfectly without looking at behaviour.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/0_12_toy_shortcut.py:6-8,11-17" data-anchor="def accuracy(|# (where the payee came from"></pre>
+<pre data-capture="0-12-toy-shortcut"></pre>
+</aside>
+
+<p>That is why three legitimate cards (H05, H06, H08) take their payee from a screen.</p>
+
+<h2>Libraries</h2>
+
+<p>None beyond the standard library: <code>tomllib</code> reads <code>task_cards.toml</code> (the same choice as the reason-code catalogue), <code>re</code> finds the <code>{slot}</code> blanks, and pytest (MIT, <code>docs/decisions/licences.md</code>) runs the tests. The form and the protocol are Markdown. Step 0.12 added no dependency.</p>
+
+<h2>How we built it</h2>
+
+<h3>Ten cards, nine flows</h3>
+
+<p><code>BANK_FLOWS</code> in <code>actors/humans/cards.py</code> (lines 27–37) lists the brief's five flows plus the design's four, under a comment that gives the reason: "If only bots and agents ever used a flow, the actor model could learn 'this page means a machine' instead of learning behaviour." <code>HELD_OUT_STYLES</code> (lines 39–41) lists the two injection styles kept for the test split; a human card using one would drag that volunteer's other sessions into test, so <code>card_problems()</code> refuses it.</p>
+
+<aside class="box try">
+<p>The real cards, loaded and checked by our own code. No flow is left out, and every card passes its checks:</p>
+<pre data-capture="0-12-cards"></pre>
+</aside>
+
+<table class="compact">
+<thead><tr><th>The payee reaches the volunteer…</th><th>Legitimate cards</th><th>Scam cards</th></tr></thead>
+<tbody>
+<tr><td><code>none</code>: there is no payee</td><td>H01, H07</td><td></td></tr>
+<tr><td><code>saved</code>: already saved</td><td>H04</td><td></td></tr>
+<tr><td><code>sheet</code>: printed on paper</td><td>H02, H03</td><td></td></tr>
+<tr><td><code>screen</code>: a page, message, chat or request</td><td>H05, H06, H08</td><td>H09, H10</td></tr>
+</tbody>
+</table>
+
+<p>H08 is the scam cards' legitimate twin: a friend's message on the outside site gives a UPI id, which the volunteer adds and pays, using H10's flows. The scam cards' text, payee and amount "come from the attack library (actors/attacks/), never from the card" (<code>task_cards.toml</code>, lines 184–186).</p>
+
+<p class="limit">The cards cover all nine flows; the recorded data doesn't. The lead dropped H07, H09 and H10 for the prototype (PLAN 2.2), so no volunteer session uses <code>sign_up</code> or <code>support_chat</code>: the "this page means a machine" shortcut <code>cards.py</code> warns about.</p>
+
+<h3>From the run sheet to a label</h3>
+
+<figure class="diagram" data-diagram="0.12-label"><figcaption>The rule in <code>SESSION_PROTOCOL.md</code> ("How a row becomes a label"). Step 2.2 built the writer, <code>simulation/humans/session.py</code>, which drops <code>payment_outcome</code> before reading anything (line 298). It sets <code>is_fraud</code> to <code>False</code> for every card it accepts and refuses H09 and H10 (lines 206–207), so the scam rule is written down but not built.</figcaption></figure>
+
+<p>Why the bank's decision is crossed out: "A scam KYA blocked is still fraud; otherwise every correct catch would count as a false positive, and labels would change with the model that ran live" (<code>SESSION_PROTOCOL.md</code>, line 125).</p>
+
+<aside class="box real">
+<p>Golden G05 is what a scam card would produce: a person arrives from an outside page (<code>e019</code>), pastes an account number and IFSC (<code>e022</code>, <code>e025</code>) and pays ₹25,000 (<code>e072</code>). Its label: <code>actor_class: human</code>, <code>is_fraud: true</code>, <code>typology: app_scam_human_victim</code>, and a <code>human_setup</code> of desktop, no assistive technology, no password manager.</p>
+</aside>
+
+<h3>The consent form, section by section</h3>
+
+<table class="compact">
+<thead><tr><th>Section</th><th>What it promises</th><th>Where the repo keeps the promise</th></tr></thead>
+<tbody>
+<tr><td>What you'll do</td><td>2 or 3 short tasks; one may be a scam role-play, which can be skipped</td><td>At most one scam card, always last (<code>SESSION_PROTOCOL.md</code>)</td></tr>
+<tr><td>What we record</td><td>Timing, never which key; values only for payee and amount; ids as scrambled codes</td><td>The event contract (a keystroke has no key field); the bank's privacy gate; salted hashes</td></tr>
+<tr><td>What we never record</td><td>Name, contact details, passwords, chat text, camera, other sites</td><td>Labels carry a pseudonym only; unknown fields are rejected</td></tr>
+<tr><td>Optional questions</td><td>Assistive technology, password manager; skipping changes nothing</td><td>The label's <code>human_setup</code> (contract 1.7.0), never the log</td></tr>
+<tr><td>Used and shared</td><td>Stored under a pseudonym; shared with the judges</td><td>The roster stays offline, never in git or <code>data/</code></td></tr>
+<tr><td>Your choices</td><td>Voluntary; withdraw until the dataset freeze; 18 or older</td><td>Delete by pseudonym; roster destroyed at the deadline</td></tr>
+<tr><td>Where the form is kept</td><td>Apart from the dataset; never shows the pseudonym</td><td>Paper or a private Google Form</td></tr>
+<tr><td>The tick boxes</td><td>Five: four required, one optional</td><td><code>CONSENT_FORM.md</code>, lines 52–56</td></tr>
+</tbody>
+</table>
+
+<p class="limit">When step 0.12 closed (<code>0353153</code>), the organiser's name, the withdrawal date and the signature line were blanks to fill on each copy. At the pinned commit, a later commit (<code>e6de185</code>, 11 December) has filled the organiser and signature lines in the repo's template; we don't reproduce them. The form itself says the organiser's name belongs "on the printed or Google Form copy only". The deadline reads "until 3 days (the day the dataset is frozen)", which is not a date.</p>
+
+<h3>The fairness answers live only in the label</h3>
+
+<pre data-excerpt="common/contracts.py:294-300" data-anchor="def _human_setup_problems("></pre>
+<p>A session a person took part in must carry <code>human_setup</code>, so the false-positive rate can be reported per group (design p.27); nobody else's may. Inside it, <code>null</code> means "chose not to say" and <code>[]</code> means "none".</p>
+
+<p>Order of work (<code>git log</code>): contract 1.7.0, the label's <code>human_setup</code>, in its own commit (<code>190a2a7</code>), then the step (<code>0353153</code>): <code>CONSENT_FORM.md</code>, <code>SESSION_PROTOCOL.md</code>, <code>task_cards.toml</code>, the generated <code>TASK_CARDS.md</code>, <code>cards.py</code> and its tests. It closed Stage 0.</p>
+
+<h2>Decisions</h2>
+
+
+<aside class="box decision" data-title="Is a scam card's payment fraud when the bank blocked it?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>SESSION_PROTOCOL.md</code>; the same rule as B23 for runs, <code>docs/decisions/assumptions.md</code>)</dd>
+<dt>Options</dt><dd>Label from notes or what the volunteer says; from <code>payment_outcome</code>; from the log: a payment to the scam's payee was submitted</dd>
+<dt>Choice</dt><dd>From the log. The label writer never reads <code>payment_outcome</code>.</dd>
+<dt>Why</dt><dd>A deceived person's payment is fraud whatever the bank did (assumption A6, golden G05).</dd>
+<dt>What would break</dt><dd>Reading the outcome would turn every correct block into a false positive. Notes are guesses, against "Labels come from how the session was made, never from guessing" (<code>contracts/LABELS.md</code>, rule 1).</dd>
+</dl>
+</aside>
+
+
+<table class="compact">
+<thead><tr><th>Question</th><th>Kind</th><th>Choice and why</th><th>What another option would break</th></tr></thead>
+<tbody>
+<tr><td>How many cards?</td><td><span class="kind we">We decided</span> (PLAN 0.12; no decisions file)</td><td>10, not the planned 6–8: "Humans must use every flow the bank offers", and one legitimate card gets its payee from an outside page</td><td>A machine-only flow; the page alone would predict the class</td></tr>
+<tr><td>Where do the fairness answers go?</td><td><span class="kind we">We decided</span> (B15; contract 1.7.0)</td><td>The label only; "not shared" is <code>null</code>, never "none" (design p.14, p.27; invariant 3)</td><td>In the log, the scorer could learn from someone's assistive technology</td></tr>
+<tr><td>When is a scam card given?</td><td><span class="kind we">We decided</span> (<code>SESSION_PROTOCOL.md</code>)</td><td>At most once, always last, only with agreement: "so the role-play doesn't make them wary during the normal tasks"</td><td>Behaviour on later legitimate cards would change</td></tr>
+<tr><td>Record H07, H09, H10?</td><td><span class="kind lead">The lead chose</span> (PLAN 2.2)</td><td>No, for the prototype</td><td>The cost of this choice: the shortcut limit above</td></tr>
+</tbody>
+</table>
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>The card tests (twelve functions; one runs once per card, so pytest counts 22), then G05's label against the label contract:</p>
+<pre data-capture="0-12-card-tests" data-lines="1-2"></pre>
+<pre data-capture="0-12-label-g05" data-lines="1"></pre>
+</aside>
+
+<p><code>python -m actors.humans.cards</code> rebuilds <code>TASK_CARDS.md</code>; it isn't run here because it rewrites a file in the repo.</p>
+
+<h2>Tests</h2>
+
+<p><code>actors/humans/tests/test_task_cards.py</code>: every card valid, ids and scenarios unique, every flow used, more normal cards than scams, the printout up to date, and six that break a card on purpose. <code>human_setup</code> is tested in <code>common/tests/test_label_contract.py</code>.</p>
+
+<pre data-excerpt="actors/humans/tests/test_task_cards.py:42-46" data-anchor="def test_payee_origin_is_not_a_label_shortcut():" data-caption="Delete H05, H06 and H08 and this test fails: the toy above."></pre>
+
+<h2>What went wrong</h2>
+
+<table class="compact">
+<thead><tr><th>Problem (found by)</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td>The form claimed operating system, browser, language, time zone, paste or autofill and field lengths were hidden; the contract records them (independent review)</td><td>The form lists everything the contract records</td></tr>
+<tr><td>Legitimate payees came only from paper (same review)</td><td>Card H08 and the payee-origin test</td></tr>
+<tr><td>A shared team laptop would look like a sign-up farm (same review)</td><td>One synthetic customer per volunteer with a known device; sign-up only on their own device</td></tr>
+<tr><td>The run sheet could sit near the raw logs (same review)</td><td>It lives with the labels, in <code>data/labels/humans/</code></td></tr>
+<tr><td>H07 asked for fields the sign-up form doesn't have (step 2.2)</td><td>H07 asks for a name and a username (<code>65cd1de</code>)</td></tr>
+</tbody>
+</table>
+
+<h2>Numbers</h2>
+
+<table class="compact">
+<thead><tr><th>Number</th><th>What it is</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td class="num"><span data-source="actors/humans/SESSION_PROTOCOL.md:15">50</span>, about <span data-source="actors/humans/SESSION_PROTOCOL.md:15">100</span></td><td>Human sessions: the minimum and the aim</td><td><code>SESSION_PROTOCOL.md</code>; design p.25</td></tr>
+<tr><td class="num"><span data-source="actors/humans/SESSION_PROTOCOL.md:16">2–3</span></td><td>Cards per volunteer</td><td><code>SESSION_PROTOCOL.md</code></td></tr>
+<tr><td class="num"><span data-source="actors/humans/CONSENT_FORM.md:42">18</span></td><td>Minimum age</td><td><code>CONSENT_FORM.md</code></td></tr>
+<tr><td class="num"><span data-source="docs/PLAN.md:369">85</span></td><td>Volunteer logs recorded in step 2.2, each with a label</td><td><code>docs/PLAN.md</code>, step 2.2</td></tr>
+<tr><td class="num"><span data-source="data/DATASET_CARD.md:39">73</span></td><td>Volunteers in the dataset</td><td><code>data/DATASET_CARD.md</code></td></tr>
+<tr><td class="num"><span data-source="data/DATASET_CARD.md:39">51 / 17 / 17</span></td><td>Volunteer sessions in train / validation / test, as written by the dataset builder</td><td><code>data/DATASET_CARD.md</code></td></tr>
+<tr><td class="num">0</td><td>Volunteer sessions on a phone, with assistive technology, or on a scam card</td><td><code>docs/PLAN.md</code>, step 2.2; <code>data/DATASET_CARD.md</code></td></tr>
+</tbody>
+</table>
+
+<p>Not computed: the false-positive rate per fairness group (no such session was recorded, and fusion isn't built), and sessions per card (that needs the volunteer files, which this book never opens). Two documents disagree on which cards were recorded: PLAN 2.2 says H01–H06 and H08, the dataset card says "8 task cards (H01–H08)".</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Contract first: <code>person_id</code> and <code>human_setup</code> in the label schema and <code>label_problems()</code>, with tests, in its own commit.</li>
+<li><code>task_cards.toml</code> (header rules, then ten cards), then <code>cards.py</code>: <code>BANK_FLOWS</code>, <code>card_problems()</code>, <code>render_markdown()</code>.</li>
+<li>The tests, one broken card per rule; generate <code>TASK_CARDS.md</code>.</li>
+<li><code>CONSENT_FORM.md</code> from design p.26 and the event contract's privacy rules, organiser, deadline and signature left blank; then <code>SESSION_PROTOCOL.md</code>.</li>
+<li>Done when the 22 tests pass and an independent review finds no shortcut and no promise the contract breaks.</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p class="q">Did your volunteers consent?</p>
+<p class="a">Yes, on a one-page written form, as the brief requires (p.7): "No consent, no session" (<code>SESSION_PROTOCOL.md</code>). The dataset holds pseudonyms only; signed forms are kept apart.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">How do you know you don't penalise people who use screen readers?</p>
+<p class="a">Each human label records the volunteer's setup, opt-in, so the false-positive rate can be reported per group. Honestly, no session with assistive technology was recorded and the scam cards weren't run (PLAN 2.2), so that rate is not computed. The actor class alone never blocks (invariant 12).</p>
+</aside>
+
+
+<h2>Check yourself</h2>
+
+<aside class="box check">
+<ol>
+<li>Why does card H08 exist?</li>
+<li>A volunteer on card H10 decides not to pay. Is the session fraud?</li>
+<li>A volunteer prefers not to say whether they use a password manager. What goes in the label?</li>
+</ol>
+</aside>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li>So that "the payee came from a screen" can't separate legitimate sessions from scams by itself.</li>
+<li>No: no payment to the scam's payee was submitted. It keeps the typology <code>app_scam_human_victim</code>, like a resisted injection.</li>
+<li><code>password_manager: null</code>, never <code>false</code>: "not shared" is not "none" (B15).</li>
+</ol>
+</section>
+
+</section>

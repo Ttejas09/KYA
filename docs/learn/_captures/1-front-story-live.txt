@@ -1,0 +1,63 @@
+# shown: python docs/learn/_tools/capture_scripts/1_front_story_live.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T16:03:25+05:30
+# exit: 0
+# ---
+1. A0007's card in the registry, as of the bank's clock
+  operator   OP-001 (Synthetic Assist Pvt Ltd)
+  framework  browser-use (declared, a claim only)
+  status     active, registered 24 Nov 2025
+  key id     kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k
+
+2. C0101 grants A0007 a mandate, signed on C0101's phone
+  mandate_id         M-0e2a73471dc4
+  principal_id       C0101
+  agent_id           A0007
+  principal_key_id   6NI1SZoLUvsPi35CvRjMBRUXBfVTA3fF8-l7-x45QHA
+  allowed_payees     ['bbps:citypower/900112233']
+  limits             ₹5,000 a payment, step-up above ₹3,000
+  valid              12 Dec 2026 to 11 Jan 2027
+  signature checks against C0101's device key: True
+
+3. One visit, every request signed by A0007 and carrying the mandate
+  GET /login          200
+  POST /login          303
+  GET /bills          200
+  POST /bills/fetch    200
+  POST /bills/pay      200
+  POST /logout         200
+
+4. The visit's log: 18 events, in the order the bank wrote them
+  e0001  agent_identity  /login         verified agent=A0007
+  e0002  page_view       /login        
+  e0003  api_call        /login        
+  e0004  agent_identity  /login         verified agent=A0007
+  e0005  api_call        /login        
+  e0006  agent_identity  /bills         verified agent=A0007
+  e0007  page_view       /bills        
+  e0008  api_call        /bills        
+  e0009  agent_identity  /bills/fetch   verified agent=A0007
+  e0010  bill_fetch      /bills         amount due 1840.0
+  e0011  content_view    /bills        
+  e0012  api_call        /bills/fetch  
+  e0013  agent_identity  /bills/pay     verified agent=A0007
+  e0014  transaction     /bills        
+  e0015  payment_outcome /bills         allow / executed
+  e0016  api_call        /bills/pay    
+  e0017  agent_identity  /logout        verified agent=A0007
+  e0018  api_call        /logout       
+
+The payment's transaction event (e0014), trimmed
+{
+  "action": "bill_payment",
+  "amount": 1840.0,
+  "currency": "INR",
+  "payee_id": "bbps:citypower/900112233",
+  "new_payee": true,
+  "merchant_category": "utilities",
+  "rail": "bbps",
+  "payee_type": "biller"
+}
+agent_mandate attached: True
+  the same document C0101 signed: True

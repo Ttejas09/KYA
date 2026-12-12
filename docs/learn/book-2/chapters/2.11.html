@@ -1,0 +1,298 @@
+<section class="chapter" data-step="2.11" data-title="Authenticity lane checks" data-built-by="The lead" data-design="p.14 (also p.15)">
+
+<p class="lede">The gateway (Book 1, step 1.9) only writes down what it saw. This step is where the scorer judges it: each row of the design's p.14 table becomes a reason code with a fixed minimum action, and the weakest signature check in a visit speaks for its payment.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>The <span class="lane authenticity">authenticity</span> lane answers "is this the agent the mandate names?". The design gives it a table of five checks, each with the outcome "when it fails" (p.14): a request signature that doesn't verify, a signing key that isn't the one in the mandate, a mandate the customer's key didn't sign, a stale or reused signature, and an unsigned agent, which gets "no credit; with no mandate, a step-up minimum". Four rows end in a block. The design also sets a fairness guardrail on the same page: "The actor class alone can never trigger a block."</p>
+
+<p>Before this step the engine already turned the gateway's failures into block codes. Step 2.11 closed four gaps: an agent in the customer's own browser, which signs nothing, paid with no floor at all; a genuine mandate on an unsigned request got only an information line; a visit with several checks used only the last one; and the registry was trusted as the bank had it, not as the scorer's own store had it at the decision moment.</p>
+
+<aside class="box plain">
+<p>A <dfn data-gloss="A minimum action a rule sets for a decision; the final action can be stricter, never milder.">rule floor</dfn> is the mildest action a rule allows: whatever the costs say, the decision can't go below it. A <dfn data-gloss="One agent_identity event: the gateway's verdict on one request's signature (verified, failed or absent).">signature check</dfn> is one <code>agent_identity</code> event in the log: the gateway's verdict on one request. A <dfn data-gloss="The actor lane's answer to who is driving: human, scripted_bot or llm_agent, from model A.">actor class</dfn> is model A's guess at who is driving: <code>human</code>, <code>scripted_bot</code> or <code>llm_agent</code> (step 2.8).</p>
+</aside>
+
+<aside class="box real">
+<p>Two goldens show the two ends of the table. In G07, agent A0666 signs every request with its own registered key, so both checks are <code>verified</code> (<code>e001</code>, <code>e011</code>), but the mandate it carries names A0010's key: row 2, block. In G06, an agent works inside the customer's own browser: the log has no <code>agent_identity</code> event at all and the payment carries no mandate, so only model A's class can set the "no mandate" step-up.</p>
+</aside>
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="2.11-concept" data-width="62%"><figcaption>A visit is a chain, and a payment is only as trustworthy as its weakest link, because every request in a visit shares one cookie (the lesson in <code>docs/LEARNING_LOG.md</code>, step 2.11). Here the payment request itself was unsigned, so "unsigned" speaks for the payment even though two earlier checks verified.</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<h3>A toy: which check speaks</h3>
+
+<aside class="box toy">
+<p>The toy keeps two ideas: the worst check in a visit speaks for its payment (failed, then absent, then verified, the latest of equals), and software paying with no mandate gets a step-up. It leaves out the registry re-check and the key-against-mandate check, which the real lane also makes.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/2_11_toy_worst_check.py:8-24" data-anchor="RANK = " data-caption="The file ends with four visits, each scored three ways: with a mandate, with none while software drives, and with none while a person drives."></pre>
+</aside>
+
+<aside class="box try">
+<p>Run it. In the second visit the forged login speaks, so even the verified payment request is blocked. In the last, a person with no checks and no mandate needs nothing; software needs a step-up.</p>
+<pre data-capture="2-11-toy-worst-check"></pre>
+</aside>
+
+<h3>The real lane on real goldens</h3>
+
+<p>The script below does what the lane's own test does, on a smaller scale: it changes one of golden G02's two signature checks (or its mandate) and scores the result with the real engine and the golden's own store. Goldens G01, G06 and G07 are scored as they are. Model A names the class; nothing is faked. It scores through the engine's replay path with no overruns (<code>score_with_timings</code>, which takes lateness from a list instead of the clock), so a busy machine can't make a lane late.</p>
+
+<aside class="box try">
+<p>For each case: the check that speaks, the floor, the final action, and the identity and mandate codes cited.</p>
+<pre data-capture="2-11-table-cases"></pre>
+</aside>
+
+<p>Two things to notice. First, the floor and the action are different things. G02 as recorded has no floor, yet it is held: fusion (2.12) isn't built, so <code>p_fraud</code> is 0.5 and at ₹1,840 a hold is the cheapest action (chapter 2.12). With the mandate removed, the floor becomes <span class="act step_up">step_up</span> and the action stays a hold, the stricter of the two. Second, the class only matters when nothing else speaks: G06 has no check and no mandate, so its step-up floor comes from model A alone, while G02 without its mandate gets the same floor from its gateway checks.</p>
+
+<h2>Libraries</h2>
+
+<p>This step added no library. The mandate's signature (row 3) is checked with step 1.1's <code>common/ed25519.py</code> (on <code>cryptography</code>): <code>from common.ed25519 import mandate_signature_valid</code> (<code>engine/lanes.py:30</code>). The test uses two standard-library tools: <code>itertools.product</code> lists every combination, and <code>unittest.mock.patch</code> stands in for model A with a fixed class.</p>
+
+<h2>How we built it</h2>
+
+<h3>The table, row by row</h3>
+
+<figure class="diagram" data-diagram="2.11-rows" data-width="78%"><figcaption>Each p.14 row and the codes that carry it, with their floors from <code>contracts/reason_codes.toml</code> (catalogue 1.2.0). Plum boxes are <span class="lane authenticity">authenticity</span> codes; brass boxes are <span class="lane authority">authority</span> codes, because rows 3 and 5's second half are about the mandate, which the authority lane already reads.</figcaption></figure>
+
+<h3>The files</h3>
+
+<table class="compact">
+<thead><tr><th>File</th><th>Its job in this step</th></tr></thead>
+<tbody>
+<tr><td><code>engine/lanes.py</code></td><td><code>Check</code> and <code>check_of</code> (read a check once, safely), <code>payment_check</code> (the worst check), <code>authenticity</code> (the table), <code>unsigned</code>, <code>registry_problem</code>; the no-mandate branch of <code>authority</code></td></tr>
+<tr><td><code>engine/score.py</code></td><td>Hands the actor class to the rule lanes, once; blocks a signed visit when the lane itself breaks</td></tr>
+<tr><td><code>engine/tests/test_authenticity.py</code></td><td>13 tests; one scores every combination of verdicts, mandate and class</td></tr>
+<tr><td><code>contracts/reason_codes.toml</code>, golden G06</td><td>Contract 1.16.0: two sentences reworded; G06 no longer logs a signature check</td></tr>
+</tbody>
+</table>
+
+<p>The order of work, from <code>git log</code>: the table row by row <code>9901e55</code> (12 December, 00:48), contract 1.16.0 <code>e84ea03</code> (00:50), the review's fixes <code>b64b0f5</code> and one more rewording within 1.16.0 <code>b1a2f6e</code> (01:04), and the close with the decision record <code>36532bf</code> (01:22).</p>
+
+<h3>The lane's questions, in order</h3>
+
+<figure class="ladder">
+<p class="legend">The lane asks these about the visit's checks up to the payment. The first "no" gives its finding.</p>
+<ol>
+<li><span class="q">Does a check speak for the payment, and is it more than <code>absent</code>?</span><span class="no">no</span><span class="verdict">AGENT_UNSIGNED (info); with a genuine mandate also AGENT_KEY_MISMATCH: block</span></li>
+<li><span class="q">Is the speaking check <code>verified</code>, not <code>failed</code>?</span><span class="no">no</span><span class="verdict">the gateway's reason as a code: block</span></li>
+<li><span class="q">Is every verified key on its agent's card in the scorer's store, as of the decision?</span><span class="no">no</span><span class="verdict">AGENT_KEY_UNKNOWN: block</span></li>
+<li><span class="q">Was every one of those cards still active then?</span><span class="no">no</span><span class="verdict">AGENT_REVOKED: block</span></li>
+<li><span class="q">With a genuine mandate: is every check the key and agent the mandate names?</span><span class="no">no</span><span class="verdict">AGENT_KEY_MISMATCH: block</span></li>
+<li class="end"><span class="q"><code>AGENT_SIGNATURE_VERIFIED</code> (+5), then reputation from the store, if it holds any.</span></li>
+</ol>
+<figcaption>Question 5 is asked after the credit is written, so a stolen mandate shows both lines (G07 above). Rows 3 and 5's second half are asked in the authority lane: a mandate that doesn't verify with the customer's key is <code>MANDATE_SIGNATURE_INVALID</code>, and no mandate while software drives is <code>MANDATE_ABSENT</code>.</figcaption>
+</figure>
+
+<h3>The worst check speaks</h3>
+
+<pre data-excerpt="engine/lanes.py:140-155" data-anchor="def payment_check("></pre>
+<ol class="lines">
+<li><span class="at">144–151</span><span>Why: the gateway logs a request's check just before the request's own events, so a payment's own check is normally the last one before it. But two requests of one visit could interleave, and all of them share the visit's cookie.</span></li>
+<li><span class="at">152–153</span><span>No checks at all: the lane treats the visit as unsigned.</span></li>
+<li><span class="at">154</span><span>The lowest rank among the visit's checks, from <code>CHECK_ORDER</code> (line 52): failed 0, absent 1, verified 2.</span></li>
+<li><span class="at">155</span><span>The latest check with that rank.</span></li>
+</ol>
+
+<h3>The table in code</h3>
+
+<pre data-excerpt="engine/lanes.py:277-289,293-301" data-anchor="def authenticity(|for each in s.checks:"></pre>
+<ol class="lines">
+<li><span class="at">281–282</span><span>No check, or an <code>absent</code> one, goes to <code>unsigned()</code>: always <code>AGENT_UNSIGNED</code> (information, 0 points), plus <code>AGENT_KEY_MISMATCH</code> when the payment carries a genuine mandate (lines 313–315).</span></li>
+<li><span class="at">283–289</span><span>A failed check becomes its block code through <code>GATEWAY_FAILURES</code> (lines 43–50). A revocation reads its date from the store's card.</span></li>
+<li><span class="at">293–295</span><span>Every verified check, not only the last, is re-checked in the registry as the store held it at the decision moment (<code>registry_problem</code>, lines 319–331).</span></li>
+<li><span class="at">296–301</span><span>The credit, then the key check: every check must carry the key and the agent the signed mandate names.</span></li>
+</ol>
+
+<h3>The class reaches the rules once</h3>
+
+<p>Model A runs first. If its lane ran in time, <code>engine/score.py</code> lends its class to the rule lanes, and the authority lane uses it in one place:</p>
+
+<pre data-excerpt="engine/score.py:190-193" data-anchor="if actor is not None and"></pre>
+<pre data-excerpt="engine/lanes.py:202-206" data-anchor="if m is None:"></pre>
+<ol class="lines">
+<li><span class="at">190–193</span><span>A degraded or late actor lane lends no class; the degraded floor already forces a step-up.</span></li>
+<li><span class="at">205</span><span>Software is paying when the gateway checked any request (an agent request) or model A names a bot or an AI agent.</span></li>
+<li><span class="at">206</span><span><code>MANDATE_ABSENT</code>, whose floor is <span class="act step_up">step_up</span>. Nothing else the class can reach has a floor, so the class alone never blocks.</span></li>
+</ol>
+
+<h2>Decisions</h2>
+
+<aside class="box decision" data-title="Who must hold a mandate to pay?">
+<dl>
+<dt>Kind</dt><dd><span class="kind design">The design says</span> software needs one (p.14 last row, p.15 "Agent acting with no mandate: Step-up"); <span class="kind lead">The lead chose</span> that bots count too (<code>docs/CONTEXT.md</code> §3 item 24; <code>docs/decisions/authenticity-lane.md</code> item 1; B27)</dd>
+<dt>Options</dt><dd>(a) Only visits where the gateway checked a request; (b) also a driver model A classes as <code>llm_agent</code>; (c) also <code>scripted_bot</code>.</dd>
+<dt>Choice</dt><dd>(c). The floor is a step-up, never more.</dd>
+<dt>Why</dt><dd>The gateway logs a check only for a signed or mandate-carrying request, so an agent in the customer's own browser leaves none; only its behaviour shows it. "A mandate is the customer's delegation to any software" (<code>authenticity-lane.md</code>:11).</dd>
+<dt>What would break</dt><dd>With (a), "36 unsigned agent payments had no check at all, so none got the floor" on the recordings (<code>docs/LEARNING_LOG.md</code>:842). With (b), the 35 bot payments with no mandate would miss the step-up they now get (our reasoning from the decision record's table; no document says this).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="A genuine mandate on an unsigned request?">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span> (<code>authenticity-lane.md</code> item 2, reversing a limit "left as is" on 11 December, <code>docs/decisions/scorer-before-training.md</code>:58)</dd>
+<dt>Options</dt><dd>Keep it as information only, or treat it as p.14 row 2.</dd>
+<dt>Choice</dt><dd>Row 2: <code>AGENT_KEY_MISMATCH</code>, block. No key signed, so not the key the mandate names.</dd>
+<dt>Why</dt><dd>A mandate is presented by the agent it names, whose key must sign. A forged mandate presented this way was already the authority lane's block.</dd>
+<dt>What would break</dt><dd>A thief replaying a customer's genuine mandate without signing would get no rule floor, only whatever the costs chose (our reasoning from the old limit; no document says more).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Which check speaks for a payment?">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span> to close the 1.9 race without a contract field (<code>authenticity-lane.md</code> item 4); the rule was widened by the review (<code>b64b0f5</code>)</dd>
+<dt>Options</dt><dd>(a) The last check before the payment (the 1.9 rule, <code>docs/PLAN.md</code>:504); (b) a contract field linking a request's events (<code>docs/decisions/gateway-signatures.md</code>:79); (c) the worst check in the visit.</dd>
+<dt>Choice</dt><dd>(c), and when every check verified, each one is held to the registry and to the mandate's key.</dd>
+<dt>Why</dt><dd>A visit shares one cookie, so a forged request, or unsigned software holding a stolen mandate, could have sent the payment. No recorded visit mixes verdicts (0 of 378), so this costs no genuine agent anything.</dd>
+<dt>What would break</dt><dd>With (a), a forged request interleaved with a genuine one could hide its payment behind the genuine check (<code>payment_check</code>'s docstring). (b) would change the bank, the schema and every log already recorded (our reasoning; no document says this).</dd>
+</dl>
+</aside>
+
+<p class="limit">A failed check anywhere in a visit blocks its later payments, and an unsigned one blocks a mandate's, even when the payment's own request verified. That is deliberate (fail safe); a deployment where genuine agents often retry after a clock error would see it as false positives (<code>authenticity-lane.md</code>:61).</p>
+
+<aside class="box decision" data-title="Trust the gateway's registry, or check again?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>docs/PLAN.md</code>:503, "From 1.8"; <code>authenticity-lane.md</code> item 3)</dd>
+<dt>Options</dt><dd>Trust the gateway's verdict (the bank's copy of the registry when the request came in), or re-read the card from the scorer's own store as of the decision moment.</dd>
+<dt>Choice</dt><dd>Re-read every verified check's card: unknown key or a key not on the card is <code>AGENT_KEY_UNKNOWN</code>; a card revoked before the moment is <code>AGENT_REVOKED</code>. A revocation at or after it never shows (point-in-time, invariant 8).</dd>
+<dt>What would break</dt><dd>A revocation the bank had not loaded would pass (test <code>test_a_revocation_the_gateway_had_not_seen_still_blocks</code>).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Why say AGENT_UNSIGNED on a person's own visit?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>authenticity-lane.md</code>:21, builder detail)</dd>
+<dt>Options</dt><dd>Cite it only where an agent drives, or on every unsigned visit.</dd>
+<dt>Choice</dt><dd>Every unsigned visit. It is information, 0 points, and its sentence was reworded to be true of a person too: "Not every request was signed by an agent, so no agent identity is verified".</dd>
+<dt>What would break</dt><dd>Limiting it "left 13 recorded human visits with no payment below the 3-reason minimum", and the scorer refuses those (<code>engine/score.py:237-238</code>).</dd>
+</dl>
+</aside>
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>The lane's 13 tests. The first scores every combination of the table; the others pin one case each.</p>
+<pre data-capture="2-11-tests" data-lines="7,9-21,23"></pre>
+</aside>
+
+<aside class="box try">
+<p>The catalogue keeps the design's floors: each p.14 and p.15 row has a test, and only the authority and authenticity lanes may set a floor at all.</p>
+<pre data-capture="2-11-design-floors" data-lines="9-13,24,26,32"></pre>
+</aside>
+
+<h2>Tests</h2>
+
+<p>The main test is a proof by listing everything. Golden G02's visit has two checks. Each can take one of 8 verdicts (verified, absent, or one of six failures), or the checks can be removed: 1 + 8 × 8 = 65 options. The mandate is kept, removed, rebound to another key or forged (4), and the class is each of the three or a broken model (4). That is 65 × 16 = <span data-source="docs/decisions/authenticity-lane.md:40">1,040</span> decisions, every one scored and checked: "That space is finite, so every combination is scored, not a sample" (the test's docstring).</p>
+
+<h3>One test, line by line</h3>
+
+<pre data-excerpt="engine/tests/test_authenticity.py:106-116,124-138" data-anchor="def table_floor(|def test_every_row_of_the_table_gets_exactly_its_floor"></pre>
+<ol class="lines">
+<li><span class="at">106–116</span><span>The table written out a second time, apart from the lane's code: any failure blocks; a forged or rebound mandate blocks; a genuine mandate with no check or an <code>absent</code> one blocks; no mandate while software drives (a check, or an automated class) steps up.</span></li>
+<li><span class="at">127–128</span><span>Model A is replaced by a stand-in that names the class, or raises like a broken model.</span></li>
+<li><span class="at">129</span><span>Every decision must still pass <code>decision_problems()</code>, the contract's own audit (step 0.6).</span></li>
+<li><span class="at">130–133</span><span>The floor must be exactly the table's: not stricter, not milder.</span></li>
+<li><span class="at">134–135</span><span>The action is at least the floor.</span></li>
+<li><span class="at">138</span><span>Together, the cases reach every authenticity code that has a floor in the catalogue.</span></li>
+</ol>
+
+<p>The other twelve each pin one case: the class alone never sets more than a step-up; an earlier failed check speaks for a verified payment; a genuine mandate with an unsigned request blocks in either order; a second agent, or a revoked one, signing in the same visit blocks; six kinds of check the gateway never writes all count as forged; the lane breaking still blocks a signed visit; a late actor lane lends no class; and four registry cases (revoked before the payment, revoked after it, an unknown key, a key dropped from the card).</p>
+
+<h2>What went wrong</h2>
+
+<aside class="box wrong" data-title="The first race fix covered only failed checks">
+<p><strong>Problem:</strong> the first version (<code>9901e55</code>) let only a <code>failed</code> check outrank the payment's own. Unsigned software holding a stolen mandate, a second agent's own key, or a revoked agent could still sit behind the owner's verified check. <strong>Found by:</strong> the independent review, given the code, the design pages and the invariants, not the author's conclusions. <strong>Fix</strong> (<code>b64b0f5</code>): the worst check speaks, and every verified check is held to the registry and the mandate's key. <strong>Rule kept:</strong> when closing a race, list every way the hidden request could differ, not only the one in mind.</p>
+</aside>
+
+<table class="compact">
+<thead><tr><th>Problem</th><th>Fix</th><th>Rule kept</th></tr></thead>
+<tbody>
+<tr><td>A check with no details raised outside every lane; the service answered 503 and the bank stepped up a payment the mandate blocks (crafted logs only)</td><td><code>check_of</code> reads each check once into a <code>Check</code>; anything the gateway never writes is <code>failed</code> / <code>malformed</code> (<code>b64b0f5</code>)</td><td>Read a record once, safely, into a small type</td></tr>
+<tr><td>A crash in the lane turned a block into the degraded step-up</td><td><code>AGENT_SIGNATURE_INVALID</code> when the lane breaks on a signed visit or one with a mandate (<code>b64b0f5</code>)</td><td>A check that can't be carried out never verifies</td></tr>
+<tr><td><code>failed</code> with reason <code>absent</code> set no floor (the schema forbids it)</td><td><code>absent</code> is a verdict, not a failure reason (<code>b64b0f5</code>)</td><td>Only the gateway's own words count</td></tr>
+<tr><td><code>AGENT_UNSIGNED</code>'s new sentence was false on a visit with one unsigned request among signed ones</td><td>Reworded within 1.16.0 (<code>b1a2f6e</code>)</td><td>A reason must be true of every visit it is cited on</td></tr>
+<tr><td>G06 carried an <code>absent</code> check the real bank never writes, so its floor came from a tidier log than the bank's</td><td>The event removed (contract 1.16.0, <code>e84ea03</code>); the class sets the floor</td><td>Check which events the real bank writes before trusting a golden</td></tr>
+</tbody>
+</table>
+
+<p>The review's fifth point was not changed here: the class-only <code>MANDATE_ABSENT</code> carries −12 points, while the class will also feed fusion. At 0 points its own reason could drop out of the five shown, so the note went to PLAN 2.12: use the class once in fusion, and test that the class alone can't make a block the cheapest action (<code>docs/PLAN.md</code>:507).</p>
+
+<h2>Numbers</h2>
+
+<table class="compact">
+<thead><tr><th>Number</th><th>What it is</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td class="num"><span data-source="docs/decisions/authenticity-lane.md:40">1,040</span></td><td>Combinations the proof scores, each with exactly the table's floor</td><td><code>authenticity-lane.md</code>:40</td></tr>
+<tr><td class="num">13</td><td>Tests in <code>engine/tests/test_authenticity.py</code></td><td>the capture in "Try it"</td></tr>
+<tr><td class="num"><span data-source="docs/decisions/authenticity-lane.md:25">378</span></td><td>Train + validation visits replayed through the new lane (no labels read)</td><td><code>authenticity-lane.md</code>:25</td></tr>
+<tr><td class="num"><span data-source="docs/decisions/authenticity-lane.md:30">36</span> / <span data-source="docs/decisions/authenticity-lane.md:31">35</span></td><td>Unsigned AI-agent / bot payments with no mandate that now get the step-up</td><td><code>authenticity-lane.md</code>:30–31</td></tr>
+<tr><td class="num"><span data-source="docs/decisions/authenticity-lane.md:29">55</span></td><td>Human payments among them: none gets a new floor</td><td><code>authenticity-lane.md</code>:29</td></tr>
+<tr><td class="num"><span data-source="docs/decisions/authenticity-lane.md:32">43</span></td><td>Signed agent visits: unchanged; the registry re-check found nothing new</td><td><code>authenticity-lane.md</code>:32</td></tr>
+<tr><td class="num"><span data-source="docs/decisions/authenticity-lane.md:34">0</span></td><td>Visits mixing signature verdicts</td><td><code>authenticity-lane.md</code>:34</td></tr>
+<tr><td class="num"><span data-source="engine/evidence.py:20">-30</span> / <span data-source="engine/evidence.py:20">-12</span></td><td>Points of a block / step-up floor before fusion (they only rank reasons today)</td><td><code>engine/evidence.py:20</code></td></tr>
+<tr><td class="num"><span data-source="docs/decisions/authenticity-lane.md:59">0.02</span> to <span data-source="docs/decisions/authenticity-lane.md:59">0.96</span></td><td>Model A's recall on frameworks it never saw: how far the class-driven floor can be trusted</td><td><code>authenticity-lane.md</code>:59</td></tr>
+<tr><td class="num"><span data-source="results/latency/latency.json#steps.2.p95_ms" data-round="3">1.728</span> ms</td><td>p95 of "Mandate rules and signature check", against "under 1 ms" (missed)</td><td><code>results/latency/latency.json</code></td></tr>
+</tbody>
+</table>
+
+<p>Not computed: any number on the test split (it is touched once, at PLAN 4.5); the time the registry re-check adds on its own (the record says only that it "adds a little"); and the seven "deliberate breaks of the rules" the record says were caught, which are not listed anywhere in the repo.</p>
+
+<p class="limit">The "no mandate" floor for an agent in the customer's own browser is only as good as model A: on frameworks it never saw, recall runs from 0.02 (browser-use) to 0.96. The novelty floor (PLAN 3.3, not built) is what should catch an unseen framework (<code>authenticity-lane.md</code>:59).</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Start from step 2.9's authority lane, step 2.8's model A and the 1.9 gateway's <code>agent_identity</code> events.</li>
+<li>In <code>contracts/reason_codes.toml</code>, give the p.14 codes their floors; <code>python kya.py test -k test_reason_codes</code> must pass.</li>
+<li>Write <code>Check</code> and <code>check_of</code>; test six checks the gateway never writes.</li>
+<li>Write <code>CHECK_ORDER</code> and <code>payment_check</code>; test an earlier failed check and a second agent in the same visit.</li>
+<li>Write <code>authenticity</code> row by row, <code>unsigned</code> and <code>registry_problem</code>; test the four registry cases.</li>
+<li>In <code>engine/score.py</code>, lend the class to the rule lanes only when the actor lane ran in time; add the no-mandate branch to <code>authority</code>; add the lane guard.</li>
+<li>Write <code>table_floor</code> and the 1,040-case test; it must reach every authenticity floor.</li>
+<li>Remove G06's signature check (contract 1.16.0) and run the golden tests. Done when <code>python kya.py test engine/tests/test_authenticity.py</code> shows 13 passed.</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p class="q">An AI agent in my own browser doesn't sign anything. How do you know it's there?</p>
+<p class="a">Only from behaviour: model A reads timing, navigation and form-filling, never identity. If it names an agent or a bot and there is no mandate, the payment gets at least a step-up, so the customer confirms it. It can never block on the class alone. The step-up is only as good as the model, so we report its recall, and an unseen framework is the novelty floor's job (<code>docs/LEARNING_LOG.md</code>:852–854).</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Your agent's signature verified. Why did you block it?</p>
+<p class="a">A genuine signature proves who sent the request, not that it is the agent the customer chose. In G07, A0666 signs with its own registered key while the mandate names A0010's key: row 2 of the design's table, <code>AGENT_KEY_MISMATCH</code>, block.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">A visit has one forged request and one genuine one. Which counts?</p>
+<p class="a">The worst: failed before unsigned before verified. All of a visit's requests share one cookie, so we can't prove the payment came from the genuine one. No recorded visit mixed verdicts, so no genuine agent paid for this rule.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Is your 1,040-case proof a sample?</p>
+<p class="a">No. The space of verdicts, mandates and classes is finite, so every combination is scored, and each must get exactly the floor of a second, independent copy of the table.</p>
+</aside>
+
+<h2>Check yourself</h2>
+
+<aside class="box check">
+<ol>
+<li>A visit's checks are verified, then absent, and the payment carries the customer's genuine mandate. What is the floor, and which code sets it?</li>
+<li>Which lane checks p.14 row 3, the mandate's own signature, and with which code?</li>
+<li>Model A says <code>llm_agent</code>, there is no mandate and no check, but the actor lane ran over its 10 ms budget. Is <code>MANDATE_ABSENT</code> cited?</li>
+<li>Why is G02 held today, although its floor is empty?</li>
+</ol>
+</aside>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li>Block, from <code>AGENT_KEY_MISMATCH</code>: the absent check is the worst, so the visit counts as unsigned, and a genuine mandate on an unsigned request is a stolen one (test <code>test_a_genuine_mandate_on_an_unsigned_request_is_a_stolen_mandate</code>).</li>
+<li>The authority lane, with <code>MANDATE_SIGNATURE_INVALID</code> (block): it checks the mandate against the customer's own device keys (<code>engine/lanes.py:212-213</code>).</li>
+<li>No. A late actor lane lends no class, so the authority lane can't set the floor; but the degraded floor still forces the same step-up (test <code>test_an_actor_lane_over_its_budget_lends_no_class</code>).</li>
+<li>Fusion is not built, so <code>p_fraud</code> is 0.5, and at ₹1,840 a hold is the cheapest of the four actions (chapter 2.12).</li>
+</ol>
+</section>
+
+</section>

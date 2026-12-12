@@ -1,0 +1,17 @@
+# Captures for chapter 0.5 (labels). One file per chapter: writers never share a file.
+
+[0-5-toy-session-class]
+shown = "python docs/learn/_tools/capture_scripts/0_5_toy_session_class.py"
+script = "0_5_toy_session_class.py"
+
+[0-5-label-rules]
+shown = "python docs/learn/_tools/capture_scripts/0_5_label_rules.py"
+script = "0_5_label_rules.py"
+
+[0-5-validate-labels]
+shown = "python kya.py validate --label contracts/examples/labels.example.json contracts/golden/G03_electricity_bill_hijack/label.json contracts/golden/G05_app_scam_human_victim/label.json contracts/golden/G08_credential_stuffing/label.json"
+kya = ["validate", "--label", "contracts/examples/labels.example.json", "contracts/golden/G03_electricity_bill_hijack/label.json", "contracts/golden/G05_app_scam_human_victim/label.json", "contracts/golden/G08_credential_stuffing/label.json"]
+
+[0-5-label-tests]
+shown = "python kya.py test common/tests/test_label_contract.py simulation/tests/test_dataset.py -k \"label_contract or submitted or held_out\""
+kya = ["test", "common/tests/test_label_contract.py", "simulation/tests/test_dataset.py", "-k", "label_contract or submitted or held_out", "-p", "no:cacheprovider"]

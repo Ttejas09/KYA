@@ -1,0 +1,14 @@
+# Captures for chapter 2.10 (the authority proof). One file per chapter.
+
+[2-10-toy-property]
+shown = "python docs/learn/_tools/capture_scripts/2_10_toy_property.py"
+script = "2_10_toy_property.py"
+
+[2-10-stats]
+shown = "python kya.py test engine/tests/test_authority_proof.py --hypothesis-show-statistics"
+kya = ["test", "engine/tests/test_authority_proof.py", "--hypothesis-show-statistics", "-p", "no:cacheprovider"]
+
+[2-10-versions]
+shown = "python docs/learn/_tools/capture_scripts/versions.py hypothesis pytest"
+script = "versions.py"
+args = ["hypothesis", "pytest"]

@@ -1,0 +1,17 @@
+# shown: python docs/learn/_tools/capture_scripts/0_primer_a_costs.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T12:11:28+05:30
+# exit: 0
+# ---
+expected_costs(0.5, A) in rupees, and cost_optimal_action(0.5, A)
+      A     allow   step_up      hold     block  cheapest
+     20     10.00     13.00     76.00    250.00  allow
+    500    250.00     85.00    100.00    250.00  step_up
+   1840    920.00    286.00    167.00    250.00  hold
+   4750   2375.00    722.50    312.50    250.00  block
+
+where two neighbouring actions cost the same, at p = 0.5
+  allow | step_up: A = 28.5714  (A - 1 -> allow; at A -> step_up, not an exact tie)
+  step_up | hold: A = 650.0000  (A - 1 -> step_up; at A -> hold, a tie)
+  hold | block: A = 3500.0000  (A - 1 -> hold; at A -> block, a tie)

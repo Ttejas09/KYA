@@ -1,0 +1,14 @@
+---
+config:
+  look: handDrawn
+---
+flowchart LR
+  subgraph past["a fair profile reads these"]
+    direction TB
+    A["Day 1<br/>₹640, grocer"] --> B["Day 3<br/>₹560, grocer"]
+  end
+  past --> D{{"Day 5: decide<br/>₹48,000, collector"}}
+  D --> future
+  subgraph future["not known yet"]
+    E["Day 6<br/>₹45,000, collector"]
+  end
