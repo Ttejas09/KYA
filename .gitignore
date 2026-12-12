@@ -55,3 +55,4 @@ data/state/audit.jsonl
 .DS_Store
 Thumbs.db
 data/demo/
+docs/video/*.mp4

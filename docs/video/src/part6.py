@@ -1,0 +1,30 @@
+from vid import *
+
+TAG = "Part 6 of 6 · Results and judges' questions"
+PART = [
+ dict(kind="board", say="Part six: results and questions. After the demo, show the results table and say three numbers. Class detection: macro F1 of zero point nine eight seven. Telling fraud from legitimate: ROC AUC of zero point nine two seven. And cost: one point four one million rupees per thousand sessions, against eighteen point seven million for a simple rule policy, and thirty nine million for allowing everything. All of it on a test set frozen before we opened it. Latency: five point six milliseconds at the ninety fifth percentile.",
+  els=[title(0, "Say three numbers"),
+       big("macro", 80, 160, "0.987", "class detection (macro-F1)", "#1f6e5b"),
+       big("ROC", 470, 160, "0.927", "fraud vs legitimate (ROC-AUC)", "#14213d"),
+       big("cost", 860, 160, "₹1.41M", "cost per 1,000 sessions", "#1f6e5b"),
+       note("rule", 860, 300, "rules ₹18.7M\nallow-all ₹38.8M", 32, "#5a6470"),
+       note("frozen", 80, 400, "test set frozen (git tag) before it was opened", 36, "#14213d"),
+       big("Latency", 80, 470, "5.6 ms", "p95 latency (budget 100 ms)", "#7a5a14")]),
+ dict(kind="board", say="Then say the weak points before the judges find them. At the real Indian fraud rate, which is tiny, our step ups cost more than they save, because our calibration set had only fifty eight decisions. The fix is more data and a prior shift. We recorded only seventeen agent fraud sessions, so the allegiance findings carry no weight yet. And the unseen framework results rest on just two fraud sessions, so they mean nothing yet. Judges reward honesty.",
+  els=[title(0, "Say the weak points first"),
+       note("real", 80, 150, "1. Real fraud rate: step-ups cost more than they save", 34, "#b3412f"),
+       note("fifty", 120, 200, "(only 58 calibration decisions -> fix: more data + prior shift)", 28, "#5a6470"),
+       note("seventeen", 80, 280, "2. Only 17 agent-fraud sessions -> allegiance weighs 0 today", 34, "#b3412f"),
+       note("unseen", 80, 360, "3. Unseen framework: only 2 fraud sessions -> not meaningful yet", 34, "#b3412f"),
+       note("honesty", 80, 460, "Judges reward honesty.", 46, "#1f6e5b"),
+       underline("honesty", 80, 515, 380)]),
+ dict(kind="board", say="Five questions you will likely hear. Can an attacker prompt inject KYA itself? No: the scorer has no language model and makes no network call. What if a part crashes? The decision becomes at least a step up, never an allow. Why trust your test? It was frozen and tagged in git first, and the attacks were written by a separate AI that never saw the defence. Is it fair to people? The class alone can never block anyone. Can you reproduce it? Yes: python kya dot py eval reproduce. And if anything breaks on stage, open the replays and keep going. Good luck.",
+  els=[title(0, "Five likely questions"),
+       note("inject", 70, 140, "Prompt-inject KYA?", 32, "#14213d"), note("language", 560, 140, "No LLM, no network in the scorer", 32, "#1f6e5b"),
+       note("crashes", 70, 210, "A part crashes?", 32, "#14213d"), note("never", 560, 210, "at least step-up, never allow", 32, "#1f6e5b"),
+       note("trust", 70, 280, "Why trust the test?", 32, "#14213d"), note("frozen", 560, 280, "frozen in git first; blind attack author", 32, "#1f6e5b"),
+       note("fair", 70, 350, "Fair to people?", 32, "#14213d"), note("alone", 560, 350, "class alone never blocks", 32, "#1f6e5b"),
+       note("reproduce", 70, 420, "Reproduce it?", 32, "#14213d"), note("eval", 560, 420, "python kya.py eval reproduce", 32, "#1f6e5b"),
+       note("breaks", 70, 510, "Something breaks? -> open Replays, keep going.", 38, "#b3412f"),
+       note("luck", 900, 580, "Good luck!", 44, "#6b3fa0")]),
+]
