@@ -90,7 +90,10 @@ def cmd_plan(args: argparse.Namespace) -> int:
             timeline=options.timeline,
             probes=args.probes,
         )
-        path = args.out / f"plan_{machine}.json"
+        # A later batch's files carry its seed and part, so they never overwrite B1's plans or
+        # each other (plan_B2-pilot_local.json -> run folder data/runs/B2-pilot_local).
+        name = f"{args.batch_seed}-{args.part}_{machine}" if args.after else machine
+        path = args.out / f"plan_{name}.json"
         write_plan(plan, path)
         families = Counter(r.scenario_id.split(".")[0] for r in share)
         windows = Counter(r.window for r in share)

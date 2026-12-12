@@ -124,3 +124,10 @@ def test_the_b2_flags_need_after_and_build_b2s_options():
         batch_options(flags(after="B1", part="pilot"))
     got = batch_options(flags(after="B1", attack_repeats=2, operator="mix", pilot=20))
     assert got == replace(AFTER["B1"], attack_repeats=2, operator="mix", pilot_cards=20)
+
+
+def test_the_pilot_and_the_rest_never_share_a_customer(b2, cards):
+    pilot = pilot_card_ids(cards, B2, "B2")
+    mine = {r.principal_id for r in b2 if r.card["card_id"] in pilot}
+    rest = {r.principal_id for r in b2 if r.card["card_id"] not in pilot}
+    assert mine and rest and not mine & rest

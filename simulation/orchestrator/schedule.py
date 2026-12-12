@@ -106,6 +106,7 @@ class Scheduler(ExtrasMixin):
         self.options = options or BatchOptions()
         assert self.options.timeline in TIMELINES, self.options.timeline
         self.pilot: set[str] = set()
+        self.pilot_customers: set[str] = set()  # the rest of a batch never uses them
         # Customers kept for volunteers never appear in a planned run (human_customers).
         kept = set(human_customers(world))
         self.customers = [cid for cid in sorted(world.customers) if cid not in kept]
@@ -210,7 +211,9 @@ class Scheduler(ExtrasMixin):
         lo, hi = self.bounds(window)
         repeats = self.options.attack_repeats if window != "test" else 1
         operator = self.operator_for(card.card_id)
-        used: set[str] = set()
+        # The pilot and the rest run separately, so they never share a customer: neither part's
+        # banks could show the other's runs, earlier or later (the 2026-12-12 review).
+        used: set[str] = set() if card.card_id in self.pilot else set(self.pilot_customers)
         social = catalogue.CARD_TYPOLOGY[card.source] == "app_scam_agent_victim"
         for k, framework in enumerate(self.card_frameworks(card, window)):
             # The first setup reaches the bank under a mandate naming the true payee; the second
@@ -399,7 +402,12 @@ def build_plan(
     s.card_bills |= prior
     chosen = chosen_cards(cards, scale)
     s.pilot = pilot_card_ids(chosen, s.options, batch_seed)
-    for card in chosen:
+    # The pilot's cards first, then its customers are kept out of the rest. With no pilot (B1)
+    # the order and every draw are as before.
+    for card in [c for c in chosen if c.card_id in s.pilot]:
+        s.schedule_card(card)
+    s.pilot_customers = {r.principal_id for r in s.runs if r.principal_id}
+    for card in [c for c in chosen if c.card_id not in s.pilot]:
         s.schedule_card(card)
     if not s.options.cards_only:
         s.schedule_malicious()
