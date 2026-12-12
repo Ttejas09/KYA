@@ -1,0 +1,198 @@
+"""Dataset v2 (decisions/batch-b2.md): v1's train and validation, plus batch B2.
+
+`python kya.py dataset build --v2 [--freeze]` and `dataset check --v2`.
+
+v1 stays exactly as frozen: its labels, logs, manifest and SPLITS.json are read, never written,
+and the build refuses to start if v1's own check finds any change. v2 is:
+
+- every v1 session v1 put in train or validation (volunteers and generator copies included);
+- every kept B2 session (data/b2), in its run's window, cleaned by v1's own rules;
+- **no v1 test session**: they were used once, for v1's frozen result. v2's test is B2's test
+  window only (blind cards only: round-2 cards never go to test).
+
+Checked before anything is written (v1's checks on B2, then three across both batches):
+- one split per card over all of v1 (test included) and v2;
+- a card first seen in B2 is never in test (round 2's author could read the defence);
+- in B2, each card has as many attack runs as twin runs.
+
+Written: data/splits_v2/manifest.jsonl, data/splits_v2/SPLITS.json, and the `split` of each
+B2 label (in data/b2/labels). Prints and stores counts and ids only.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Any
+
+from simulation.dataset.build import (
+    check_dataset,
+    label_with_split,
+    manifest_row,
+    sha256,
+    write_atomically,
+)
+from simulation.dataset.checks import dataset_problems
+from simulation.dataset.cleaning import exclusion_reason
+from simulation.dataset.sources import DATA, DatasetError, load_sessions, read_jsonl
+
+DATASET_VERSION = "2"
+SPLITS = ("train", "validation", "test")
+
+
+def card_of(scenario_id: str) -> tuple[str | None, str | None]:
+    """(card id, variant) of a card run's scenario `card.<id>.<attack|twin>`."""
+    if not scenario_id.startswith("card."):
+        return None, None
+    _card, card_id, variant = scenario_id.split(".")
+    return card_id.upper(), variant
+
+
+def session_cards(runs_file: Path) -> dict[str, str]:
+    """Each card run's sessions -> the card id (metadata from the run records only)."""
+    return {
+        session["session_id"]: card_of(run["scenario_id"])[0]
+        for run in read_jsonl(runs_file)
+        if run["scenario_id"].startswith("card.")
+        for session in run["sessions"]
+    }
+
+
+def card_splits(runs_file: Path, membership: dict[str, str | None]) -> dict[str, set[str]]:
+    """Each card's splits, from its runs' sessions as `membership` places them."""
+    found: dict[str, set[str]] = defaultdict(set)
+    for run in read_jsonl(runs_file):
+        card_id, _variant = card_of(run["scenario_id"])
+        for session in run["sessions"] if card_id else []:
+            split = membership.get(session["session_id"])
+            if split:
+                found[card_id].add(split)
+    return found
+
+
+def cross_batch_problems(data_dir: Path, v1: dict[str, Any], b2: dict[str, str]) -> list[str]:
+    """The three checks across both batches (module docstring)."""
+    problems = []
+    v1_cards = card_splits(data_dir / "runs.jsonl", v1["membership"])
+    b2_cards = card_splits(data_dir / "b2" / "runs.jsonl", b2)
+    for card_id in sorted(v1_cards.keys() | b2_cards.keys()):
+        together = v1_cards.get(card_id, set()) | b2_cards.get(card_id, set())
+        if len(together) > 1:
+            problems.append(f"{card_id}: in more than one split ({sorted(together)})")
+        if card_id not in v1_cards and "test" in b2_cards.get(card_id, set()):
+            problems.append(f"{card_id}: a card first seen in B2 is in test")
+    variants: dict[str, Counter] = defaultdict(Counter)
+    for run in read_jsonl(data_dir / "b2" / "runs.jsonl"):
+        card_id, variant = card_of(run["scenario_id"])
+        if card_id:
+            variants[card_id][variant] += 1
+    for card_id, count in sorted(variants.items()):
+        if count["attack"] != count["twin"]:
+            problems.append(f"{card_id}: {count['attack']} attack runs, {count['twin']} twins")
+    return problems
+
+
+def label_facts(path: Path) -> tuple[str, bool]:
+    label = json.loads(path.read_text(encoding="utf-8"))
+    return label["actor_class"], bool(label["is_fraud"])
+
+
+def v1_label_path(data_dir: Path, session_id: str, generated: bool) -> Path:
+    return (data_dir / "generated" if generated else data_dir) / "labels" / f"{session_id}.json"
+
+
+def build_v2(data_dir: Path = DATA, freeze: bool = False) -> dict[str, Any]:
+    """Build (and optionally freeze) dataset v2; returns its SPLITS.json summary."""
+    if changed := check_dataset(data_dir):
+        raise DatasetError(f"v1 changed since its build, nothing written: {changed[0]}")
+    v1_summary_path = data_dir / "splits" / "SPLITS.json"
+    v1 = json.loads(v1_summary_path.read_text(encoding="utf-8"))
+    b2_dir = data_dir / "b2"
+    sessions = load_sessions(b2_dir, runs_from=data_dir)
+    reasons = {s.session_id: exclusion_reason(s) for s in sessions}
+    kept = [s for s in sessions if reasons[s.session_id] is None]
+    b2_splits = {s.session_id: str(s.window) for s in kept}
+    problems = dataset_problems(kept, b2_splits) + cross_batch_problems(data_dir, v1, b2_splits)
+    if overlap := set(v1["membership"]) & {s.session_id for s in sessions}:
+        problems.append(f"{sorted(overlap)[0]}: a session in both batches")
+    if problems:
+        raise DatasetError(f"{len(problems)} problems, nothing written; first: {problems[0]}")
+
+    v1_kept = {sid: sp for sid, sp in v1["membership"].items() if sp in ("train", "validation")}
+    membership = dict(sorted({**v1_kept, **b2_splits}.items()))
+    out = data_dir / "splits_v2"
+    before = out / "SPLITS.json"
+    previous = json.loads(before.read_text(encoding="utf-8")) if before.is_file() else {}
+    if previous.get("frozen"):
+        if previous["membership"] != membership:
+            raise DatasetError("v2 is frozen: who is in which split can no longer change")
+        if changed := check_v2(data_dir):
+            raise DatasetError(f"v2 is frozen and {len(changed)} files changed: {changed[0]}")
+
+    for session in sessions:  # B2's labels only; v1's are never written
+        data = label_with_split(session.label_path, b2_splits.get(session.session_id))
+        if session.label_path.read_bytes() != data:
+            session.label_path.write_bytes(data)
+    v1_rows = read_jsonl(data_dir / "splits" / "manifest.jsonl")
+    rows = [r | {"batch": "B1"} for r in v1_rows if r["session_id"] in v1_kept]
+    rows += [
+        manifest_row(s, b2_splits.get(s.session_id), reasons[s.session_id], {})
+        | {"batch": "B2", "card_id": s.card_id}
+        for s in sessions
+    ]
+    write_atomically(out / "manifest.jsonl", "".join(json.dumps(r) + "\n" for r in rows))
+
+    generated = {sid for sid, h in v1["files"].items() if h.get("generated")}
+    cards = session_cards(data_dir / "runs.jsonl") | session_cards(b2_dir / "runs.jsonl")
+    table: dict[str, Counter] = {split: Counter() for split in SPLITS}
+    agent_fraud: dict[str, Counter] = {split: Counter() for split in SPLITS}
+    for sid, split in membership.items():
+        if sid in b2_splits:
+            path, batch = b2_dir / "labels" / f"{sid}.json", "B2"
+        else:
+            path, batch = v1_label_path(data_dir, sid, sid in generated), "B1"
+        actor, fraud = label_facts(path)
+        table[split][f"{actor} {'fraud' if fraud else 'legitimate'}"] += 1
+        if fraud and actor == "llm_agent":
+            kind = "card attack" if sid in cards else "other agent"
+            agent_fraud[split][f"{batch} {kind}"] += 1
+    summary = {
+        "manifest_sha256": sha256(out / "manifest.jsonl"),
+        "dataset_version": DATASET_VERSION,
+        "frozen": freeze or bool(previous.get("frozen")),
+        "v1_splits_sha256": sha256(v1_summary_path),
+        "counts": {split: dict(sorted(c.items())) for split, c in table.items()},
+        "agent_fraud": {split: dict(sorted(c.items())) for split, c in agent_fraud.items()},
+        "excluded_b2": dict(sorted(Counter(r for r in reasons.values() if r).items())),
+        "membership": membership,
+        "files": {
+            s.session_id: {"log": sha256(s.log_path), "label": sha256(s.label_path)}
+            for s in sessions
+        },
+    }
+    write_atomically(before, json.dumps(summary, indent=1) + "\n")
+    return summary
+
+
+def check_v2(data_dir: Path = DATA) -> list[str]:
+    """Every change since v2's build: v1's own check, v1's summary, and each B2 file."""
+    path = data_dir / "splits_v2" / "SPLITS.json"
+    if not path.is_file():
+        return ["no data/splits_v2/SPLITS.json: run `kya.py dataset build --v2` first"]
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    problems = check_dataset(data_dir)
+    if sha256(data_dir / "splits" / "SPLITS.json") != summary["v1_splits_sha256"]:
+        problems.append("data/splits/SPLITS.json (v1) changed after v2's build")
+    if sha256(data_dir / "splits_v2" / "manifest.jsonl") != summary["manifest_sha256"]:
+        problems.append("data/splits_v2/manifest.jsonl changed after the build")
+    b2 = data_dir / "b2"
+    for session_id, hashes in summary["files"].items():
+        for kind, folder, suffix in (("log", "raw", ".jsonl"), ("label", "labels", ".json")):
+            file = b2 / folder / f"{session_id}{suffix}"
+            if not file.is_file() or sha256(file) != hashes[kind]:
+                problems.append(f"{session_id}: its {kind} changed after the build")
+    on_disk = {p.stem for p in (b2 / "labels").glob("S-*.json")}
+    for session_id in sorted(on_disk - summary["files"].keys()):
+        problems.append(f"{session_id}: in data/b2 but not in v2 (added after the build)")
+    return problems

@@ -129,8 +129,10 @@ def session_origins(data_dir: Path, labelled: set[str]) -> dict[str, dict[str, A
     return origins
 
 
-def load_sessions(data_dir: Path = DATA) -> list[DatasetSession]:
-    """Every labelled session of the merged batch, in session-id order."""
+def load_sessions(data_dir: Path = DATA, runs_from: Path | None = None) -> list[DatasetSession]:
+    """Every labelled session of the merged batch, in session-id order. `runs_from` is the
+    folder holding `runs/` (the laptops' run folders), when it isn't data_dir: B2 is merged
+    into data/b2, but its runners worked in data/runs/B2-* (decisions/batch-b2.md)."""
     labels = {path.stem: path for path in (data_dir / "labels").glob("S-*.json")}
     logs = {path.name.removesuffix(".jsonl"): path for path in (data_dir / "raw").glob("S-*.jsonl")}
     if labels.keys() != logs.keys():
@@ -138,7 +140,7 @@ def load_sessions(data_dir: Path = DATA) -> list[DatasetSession]:
         raise DatasetError(f"{odd}: a log without a label, or a label without a log")
 
     origins = session_origins(data_dir, set(labels))
-    folders = run_folders(data_dir)
+    folders = run_folders(runs_from or data_dir)
     sessions = []
     for session_id in sorted(labels):
         label = json.loads(labels[session_id].read_text(encoding="utf-8"))

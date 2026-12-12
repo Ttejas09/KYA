@@ -4,6 +4,8 @@ build     clean, split and check the merged batch in data/ and the copies in dat
           then write each label's split and data/splits/ (manifest.jsonl, SPLITS.json).
           --freeze marks the split final.
 check     confirm no session's log or label changed since the build.
+--v2      (build, check) dataset v2: v1's train + validation and batch B2 -> data/splits_v2/
+          (simulation/dataset/v2.py, decisions/batch-b2.md); v1 is read, never written.
 generate  copy the kept train sessions into data/generated/ (the fitted generator, PLAN 3.20);
           run `build` afterwards to take them in.
 shortcuts look for a single fact that gives the answer away, in train and validation only
@@ -40,7 +42,9 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     build = commands.add_parser("build", help="clean, split, check and write the dataset")
     build.add_argument("--freeze", action="store_true", help="mark the split final")
-    commands.add_parser("check", help="confirm nothing changed since the build")
+    build.add_argument("--v2", action="store_true", help="dataset v2 (v1 + batch B2)")
+    check = commands.add_parser("check", help="confirm nothing changed since the build")
+    check.add_argument("--v2", action="store_true", help="dataset v2")
     commands.add_parser("generate", help="copy train sessions into data/generated/")
     commands.add_parser("shortcuts", help="look for shortcuts in train and validation")
     pack = commands.add_parser("pack", help="the dataset and labels as one zip for the submission")
@@ -87,6 +91,22 @@ def main(argv: list[str] | None = None) -> int:
         print("not copied ", ", ".join(f"{k}: {n}" for k, n in not_copied.items()) or "none")
         return 0
 
+    if args.command == "build" and args.v2:
+        from simulation.dataset.v2 import build_v2
+
+        try:
+            summary = build_v2(freeze=args.freeze)
+        except DatasetError as error:
+            print(f"dataset v2 not built: {error}")
+            return 1
+        for split, table in summary["counts"].items():
+            total = sum(table.values())
+            print(f"{split:<11} {total:>4}  " + ", ".join(f"{k} {n}" for k, n in table.items()))
+        for split, table in summary["agent_fraud"].items():
+            print(f"agent fraud {split:<11} " + ", ".join(f"{k} {n}" for k, n in table.items()))
+        print("B2 dropped ", summary["excluded_b2"] or "none")
+        print("frozen     ", "yes" if summary["frozen"] else "no (build --v2 --freeze when final)")
+        return 0
     if args.command == "build":
         try:
             print_summary(build_dataset(freeze=args.freeze))
@@ -94,7 +114,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"dataset not built: {error}")
             return 1
         return 0
-    problems = check_dataset()
+    if args.v2:
+        from simulation.dataset.v2 import check_v2
+
+        problems = check_v2()
+    else:
+        problems = check_dataset()
     for problem in problems[:20]:
         print(problem)
     print(f"{len(problems)} problems" if problems else "the dataset matches its split")
