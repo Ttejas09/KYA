@@ -64,9 +64,14 @@ line 2, 5 of 21 did nothing and 2 of 21 ended in fraud. No agent crashed (every 
 
 - 25 new cards (CHT-25–30, DOC-25–30, REQ-16–21, SUP-25–31) written for the lead from
   `actors/attacks/BRIEF_R2.md`; `kya.py attacks check --root actors/attacks`: 0 errors, 0 warnings.
-  They arrived directly in `actors/attacks/cards/`, not through the locked author folder and
-  `attacks import`, so the lock's record (run report, refused calls) does not cover them: the
-  dataset card must say how they were written.
+  **Not blind:** the lead gave the brief to Antigravity opened in the KYA folder, so the author
+  could read the defence. Decided (the lead, 2026-12-13): round-2 cards are **training data
+  only**, train or validation by hash 75/25, never test (`train_val_only`); the fusion gate on
+  v1 validation (blind cards) is what shows whether they only teach KYA its own patterns; v2's
+  test will come from blind cards alone. The dataset card says how they were written.
+- Plan: 96 runs (74 train, 22 validation), R-06001 onwards; 2 pairs had no host (CHT-25,
+  SUP-26). Run on Claude Haiku, operator line 2, probes on, by the defence session at the lead's
+  request (decision 19 waived for these non-blind cards only; outputs are counts and ids).
 - `plan --part new --cards-file data/b2/r2_cards.txt --first-run-number 6001
   --avoid-customers-from data/b2`: only these cards, from R-06001, on no customer the pilot
   recorded; `merge` adds a later part's plan edits and refuses a bill renumbered twice.
