@@ -1,0 +1,26 @@
+<section id="results">
+<p class="eyebrow">Frozen test · 137 sessions, 44 fraud</p>
+<h2>Each lane cuts the cost of getting it wrong</h2>
+<div class="row" style="flex:1;gap:56px;align-items:flex-start">
+<div style="flex:1.35">
+<svg aria-label="Bar chart: cost per 1,000 test sessions at the dataset's fraud rate. Allow everything 38.8 million rupees; frozen rule baseline 18.7 million; actor lane 1.98 million; plus authority 1.48 million; plus allegiance 1.46 million; full KYA 1.41 million." width="1000" height="520" viewBox="0 0 1000 520">
+<g font-family="Inter, Arial, sans-serif" font-size="26" fill="#10262A">
+<text x="0" y="40">Allow everything</text><rect x="300" y="14" width="560" height="40" rx="4" fill="#9AA8A6"/><text x="872" y="44" font-family="JetBrains Mono, monospace">₹38.8M</text>
+<text x="0" y="120">Rule baseline</text><rect x="300" y="94" width="270" height="40" rx="4" fill="#9AA8A6"/><text x="582" y="124" font-family="JetBrains Mono, monospace">₹18.7M</text>
+<text x="0" y="200">Actor lane only</text><rect x="300" y="174" width="29" height="40" rx="4" fill="#2E8B74"/><text x="341" y="204" font-family="JetBrains Mono, monospace">₹1.98M</text>
+<text x="0" y="280">+ authority</text><rect x="300" y="254" width="21" height="40" rx="4" fill="#2E8B74"/><text x="333" y="284" font-family="JetBrains Mono, monospace">₹1.48M</text>
+<text x="0" y="360">+ allegiance</text><rect x="300" y="334" width="21" height="40" rx="4" fill="#2E8B74"/><text x="333" y="364" font-family="JetBrains Mono, monospace">₹1.46M</text>
+<text x="0" y="440" font-weight="700">Full KYA</text><rect x="300" y="414" width="20" height="40" rx="4" fill="#1F6E5B"/><text x="332" y="444" font-weight="700" font-family="JetBrains Mono, monospace">₹1.41M</text>
+<text x="0" y="505" font-size="22" fill="#4A5A5C">Cost per 1,000 sessions at the dataset’s fraud rate, brief’s cost matrix</text>
+</g>
+</svg>
+</div>
+<div class="col rise d2" style="flex:0.65;gap:36px">
+<div><p class="big jade">0.927</p><p class="label">ROC-AUC, fraud vs legitimate<br>95% CI 0.871–0.974</p></div>
+<div><p class="big">0.847</p><p class="label">PR-AUC</p></div>
+<div><p class="big brass">27×</p><p class="label">cheaper than allowing everything, 13× cheaper than the rule baseline</p></div>
+</div>
+</div>
+<p class="foot">Frozen at git tag results-freeze-faca1c00 before the test split was opened, run once. Rule baseline frozen before any data existed.</p>
+<aside>15:30–16:45 (75 s). These are the test results, and the rule we held ourselves to: the models, thresholds and code were frozen and tagged in git before the test split was opened, and it was run exactly once. The chart is an ablation ladder: the cost of mistakes per thousand sessions under the brief’s matrix. Allowing everything costs 38.8 million rupees. A rule baseline, the kind of rule a bank runs today, which we froze before we had any data, costs 18.7 million. The actor lane alone brings it to about 2 million; the mandate rules take it to 1.48; allegiance and context to 1.41 million. That is 27 times cheaper than allowing everything and 13 times cheaper than the rules. Separating fraud from legitimate sessions, ROC-AUC is 0.927 with a bootstrap interval of 0.87 to 0.97, and PR-AUC 0.847. Allegiance adds little here, and we will say why on the limits slide.</aside>
+</section>

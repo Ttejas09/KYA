@@ -1,0 +1,22 @@
+<section id="lanes">
+<p class="eyebrow">How it decides</p>
+<h2>Five lanes, one ledger, the strictest of four floors</h2>
+<div class="row" style="align-items:center;gap:24px;flex:1">
+<div class="card rise" style="flex:0 0 250px;padding:28px"><h3>Session log</h3><p style="font-size:24px">+ a state store that only shows the past</p></div>
+<x-shape kind="arrow-right" style="background:#2E8B74;width:56px;height:40px;flex:0 0 56px"></x-shape>
+<div class="col rise d1" style="flex:0 0 470px;gap:12px">
+<div class="card" style="padding:16px 28px"><p style="font-size:26px;color:#10262A"><b>actor</b>: who is driving?</p></div>
+<div class="card" style="padding:16px 28px"><p style="font-size:26px;color:#10262A"><b>authenticity</b>: is it the named agent?</p></div>
+<div class="card" style="padding:16px 28px"><p style="font-size:26px;color:#10262A"><b>authority</b>: inside the mandate?</p></div>
+<div class="card" style="padding:16px 28px"><p style="font-size:26px;color:#10262A"><b>allegiance</b>: whose instructions?</p></div>
+<div class="card" style="padding:16px 28px"><p style="font-size:26px;color:#10262A"><b>context</b>: normal for this customer?</p></div>
+</div>
+<x-shape kind="arrow-right" style="background:#2E8B74;width:56px;height:40px;flex:0 0 56px"></x-shape>
+<div class="col rise d2" style="flex:1;gap:16px">
+<div class="card" style="padding:24px 32px"><h3>Evidence ledger</h3><p style="font-size:24px">every finding: code, points, cited events</p></div>
+<div class="card" style="padding:24px 32px"><h3>Fusion → p_fraud</h3><p style="font-size:24px">bounded logistic regression, calibrated</p></div>
+<div class="card" style="padding:24px 32px;background:#10262A"><h3 style="color:#F5F6F1">Action = strictest of</h3><p style="font-size:24px;color:#B9CCC8">cheapest by cost · rule floor · novelty floor · degraded floor</p></div>
+</div>
+</div>
+<aside>2:45–4:15 (90 s). Here is the whole machine on one slide. Input: the session’s event log, plus a state store that is point-in-time: it can only show what was true before the moment being decided, so nothing from the future leaks in. Five lanes each answer one question. Actor: is a person, a script or an AI model driving? Authenticity: is this really the agent the mandate names? Authority: is this action inside what the customer signed? Allegiance: whose instructions is the agent following? Context: how much is at stake and is it normal for this customer? Every lane writes evidence items into one ledger: a stable code, points, a sentence, and the event ids it cites. Fusion turns the ledger into a calibrated fraud probability. Then the action is the strictest of four: the cheapest action under the brief’s cost matrix, the rule floor from authority and authenticity, a novelty floor when a session looks unlike anything we trained on, and a degraded floor when any part failed. That last line is the safety design: machine learning can only make a decision stricter, never relax a rule, and a failure never defaults to allow.</aside>
+</section>

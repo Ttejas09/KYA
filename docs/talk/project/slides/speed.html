@@ -1,0 +1,18 @@
+<section id="speed">
+<p class="eyebrow">Fast and safe by construction</p>
+<h2>Milliseconds on a laptop, and rules the code can’t break</h2>
+<div class="row" style="flex:1;gap:56px">
+<div class="col rise d1" style="flex:0 0 560px;gap:32px">
+<div><p class="big jade">1.6 ms</p><p class="label">p50 decision time</p></div>
+<div><p class="big">5.6 ms</p><p class="label">p95 · p99 7.3 ms · max 12.8 ms</p></div>
+<div><p class="big brass">100 ms</p><p class="label">the hard budget; target p95 ≤ 30 ms</p></div>
+</div>
+<div class="col" style="flex:1;gap:20px">
+<div class="card rise d2" style="padding:28px 36px"><h3>Can’t be prompt-injected</h3><p>No LLM and no network call anywhere in the scoring path.</p></div>
+<div class="card rise d3" style="padding:28px 36px"><h3>Fails safe</h3><p>A lane that errors or runs late marks the decision degraded: at least a step-up, never an allow.</p></div>
+<div class="card rise d4" style="padding:28px 36px"><h3>Replays to the same answer</h3><p>Every decision is logged with its input hash and model, rule and catalogue versions. About 2,000 tests enforce these rules.</p></div>
+</div>
+</div>
+<p class="foot">Measured on an Intel i7-13620H laptop CPU, every recorded visit scored 50 times.</p>
+<aside>17:45–18:30 (45 s). Speed and safety. On an ordinary laptop CPU, the median decision takes 1.6 milliseconds and the 95th percentile 5.6, against a hard budget of 100. Nothing loads per request and there are no network calls. Three properties are enforced by tests, not by promises. The scorer contains no language model and makes no network call, so an attacker’s text has nothing to talk to. A lane that errors or runs over its time budget marks the decision degraded, which means at least a step-up, never an allow. And every decision is logged with a hash of its input and the versions of every model, rule and reason catalogue, so an auditor can replay it and get the identical answer. About two thousand automated tests hold these lines.</aside>
+</section>

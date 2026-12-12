@@ -1,0 +1,21 @@
+<section id="allegiance">
+<p class="eyebrow">Lanes 4 and 5 · allegiance and context</p>
+<h2>Whose instructions, and is this normal for this customer?</h2>
+<div class="row" style="flex:1;gap:56px">
+<div class="col" style="flex:1">
+<h3 style="color:#1F6E5B">Allegiance</h3>
+<p><b style="color:#10262A">Payee origin:</b> was the payee typed, saved, or lifted from a page or note?</p>
+<p><b style="color:#10262A">Injection flags:</b> outside text is scanned when the bank writes it, not when we score.</p>
+<p><b style="color:#10262A">Goal drift and hijack moment:</b> a Markov model of the task and a change-point on the session.</p>
+<p><b style="color:#10262A">Agent challenge:</b> a borderline agent is asked where its payee came from, and must answer signed.</p>
+</div>
+<div class="col" style="flex:1">
+<h3 style="color:#1F6E5B">Context</h3>
+<p><b style="color:#10262A">Profile:</b> usual hours, usual amounts, agents this customer uses.</p>
+<p><b style="color:#10262A">Payee assurance:</b> name check result, bill due, payee history.</p>
+<p><b style="color:#10262A">Cross-session memory:</b> HyperLogLog, count-min and MinHash sketches catch mule fan-in and repeated campaigns.</p>
+<p><b style="color:#10262A">Exposure:</b> the amount, or a documented stand-in when nothing is paid.</p>
+</div>
+</div>
+<aside>6:30–7:30 (60 s). Lane four, allegiance, is the one built for agents. It asks whose instructions the agent is following. Where did the payee come from: typed by the customer, saved before, or lifted out of a web page or a payment note? Outside text is scanned for injected instructions at the moment the bank writes it, so the scorer itself never reads raw attacker text and cannot be prompt-injected. A Markov model of the task detects goal drift, and a change-point detector marks the hijack moment, the event where the session turned. For a borderline agent we can issue a challenge: the agent must answer, signed, where its payee came from. Lane five, context, is classic fraud sense: is this hour, amount and agent normal for this customer, does the payee’s name check out, and has this payee been receiving from many customers lately. That last one uses memory sketches, HyperLogLog, count-min and MinHash, so memory stays small and fast.</aside>
+</section>

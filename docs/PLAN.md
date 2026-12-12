@@ -809,6 +809,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 ### [~] 5.5 Judge prep (everyone)
 - **Study guides (2026-12-12):** `docs/study/` (three PDFs: data and world, the scorer, trust and results), each ending in judge questions; the weak spots with honest answers in guide 3 §7. Left: `/grill` rehearsals.
+- **The 20-minute talk (2026-12-12):** 15 slides with minute-by-minute speaker notes and the live-demo cut-in at 9:00–14:30; a Slides artifact (https://claude.ai/artifact/3pc5Qk5PUqUA2PFwzHXNRj, private to the lead; downloads as .pptx or PDF), source in `docs/talk/project/`.
 - Run `/grill` on every lane and on the decision layer.
 - Everyone can explain the five lanes, the cost formula and the electricity-bill hijack.
 

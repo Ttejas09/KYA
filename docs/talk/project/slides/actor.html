@@ -1,0 +1,17 @@
+<section id="actor">
+<p class="eyebrow">Lane 1 · actor</p>
+<h2>Who is driving: behaviour, never identity</h2>
+<div class="row" style="flex:1;gap:56px">
+<div class="col" style="flex:1.2;gap:20px">
+<div class="card rise d1" style="padding:26px 36px"><h3>Two LightGBM models</h3><p>Model A reads only the brief’s six base event types (31 features: timing, pointer paths, typing rhythm, page pace). Model B adds the extended telemetry.</p></div>
+<div class="card rise d2" style="padding:26px 36px"><h3>A novelty score that says “I haven’t seen this”</h3><p>Conformal, on the model’s own outputs. With browser-use left out of training, it flagged 86% of its sessions as unfamiliar, so they step up instead of passing.</p></div>
+<div class="card rise d3" style="padding:26px 36px"><h3>Mixed sessions</h3><p>A person logs in, then hands over to an agent: the session is cut into segments and each is classed.</p></div>
+</div>
+<div class="col rise d4" style="flex:0.8;justify-content:center;gap:40px">
+<div><p class="big jade">0.987</p><p class="label">macro-F1 on the frozen test (human / bot / agent)</p></div>
+<div><p class="big" style="font-size:64px">1.0 · 1.0 · 0.976</p><p class="label">recall: human, bot, LLM agent</p></div>
+<p style="font-size:26px;color:#10262A"><b>Fairness:</b> the class alone never blocks. A person using a screen reader or a password manager is not punished for being unusual.</p>
+</div>
+</div>
+<aside>4:15–5:15 (60 s). Lane one asks who is driving. Two gradient-boosted models read behaviour only: how the pointer moves, typing rhythm stored as timings, never which keys, how fast pages are read. Model A uses only the six event types the brief defines, so it works on any bank’s base telemetry; model B adds our extended telemetry. We deliberately never feed the agent id, the mandate or the signature into these models: that would make detection look trivially easy and teach nothing about behaviour. On the frozen test set the class is right with macro-F1 0.987. The harder question is an agent framework we never trained on. When we left browser-use out, the classifier alone missed it, but the conformal novelty score flagged 86% of its sessions as unfamiliar, and unfamiliar means at least a step-up. And a fairness rule: the actor class can never block by itself, so an unusual person, say on a screen reader, gets at most a step-up from behaviour alone.</aside>
+</section>

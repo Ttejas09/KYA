@@ -1,0 +1,11 @@
+<section id="identity" style="padding:128px 128px 160px">
+<p class="eyebrow">Lanes 2 and 3 · authenticity and authority</p>
+<h2>Is it the right agent, and is it allowed to do this?</h2>
+<div class="row" style="gap:40px;align-items:flex-start">
+<div class="card rise d1"><h3>Signed requests</h3><p>Every agent request carries an RFC 9421 / Web Bot Auth signature: Ed25519, key id = the key’s thumbprint, a one-time nonce, five minutes at most. Checked against an agent registry as it stood at that moment.</p></div>
+<div class="card rise d2"><h3>A signed mandate</h3><p>The customer’s phone signs what the agent may do: payees, categories, per-payment and period limits. The agent presents it on every request; KYA compiles it into rule functions with day and period counters.</p></div>
+<div class="card rise d3"><h3>Rules set a floor</h3><p>Forged or revoked → <span class="pill block">block</span><br>Genuine mandate, unsigned request (stolen) → <span class="pill block">block</span><br>Outside the mandate → <span class="pill block">block</span><br>Software paying with no mandate → <span class="pill stepup">step_up</span></p></div>
+</div>
+<p class="foot">Checked by property tests: every authority floor in the catalogue, 400 generated cases per run.</p>
+<aside>5:15–6:30 (75 s). Lanes two and three are where cryptography does the work. Authenticity: every agent request is signed with the IETF Web Bot Auth scheme on top of RFC 9421 HTTP message signatures, Ed25519 keys, a one-time nonce and at most five minutes of validity. We look the key up in an agent registry as it stood at that exact moment, so an agent revoked yesterday fails today, and one revoked tomorrow still counts as valid today. Authority: the customer signs a mandate on their own device: which payees, which categories, how much per payment and per period. The agent presents it in a header, and KYA compiles it into rule functions with running counters. Each rule carries a minimum action, shown on the right. A forged mandate, a revoked key, a genuine mandate presented without the agent’s signature, which is what a stolen mandate looks like, or anything outside the mandate: block. Software paying with no mandate at all: step-up. These floors are proved with property-based tests, four hundred generated cases each run, and no model can lower them.</aside>
+</section>

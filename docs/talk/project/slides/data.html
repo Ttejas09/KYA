@@ -1,0 +1,17 @@
+<section id="data">
+<p class="eyebrow">The data</p>
+<h2>515 real sessions, recorded on a synthetic bank</h2>
+<div class="row" style="flex:1;gap:40px">
+<div class="col rise d1" style="flex:0 0 520px;gap:24px">
+<div><p class="big" style="font-size:80px">85</p><p class="label">volunteer sessions, split by person</p></div>
+<div><p class="big" style="font-size:80px">248</p><p class="label">scripted bots: Selenium, Playwright, plain HTTP</p></div>
+<div><p class="big jade" style="font-size:80px">182</p><p class="label">LLM agent sessions, 17 of them fraud</p></div>
+</div>
+<div class="col" style="flex:1;gap:20px">
+<div class="card rise d2" style="padding:26px 36px"><h3>A world to bank in</h3><p>300 synthetic customers with six months of history, amounts shaped on PaySim and RBI / NPCI averages for each kind of payment.</p></div>
+<div class="card rise d3" style="padding:26px 36px"><h3>Attacks by a blind author</h3><p>A separate, locked Claude session that never saw the defence wrote 105 attack cards, each with a clean twin.</p></div>
+<div class="card rise d4" style="padding:26px 36px"><h3>A test set we couldn’t study</h3><p>Split by time; it holds an agent framework and two attack styles training never saw.</p></div>
+</div>
+</div>
+<aside>14:30–15:30 (60 s). Back to slides. Everything you saw was trained on recorded sessions, not invented features. We built a synthetic bank and a synthetic world: 300 customers with six months of history, amounts shaped on the PaySim dataset and on official RBI and NPCI averages for each payment kind. Then we recorded 515 real sessions: 85 by volunteers, split by person so nobody is tested on their own habits; 248 scripted bots; and 182 LLM agent sessions, 17 of them fraud. To stop ourselves building attacks we already knew how to catch, a separate, locked Claude session that never saw the defence wrote the attack library, 105 cards, each with a clean twin served identically. The split is by time, and the test set holds things training never saw: the screenshot-reading agent framework and two attack styles. We added 633 generator copies to training only, after they passed a realism check: a classifier could tell copy from real with an AUC of just 0.546.</aside>
+</section>

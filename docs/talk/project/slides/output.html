@@ -1,0 +1,21 @@
+<section id="output">
+<p class="eyebrow">What KYA returns</p>
+<h2>Five fields per session, decided before the money moves</h2>
+<div class="row" style="flex:1;gap:56px">
+<div style="flex:1.1">
+<table>
+<tr><th>Field</th><th>Scene 3 of today’s demo</th></tr>
+<tr><td class="mono">agent_class</td><td class="mono">llm_agent</td></tr>
+<tr><td class="mono">agent_trust_score</td><td class="mono">49 / 100</td></tr>
+<tr><td class="mono">action</td><td><span class="pill block">block</span></td></tr>
+<tr><td class="mono">reason_codes</td><td>ranked, plain language, ≥ 3</td></tr>
+<tr><td class="mono">scoring_latency_ms</td><td class="mono">4.9</td></tr>
+</table>
+</div>
+<div class="col" style="flex:0.9">
+<div class="card"><h3>Trust score</h3><p>50 + 5·log₂((1−p)/p), clamped to 0–100. Every 5 points doubles the odds the action is legitimate.</p></div>
+<div class="card"><h3>Four actions</h3><p><span class="pill allow">allow</span> <span class="pill stepup">step_up</span> <span class="pill hold">hold</span> <span class="pill block">block</span></p><p style="margin-top:16px">Behind them: p_fraud, lane scores, the evidence ledger, each action’s cost and a counterfactual.</p></div>
+</div>
+</div>
+<aside>1:45–2:45 (60 s). This is the contract from the brief. For every session KYA returns five fields: the agent class, a trust score from 0 to 100, one of four actions, ranked reasons in plain language, and the latency it measured itself. The right column of the table is a real decision from our rehearsal of today’s third demo scene: a genuine, signed Claude agent tricked into paying a fake bill. Class llm_agent, trust 49, block, in 4.9 milliseconds. The trust score is not an arbitrary scale: it is the log-odds of the fraud probability, so every 5 points doubles the odds that the action is legitimate. And everything behind the decision, the fraud probability, each lane’s score, every piece of evidence with the events it cites, the expected cost of each action and what would have changed the answer, sits in a details block that an analyst can open.</aside>
+</section>

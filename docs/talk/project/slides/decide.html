@@ -1,0 +1,21 @@
+<section id="decide">
+<p class="eyebrow">From evidence to action</p>
+<h2>The action is chosen by cost, then tightened by rules</h2>
+<div class="row" style="flex:1;gap:56px">
+<div style="flex:1.1">
+<table>
+<tr><th>Action</th><th class="num">Expected cost, amount A, fraud probability p</th></tr>
+<tr><td><span class="pill allow">allow</span></td><td class="num">p · A</td></tr>
+<tr><td><span class="pill stepup">step_up</span></td><td class="num">20(1−p) + 0.3 · p · A</td></tr>
+<tr><td><span class="pill hold">hold</span></td><td class="num">150(1−p) + 0.1 · p · A</td></tr>
+<tr><td><span class="pill block">block</span></td><td class="num">500(1−p)</td></tr>
+</table>
+<p style="margin-top:24px;font-size:24px">The brief’s default cost matrix, in rupees.</p>
+</div>
+<div class="col" style="flex:0.9">
+<div class="card rise d1"><h3>Fusion</h3><p>A logistic regression whose weights may only point the way each code says (a risk can’t become a comfort), then isotonic calibration on the validation split.</p></div>
+<div class="card rise d2"><h3>Reasons</h3><p>Ranked by how much each moved the score, at least three, plus a one-line decision and a counterfactual: what would have changed it.</p></div>
+</div>
+</div>
+<aside>7:30–9:00 (90 s). How does a ledger become an action? Fusion is a logistic regression over the evidence codes, with each weight’s sign fixed in advance: a risk code can never be learned into a comfort. Isotonic calibration on the validation split turns the sum into a fraud probability we can quote. Then we price each action with the brief’s cost matrix, shown on the left: allowing a fraud costs the whole amount; a step-up costs twenty rupees of friction to a good customer and still loses 30% of a fraud; a hold costs 150; a block costs 500 to a good customer and nothing for a fraud. The cheapest action wins, and then the rule, novelty and degraded floors can only make it stricter. Every decision lists at least three reasons ranked by how much they moved the score, a one-line summary, and a counterfactual such as: this would have been allowed if the payee had been on the mandate. That is what an analyst, or a customer calling the bank, gets to see.</aside>
+</section>
