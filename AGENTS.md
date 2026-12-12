@@ -174,8 +174,9 @@ dataset:     python kya.py dataset build [--freeze] | check   # clean, split and
              python kya.py dataset shortcuts  # one fact that gives the answer away? train + validation only -> data/splits/SHORTCUTS.json
 human:       python kya.py human --person P-001 --card H02 [--lan-ip IP]   # one volunteer session (2.2):
              # sheet, a fresh bank, logs -> data/raw/, labels -> data/labels/; reads KYA_HASH_SALT from .env
-train:       python kya.py train realism | actor-a   # the generator's realism check (AUC <= 0.60) -> results/realism/;
-             # actor model A (2.8) -> models/actor_a/ (model, card), results/actor_a/metrics.json; never reads test
+train:       python kya.py train realism | actor-a | fusion   # the generator's realism check (AUC <= 0.60) -> results/realism/;
+             # actor model A (2.8) -> models/actor_a/ (model, card), results/actor_a/metrics.json;
+             # fusion (2.12): replays train + validation in time order -> models/fusion/, results/fusion/; never reads test
 evaluate:    (todo) python kya.py eval            # rebuilds every reported table and figure
 latency:     python kya.py latency [logs] [--repeat 50]   # times the scorer step by step against p.21;
              # goldens + data/raw by default -> results/latency/latency.json (2.14)

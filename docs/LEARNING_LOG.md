@@ -852,3 +852,26 @@ Template:
 - **Judge question → answer:**
   - *"An AI agent in my own browser doesn't sign anything. How do you know it's there, and what do you do?"*
   - Only from behaviour: model A reads timing, navigation and form-filling, never identity. If it names an agent or a bot and there's no mandate, the payment gets at least a step-up, so the customer confirms it. It can never block on the class alone. The step-up is only as good as the model, so we report its rate, and an unseen framework is the novelty floor's job.
+## Step 2.12: fusion v1, the ledger becomes p_fraud (2026-12-12)
+
+- **What:** the evidence ledger now adds up into a calibrated `p_fraud` (`decisions/fusion.md`, contract 1.17.0):
+  - `engine/fusion.py`: a baseline per kind of decision plus one weight per evidence code, isotonic calibration, p kept within 1/(n+2); a model file is hash-checked and refused if any weight breaks its catalogue bound;
+  - `engine/bot_patterns.py`: the p.24 bot signals, a burst of failed logins and account pages read with nothing else done;
+  - `training/replay.py`: every train and validation session through the lanes in time order on one store, deciding and observing as the live service does; copies never write; test refused;
+  - `training/fusion.py` (`python kya.py train fusion`): a logistic regression with every weight inside its bound, strength by grouped cross-validation on train (one-standard-error rule), isotonic on validation; byte-identical on a rerun;
+  - contract 1.17.0: the novelty score, not built yet, is listed as degraded.
+- **Why:** before this every decision had p = 0.5 (hold above about ₹650, block above about ₹3,500), so the score and the cost meant nothing. Fusion is design p.19–20 and the brief's "trust score" and "expected cost".
+- **Key idea:** the model may only tighten. A risk can't become support, a rule finding weighs at least its old points, the floor is applied after the model, and the actor class is never an input.
+- **Numbers (validation, 58 decisions):** AUC 0.965, log loss 0.211 (the engine's own p_fraud); every fraud decision blocked; on 1,029 replayed decisions the class moved p_fraud 0 times. Without the bot signals AUC falls to 0.871. Latency p95 4.9 ms.
+- **The independent review** found no leakage and six problems; five fixed with tests: a block rule swallowed by a flat stretch of the isotonic map (G02 with a breach scored 79; now 49), a late or broken lane lowering p_fraud (G03's hold became a step-up; now p stays at 0.5 or above), a refused POST hiding a scrape, an allow able to list a zero-weight risk, and model-file gaps (NaN, bounds, same-named retrains). The sixth, a double-clicked wrong password making a person's burst, is a known limit.
+- **Lessons:**
+  - check a plan's numbers against the data before quoting them: the 1.25% bound assumed 78 validation decisions, but sign-ups aren't fused, so it is 1/60, and ₹1,840 legitimate payments then can't be allowed;
+  - when cross-validation keeps improving as the penalty shrinks, the data is separable: pick by a rule (one standard error), not the grid's edge;
+  - an isotonic map on 58 points pools neighbours, so one fraud among eight sets their shared p; report it, don't tune it away on validation;
+  - a guarantee made before calibration ("a rule weighs at least 30 points") can be undone by calibration: check it on the final p, not the raw sum;
+  - with a model in the loop, a lane that drops its evidence makes the decision look safer; "degraded" must also mean "no safer than unknown";
+  - report the engine's own numbers: the trainer now calls the engine's `fuse`, so its metrics and the scorer can't drift apart;
+  - NaN passes every "is it out of range?" check, because every comparison with it is false; test "is it finite?" first.
+- **Judge question → answer:**
+  - *"Your model is trained on your own labels. Couldn't it learn to wave through a payment that breaks the mandate?"*
+  - No. Every rule finding has a minimum weight equal to its old points, and the model file is refused at start-up if any weight is below it; after calibration the rule still adds at least that much. And the action is the strictest of the cost-optimal one and the rule floor, so the model can make a rule-breaking payment look worse, never better.
