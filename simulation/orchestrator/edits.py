@@ -185,6 +185,15 @@ def card_edits_for(card_fields: dict[str, Any], principal_id: str, at_ms: int, r
     return edits
 
 
+PLAN_EDIT_LISTS = ("removed_payments", "card_bills", "mule_accounts", "mule_received")
+
+
+def combine_plan_edits(earlier: dict[str, Any], later: dict[str, Any]) -> dict[str, Any]:
+    """An earlier batch's plan edits followed by a later one's (B2 after B1): every list is the
+    earlier batch's items, then the later batch's, so B2's banks see the world B1 left."""
+    return {name: [*earlier.get(name, []), *later.get(name, [])] for name in PLAN_EDIT_LISTS}
+
+
 def merge_edits(into: dict[str, Any], more: dict[str, Any]) -> None:
     """Add one card run's edits to the batch's. A customer hosts at most one card per biller
     (the plan makes sure), so renumberings never clash."""

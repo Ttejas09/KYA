@@ -18,6 +18,11 @@ written atomically. A runner killed half-way reruns only the unfinished run, fro
 left waiting, and so is every later run of that customer: a later run must start from what the
 earlier one changed. Other customers carry on.
 
+**A batch after another (B2, decisions/batch-b2.md)** starts from where the earlier one left
+every customer: `prior_world` is the earlier batch's merged run_world.json (its plan and card
+edits), and `carry_from` its laptops' progress.json files (what each customer's runs changed).
+A plan on a later timeline refuses to run without both.
+
 **Outbox.** `outbox_<machine>.zip` holds the logs, labels, run records, the world edits used and
 a note of the machine; `python kya.py merge` combines the laptops' outboxes into data/.
 """
@@ -32,6 +37,7 @@ import os
 import platform
 import shutil
 import sys
+import time
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -45,7 +51,13 @@ from simulation.orchestrator.cards import (
     cards_digest,
     load_card,
 )
-from simulation.orchestrator.edits import RunWorld, card_edits_for, merge_edits, run_world
+from simulation.orchestrator.edits import (
+    RunWorld,
+    card_edits_for,
+    combine_plan_edits,
+    merge_edits,
+    run_world,
+)
 from simulation.orchestrator.intents import Intent
 from simulation.orchestrator.labels import (
     attack_achieved,
@@ -91,6 +103,8 @@ class Runner:
         agent_model: str | None = None,
         agent_share: float = 1.0,
         screenshot_model: str | None = None,
+        prior_world: Path | None = None,
+        carry_from: list[Path] | tuple[Path, ...] = (),
     ) -> None:
         """`adapter` is the command that runs an agent job (the job file's path is added). By
         default it is PLAN 2.4's `python -m actors.agents --job`, used once that file exists.
@@ -115,9 +129,17 @@ class Runner:
         self.cards_dir, self.zip_path, self.python = cards_dir, zip_path, python
         self.site: processes.Server | None = None
         self.salt = os.environ.get("KYA_HASH_SALT", "").strip()
+        self.prior_world, self.carry_from = prior_world, list(carry_from)
 
     # --- start-up checks ---------------------------------------------------------------------
     def check(self) -> None:
+        if self.plan.timeline != "B1" and not (self.prior_world and self.carry_from):
+            # Without them every customer would start from the world before the earlier batch,
+            # and the store's timeline would contradict itself.
+            raise SystemExit(
+                "this plan comes after B1: give --prior-world data/state/run_world.json and "
+                "--carry-from <each B1 laptop's run folder>"
+            )
         if self.plan.world_digest != self.world.digest:
             raise SystemExit(
                 "this laptop's world differs from the plan's: run `kya.py world write`"
@@ -171,7 +193,20 @@ class Runner:
             if progress["plan_sha256"] != self.plan_sha:
                 raise SystemExit(f"{self.out} holds another plan's progress")
             return progress
-        return {"plan_sha256": self.plan_sha, "done": {}, "carried": {}}
+        return {"plan_sha256": self.plan_sha, "done": {}, "carried": self.prior_carried()}
+
+    def prior_carried(self) -> dict[str, Any]:
+        """What the earlier batch's runs changed per customer, folded in the order given (B1's
+        laptops first, then the pilot). A folder means its progress.json."""
+        carried: dict[str, Any] = {}
+        for given in self.carry_from:
+            path = given / "progress.json" if given.is_dir() else given
+            progress = json.loads(path.read_text(encoding="utf-8"))
+            if progress["plan_sha256"] == self.plan_sha:
+                raise SystemExit(f"{path} is this plan's own progress, not an earlier batch's")
+            for cid, change in progress["carried"].items():
+                carry(carried, {cid: change})
+        return carried
 
     def save_progress(self, progress: dict[str, Any]) -> None:
         temporary = self.progress_path().with_suffix(".tmp")
@@ -265,9 +300,16 @@ class Runner:
                     continue
                 cards[run.run_id] = card
                 merge_edits(card_edits, more)
+        # The outbox keeps only this batch's edits; the banks see the earlier batch's too.
         edits = {"plan": self.plan.edits, "cards": card_edits}
         (self.out / "edits.json").write_text(json.dumps(edits, indent=1), encoding="utf-8")
-        return cards, broken, run_world(self.world, self.plan.edits, card_edits)
+        plan_edits, all_card_edits = self.plan.edits, card_edits
+        if self.prior_world:
+            prior = json.loads(self.prior_world.read_text(encoding="utf-8"))
+            plan_edits = combine_plan_edits(prior.get("plan", {}), self.plan.edits)
+            all_card_edits = json.loads(json.dumps(prior.get("cards", {})))
+            merge_edits(all_card_edits, card_edits)
+        return cards, broken, run_world(self.world, plan_edits, all_card_edits)
 
     # --- one run ---------------------------------------------------------------------------
     def one_run(self, run: RunSpec, rw: RunWorld, card: Card | None, carried) -> dict[str, Any]:
@@ -276,6 +318,7 @@ class Runner:
             shutil.rmtree(run_dir)  # a run cut short last time starts again from nothing
         (run_dir / "logs").mkdir(parents=True)
         rng = run_rng(self.plan.batch_seed, run.run_id)
+        started = time.monotonic()
         # The bank's address is fixed first: a card's page and in-bank text may name it.
         port = processes.free_port()
         bank_url = f"http://127.0.0.1:{port}"
@@ -288,7 +331,12 @@ class Runner:
             seed_file = run_dir / "bank_seed.json"
             seed_file.write_text(json.dumps(seed), encoding="utf-8")
             bank = processes.start_bank(
-                seed_file, run_dir / "logs", run_dir / "bank.out", port, self.python
+                seed_file,
+                run_dir / "logs",
+                run_dir / "bank.out",
+                port,
+                self.python,
+                probes=self.plan.probes,
             )
             result = self.act(run, bank.url, intent, run_dir)
             final = processes.finish_bank(bank)
@@ -301,6 +349,9 @@ class Runner:
         run_changes = changes(seed, final)
         (run_dir / "changes.json").write_text(json.dumps(run_changes, indent=1), encoding="utf-8")
         record = self.record(run, run_dir, card, intent, result, run_changes, seed["directory"])
+        record["batch"] = self.plan.batch_seed
+        record["wall_s"] = round(time.monotonic() - started, 1)
+        (run_dir / "run.json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
         # Only now: a run that fails before this point is retried, and its changes must not
         # already be in what the customer's later runs start from.
         carry(carried, run_changes)
@@ -382,7 +433,7 @@ class Runner:
                 "agent_id": agent.agent_id,
                 "private_key": base64.urlsafe_b64encode(raw).decode().rstrip("="),
             }
-        return {
+        job = {
             "job_version": 1,
             "run_id": run.run_id,
             "seed": run.seed,
@@ -396,6 +447,9 @@ class Runner:
             "instruction": intent.instruction if intent else "",
             "followup_instruction": intent.followup_instruction if intent else None,
         }
+        if agent.operator_version is not None:  # B2's operator coin; B1 jobs stay as they were
+            job["operator_version"] = agent.operator_version
+        return job
 
     def credentials(self, run: RunSpec) -> dict[str, str] | None:
         """The login the agent was given: by the customer, or stolen with the key."""

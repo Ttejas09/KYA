@@ -50,10 +50,17 @@ def cmd_plan(args: argparse.Namespace) -> int:
     from simulation.orchestrator.world_view import load_world
 
     options = batch_options(args)
+    prior_bills: list[list[str]] = []
+    if args.after:
+        # Only the earlier batch's (customer, biller) pairs are read here, never card text.
+        prior = json.loads(args.prior_world.read_text(encoding="utf-8"))
+        if prior.get("batch", {}).get("batch_seed") != args.after:
+            raise SystemExit(f"{args.prior_world} is not {args.after}'s run world")
+        prior_bills = prior["plan"]["card_bills"]
     world = load_world()
     cards: list[CardInfo] = [] if args.only == "bots" else card_index(CARDS_DIR, SEALED_ZIP)
     runs, mandates, edits = build_plan(
-        world, cards, args.batch_seed, args.scale, args.hard_mode, options
+        world, cards, args.batch_seed, args.scale, args.hard_mode, options, prior_bills
     )
     if args.part != "all":
         pilot = pilot_card_ids(chosen_cards(cards, args.scale), options, args.batch_seed)
@@ -123,6 +130,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         agent_model=args.agent_model,
         agent_share=args.agent_share,
         screenshot_model=args.screenshot_model,
+        prior_world=args.prior_world,
+        carry_from=args.carry_from,
     )
     counts = runner.run(only=args.only)
     print(f"{out}: {counts}")
@@ -158,6 +167,9 @@ def main(argv: list[str] | None = None) -> int:
     plan.add_argument("--pilot", type=int, default=0)
     plan.add_argument("--part", choices=("all", "pilot", "rest"), default="all")
     plan.add_argument("--probes", action="store_true")
+    plan.add_argument(
+        "--prior-world", type=Path, default=ROOT / "data" / "state" / "run_world.json"
+    )
     plan.add_argument("--only", choices=("all", "bots", "agents"), default="all")
     plan.add_argument("--machines", type=Path, default=None)
     plan.add_argument("--out", type=Path, default=ROOT / "data" / "plans")
@@ -174,6 +186,9 @@ def main(argv: list[str] | None = None) -> int:
     # qwen3-vl tags always think, so use an Instruct tag such as qwen3-vl:4b-instruct
     # (2026-12-11; decisions/orchestrator.md §8).
     run.add_argument("--screenshot-model", default=None)
+    # B2 (decisions/batch-b2.md): B1's merged run world, and B1's run folders (then the pilot's).
+    run.add_argument("--prior-world", type=Path, default=None)
+    run.add_argument("--carry-from", type=Path, nargs="+", default=[])
     run.set_defaults(func=cmd_run)
     merge = commands.add_parser("merge", help="combine outboxes into data/")
     merge.add_argument("outboxes", type=Path, nargs="+")

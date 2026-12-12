@@ -73,6 +73,7 @@ def start_bank(
     port: int,
     python: str = sys.executable,
     host: str = "127.0.0.1",
+    probes: bool | None = None,
 ) -> Server:
     """A bank with this seed, logging into log_dir, its control door behind a fresh token.
 
@@ -83,8 +84,7 @@ def start_bank(
     laptop's Wi-Fi address (simulation/humans).
     """
     token = secrets.token_urlsafe(24)
-    env = {k: v for k, v in os.environ.items() if k != "KYA_SCORER_URL"}
-    env.update(KYA_BANK_SEED=str(seed_file), KYA_LOG_DIR=str(log_dir), KYA_BANK_CONTROL_TOKEN=token)
+    env = bank_env(seed_file, log_dir, token, probes)
     command = [python, "-m", "uvicorn", "bank.app.main:app", "--host", host]
     command += ["--port", str(port)]
     with output.open("wb") as sink:
@@ -92,6 +92,19 @@ def start_bank(
     server = Server(process, f"http://{host}:{port}", token)
     wait_ready(server, "/api/time", output)
     return server
+
+
+def bank_env(seed_file: Path, log_dir: Path, token: str, probes: bool | None) -> dict[str, str]:
+    """The bank's environment. `probes` True/False sets KYA_PROBES from the plan, so a value
+    left in the lead's shell can never decide whether a batch has probes; None (volunteer
+    sessions) leaves the shell's value alone."""
+    env = {k: v for k, v in os.environ.items() if k != "KYA_SCORER_URL"}
+    env.update(KYA_BANK_SEED=str(seed_file), KYA_LOG_DIR=str(log_dir), KYA_BANK_CONTROL_TOKEN=token)
+    if probes is not None:
+        env.pop("KYA_PROBES", None)
+        if probes:
+            env["KYA_PROBES"] = "1"
+    return env
 
 
 def finish_bank(bank: Server) -> dict:

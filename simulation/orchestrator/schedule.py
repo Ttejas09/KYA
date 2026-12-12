@@ -387,9 +387,16 @@ def build_plan(
     scale: float = 1.0,
     hard_mode: bool = False,
     options: BatchOptions | None = None,
+    prior_card_bills: list[list[str]] = (),
 ) -> tuple[list[RunSpec], dict[str, Any], dict[str, Any]]:
-    """Every run of a batch, with the plan's standing mandates and world edits."""
+    """Every run of a batch, with the plan's standing mandates and world edits.
+
+    `prior_card_bills` are the (customer, biller) pairs an earlier batch's cards renumbered: a
+    later batch never renumbers them again, or a customer's consumer number would change
+    part-way along the timeline."""
     s = Scheduler(world, batch_seed, scale, hard_mode, options)
+    prior = {(cid, biller) for cid, biller in prior_card_bills}
+    s.card_bills |= prior
     chosen = chosen_cards(cards, scale)
     s.pilot = pilot_card_ids(chosen, s.options, batch_seed)
     for card in chosen:
@@ -402,7 +409,7 @@ def build_plan(
     runs = s.finish()
     edits = {
         "removed_payments": sorted(s.removed),
-        "card_bills": sorted([list(pair) for pair in s.card_bills]),
+        "card_bills": sorted([list(pair) for pair in s.card_bills - prior]),
         "mule_accounts": s.mule_accounts,
         "mule_received": sorted(s.mule_received, key=lambda r: (r["ms"], r["principal_id"])),
     }
