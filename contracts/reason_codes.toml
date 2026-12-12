@@ -22,7 +22,7 @@
 # Wording may be improved by anyone, through a pull request. Don't rename a code or remove a
 # placeholder without the lead: codes are stable ids that auditors look up.
 
-version = "1.2.0"
+version = "1.3.0"
 
 # ======================================================================================
 # Authority lane: is this action inside the signed mandate? (design p.15-16)
@@ -326,6 +326,12 @@ lane = "actor"
 direction = "info"
 design = "p.13"
 template = "This session is unlike anything seen in training (novelty {novelty})"
+
+[codes.SESSION_FAMILIAR]
+lane = "actor"
+direction = "info"
+design = "p.13"
+template = "This session resembles those seen in training (novelty {novelty})"
 
 # ======================================================================================
 # Allegiance lane: whose instructions is it following? (design p.16-18)

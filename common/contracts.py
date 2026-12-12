@@ -393,7 +393,9 @@ def _action_problems(decision: dict[str, Any]) -> list[str]:
     details = decision["details"]
     candidates = details["action_candidates"]
     problems = []
-    cheapest = cost_optimal_action(details["p_fraud"], details["exposure_inr"])
+    cheapest = cost_optimal_action(
+        details["p_fraud"], details["exposure_inr"], details.get("exposure_basis")
+    )
     if candidates["cost_optimal"] != cheapest:
         problems.append(f"cost_optimal must be the cheapest action, '{cheapest}'")
     final = strictest(*candidates.values())

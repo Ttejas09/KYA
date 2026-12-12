@@ -127,7 +127,7 @@
     "agent_challenge": null,
     "input_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
     "versions": {
-      "contract": "1.17.0",
+      "contract": "1.18.0",
       "engine": "example",
       "models": "example",
       "rules": "example",

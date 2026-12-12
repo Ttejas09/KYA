@@ -66,7 +66,7 @@ Points show how strongly each piece of evidence pushed **before calibration**. C
 `decision_problems()` checks all of these on every decision. Each rule has a test in `common/tests/test_decision_contract.py`.
 
 1. **The trust score follows from `p_fraud`** by the design's formula.
-2. **The expected costs follow from the brief's cost matrix**, and `cost_optimal` really is the cheapest.
+2. **The expected costs follow from the brief's cost matrix**, and `cost_optimal` really is the cheapest, except that a sign-up's (`exposure_basis: signup_default`) stops at `hold` (1.18.0). A sign-up moves no money, and fusion can't score sign-ups yet, so the cost matrix alone would block every genuine new customer. Rule floors are untouched.
 3. **The final action is the strictest of the four candidates**, so a model can never relax a rule.
 4. **The rule floor is the strictest `min_action` in the ledger**, and only authority or authenticity evidence may set one. `hard_floor` is the same value.
 5. **Anything degraded forces at least a step-up**, and a degraded lane has no score. A component that isn't built yet (for example `novelty`, until PLAN 3.3) is listed as degraded too: unknown is never safe.

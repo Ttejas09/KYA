@@ -336,7 +336,10 @@ def test_the_actor_class_never_moves_p_fraud(with_model, monkeypatch, folder):
     assert len({d["p_fraud"] for d in details}) == 1
     assert len({d["action_candidates"]["cost_optimal"] for d in details}) == 1
     p, exposure = details[0]["p_fraud"], details[0]["exposure_inr"]
-    assert details[0]["action_candidates"]["cost_optimal"] == cost_optimal_action(p, exposure)
+    basis = details[0]["exposure_basis"]  # a sign-up's stops at hold (contract 1.18.0)
+    assert details[0]["action_candidates"]["cost_optimal"] == cost_optimal_action(
+        p, exposure, basis
+    )
     human_floor = details[0]["action_candidates"]["rule_floor"]
     for d in details[1:]:  # software drivers: the floor rises to a step-up at most
         floor = d["action_candidates"]["rule_floor"]

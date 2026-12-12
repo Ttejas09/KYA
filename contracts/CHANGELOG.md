@@ -2,6 +2,12 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.18.0 (2026-12-12, the lead: option b after the Stage 3 recheck)
+
+- **A sign-up's `cost_optimal` stops at `hold`.** Sign-ups aren't fused (3 legitimate ones recorded, none in validation), so p_fraud is 0.5, and at the ₹93,629 sign-up exposure the cost matrix chose block for every genuine new customer. The ceiling applies only to the cost-optimal candidate of `exposure_basis: signup_default` decisions (`common/decision_math.py` `SIGNUP_COST_CEILING`); rule floors, the novelty floor and the degraded floor are unchanged. `decision_problems()` checks the same rule.
+- **Catalogue 1.3.0: `SESSION_FAMILIAR`** (actor, info), the counterpart of `NOVEL_SESSION` when the novelty score was measured and the session isn't novel. Before 3.3, "novelty unavailable" was the third reason of short visits with no payment; without it, 15 replayed agent visits had only 2 reasons and the engine refused them (a 503).
+- The version moves in every schema; `examples/decision.example.json` names it.
+
 ## 1.17.0 (2026-12-12, PLAN step 2.12)
 
 - **`details.degraded` may list `novelty`:** a component that is not built yet is reported as unavailable, like one that failed. Until the conformal novelty score exists (PLAN 3.3), every decision lists `novelty`, so the degraded floor (step-up) and the sentence "Scoring degraded: novelty unavailable" say what is true. Before, fusion's own "not built" entry covered it, and once fusion was trained the novelty floor's line ("this session is unlike anything seen in training") would have been claimed of every session without being measured.

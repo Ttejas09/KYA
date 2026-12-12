@@ -63,3 +63,9 @@ p50 1.79 ms, p95 6.42 ms, p99 8.69 ms, max 15.75 ms. Padded to 30,000 events: p9
   - (a) record about 20 legitimate H07 sign-ups, then fuse sign-ups (recommended);
   - (b) cap a sign-up's action at hold, or use a lower sign-up exposure;
   - (c) keep it as it is and say so.
+
+## After the recheck (2026-12-12, the lead chose option b)
+
+- **A sign-up's cost-optimal action stops at hold** (contract 1.18.0, `common/decision_math.py` `SIGNUP_COST_CEILING`). The 3 legitimate recorded sign-ups now get hold, not block. Rule floors are unchanged. G10, the sign-up farm, now holds (its golden minimum is step-up).
+- **`SESSION_FAMILIAR`** (catalogue 1.3.0) closed a Stage 3 bug: once novelty was built, 15 replayed short agent visits had only 2 reasons, and the engine refused them (a 503). Now all 1,029 replayed decisions pass `decision_problems()`.
+- **2.13 and 3.1 are closed.** The catalogue coverage test is in `engine/tests/test_catalogue_coverage.py`. 3.1's grid check moves to 4.5.

@@ -285,6 +285,8 @@ def actor_estimate(
         pass  # the scorer lists novelty as degraded: at least a step-up
     if value is not None and novel:
         evidence.append(item("NOVEL_SESSION", cited, novelty=f"{value:.2f}"))
+    elif value is not None:  # measured and familiar: said too (a short visit keeps 3 reasons)
+        evidence.append(item("SESSION_FAMILIAR", cited, novelty=f"{value:.2f}"))
     probabilities = {c: float(p) for c, p in zip(used.classes, probs, strict=True)}
     return ActorEstimate(
         probabilities,

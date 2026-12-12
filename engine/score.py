@@ -475,7 +475,7 @@ def decide(
     costs = {a: round(c, 2) for a, c in expected_costs(p_fraud, exposure).items()}
     floors = [i["min_action"] for i in ledger if i["min_action"]]
     candidates = {
-        "cost_optimal": cost_optimal_action(p_fraud, exposure),
+        "cost_optimal": cost_optimal_action(p_fraud, exposure, basis),
         "rule_floor": strictest(*floors) if floors else None,
         "novelty_floor": "step_up" if not novelty_known or actor.is_novel else None,
         "degraded_floor": "step_up" if degraded else None,

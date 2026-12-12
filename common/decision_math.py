@@ -46,10 +46,25 @@ def expected_costs(p_fraud: float, exposure: float) -> dict[str, float]:
     }
 
 
-def cost_optimal_action(p_fraud: float, exposure: float) -> str:
-    """The cheapest action. On an exact tie, the stricter one (when in doubt, fail safe)."""
+# A sign-up moves no money, and fusion can't score one yet (3 legitimate sign-ups recorded, none
+# in validation): at p 0.5 and the ₹93,629 sign-up exposure the cost matrix would block every
+# genuine person opening an account. So the cost-optimal action of a sign-up stops at hold
+# (the lead, option b, 2026-12-12; contract 1.18.0). Rule floors still apply in full.
+SIGNUP_EXPOSURE_BASIS = "signup_default"
+SIGNUP_COST_CEILING = "hold"
+
+
+def cost_optimal_action(p_fraud: float, exposure: float, exposure_basis: str | None = None) -> str:
+    """The cheapest action. On an exact tie, the stricter one (when in doubt, fail safe). For a
+    sign-up, never stricter than SIGNUP_COST_CEILING."""
     costs = expected_costs(p_fraud, exposure)
-    return min(ACTIONS, key=lambda action: (costs[action], -STRICTNESS[action]))
+    best = min(ACTIONS, key=lambda action: (costs[action], -STRICTNESS[action]))
+    if (
+        exposure_basis == SIGNUP_EXPOSURE_BASIS
+        and STRICTNESS[best] > STRICTNESS[SIGNUP_COST_CEILING]
+    ):
+        return SIGNUP_COST_CEILING
+    return best
 
 
 def strictest(*actions: str | None) -> str:

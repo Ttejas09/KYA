@@ -511,7 +511,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Logistic regression, with monotone constraints where the direction is known.
 - Isotonic calibration on the validation split produces `p_fraud`.
 
-### [~] 2.13 Decision layer (L) (p.19–21)
+### [x] 2.13 Decision layer (L) (p.19–21)
+- **Done 2026-12-12, after Stage 3:** mixed-session segments (3.4) and the novelty floor (3.3) are wired. `decision_problems()` passes on all 1,029 replayed train and validation decisions and on every golden. `engine/tests/test_catalogue_coverage.py` asserts that every catalogue code is emitted, except the 4.2 probes, the hot list and `LOG_INVALID`. Contract 1.18.0 / catalogue 1.3.0: `SESSION_FAMILIAR`; a sign-up's cost-optimal action stops at hold (`decisions/stage-3.md`).
 - **Interim, 2026-12-11** (`decisions/scorer-before-training.md`): wired (`engine/score.py`); all 9 goldens with a payment pass `decision_problems()`. Still to do: the agent class and mixed sessions (actor lane), real p_fraud (fusion).
 - **After 2.8:** the agent class comes from model A, and all 11 goldens pass `decision_problems()`. Still to do: mixed-session segments (change-point, 3.x), real p_fraud (fusion, 2.12).
 - **After 2.12:** p_fraud is fused and calibrated; `decision_problems()` passes on every replayed train and validation decision (1,029) and every golden, which now reaches its `min_action`. A rule floor's reason is always among those shown. Still to do: mixed-session segments (3.x); the novelty floor (3.3) is listed as degraded until built.
@@ -558,7 +559,8 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 
 ## Stage 3: Depth (design "Week 3") → Gate 2
 
-### [~] 3.1 Actor lane: extended features (L) (p.13)
+### [x] 3.1 Actor lane: extended features (L) (p.13)
+- **Done 2026-12-12:** all features are built and used by model B (3.2) and the info codes. The screenshot-agent grid check can only run on the test split, so it moves to **4.5** (Gate 3), where the test split is opened once.
 - Mouse event rate and teleport-click ratio.
 - Curvature, jerk, speed against target size (Fitts's law), and click offset from the centre.
 - Values that appear with no keystrokes, told apart from browser autofill by its pattern.
@@ -736,6 +738,7 @@ Every signal becomes evidence worth some points. The points add up to a calibrat
 - Outside the scoring path, and switched off in every evaluation.
 
 ### [ ] 4.5 Freeze and the single test run (L) (p.26)
+- **From 3.1:** in this one test-split run, also report `grid_click_alignment()` on the screenshot agents (midscene + Qwen3-VL), either way (`decisions/actor-extended-features.md`).
 - Tag the repo and record the versions and data hashes.
 - Run the test split once. Memory replays from observed events, in time order.
 

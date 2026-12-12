@@ -345,3 +345,12 @@ def test_decision_line_must_come_from_the_catalogue(example):
 def test_counterfactual_must_come_from_the_catalogue(example):
     example["details"]["counterfactual"] = "Try again later"
     assert decision_problems(example)
+
+
+def test_a_signups_cost_optimal_action_stops_at_hold():
+    """Contract 1.18.0: the same p and exposure block a login but only hold a sign-up."""
+    from common.decision_math import cost_optimal_action
+
+    assert cost_optimal_action(0.5, 93_629) == "block"
+    assert cost_optimal_action(0.5, 93_629, "signup_default") == "hold"
+    assert cost_optimal_action(0.01, 93_629, "signup_default") == cost_optimal_action(0.01, 93_629)
