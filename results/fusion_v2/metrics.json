@@ -2,7 +2,7 @@
  "model_version": "fusion-2.0.0",
  "data_digest": "25a5cff695c5b9b5e3dc6b832486601131addb8b764e9b1f1fc66f72a0a9cc9f",
  "split_file": "data/splits_v2/SPLITS.json",
- "v2_split_sha256": "ecb83ac658dd4a4d532f1ccc842a989d650239a2a2a08eb1b0cd4edcd68a859a",
+ "v2_split_sha256": "29e901f2b07d6f31b801059e580994d3939c522841ed751406eb9d081615bae8",
  "replay": {
   "decisions": 1206,
   "skipped": {}
