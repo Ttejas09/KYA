@@ -20,6 +20,10 @@ consumer number for their whole history; a bill a run paid was never paid by the
 card's true payee was saved and paid before the run; mule accounts and sign-ups opened. The seed
 applies the same edits, so the store and every run's bank start from the same facts.
 
+**A later batch** (B2, decisions/batch-b2.md) is merged into its own folder (data/b2) and was
+recorded on top of B1's edits: `world_writes(..., later=[data/b2])` folds its edits after B1's
+(`fold_edits`), as the runner did for B2's banks. B2 never renumbers a bill B1 already did.
+
 Training, evaluation and the live service all seed the store from here, so all three see the
 same past. Not yet here: the volunteers' sessions' own edits (data/labels/humans/sessions.jsonl)
 and the money recruited mules received (`mule_received`, cross-session memory, PLAN 3.15).
@@ -89,6 +93,38 @@ def read_edits(data_dir: Path) -> Edits:
                 edits.accounts.append((upi_payee(new["upi_id"]), run["at_ms"]))
                 edits.accounts.append((account_payee(new["account_no"], new["ifsc"]), run["at_ms"]))
     return edits
+
+
+def fold_edits(earlier: Edits, later: Edits) -> Edits:
+    """A later batch's edits on top of an earlier one's: lists add up, renumbered bills merge
+    per customer (a later batch never renumbers a bill an earlier one did, so nothing clashes)."""
+
+    def add_lists(a: dict[str, list], b: dict[str, list]) -> dict[str, list]:
+        return {k: a.get(k, []) + b.get(k, []) for k in a.keys() | b.keys()}
+
+    renumbered = {k: dict(v) for k, v in earlier.renumbered.items()}
+    for customer, bills in later.renumbered.items():
+        renumbered.setdefault(customer, {}).update(bills)
+    return Edits(
+        renumbered=renumbered,
+        removed=earlier.removed | later.removed,
+        payees=add_lists(earlier.payees, later.payees),
+        payments=add_lists(earlier.payments, later.payments),
+        accounts=earlier.accounts + later.accounts,
+    )
+
+
+def run_plan(data_dirs: list[Path]) -> dict[str, Any]:
+    """The plan part of each folder's run_world.json, mule lists added up (item 7, 11 seeds)."""
+    plan: dict[str, Any] = {}
+    for data_dir in data_dirs:
+        run_world = data_dir / "state" / "run_world.json"
+        more = (
+            json.loads(run_world.read_text("utf-8")).get("plan", {}) if run_world.is_file() else {}
+        )
+        for name, value in more.items():
+            plan[name] = plan.get(name, []) + value if isinstance(value, list) else value
+    return plan
 
 
 def first_day_ms(world: Path) -> int:
@@ -179,11 +215,17 @@ def history_writes(world: Path, edits: Edits) -> list[Write]:
     return out
 
 
-def world_writes(state_dir: Path, data_dir: Path | None = None) -> list[Write]:
+def world_writes(
+    state_dir: Path, data_dir: Path | None = None, later: tuple[Path, ...] = ()
+) -> list[Write]:
     """Every seed write for the store: the world and the registry in `state_dir`, plus the runs'
-    edits merged into `data_dir` (default: the folder holding `state_dir`)."""
+    edits merged into `data_dir` (default: the folder holding `state_dir`), then each `later`
+    batch's folder on top (module docstring)."""
     world = state_dir / "world"
-    edits = read_edits(data_dir if data_dir is not None else state_dir.parent)
+    data_dirs = [data_dir if data_dir is not None else state_dir.parent, *later]
+    edits = read_edits(data_dirs[0])
+    for more in data_dirs[1:]:
+        edits = fold_edits(edits, read_edits(more))
     since = first_day_ms(world)
     out = []
     for customer in json.loads((world / "customers.json").read_text("utf-8")):
@@ -192,9 +234,6 @@ def world_writes(state_dir: Path, data_dir: Path | None = None) -> list[Write]:
     out += registry_writes(state_dir / "agent_registry.json")
     out += history_writes(world, edits)
     # Items 7 and 11: account holders, money mules received, the simulated watchlist.
-    run_world = (
-        (data_dir if data_dir is not None else state_dir.parent) / "state" / "run_world.json"
-    )
-    plan = json.loads(run_world.read_text("utf-8")) if run_world.is_file() else {}
+    plan = {"plan": run_plan(data_dirs)}
     out += payee_seed_writes(json.loads((world / "customers.json").read_text("utf-8")), plan)
     return out

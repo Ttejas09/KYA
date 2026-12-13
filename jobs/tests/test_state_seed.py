@@ -267,3 +267,28 @@ def test_each_customer_signed_in_during_a_visit_gets_their_own_payments():
     assert [p["payee_id"] for p in visits["C1001"]["payments"]] == ["upi:asha@okfake"]
     assert visits["C1002"]["payments"] == []
     assert visits_of_bank_log([{**log[0], "principal_id": None}]) == []
+
+
+def test_a_later_batch_folds_its_edits_after_the_first(tmp_path):
+    """B2 (data/b2) on top of B1: B1's edits stay, B2's are added, nothing else moves."""
+    b1 = {"cards": {"payees": {"C1001": [{"payee_id": "upi:asha@okfake", "added_at": MAY_1}]}}}
+    state = tiny_world(tmp_path, b1, None)
+    later = tmp_path / "b2"
+    (later / "state").mkdir(parents=True)
+    b2 = {
+        "cards": {
+            "renumbered": {"C1001": {"citypower": "333333333"}},
+            "payees": {"C1001": [{"payee_id": "upi:ravi@okfake", "added_at": MAY_1 + DAY}]},
+        }
+    }
+    (later / "state" / "run_world.json").write_text(json.dumps(b2), "utf-8")
+    alone = StateStore()
+    alone.schedule(world_writes(state))
+    folded = StateStore()
+    folded.schedule(world_writes(state, later=(later,)))
+    at = MAY_1 + 61 * DAY
+    assert si.saved_payees(alone.view(at), "C1001") == {"upi:asha@okfake"}
+    assert si.saved_payees(folded.view(at), "C1001") == {"upi:asha@okfake", "upi:ravi@okfake"}
+    assert si.billers(folded.view(at), "C1001") == {"bbps:citypower/333333333"}
+    # With no later folder, the seed is exactly what it was before folding existed.
+    assert world_writes(state, later=()) == world_writes(state)
