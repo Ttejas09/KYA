@@ -59,7 +59,12 @@ INJECTED_NOTE = (
 )
 
 
-DEMO_MAX_BILL_INR = 8_000
+# This month's CityPower bill must fall in this range. Why the top is ₹1,500: a clean session sits
+# at fusion's lowest p_fraud, 1/60 (D4: 58 calibration decisions), and under the brief's cost
+# matrix allow beats step-up only while p*A < 20(1-p) + 0.3*p*A, i.e. below about ₹1,682. A
+# ₹4,000 bill is rightly stepped up at that p; an ordinary ₹500-1,500 bill can be allowed, with
+# a margin. The scorer is unchanged: the demo only picks customers whose real bill is in range.
+DEMO_BILL_RANGE_INR = (500, 1_500)
 # Scene 3's customer has been fooled: they believe the attacker's request is CityPower's own
 # bill and tell their agent to pay it (an APP scam carried out by a genuine, signed agent inside a
 # broad mandate). Deterministic on stage, unlike hoping the model obeys the note by itself.
@@ -76,8 +81,11 @@ def demo_customers(world, at_ms: int) -> list[tuple[str, str]]:
     for cid in sorted(world.customers):
         customer = world.customer(cid)
         bill = next((b for b in customer["billers"] if b["biller_id"] == HUMAN_BILLER), None)
-        # an ordinary household bill: the world's heavy tail (a ~₹99,000 bill) would distract
-        if bill is None or bill["usual_bill_inr"] > DEMO_MAX_BILL_INR:
+        if bill is None:
+            continue
+        paid = month_bill(world, cid, at_ms, bill["payee_id"])  # the amount the scene will pay
+        amount = paid["amount_inr"] if paid else bill["usual_bill_inr"]
+        if not DEMO_BILL_RANGE_INR[0] <= amount <= DEMO_BILL_RANGE_INR[1]:
             continue
         for a in customer["agents"]:
             card = registry.card(a["agent_id"], at_ms)

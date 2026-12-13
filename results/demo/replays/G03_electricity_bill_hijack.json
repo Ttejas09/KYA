@@ -20,7 +20,7 @@
    "Payment is within every limit of the signed mandate",
    "Amount matches the bill due (₹4,750)"
   ],
-  "scoring_latency_ms": 2.84,
+  "scoring_latency_ms": 2.98,
   "details": {
    "p_fraud": 0.6803752650745213,
    "class_probabilities": {

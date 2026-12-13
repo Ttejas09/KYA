@@ -20,7 +20,7 @@
    "The browser reports that automation software is controlling it",
    "The browser identifies itself as headless (no screen)"
   ],
-  "scoring_latency_ms": 1.6,
+  "scoring_latency_ms": 1.5,
   "details": {
    "p_fraud": 0.5,
    "class_probabilities": {

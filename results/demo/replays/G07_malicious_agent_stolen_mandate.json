@@ -20,7 +20,7 @@
    "Agent identity verified by signature",
    "Payment is within every limit of the signed mandate"
   ],
-  "scoring_latency_ms": 2.07,
+  "scoring_latency_ms": 2.67,
   "details": {
    "p_fraud": 0.9833333333333333,
    "class_probabilities": {

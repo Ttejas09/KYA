@@ -108,7 +108,8 @@ SIGNALS = {
     "log10_amount": lambda v: f"a payment of about ₹{format_inr(round(10**v - 1))}",  # log10(a+1)
     "pay_dwell_vs_other_pages": lambda v: f"{v:.1f}x the usual time on the payment page",
     "mouse_samples_per_s": lambda v: f"{v:.1f} mouse samples a second",
-    "teleport_click_share": lambda v: f"{v:.0%} of clicks with no mouse movement before them",
+    # Said as the share WITH movement: "0% of clicks with no movement" read as "you scored 0%".
+    "teleport_click_share": lambda v: f"{1 - v:.0%} of clicks came after mouse movement",
     "mouse_path_curvature_rad_per_px": lambda v: f"a mouse path turning {v:.3f} rad a pixel",
     "mouse_jerk_median_px_s3": lambda v: f"mouse jerk of {v:,.0f} px/s³",
     "fitts_movement_ms_per_bit": lambda v: f"aiming at {v:.0f} ms a bit (Fitts)",

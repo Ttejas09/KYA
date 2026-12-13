@@ -16,11 +16,11 @@
   "reason_codes": [
    "First payment from this customer to this payee",
    "Session is from a device this customer has used before",
-   "Behaviour matches a person (0% of clicks with no mouse movement before them)",
+   "Behaviour matches a person (100% of clicks came after mouse movement)",
    "2 fields were filled without any keystrokes and not by browser autofill",
    "Spent no longer on the high-value confirmation page than on ordinary pages"
   ],
-  "scoring_latency_ms": 2.33,
+  "scoring_latency_ms": 2.89,
   "details": {
    "p_fraud": 0.3333333333333333,
    "class_probabilities": {
@@ -88,9 +88,9 @@
      "lane": "actor",
      "points": 0.0,
      "available": true,
-     "text": "Behaviour matches a person (0% of clicks with no mouse movement before them)",
+     "text": "Behaviour matches a person (100% of clicks came after mouse movement)",
      "params": {
-      "signal": "0% of clicks with no mouse movement before them"
+      "signal": "100% of clicks came after mouse movement"
      },
      "event_ids": [
       "e072"

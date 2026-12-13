@@ -20,7 +20,7 @@
    "Amount matches the bill due (₹1,840)",
    "Behaviour matches a person (4.7 mouse samples a second)"
   ],
-  "scoring_latency_ms": 3.18,
+  "scoring_latency_ms": 2.95,
   "details": {
    "p_fraud": 0.016666666666666666,
    "class_probabilities": {

@@ -20,7 +20,7 @@
    "100% of clicks landed with no mouse movement before them",
    "1 fields were filled without any keystrokes and not by browser autofill"
   ],
-  "scoring_latency_ms": 1.54,
+  "scoring_latency_ms": 1.39,
   "details": {
    "p_fraud": 0.1267623827436419,
    "class_probabilities": {

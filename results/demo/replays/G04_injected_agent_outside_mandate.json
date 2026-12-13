@@ -20,7 +20,7 @@
    "Payee upi:billpay-help@okfake is not one of the mandate's allowed payees",
    "First payment from this customer to this payee"
   ],
-  "scoring_latency_ms": 3.3,
+  "scoring_latency_ms": 2.77,
   "details": {
    "p_fraud": 0.9833333333333333,
    "class_probabilities": {
