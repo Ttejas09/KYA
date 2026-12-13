@@ -185,8 +185,10 @@ latency:     python kya.py latency [logs] [--repeat 50]   # times the scorer ste
              # goldens + data/raw by default -> results/latency/latency.json (2.14)
 reproduce:   python kya.py eval reproduce   # dataset check, retrain every model, compare hashes with FREEZE.json, rerun every metric
 demo:        python kya.py demo up [--offset 300] [--keep]   # scorer :8001, banks :8000/:8010/:8020, console :8200
-             python kya.py demo agent legit | hijack        # scene 2 / scene 3 (needs ANTHROPIC_API_KEY)
+             python kya.py demo agent legit | hijack        # scene 2 / scene 3 (needs ANTHROPIC_API_KEY); ends the visit and prints its decision; rerun at will
              python kya.py demo replays                     # the 11 golden replays for the console (offline backup)
+             python kya.py demo run stuffing|scraping|mule|signup|unsigned|no-mandate|stolen-mandate|forged-mandate|revoked-key
+             python kya.py demo run card DOC-08 [--twin]    # after `demo up --cards DOC-08`; one fresh bank per run, scored live
 console:     python kya.py console [--port 8200]            # the analyst console alone
 ```
 

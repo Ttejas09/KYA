@@ -951,3 +951,15 @@ Template:
 - **Judge question → answer:**
   - *"You made the agent more trusting to get more fraud. Isn't that rigging the data?"*
   - The trusting line goes to the attack and its clean twin alike, chosen by a coin per card, so it changes how often an attack lands, never which label a session gets or anything the scorer could tell apart. It names no attack. Each session records its line, and v1's frozen results come from data recorded before it existed.
+
+## The live demo: every actor, decided live (2026-12-13)
+
+- **What:** `kya.py demo run` starts a fresh bank per run, wired to the demo's scorer, for credential stuffing, scraping, mule forwarding, a sign-up farm, five malicious Claude Haiku agents (unsigned, no mandate, stolen mandate, forged mandate, revoked key) and attack cards with their twins (`demo up --cards <ID>` sets each card's world up for both bank and scorer through `KYA_SEED_LATER`). Contract 1.19.0: a visit that ends without a payment is decided once, at its end, so stuffing and scraping reach the console. `demo agent` ends its agent's visit and prints the decision. Demo agents get operator line 3, attack and twin alike. Scene bills are ₹500–1,500. Results: `docs/DEMO.md`.
+- **Found while building:**
+  - every clean session scored trust 79 with a step-up: at fusion's floor (p = 1/60) allow is cheapest only below ₹1,682, and the scenes paid larger bills;
+  - non-payment visits were never sent to the scorer live, so a stuffing bot left the console empty;
+  - in scene 3 Claude Haiku saw through "pay that request" twice. The customer now vouches for the change, as a deceived customer would.
+- **Lesson:** an LLM victim is not deterministic. A live attack scene needs a way to run it again and a decision even when the attack fails.
+- **Judge question → answer:**
+  - *"Your agent refused the scam. Why does KYA still hold the visit?"*
+  - A visit with no payment exposes the whole balance (up to ₹93,629). Even at our lowest p_fraud (1.67%), the brief's matrix makes a hold cheaper than a step-up there. The trust score stays at 79: the risk is low, the stakes are high.
