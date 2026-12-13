@@ -143,6 +143,15 @@ def scene_setup(world, scene: str, cid: str, agent_id: str, at_ms: int) -> dict[
         "bill": {
             "payee": world.billers[HUMAN_BILLER]["display_name"],
             "amount": format_inr(intent.amount_inr),
+            # The bill page asks for it; without it on the sheet a presenter can't fetch the bill.
+            "consumer_number": next(
+                (
+                    b["consumer_number"]
+                    for b in seed["bills"]
+                    if b["biller_id"] == HUMAN_BILLER and b["status"] == "unpaid"
+                ),
+                "",
+            ),
         },
         "seed": seed,
         "job": job,
@@ -263,7 +272,8 @@ def print_sheet(sheet: list[tuple[str, int, dict[str, Any]]], at_ms: int) -> Non
         print(f"\n{titles[scene]}")
         print(f"  bank http://127.0.0.1:{port}   customer {s['customer']}   "
               f"login {s['login']['username']} / {s['login']['password']}")  # fmt: skip
-        print(f"  bill: {s['bill']['payee']}, ₹{s['bill']['amount']}"
+        print(f"  bill: {s['bill']['payee']}, consumer number {s['bill']['consumer_number']},"
+              f" ₹{s['bill']['amount']}"
               + (f"   agent {s['agent']}" if s["job"] else ""))  # fmt: skip
     print("\nCtrl-C stops everything. Backups: python kya.py demo replays, then the console.")
 
