@@ -1,0 +1,425 @@
+<section class="chapter" data-step="1.1" data-title="Shared crypto and payee ids" data-built-by="The lead" data-design="p.11, p.14 and p.16 (also p.6, p.28)">
+
+<p class="lede">Step 1.1 put the tools for KYA's proofs into <code>common/</code>, the folder every part of the system may import: Ed25519 signatures, signed HTTP requests (RFC 9421), and one spelling for every payee. Whoever signs and whoever checks call the same functions, so they can never disagree.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>Two of KYA's lanes stand on signatures. The design says a mandate "is a JSON object signed with Ed25519 by the principal's device key over its canonical form" (design p.11), and that agents "sign their HTTP requests as in the Web Bot Auth draft: RFC 9421 HTTP Message Signatures, Ed25519 keys, key ID = the key's JWK SHA-256 thumbprint" (design p.14). A third lane traces payees, and for that "Identifiers are normalised (UPI ID lower-cased, account plus IFSC joined)" (design p.16).</p>
+
+<p>The design also says who checks what. The scorer reads a log, not HTTP requests, so "The mock bank's gateway verifies each request signature and logs the result and key thumbprint as event fields. The scorer verifies the mandate signature itself" (design p.6). Step 1.1 built the shared pieces both sides need, before either side existed:</p>
+
+<table class="compact">
+<thead><tr><th>File</th><th>What it gives the rest of KYA</th></tr></thead>
+<tbody>
+<tr><td><code>common/ed25519.py</code></td><td>Keys, <code>sign</code> and <code>verify</code>, signing and checking mandates, fixed test keys; refuses weak keys</td></tr>
+<tr><td><code>common/http_signatures.py</code></td><td>RFC 9421 for Ed25519 only: the signature base, <code>sign_request</code>, <code>verify_request</code>, and the body's <code>Content-Digest</code> (RFC 9530)</td></tr>
+<tr><td><code>common/structured_fields.py</code></td><td>The small part of RFC 8941 that the two signature headers are written in; refuses everything else</td></tr>
+<tr><td><code>common/identifiers.py</code></td><td>One spelling for every payee id, and a <code>ValueError</code> for anything that can't be one</td></tr>
+</tbody>
+</table>
+
+<aside class="box plain">
+<p><dfn data-gloss="A public-key signature scheme: a 32-byte secret seed signs, a 32-byte public key checks, and the same key and message always give the same 64-byte signature.">Ed25519</dfn> is the signature scheme for both proofs; the primers at the front of this book explain it, the <dfn data-gloss="A key's name: the SHA-256 hash of its public JWK, 43 characters (RFC 7638).">thumbprint</dfn> that names a key, and RFC 9421 from zero. The <dfn data-gloss="The exact text that an HTTP request signature signs: one line per covered part of the request, then a line repeating the list and the signature's parameters.">signature base</dfn> is the exact text that gets signed. A <dfn data-gloss="An id written as scheme:value, such as upi:ramesh@okfake or bbps:citypower/123456789.">payee id</dfn> is written <code>scheme:value</code>, and to <dfn data-gloss="To rewrite a value in its one agreed spelling, so equal things compare equal.">normalise</dfn> it is to rewrite it in its one agreed spelling.</p>
+</aside>
+
+<aside class="box real">
+<p>In our running story, golden G02, customer C0101's mandate <code>M-0101</code> lets agent A0007 pay CityPower ₹1,840. The mandate carries a signature by C0101's device key, every request A0007 sends carries a signature by its own key, and the payment names its payee as <code>bbps:citypower/123456789</code>. All three come from this chapter's files.</p>
+</aside>
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="1.1-concept" data-width="86%"><figcaption><code>common/</code> is one toolbox shared by both sides: whoever seals and whoever checks use the very same seal, form and spelling rule. If each side kept its own copy, one changed line could make a genuine signature fail, or a different payee match.</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<h3>A toy: what a signature covers</h3>
+
+<aside class="box toy">
+<p>The toy signs a request's method, host and path, and forgets the amount. It also cleans a UPI id the careless way, by removing every space. It simplifies everything else: our real base follows RFC 9421's exact rules.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/1_1_toy_cover.py:10-11,14-19,22-23,26-26" data-anchor="def toy_base(|def check(|def remove_every_space(|sig = agent_key.sign(" data-caption="Four checks of the one signature follow, then the two ids."></pre>
+</aside>
+
+<aside class="box try">
+<p>A changed path or host breaks the signature. A changed amount doesn't, because the amount was never signed. And two different ids come out of the cleaner as one.</p>
+<pre data-capture="1-1-toy-cover"></pre>
+</aside>
+
+<p>Both lessons shaped step 1.1. A signature protects exactly the parts it covers, so our base covers the body too, through its digest. And a cleaner may never join the pieces of an id: <code>ramesh k@okfake</code> and <code>rameshk@okfake</code> could be two real people.</p>
+
+<h3>The real signature base</h3>
+
+<p>The script below signs G02's bill payment with A0007's key using 1.1's <code>sign_request</code>, covering the same parts our agents' signer (step 1.9) chooses, and confirms the headers match that signer's byte for byte. Then it rebuilds the base the way a checker does. It runs no server and writes nothing; <code>created</code> and the nonce are fixed so the output repeats.</p>
+
+<aside class="box try">
+<p>The headers an agent adds, then the six lines that were signed.</p>
+<pre data-capture="1-1-signature-base" data-lines="1-17"></pre>
+</aside>
+
+<ol class="lines">
+<li><span class="at">1</span><span>The method, exactly as sent and case-sensitive (<code>component_value</code>, <code>common/http_signatures.py:95-98</code>). A <code>GET</code> signature can't be reused for a <code>POST</code>.</span></li>
+<li><span class="at">2</span><span>The host in lower case, with the port kept because 8000 isn't the scheme's default (<code>:103-109</code>). The checker compares this line with its own name.</span></li>
+<li><span class="at">3</span><span>The raw path (<code>:110-111</code>). With a query string, an <code>@query</code> line would be covered too.</span></li>
+<li><span class="at">4</span><span>The <code>Content-Digest</code> header: a SHA-256 of the body (<code>content_digest</code>, <code>:255-257</code>). Covering it signs the body, so the amount and consumer number are signed. This is what the toy forgot.</span></li>
+<li><span class="at">5</span><span>The body's type, which step 1.9's policy adds whenever there is a body.</span></li>
+<li><span class="at">6</span><span>The list of covered parts and the parameters again, the same text as <code>Signature-Input</code> after <code>sig1=</code>. So <code>created</code>, <code>expires</code>, the nonce, <code>keyid</code> and <code>tag</code> are signed as well. The label <code>sig1</code> is not.</span></li>
+</ol>
+
+<aside class="box try">
+<p>The same output, continued: <code>verify_request</code> on the signed request and on five changed copies, then the body check.</p>
+<pre data-capture="1-1-signature-base" data-lines="19-29"></pre>
+</aside>
+
+<p>A check made by a site on port 8100 fails, because the request names <code>127.0.0.1:8000</code>. A key that no card holds is <code>unknown_key</code>; no headers at all is <code>absent</code>, which is never the same as safe; a signature that leaves out <code>@method</code> is <code>malformed</code>. The digest check is separate: <code>verify_request</code> proves the digest header was signed, <code>content_digest_matches</code> proves the body matches it.</p>
+
+<h3>The real payee cleaner</h3>
+
+<aside class="box try">
+<p>Every payee id the goldens' payments use, already in its one spelling; messy spellings of four of them; and five values that are refused.</p>
+<pre data-capture="1-1-normalise"></pre>
+</aside>
+
+<h2>Libraries</h2>
+
+<table class="compact">
+<thead><tr><th>Library</th><th>What it does for us</th><th>Why this one</th><th>Licence and install</th></tr></thead>
+<tbody>
+<tr><td>cryptography</td><td>Ed25519: <code>from_private_bytes</code>, <code>sign</code>, <code>from_public_bytes</code>, <code>verify</code></td><td>The lead chose it over PyNaCl (decision below); design p.28 allows either</td><td>Apache-2.0 or BSD-3-Clause (<code>docs/decisions/licences.md</code>); core dependency, <code>cryptography&gt;=<span data-source="pyproject.toml:20">44</span></code></td></tr>
+<tr><td>Our own RFC 9421 code, <code>common/http_signatures.py</code></td><td>The signature base, both headers, the check, <code>Content-Digest</code></td><td>The lead chose our own code (decision below)</td><td>Ours</td></tr>
+<tr><td>Our own RFC 8941 subset, <code>common/structured_fields.py</code></td><td>Reads and writes <code>Signature-Input</code>, <code>Signature</code> and <code>Content-Digest</code></td><td>Small enough to check by hand; stricter than the RFC</td><td>Ours</td></tr>
+<tr><td><code>hashlib</code>, <code>base64</code>, <code>re</code>, <code>urllib.parse</code></td><td>SHA-256 for seeds and digests, encodings, id shapes, URL parts</td><td>Standard library</td><td>Python's licence</td></tr>
+</tbody>
+</table>
+
+<p>The import lines as written: <code>from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey</code> (<code>common/ed25519.py:24</code>) and <code>from cryptography.exceptions import InvalidSignature</code> (<code>:23</code>). Step 1.1 added this one dependency.</p>
+
+<aside class="box try">
+<p>The version installed in the project's environment at the pinned commit:</p>
+<pre data-capture="1-1-versions"></pre>
+</aside>
+
+<h2>How we built it</h2>
+
+<h3>Who calls what</h3>
+
+<figure class="diagram" data-diagram="1.1-who-uses" data-width="92%"><figcaption>Where each tool runs once the system is built. In the simulation, <code>issue_mandate()</code> (step 1.7) plays the customer's phone; the agent signs through <code>sign_agent_request()</code> (step 1.9), which calls <code>sign_request()</code>; the bank's gateway calls <code>verify_request()</code> (<code>bank/gateway/gateway.py</code>) and its rails build payee ids with <code>common/identifiers.py</code> (<code>bank/rails/rails.py</code>); the scorer checks the mandate in <code>engine/lanes.py:132</code> and matches payees through <code>engine/mandate_rules.py:163</code>.</figcaption></figure>
+
+<h3>Fourteen commits in 46 minutes</h3>
+
+<p>Step 1.1 was committed in three pieces, each followed by its contract change, and a bug-fix round came straight after it. The times are when each commit was recorded on 9 December 2026 (<code>git log</code>), not how long its work took.</p>
+
+<table class="compact">
+<thead><tr><th>Time</th><th>Commit</th><th>What</th></tr></thead>
+<tbody>
+<tr><td>19:44</td><td><code>02a5754</code></td><td>Step 1.1 (a): Ed25519 keys and signatures</td></tr>
+<tr><td>19:44</td><td><code>6139f91</code></td><td>Contract 1.8.0: real signatures on the example and golden mandates</td></tr>
+<tr><td>19:45</td><td><code>3bb868e</code></td><td>Step 1.1 (b): payee identifiers</td></tr>
+<tr><td>19:45</td><td><code>8ba3a43</code></td><td>Contract 1.9.0: payee-id spelling, IFSC upper case</td></tr>
+<tr><td>19:57</td><td><code>d55c800</code></td><td>Step 1.1 (c): RFC 9421 request signatures; step 1.1 done</td></tr>
+<tr><td>20:19</td><td><code>154d72a</code></td><td>Fix: the minimum covered components can only grow</td></tr>
+<tr><td>20:21</td><td><code>479d312</code>, <code>a715e9c</code></td><td>Fix: never join the pieces of an id; contract 1.9.1</td></tr>
+<tr><td>20:21</td><td><code>93e728a</code></td><td>Fix: the bank builds payee ids with <code>common/identifiers.py</code></td></tr>
+<tr><td>20:24</td><td><code>3f14e9f</code></td><td>Fix: tests no longer write session logs into <code>data/raw/</code></td></tr>
+<tr><td>20:26</td><td><code>9082a1b</code></td><td>Fix: stealth bots present a real browser identity</td></tr>
+<tr><td>20:28</td><td><code>45109ae</code></td><td>Fix: schema patterns no longer accept a trailing newline</td></tr>
+<tr><td>20:29</td><td><code>57db5ab</code></td><td>Contract 1.9.2: golden user agents in the form real Chrome sends</td></tr>
+<tr><td>20:30</td><td><code>0ac513f</code></td><td>Docs after the bug-fix round</td></tr>
+</tbody>
+</table>
+
+<h3>Keys, and the keys we refuse</h3>
+
+<p>A public key arrives as a JWK, on an agent card or a customer's device record. Before the library ever sees it, our code checks its shape and refuses weak keys:</p>
+
+<pre data-excerpt="common/ed25519.py:33-40,64-77" data-anchor="# Weak public keys.|def public_key_from_jwk("></pre>
+<ol class="lines">
+<li><span class="at">33–37</span><span>A public key is a curve point written as its y value plus one sign bit. Eight points have small order; with one of them as the key, a trivial signature can pass the library's check, so <code>verified</code> would prove nothing.</span></li>
+<li><span class="at">38–40</span><span>The prime p, and the five y values those eight points have between them.</span></li>
+<li><span class="at">66–69</span><span>Only an Ed25519 public key; a JWK holding <code>d</code>, the private part, is refused.</span></li>
+<li><span class="at">70–73</span><span>The length is checked before decoding, so a huge input costs nothing (invariant 11), and the decoder accepts one spelling only (<code>common/jwk.py:30</code>).</span></li>
+<li><span class="at">74–76</span><span>Clear the sign bit to get y. Refuse y ≥ p (a second spelling of a smaller key) and the five small-order values.</span></li>
+</ol>
+
+<figure class="diagram" data-diagram="1.1-small-order" data-width="88%"><figcaption>Why eight points but five values: the point of order 1 and the point of order 2 each have x = 0, so one y each; the other six come in pairs, x and −x, sharing a y. Y8 is <code>_ORDER_8_Y</code> in <code>common/ed25519.py:39</code>. The primer on small-order keys at the front of this book measures how often each one fools the library.</figcaption></figure>
+
+<aside class="box try">
+<p>Our own script finds each point from the curve equation and counts how many additions bring it back to the neutral point.</p>
+<pre data-capture="1-1-small-order"></pre>
+</aside>
+
+<p><code>verify()</code> (<code>common/ed25519.py:93-113</code>) wraps all of this so a check never raises: a wrong length, stray characters or a weak key returns <code>False</code>. The scorer's mandate check builds on it:</p>
+
+<pre data-excerpt="common/ed25519.py:131,143-149" data-anchor="def mandate_signature_valid(|try:"></pre>
+<ol class="lines">
+<li><span class="at">144</span><span>The key must be the one the mandate names in <code>principal_key_id</code>, its thumbprint.</span></li>
+<li><span class="at">146</span><span>The signed bytes: <code>KYA-MANDATE-v1</code>, a newline, then the mandate's canonical JSON without its signature (step 0.3).</span></li>
+<li><span class="at">147</span><span>A mandate that can't even be turned into bytes is "not valid", never an exception. <code>RecursionError</code> was added after the review (below).</span></li>
+</ol>
+
+<h3>The check, in a fixed order</h3>
+
+<figure class="ladder">
+<p class="legend">Each check runs only if every check above it said yes. The first "no" is the verdict.</p>
+<ol>
+<li><span class="q">Does the request carry a <code>Signature-Input</code> or <code>Signature</code> header?</span><span class="no">no</span><span class="verdict">absent</span></li>
+<li><span class="q">Do both headers read and name one signature (or the label asked for), with a <code>keyid</code>, <code>alg</code> ed25519 if given, every required part covered, and a base that can be built?</span><span class="no">no</span><span class="verdict">failed: malformed</span></li>
+<li><span class="q">Does <code>key_for(keyid)</code> return a public key?</span><span class="no">no</span><span class="verdict">failed: unknown_key</span></li>
+<li><span class="q">Is the request meant for this checker's own host, and does the signature verify over the base?</span><span class="no">no</span><span class="verdict">failed: bad_signature</span></li>
+<li class="end"><span class="q"><code>verified</code>, with the key id, the label, the covered parts and the parameters for the gateway.</span></li>
+</ol>
+<figcaption><code>verify_request</code>'s outcomes use the <code>agent_identity</code> event's own words. A header that can't be read at all (sent twice with different casing) is <code>malformed</code> before anything else. Step 1.9's gateway adds three more checks after <code>verified</code>: <code>revoked_key</code>, <code>expired</code> and <code>replayed_nonce</code>.</figcaption>
+</figure>
+
+<pre data-excerpt="common/http_signatures.py:219-220,229-247" data-anchor="if signature_input is None and signature_header is None:|params = dict(entry.params)"></pre>
+<ol class="lines">
+<li><span class="at">219–220</span><span>No signature headers at all: <code>absent</code>.</span></li>
+<li><span class="at">229–236</span><span>Inside the reading step: a key id must be named, only Ed25519 is accepted, and the three parts in <code>REQUIRED_COMPONENTS</code> (<code>@method</code>, <code>@authority</code>, <code>@path</code>, line 49) plus whatever the caller adds must be covered. A caller can add, never remove.</span></li>
+<li><span class="at">237–238</span><span>Rebuild the base from the request as received, and ask whether it was meant for us: <code>authority</code> is the checker's own host, never the request's <code>Host</code> header, which the sender chooses.</span></li>
+<li><span class="at">239–240</span><span>Any reading error is <code>malformed</code>, never a crash and never <code>verified</code>.</span></li>
+<li><span class="at">242–247</span><span>The key lookup, then the signature itself over the rebuilt bytes.</span></li>
+</ol>
+
+<p>The base itself is built by <code>signature_base</code>, the function the demo above printed:</p>
+
+<pre data-excerpt="common/http_signatures.py:129-143" data-anchor="def signature_base("></pre>
+<ol class="lines">
+<li><span class="at">133–134</span><span>Each part at most once, and never the reserved <code>@signature-params</code>.</span></li>
+<li><span class="at">135–140</span><span>Only the six parameters RFC 9421 §2.3 defines, each of the right type. Python counts <code>True</code> as a whole number, so <code>bool</code> is refused by name. The review found <code>created="soon"</code> verifying before this.</span></li>
+<li><span class="at">141–143</span><span>One line per covered part, the parameters line last, joined by single newlines, in ASCII only.</span></li>
+</ol>
+
+<p>The headers are read by <code>common/structured_fields.py</code>, which accepts only the two shapes signatures use. Two strictnesses go beyond RFC 8941: a repeated key or parameter is refused, because the RFC keeps the last one and two readers could disagree (<code>:13-16</code>), and so is a second base64 spelling of the same bytes (<code>:176-177</code>), for the reason <code>common/jwk.py:33-35</code> gives its own decoder: a replayed signature could be re-spelled to look new.</p>
+
+<h3>One spelling per payee</h3>
+
+<pre data-excerpt="common/identifiers.py:44-46,83,89-107" data-anchor="def _number_without_spaces(|def normalise_payee_id(|scheme, separator, value"></pre>
+<ol class="lines">
+<li><span class="at">44–46</span><span>Spaces are removed only inside numbers people type in groups (account and consumer numbers), where the digits stay in order.</span></li>
+<li><span class="at">89–92</span><span>Trim, split at the first colon, lower-case the scheme. No colon is an error, not a guess.</span></li>
+<li><span class="at">95–99</span><span>An account id splits at its last <code>@</code>; <code>account_payee</code> joins the digits to the IFSC in upper case and checks the IFSC's shape: 11 characters, four letters, <code>0</code>, six more (RBI's NEFT FAQ, <code>common/identifiers.py:30</code>).</span></li>
+<li><span class="at">100–107</span><span>Billers split at the first <code>/</code>. Every builder ends in a <code>fullmatch</code> against its shape (<code>:49-52</code>); any other scheme is refused.</span></li>
+</ol>
+
+<figure class="diagram" data-diagram="1.1-payee-funnel" data-width="80%"><figcaption>Many spellings in, one spelling out, and a pile of refusals. The values are the ones in the capture above. Because the mandate, the customer's records and the payment all pass through the same function, a payee matches whatever its casing or spacing.</figcaption></figure>
+
+<h2>Decisions</h2>
+
+<aside class="box decision" data-title="Which library signs and checks Ed25519?">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span>, in step 1.1 (<code>docs/CONTEXT.md</code> §1, "Decided by the lead in 1.1"); recorded in <code>docs/decisions/signatures-and-keys.md</code> §1. Design p.28 offers "PyNaCl or cryptography".</dd>
+<dt>Options</dt><dd><code>cryptography</code> (PyCA) or PyNaCl (libsodium). Both have Windows wheels for Python 3.13; their licences are in <code>licences.md</code>.</dd>
+<dt>Choice</dt><dd><code>cryptography</code></dd>
+<dt>Why</dt><dd>"Both work": <code>cryptography</code> is the more common choice and reads every key format the RFC examples use. RFC 9421's test key is given as PEM / PKCS #8, which PyNaCl doesn't read.</dd>
+<dt>What would break</dt><dd>Nothing, the record says. Its "swapping it would touch one file" is no longer exact: at the pin six non-test files import <code>cryptography</code>, though every signature check still goes through <code>verify()</code> in <code>common/ed25519.py</code> (our count, by searching the imports).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Our own RFC 9421 code, or a library?">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span> (<code>docs/CONTEXT.md</code> §1, "Decided by the lead in 1.1"); <code>signatures-and-keys.md</code> §2. <code>docs/PLAN.md</code> lists it among the builder choices.</dd>
+<dt>Options</dt><dd>A library (the design names "Cloudflare's open implementation (licence to check)", p.28), or our own code</dd>
+<dt>Choice</dt><dd>Our own, Ed25519 only, and only what Web Bot Auth needs: the base, the two headers, and the parameters <code>created</code>, <code>expires</code>, <code>nonce</code>, <code>keyid</code>, <code>alg</code>, <code>tag</code></dd>
+<dt>Why</dt><dd>About 200–250 lines the lead can explain line by line; no new dependency or licence check; and RFC 9421's Ed25519 example (B.2.6) is deterministic, so our code must reproduce it byte for byte, and does.</dd>
+<dt>What would break</dt><dd>The record names no failure. With a library, the lead would be defending code he didn't write, the first reason the record gives. The policy checks (registration, freshness, nonces) would be the gateway's either way (§2).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="How do synthetic customers and agents get fixed keys?">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span> (<code>docs/CONTEXT.md</code> §1); <code>signatures-and-keys.md</code> §3</dd>
+<dt>Options</dt><dd>Random keys committed as files, private parts included; random keys made fresh on every run; a seed derived from a public label</dd>
+<dt>Choice</dt><dd>Seed = SHA-256 of <code>KYA test key: </code> + a label such as <code>principal C0042</code> (<code>synthetic_key</code>, <code>common/ed25519.py:50-53</code>). Agent A0007 keeps the published RFC 8037 key.</dd>
+<dt>Why</dt><dd>Ed25519 is deterministic, so every laptop builds byte-identical signed mandates and goldens (invariant 9), and no private key is stored in git. These are test fixtures for synthetic people; a real customer's key is made at random on their phone.</dd>
+<dt>What would break</dt><dd>"Random keys per run would change every golden file on every build"; committed random keys would put private keys in git (<code>signatures-and-keys.md</code> §3).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Is the IFSC in upper or lower case?">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span> (<code>docs/CONTEXT.md</code> §1: "the recommendation was lower case; the lead chose upper case"); <code>docs/decisions/payee-identifiers.md</code>; contract 1.9.0</dd>
+<dt>Options</dt><dd>(1) Everything lower case, one rule, no contract change; (2) the IFSC upper case, as banks and RBI print it and as the bank already wrote it</dd>
+<dt>Choice</dt><dd>(2): names typed online are lower case, codes printed on paper (IFSC, consumer numbers) upper case</dd>
+<dt>Why</dt><dd>A value pasted from a bank statement already has the stored spelling. Matching never depends on case anyway, because both sides go through the same functions.</dd>
+<dt>What would break</dt><dd>Nothing for matching. The cost was paid at once: <code>EVENTS.md</code>'s example and golden G05's scam account became <code>acct:50100012345678@FAKE0000123</code>.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="What happens to a space inside an id?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>payee-identifiers.md</code>, "Spaces", corrected on 9 December 2026); contract 1.9.1</dd>
+<dt>Options</dt><dd>Remove every space (the first version, <code>3bb868e</code>); or trim around the value, remove spaces inside account and consumer numbers only, and refuse a space anywhere else</dd>
+<dt>Choice</dt><dd>The second (<code>479d312</code>)</dd>
+<dt>Why</dt><dd>People type numbers in groups, and the digits stay in order. Joining <code>ramesh k@okfake</code> into <code>rameshk@okfake</code> could silently turn one payee into a different, valid one.</dd>
+<dt>What would break</dt><dd>A mistyped id could match someone else's real one, and the bank's own test, which expects <code>bad id@okfake</code> to be refused, failed (<code>bank/tests/test_logging.py:201</code>).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="What does verify_request leave out?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>signatures-and-keys.md</code> §2; <code>common/http_signatures.py:18-20</code>), following <span class="kind design">the design</span>'s split of who checks what (p.6)</dd>
+<dt>Options</dt><dd>One function that also checks the registry, the clock and the nonce; or a pure check of the headers and the signature, with the rest left to the gateway</dd>
+<dt>Choice</dt><dd>The pure check. Registration and revocation, freshness and nonce reuse are step 1.9's gateway checks.</dd>
+<dt>Why</dt><dd>They need the registry, a clock and memory, and <code>common/</code> holds pure functions only (<code>common/AGENTS.md</code>, "Rules").</dd>
+<dt>What would break</dt><dd>A clock or a memory inside <code>common/</code> would make the same call give different answers in the bank, the scorer and the tests (our reasoning; no document says this).</dd>
+</dl>
+</aside>
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>Check the example mandate's signature with the command step 1.7 later built on <code>mandate_signature_valid</code>. The last line is the command <code>kya.py</code> ran for us.</p>
+<pre data-capture="1-1-mandate-check"></pre>
+</aside>
+
+<p>To repeat the demos, run the scripts named in the captures from the repo's root with the project's Python. They write nothing and need no server.</p>
+
+<h2>Tests</h2>
+
+<table class="compact">
+<thead><tr><th>File</th><th>What it proves</th></tr></thead>
+<tbody>
+<tr><td><code>common/tests/test_ed25519.py</code></td><td>RFC 8037 Appendix A and RFC 8032 §7.1 reproduced exactly; any changed byte, wrong key or broken signature fails without raising; private JWKs and second spellings refused; the small-order values recomputed; synthetic keys fixed; mandates tampered field by field, and nested 5,000 deep</td></tr>
+<tr><td><code>common/tests/test_http_signatures.py</code></td><td>RFC 9421 B.2.6 base, headers and check byte for byte; RFC 9530 digests; a changed method, path, host, port, query or covered header fails; another site's signature fails here; odd URLs and look-alike header names refused; the required parts can only grow</td></tr>
+<tr><td><code>common/tests/test_structured_fields.py</code></td><td>The B.2.6 headers read and rewritten; every refused shape refused</td></tr>
+<tr><td><code>common/tests/test_identifiers.py</code></td><td>Messy input becomes the one spelling; normalising twice changes nothing; RBI's letter-O warning case refused; every payee id in the examples already normalised</td></tr>
+<tr><td><code>common/tests/test_schema_patterns.py</code></td><td>From the bug-fix round: no contract pattern accepts a trailing newline</td></tr>
+</tbody>
+</table>
+
+<aside class="box try">
+<p>All five files at the pinned commit:</p>
+<pre data-capture="1-1-tests"></pre>
+</aside>
+
+<p>The published values in these files were copied from the RFC texts, not produced by our code, so they check it independently (the header of each file says which appendix). Golden mandates are checked too: <code>tests/test_golden_sessions.py</code> verifies each one with its customer's device key.</p>
+
+<h3>One test, line by line</h3>
+
+<pre data-excerpt="common/tests/test_ed25519.py:199-211" data-anchor="@pytest.mark.parametrize("></pre>
+<ol class="lines">
+<li><span class="at">199–200</span><span>Seven y values (the five small-order ones, then p and p + 1, which are second spellings of 0 and 1), each with the sign bit off and on: 14 cases.</span></li>
+<li><span class="at">202–206</span><span>Build the 32 bytes of such a key and wrap them as a JWK, as a forged card would.</span></li>
+<li><span class="at">207–208</span><span><code>public_key_from_jwk</code> must refuse it.</span></li>
+<li><span class="at">210–211</span><span>The trivial signature (the neutral point as R, zero as S) must not verify over <code>b"pay the attacker"</code>.</span></li>
+</ol>
+
+<aside class="box try">
+<p>That test's 14 cases and the test that recomputes the points, by name:</p>
+<pre data-capture="1-1-weak-key-tests" data-lines="7-12,25-25"></pre>
+</aside>
+
+<h2>What went wrong</h2>
+
+<aside class="box wrong" data-title="A weak public key made every signature check worthless">
+<p><strong>Problem:</strong> the first version passed any 32-byte key to the library. With a small-order point as the public key, a trivial signature can pass the library's own check, so an agent card holding such a key would let anyone "sign" for it. <strong>Found by:</strong> an independent subagent review of 1.1 (a) that saw the code but not the author's reasoning (<code>docs/LEARNING_LOG.md</code>, step 1.1 (a)). <strong>Fix</strong> (<code>02a5754</code>, before the commit): <code>public_key_from_jwk</code> refuses the five y values and any y ≥ p, and a test recomputes the values from the curve equation instead of trusting the constants. <strong>Rule kept:</strong> get a subagent to review security code, giving it the code, not your conclusions (<code>docs/CONTEXT.md</code> §7).</p>
+</aside>
+
+<table class="compact">
+<thead><tr><th>Problem</th><th>Fix</th><th>Rule kept</th></tr></thead>
+<tbody>
+<tr><td>A mandate nested thousands of levels deep raised <code>RecursionError</code> (1.1 (a) review)</td><td>Caught: "not valid" (<code>common/ed25519.py:147</code>)</td><td>A check that crashes must never be mistaken for one that passed (invariant 4)</td></tr>
+<tr><td>A signature made for another site verified at the bank (1.1 (c) review)</td><td><code>authority=</code> required (<code>d55c800</code>)</td><td>Compare <code>@authority</code> with your own name</td></tr>
+<tr><td><code>created="soon"</code> verified; unknown parameters passed (same review)</td><td>Types checked, unknown names refused</td><td>Typed, known parameters only</td></tr>
+<tr><td>A header value that wasn't text raised (same review)</td><td>Reported as <code>malformed</code></td><td>Odd input is an answer, never an exception</td></tr>
+<tr><td>A caller could pass <code>required=()</code>, so a signature covering nothing verified (same review)</td><td><code>also_required</code> (<code>154d72a</code>)</td><td>The minimum covered set can only grow</td></tr>
+<tr><td>Removing every space joined <code>ramesh k@okfake</code> into another id (the bank's own test)</td><td>The space rule (<code>479d312</code>, contract 1.9.1)</td><td>When a teammate's test fails after your change, read its intent first</td></tr>
+<tr><td>The bank built its own payee ids: it refused an account number typed with spaces, but saved a UPI id with no <code>@</code>, a 10-character IFSC and an IFSC with the letter O</td><td>It calls <code>common/identifiers.py</code> (<code>93e728a</code>)</td><td>Payee ids are built in one place</td></tr>
+<tr><td>Tests wrote 372 sessions into the real <code>data/raw/</code></td><td><code>KYA_LOG_DIR</code>, set for every test run by the root <code>conftest.py</code> (<code>3f14e9f</code>)</td><td>Test traffic never reaches the dataset</td></tr>
+<tr><td>Stealth bots logged <code>automation_flag: null</code> and user agents no real Chrome sends</td><td>What a person's Chrome presents (<code>9082a1b</code>)</td><td>A bot must be exactly as good as its definition</td></tr>
+<tr><td>Every <code>^…$</code> contract pattern accepted a value plus a newline</td><td><code>ContractValidator</code> reads a final <code>$</code> as end of text (<code>45109ae</code>)</td><td>Use <code>fullmatch</code> in Python</td></tr>
+<tr><td>Golden user agents said <code>Chrome/131.0</code></td><td><code>Chrome/131.0.0.0</code> (<code>57db5ab</code>, contract 1.9.2)</td><td>Goldens use what real software sends</td></tr>
+</tbody>
+</table>
+
+<p>The first five rows came from the independent reviews of 1.1 (a) and 1.1 (c) (<code>docs/LEARNING_LOG.md</code>; <code>154d72a</code>'s message). The rest are the bug-fix round that followed, seven fixes in all, of which the space rule was caught by the bank's own test; how the others were first noticed isn't recorded.</p>
+
+<h2>Numbers</h2>
+
+<table class="compact">
+<thead><tr><th>Number</th><th>What it is</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td class="num"><span data-source="common/ed25519.py:46">32</span> bytes</td><td>An Ed25519 seed</td><td><code>common/ed25519.py:46</code></td></tr>
+<tr><td class="num"><span data-source="common/ed25519.py:30">43</span></td><td>Characters in a public key or a thumbprint, base64url</td><td><code>common/ed25519.py:30</code></td></tr>
+<tr><td class="num"><span data-source="common/ed25519.py:31">86</span></td><td>Characters in a signature, base64url</td><td><code>common/ed25519.py:31</code></td></tr>
+<tr><td class="num"><span data-source="common/ed25519.py:38"><code>2**255 - 19</code></span></td><td>The field prime p</td><td><code>common/ed25519.py:38</code></td></tr>
+<tr><td class="num">8 and <span data-source="common/tests/test_ed25519.py:193">5</span></td><td>Small-order points, and their different y values</td><td>the capture above; <code>common/tests/test_ed25519.py:193</code></td></tr>
+<tr><td class="num">3</td><td>Parts every signature must cover: <span data-source="common/http_signatures.py:49"><code>"@method", "@authority", "@path"</code></span></td><td><code>common/http_signatures.py:49</code></td></tr>
+<tr><td class="num">6</td><td>Signature parameters accepted, <span data-source="common/http_signatures.py:52"><code>created</code></span> to <code>tag</code></td><td><code>common/http_signatures.py:52</code></td></tr>
+<tr><td class="num"><span data-source="common/structured_fields.py:31">999_999_999_999_999</span></td><td>The largest whole number a header may carry (15 digits)</td><td><code>common/structured_fields.py:31</code></td></tr>
+<tr><td class="num">429 bytes</td><td>The demo's signature base</td><td>the capture above</td></tr>
+<tr><td class="num">4</td><td>Payee schemes: <span data-source="common/identifiers.py:107">upi, acct, bbps or merchant</span></td><td><code>common/identifiers.py:107</code></td></tr>
+<tr><td class="num"><span data-source="common/identifiers.py:30">11 characters</span></td><td>An IFSC</td><td><code>common/identifiers.py:30</code></td></tr>
+<tr><td class="num">7</td><td>Different payee ids in the goldens' payments, all already normalised</td><td>the capture above</td></tr>
+<tr><td class="num">209</td><td>Tests in the five files, all passing</td><td>the capture in "Tests"</td></tr>
+<tr><td class="num">14 in 46 min</td><td>Commits from <code>02a5754</code> (19:44:25) to <code>0ac513f</code> (20:30:38)</td><td><code>git log</code></td></tr>
+<tr><td class="num"><span data-source="results/latency/latency.json#steps.2.p95_ms">1.728</span> ms</td><td>p95 of "Mandate rules and signature check (Ed25519 verify)"; the design's target is under 1 ms</td><td><code>results/latency/latency.json</code>, <code>steps[2]</code></td></tr>
+</tbody>
+</table>
+
+<p class="limit">The latency row that includes the Ed25519 check is over its design target at p95 (1.728 ms against "under 1 ms", design p.21). <code>docs/CONTEXT.md</code> suggests a cache for the signature check; it isn't built.</p>
+
+<p>Not computed: how often the library alone accepts a trivial signature for each small-order key (the primer measures it; this chapter doesn't repeat it), how many lines of <code>common/http_signatures.py</code> are code rather than comments (against the "about 200–250 lines" claim), and how PyNaCl would treat the same weak keys.</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Add <code>cryptography</code> to the core dependencies in <code>pyproject.toml</code> and run <code>python kya.py setup</code>.</li>
+<li>Fetch the RFC texts (8037, 8032, 9421, 9530) into a scratch folder and copy their published values into <code>common/tests/test_ed25519.py</code> and <code>test_http_signatures.py</code> before writing any code.</li>
+<li>Add a strict <code>b64url_decode</code> to <code>common/jwk.py</code>.</li>
+<li>Write <code>common/ed25519.py</code>: key from seed, <code>public_jwk</code>, <code>sign</code>, a <code>verify</code> that never raises, weak-key refusal with the test that recomputes the five values; then <code>synthetic_key</code>, <code>sign_mandate</code>, <code>mandate_signature_valid</code> with tamper and deep-nesting tests.</li>
+<li>Contract 1.8.0: sign the example and the golden mandates (<code>simulation/golden/scenarios.py</code>, then <code>python kya.py golden</code>) and verify them in tests.</li>
+<li>Write <code>common/identifiers.py</code> with the 1.9.1 space rule from the start; write the rules into <code>contracts/EVENTS.md</code>; make the bank's <code>format_payee_id</code> call it.</li>
+<li>Write <code>common/structured_fields.py</code> from B.2.6's two headers, with the refusal list.</li>
+<li>Write <code>common/http_signatures.py</code>: B.2.6 byte for byte first, then the agent-style cases (tampering, host, port, query, labels, another site, odd URLs, <code>also_required</code>).</li>
+<li>Ask an independent reviewer for each piece, giving it the code only; turn each finding into a failing test, then fix it.</li>
+<li>Done when the five test files pass (209 at the pin) and the example mandate verifies (<code>test_examples_agree.py</code>; later, <code>python kya.py mandate check</code>).</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p class="q">Your test keys come from a public string. Can't anyone forge your customers' mandates?</p>
+<p class="a">For the synthetic customers, yes, and on purpose: they are test fixtures, so every laptop rebuilds identical signed data (invariant 9). A real customer's key is made at random on their phone and never leaves it. The checking code is the same either way; only where the key comes from changes.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Why write your own RFC 9421 instead of using a library?</p>
+<p class="a">We need a small part of it: Ed25519 and the parts Web Bot Auth uses. Our code reproduces the RFC's own Ed25519 example byte for byte, so it interoperates; it refuses every header shape it doesn't need; and every line can be explained.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">What is a small-order key, and why do you care?</p>
+<p class="a">One of eight special curve points. Used as a public key, it can let a trivial signature pass the library's check. We refuse their five y values before the library sees the key, and a test recomputes those values from the curve equation.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">An attacker types Ramesh@OKFAKE instead of ramesh@okfake. Does that dodge your payee checks?</p>
+<p class="a">No. The mandate, the customer's records and the payment all go through the same function, so both become <code>upi:ramesh@okfake</code> and match. A value that can't be a payee is refused, never treated as "different".</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Does your scorer check the HTTP signature?</p>
+<p class="a">No: its input is a JSON event log. The bank's gateway checks each request and logs the result as an <code>agent_identity</code> event; the scorer checks the mandate's signature itself (design p.6).</p>
+</aside>
+
+<h2>Check yourself</h2>
+
+<aside class="box check">
+<ol>
+<li>Why does <code>verify_request</code> take the checker's own <code>authority</code> instead of reading the request's <code>Host</code> header?</li>
+<li>Which three parts must every signature cover, and can a caller drop one?</li>
+<li>Why is <code>acct:5010 0012-345678@fake0000123</code> accepted while <code>upi:billpay help@okfake</code> is refused?</li>
+<li>In the toy, why did "amount changed" still verify, and which line of our real base prevents that?</li>
+</ol>
+</aside>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li>The sender chooses the <code>Host</code> header. Trusting it would let an agent's genuine signature for another site be replayed to the bank and verify (the 1.1 (c) review's finding).</li>
+<li><code>@method</code>, <code>@authority</code> and <code>@path</code> (<code>REQUIRED_COMPONENTS</code>). No: <code>also_required</code> can only add parts (<code>154d72a</code>).</li>
+<li>Spaces and hyphens inside an account number are typing groups, and the digits stay in order; the IFSC is upper-cased. A space inside a UPI id can't be removed safely, because the joined id could be someone else's.</li>
+<li>The toy's base left the amount out, so the signature said nothing about it. Line 4, <code>"content-digest"</code>, covers a SHA-256 of the whole body, amount included.</li>
+</ol>
+</section>
+
+</section>

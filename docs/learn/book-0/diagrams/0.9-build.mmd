@@ -1,0 +1,5 @@
+flowchart TB
+  A["scenarios.py: one script per golden,<br/>SessionBuilder with a fixed seed"] --> C["render_files(): the exact text<br/>of the three files"]
+  C -- "kya.py golden" --> F[("contracts/golden/<br/>committed files")]
+  C -- "each test run" --> T{"same text as the<br/>committed file?<br/>if not, it fails"}
+  F -.-> T

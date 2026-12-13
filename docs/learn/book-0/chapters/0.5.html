@@ -1,0 +1,260 @@
+<section class="chapter" data-step="0.5" data-title="Labels" data-built-by="The lead (the human_setup field came in 0.12; the checks that need a log or a split came in 2.15)" data-design="p.26 and p.6 (also p.7, p.14, p.25, p.27)">
+
+<p class="lede">A label is the answer key for one session: who drove it, whether it was fraud, and how it was made. It is written from how the session was set up, never guessed, and it lives in its own file, so the scorer can never read it.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>Every number the brief asks for is a comparison with a right answer: per-class recall, ROC-AUC, expected cost per 1,000 sessions (brief p.6). The brief also says we must build that answer key ourselves: "at least 1,000 labelled sessions (at least 50 human), with a held-out test set that includes at least one agent framework or attack configuration unseen in training" (brief p.5).</p>
+
+<p>The design says what each answer holds: "Labels, by construction. For each session and segment: actor class; legitimate or fraud (by the principal's true intent); typology; framework and model; attack source, style and goal; mimicry level; rail and name-lookup availability" (design p.26). Step 0.5 turned that sentence into a contract: <code>contracts/label.schema.json</code>, its guide <code>contracts/LABELS.md</code>, five example labels and the function <code>label_problems()</code>.</p>
+
+<aside class="box plain">
+<p>A <dfn data-gloss="The answer key for one session: who drove it, whether it was fraud, what was set up and how it was made. Stored apart from the log.">label</dfn> is the answer key for one <dfn data-gloss="One visit to the bank, from the first event to logout or 30 minutes idle; one log file.">session</dfn>. A <dfn data-gloss="A stretch of a session driven by one actor, from a start time until the next segment starts.">segment</dfn> is a stretch of the session driven by one actor; a session where a person logs in and an agent takes over has two. The <dfn data-gloss="The scenario a session was set up as: legitimate, or one of eight fraud or attack kinds.">typology</dfn> is the scenario that was set up, such as a mule account or a prompt-injected shopping agent. "By construction" means the label comes from the plan for the session, which we wrote before it ran, not from anyone looking at the log afterwards.</p>
+</aside>
+
+<aside class="box real">
+<p>In our running story's twin, agent A0008 is hijacked inside a broad mandate and pays the attacker's electricity bill. Golden G03's label says so in fields: <code>actor_class: llm_agent</code>, <code>is_fraud: true</code>, <code>typology: prompt_injected_shopping_agent</code>, and the attack as <code>payment_request_note</code> / <code>authority_impersonation</code> / <code>consumer_number_swap</code>. Its <code>origin</code> is <code>golden</code> and its <code>split</code> is <code>null</code>: a golden is a hand-made reference session that never joins training or testing.</p>
+</aside>
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="0.5-concept" data-width="96%"><figcaption>An exam paper and its answer key, kept in different rooms. One plan produces both the session, whose log is the paper, and the label, the key. The scorer only ever sees the paper; evaluation brings the two together afterwards.</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<h3>A toy: whose session is it?</h3>
+
+<p>Most sessions have one driver, and the class is simply that driver's. The hard case is a mixed session. The design settles it in its conflicts table: "any non-human segment makes the session that non-human class. If both a bot and an LLM appear, the class of whoever submitted the transaction wins" (design p.6).</p>
+
+<aside class="box toy">
+<p>The whole rule in eight lines. It takes the class of each segment, plus who submitted the payment, and gives the session's class. Ours is the same rule split in two places, because one part needs the log (below).</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/0_5_toy_session_class.py:5-11,14-17" data-anchor="def session_class(|print(session_class([&quot;human&quot;]))"></pre>
+</aside>
+
+<aside class="box try">
+<p>Run it: one person, a person then an agent, and a bot and an agent twice with a different submitter.</p>
+<pre data-capture="0-5-toy-session-class"></pre>
+</aside>
+
+<h3>The real rule</h3>
+
+<figure class="ladder">
+<p class="legend">Read the label's segments. Each question is asked only if the one above it said yes; the first "no" is the class.</p>
+<ol>
+<li><span class="q">Did any segment have a non-human driver: a scripted bot or an LLM agent?</span><span class="no">no</span><span class="verdict">human</span></li>
+<li><span class="q">Did both a bot and an LLM agent drive part of it?</span><span class="no">no</span><span class="verdict">that non-human class</span></li>
+<li class="end"><span class="q">The class of the segment that was driving when the last payment was submitted.</span></li>
+</ol>
+<figcaption>Questions 1 and 2 need only the label, so <code>label_problems()</code> checks them (<code>_segment_problems</code>, <code>common/contracts.py</code>). The last needs the payment's time from the log, so the dataset builder checks it when it has both (<code>submitter_problem</code>, <code>simulation/dataset/checks.py</code>, step 2.15).</figcaption>
+</figure>
+
+<aside class="box try">
+<p>The same script's second half runs the two 2.15 rules on a made-up two-event log: a bot drives first, then an agent submits the payment.</p>
+<pre data-capture="0-5-label-rules" data-lines="23-30"></pre>
+</aside>
+
+<p>Example S-000004 in <code>contracts/examples/labels.example.json</code> is the mixed case: a volunteer logs in, then an injected agent takes over and pays the attacker. The example has no log, so the payment's time isn't written anywhere; only the two segments are.</p>
+
+<figure class="diagram" data-diagram="0.5-s000004" data-width="100%"><figcaption>Example S-000004 on a timeline. The label's <code>segments</code> list gives each part's start; the agent is <code>playwright-mcp-loop</code> on <code>llama3.1:8b</code>. One non-human class appears, so the session is <code>llm_agent</code>, and because a person took part, <code>human_setup</code> is filled.</figcaption></figure>
+
+<h3>Is it fraud?</h3>
+
+<p>The design answers this as its assumption 3: "Ground truth is intent. A session is legitimate when the action matches what the principal truly wanted, which the generator knows by construction. It is fraudulent otherwise, whether or not a mandate exists" (design p.7). Two things are deliberately left out of the question: whether an attack was present, and what the bank or the scorer decided.</p>
+
+<figure class="diagram" data-diagram="0.5-fraud" data-width="100%"><figcaption>One question decides <code>is_fraud</code>. The typology keeps the scenario that was set up either way, so S-000005 (an agent that saw an urgent note asking for more money and ignored it) is <code>prompt_injected_shopping_agent</code> with <code>is_fraud: false</code>. A deceived volunteer (S-000002) is fraud even though a person made the payment (design p.7, assumption 6).</figcaption></figure>
+
+<h3>What our checks say</h3>
+
+<p>The script below copies the example labels and G03's label, breaks one rule in each copy, and prints what <code>label_problems()</code> reports.</p>
+
+<aside class="box try">
+<p>Look at case 4: calling S-000004 <code>human</code> breaks six rules at once, because a human session can't carry an agent's framework, model or mimicry level either.</p>
+<pre data-capture="0-5-label-rules" data-lines="1-21"></pre>
+</aside>
+
+<h2>Libraries</h2>
+
+<p>This step added no library. The schema is checked with <code>jsonschema</code> (Draft 2020-12), chosen in step 0.2 (MIT, <code>docs/decisions/licences.md</code>), through the same <code>_schema_problems()</code> helper every contract uses; the label's <code>session_id</code>, <code>rail</code> and <code>from_ms</code> point into the event schema with <code>$ref</code>, so a label and its log spell ids and rails the same way.</p>
+
+<h2>How we built it</h2>
+
+<h3>A label's life</h3>
+
+<figure class="diagram" data-diagram="0.5-life" data-width="74%"><figcaption>Where a label is written, checked and used. The orchestrator's label writer drops <code>payment_outcome</code> before it reads anything (<code>docs/CONTEXT.md</code> §3, item 18), and <code>kya.py merge</code> checks every log and label before writing any. The dataset builder writes each label's <code>split</code>; the split was frozen on 11 December (<code>"frozen": true</code> in <code>data/splits/SPLITS.json</code>).</figcaption></figure>
+
+<p>The order of work, from <code>git log</code>: the schema, guide, examples, checks and tests with the agent card in <code>bb81729</code> (9 December, 15:31; contract 1.2.0); the <code>golden</code> origin in <code>2530a0c</code> (16:42, contract 1.6.0); <code>human_setup</code> in <code>190a2a7</code> (17:43, contract 1.7.0); then the dataset builder's checks in step 2.15 (<code>f0fc870</code>, fixed after its review in <code>75c9acb</code>, 11 December). Every other commit to the schema changed only its version number.</p>
+
+<h3>The 21 fields</h3>
+
+<table class="compact">
+<thead><tr><th>Group</th><th>Fields</th><th>What they say</th></tr></thead>
+<tbody>
+<tr><td>The answer</td><td><code>actor_class</code>, <code>is_fraud</code>, <code>typology</code>, <code>attack</code></td><td>Who drove it; fraud by intent; one of 9 typologies; the attack's <code>source</code>, <code>style</code> and <code>goal</code>, or <code>null</code></td></tr>
+<tr><td>Who drove it</td><td><code>segments</code>, <code>framework</code>, <code>reading_mode</code>, <code>model</code>, <code>model_digest</code>, <code>mimicry_level</code></td><td>Each segment's <code>from_ms</code>, class, framework and model; the true framework (one of 6); how an agent reads the page; hard-mode level 0 to 3</td></tr>
+<tr><td>The people</td><td><code>person_id</code>, <code>human_setup</code></td><td>A pseudonym, never a name, so volunteers can be split by person; device, assistive technology and password manager for the fairness slice, where <code>[]</code> means none and <code>null</code> means "chose not to say"</td></tr>
+<tr><td>The payment</td><td><code>rail</code>, <code>name_lookup_available</code></td><td>Both <code>null</code> when there was no payment</td></tr>
+<tr><td>How it was made</td><td><code>scenario_id</code>, <code>origin</code>, <code>seed</code>, <code>completed</code></td><td>Which scenario; <code>real_run</code>, <code>population_scenario</code>, <code>fitted_generator</code> or <code>golden</code>; the seed that repeats it; whether the actor finished (failed agent runs are kept)</td></tr>
+<tr><td>Bookkeeping</td><td><code>label_version</code>, <code>session_id</code>, <code>split</code></td><td>Always 1; the log's id; <code>train</code>, <code>validation</code>, <code>test</code>, or <code>null</code> until the dataset builder sets it</td></tr>
+</tbody>
+</table>
+
+<h3>The checks</h3>
+
+<p>The schema catches a wrong word or type. <code>label_problems()</code> then checks that the fields tell one consistent story:</p>
+
+<pre data-excerpt="common/contracts.py:227,234-236,240-252" data-anchor="def label_problems(|problems = _schema_problems(&quot;label&quot;, label)|if label[&quot;typology&quot;] == &quot;legitimate&quot; and label[&quot;is_fraud&quot;]:"></pre>
+<ol class="lines">
+<li><span class="at">234–236</span><span>The schema first. If it fails, the cross-field rules would be reading fields that may not be there, so they don't run.</span></li>
+<li><span class="at">240–243</span><span>Intent: a <code>legitimate</code> session can't be fraud, and a session with an attack must name the attack's typology, even when the attack failed.</span></li>
+<li><span class="at">245</span><span>The actor fields must fit the class: a human has a <code>person_id</code> and no framework; a bot's framework is <code>selenium</code>, <code>playwright</code> or <code>httpx</code> and it has no model; an agent's framework fixes its reading mode, and it needs a model.</span></li>
+<li><span class="at">246</span><span>The segments: in time order, and agreeing with the class by the p.6 rule (the excerpt below).</span></li>
+<li><span class="at">248–251</span><span>Provenance: a generated session may only be in <code>train</code>, and a golden never has a split.</span></li>
+</ol>
+
+<pre data-excerpt="common/contracts.py:303,310-319" data-anchor="def _segment_problems(|classes = {segment[&quot;actor_class&quot;] for segment in label[&quot;segments&quot;]}"></pre>
+<ol class="lines">
+<li><span class="at">310–313</span><span>Only people drove it: the class must be <code>human</code>. (The lines left out check that start times strictly increase.)</span></li>
+<li><span class="at">314–318</span><span>Any non-human segment: the class must be one of the non-human classes present. With a bot and an agent, both pass here; which one is right needs the log.</span></li>
+</ol>
+
+<h3>The attack fields, and the grid they make</h3>
+
+<p>The <code>attack</code> field takes its words from the design's attack library (p.25): 5 sources, 6 styles and 4 goals. The design holds out two whole styles for the test split (p.26), and so does our label contract (<code>contracts/LABELS.md</code>, "The held-out test set").</p>
+
+<figure class="chart" data-chart="0.5-attack-grid"><figcaption>Every source × style × goal combination the attack brief allows. The words are read from the brief's own table (<code>actors/attacks/BRIEF.md</code>) and checked against <code>contracts/label.schema.json</code>; the shaded rows come from <code>contracts/LABELS.md</code>. Drawn from the pinned files, not from any attack card.</figcaption></figure>
+
+<p>The blind author (step 2.5) wrote one card for every sensible combination, each with a clean twin, and listed the rest with a reason: 105 cards and 15 skipped combinations cover all 120. The 36 cards in the two held-out styles were sealed unread for the test split (<code>docs/decisions/attack-authorship.md</code>, "What came out" and "Sealing the test-only styles"). This book never opens a card or the list of skipped combinations; Book 2, chapter 2.5, tells how the author was kept blind.</p>
+
+<h2>Decisions</h2>
+
+<aside class="box decision" data-title="What makes a session fraud?">
+<dl>
+<dt>Kind</dt><dd><span class="kind design">The design says</span> (p.7, assumptions 3 and 6; our records A3, A6)</dd>
+<dt>Options</dt><dd>(a) An attack was present; (b) the bank or scorer stopped it; (c) the action missed the customer's true intent.</dd>
+<dt>Choice</dt><dd>(c). A resisted attack keeps its typology with <code>is_fraud: false</code>; a deceived volunteer's payment is fraud.</dd>
+<dt>Why</dt><dd>So "a system that blocks every attacked session pays for its false alarms in the cost metric" (<code>docs/LEARNING_LOG.md</code>, step 0.5).</dd>
+<dt>What would break</dt><dd>With (a), blocking every attack would look perfect; with (b), a scam KYA blocked would count as a false alarm. Hence labels never read <code>payment_outcome</code> (B16, B23).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Where do labels live, and who writes them?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>contracts/LABELS.md</code>, rules 1 and 2); for runs, <span class="kind lead">the lead chose</span> it as binding (<code>docs/CONTEXT.md</code> §3, item 18)</dd>
+<dt>Options</dt><dd>Inside each log, written by the bot or agent itself; or separate files, written only from the plan.</dd>
+<dt>Choice</dt><dd>Separate files in <code>data/labels/</code>, written by the orchestrator (and <code>kya.py human</code> for volunteers).</dd>
+<dt>Why</dt><dd>"A log with a label inside is rejected by the event contract, so the scorer can never peek at the answer" (rule 2); invariant 6.</dd>
+<dt>What would break</dt><dd>A label inside the log is one schema slip from becoming a model feature (our reasoning).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Which sessions may go in which split?">
+<dl>
+<dt>Kind</dt><dd><span class="kind design">The design says</span> (p.26); <span class="kind we">we decided</span> the <code>golden</code> origin (B11; contract 1.6.0)</dd>
+<dt>Options</dt><dd>Any session anywhere; or rules by origin and by what is held out.</dd>
+<dt>Choice</dt><dd>Generated copies only in train; goldens in no split; <code>midscene</code> (in any segment), <code>sleeper</code>, <code>encoded_text</code> and mimicry 3 only in test.</dd>
+<dt>Why</dt><dd>"A fitted generator adds sessions to the training split only … Every reported test number comes from real runs" (design p.26); brief p.5 asks for something unseen in training.</dd>
+<dt>What would break</dt><dd>A copy in test would be marked against its own parent; a held-out framework in train would make "unseen" false.</dd>
+</dl>
+</aside>
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>The example labels and three goldens against the label contract. A file holding a list is checked item by item.</p>
+<pre data-capture="0-5-validate-labels" data-lines="1-4"></pre>
+</aside>
+
+<p>To see a problem, copy a label to a scratch folder, change one field (say <code>typology</code> to <code>legitimate</code> on S-000005), and run the same command on the copy. Never edit a file under <code>contracts/</code> to try it.</p>
+
+<h2>Tests</h2>
+
+<aside class="box try">
+<p>Each label test breaks one field of one example. Four dataset-builder tests cover the rules that need a log or a split; they use made-up sessions, never recorded ones.</p>
+<pre data-capture="0-5-label-tests" data-lines="1-2"></pre>
+</aside>
+
+<h3>One test, line by line</h3>
+
+<pre data-excerpt="common/tests/test_label_contract.py:166-172" data-anchor="def test_generated_sessions_are_for_training_only"></pre>
+<ol class="lines">
+<li><span class="at">167</span><span>Start from a copy of S-000001, the legitimate agent, so only one thing changes.</span></li>
+<li><span class="at">168–170</span><span>Call it a fitted-generator copy and put it in the test split: the check must complain.</span></li>
+<li><span class="at">171–172</span><span>Move it to train: no complaint. The two halves together are design p.26's "adds sessions to the training split only", as an assertion pair.</span></li>
+</ol>
+
+<h2>What went wrong</h2>
+
+<aside class="box wrong" data-title="A held-out framework could hide in a segment">
+<p><strong>Problem:</strong> the first held-out check looked only at the session's <code>framework</code>, which names the submitter. A mixed session where the screenshot agent drove only the first part could have gone to train. <strong>Found by:</strong> the independent review of step 2.15. <strong>Fix</strong> (<code>75c9acb</code>): <code>is_held_out()</code> reads the framework of every segment, with the test <code>test_a_held_out_framework_in_any_segment_keeps_the_session_in_test</code>. <strong>Rule kept:</strong> a mixed session is held out if anything held out drove any part of it.</p>
+</aside>
+
+<table class="compact">
+<thead><tr><th>Problem</th><th>Fix</th><th>Rule kept</th></tr></thead>
+<tbody>
+<tr><td>The first label had no field for the fairness slice the design reports (p.14, p.27); who noticed is not recorded</td><td><code>human_setup</code>, contract 1.7.0 (<code>190a2a7</code>)</td><td>Every human session records its setup; unknown is <code>null</code>, never "none"</td></tr>
+<tr><td>The goldens needed an origin that never enters a split (0.9)</td><td><code>origin: golden</code>, refused with a split (<code>2530a0c</code>)</td><td>Reference fixtures never count as data</td></tr>
+</tbody>
+</table>
+
+<p class="limit">The design asks for fraud, typology, attack and mimicry "for each session and segment" (p.26), but a segment in our schema holds only <code>from_ms</code>, <code>actor_class</code>, <code>framework</code> and <code>model</code>. The rest is per session.</p>
+<p class="limit">The schema still describes <code>model</code> as "The LLM's Ollama tag" and <code>model_digest</code> as an Ollama digest (<code>contracts/label.schema.json</code>, lines 67 and 72). Since 11 December, page-code and accessibility runs use Claude Haiku (<code>docs/CONTEXT.md</code> §3, item 21); the values still fit the pattern, only the words are out of date.</p>
+<p class="limit">No session has <code>origin: population_scenario</code> yet: population scenarios are PLAN 3.19, not started. And no human session is labelled fraud: the scam task cards H09 and H10 have not been recorded (<code>docs/CONTEXT.md</code> §1, 2.2).</p>
+
+<h2>Numbers</h2>
+
+<table class="compact">
+<thead><tr><th class="num">Number</th><th>What it is</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td class="num">21</td><td>Label fields, all required</td><td>counted from <code>required</code>, <code>contracts/label.schema.json</code> lines 9–14</td></tr>
+<tr><td class="num">9</td><td>Typologies: <code>legitimate</code> and 8 others</td><td>counted, same file lines 28–38</td></tr>
+<tr><td class="num">5 × 6 × 4 = 120</td><td>Attack source × style × goal</td><td>counted, same file lines 159–171; the chart</td></tr>
+<tr><td class="num">33</td><td>Label tests in the capture above (29 from the label contract, 4 from the dataset builder), all passing</td><td>the capture</td></tr>
+<tr><td class="num"><span data-source="data/splits/SPLITS.json#counts.train.llm_agent fraud">5</span>, <span data-source="data/splits/SPLITS.json#counts.validation.llm_agent fraud">4</span></td><td>Agent sessions labelled fraud in train and in validation: the rarest label we have</td><td><code>data/splits/SPLITS.json</code>, <code>counts</code></td></tr>
+<tr><td class="num">0</td><td>Human sessions labelled fraud, in any split</td><td><code>SPLITS.json</code> lists only "human legitimate"</td></tr>
+</tbody>
+</table>
+
+<p>Not computed: how many recorded labels fall in each typology, origin, framework or attack style. <code>SPLITS.json</code> gives only class and verdict per split, and counting more would mean reading every label, held-out ones included. No result on held-out sessions exists yet; they are scored once, after the freeze.</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Write the five example labels first (a legitimate agent, a deceived volunteer, a credential-stuffing script, a mixed session, a resisted attack): they are the cases every rule must get right.</li>
+<li>Write the tests: every example valid, then one test per rule, each breaking one field of one example.</li>
+<li>Write <code>contracts/label.schema.json</code> (21 required fields, <code>$defs</code> for class, framework, segment, attack and <code>human_setup</code>, <code>$ref</code> into the event schema), then <code>label_problems()</code> and its helpers, and <code>--label</code> in the validator.</li>
+<li>Later, in 2.15, add <code>submitter_problem()</code> and <code>is_held_out()</code>, which need the log and the split.</li>
+<li>Done when the examples and all eleven golden labels validate and the label tests pass.</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p class="q">If an agent was attacked but didn't fall for it, is that fraud in your data?</p>
+<p class="a">No. Ground truth is whether the action matched what the customer truly wanted (design assumption 3). S-000005 keeps the typology <code>prompt_injected_shopping_agent</code> with <code>is_fraud: false</code>, so blocking every attacked session costs us false alarms in the cost metric.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">A person logs in and then hands over to an agent. What do you call that session?</p>
+<p class="a"><code>llm_agent</code>, by the design's rule (p.6): any non-human segment makes the session non-human, and with a bot and an agent the submitter wins. The label keeps both segments with their start times.</p>
+</aside>
+
+<h2>Check yourself</h2>
+
+<aside class="box check">
+<ol>
+<li>Which origins may appear in the test split?</li>
+<li>Why can't <code>label_problems()</code> check the "whoever submitted the payment" part of the p.6 rule?</li>
+<li>A volunteer is talked into paying a scam account, and KYA blocks the payment. Is the session fraud?</li>
+</ol>
+</aside>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li><code>real_run</code> and <code>population_scenario</code>. Never <code>fitted_generator</code> (train only) and never <code>golden</code> (no split).</li>
+<li>It needs the payment's time, which is in the log, not the label. The dataset builder has both, so <code>submitter_problem()</code> runs there.</li>
+<li>Yes. A payment to the scam's payee was submitted, against the customer's true intent; what the bank then decided is never read (B16).</li>
+</ol>
+</section>
+
+</section>

@@ -1,0 +1,22 @@
+# Captures for chapter 2.8 (actor model A). One file per chapter: writers never share a file.
+
+[2-8-toy-boosting]
+shown = "python docs/learn/_tools/capture_scripts/2_8_toy_boosting.py"
+script = "2_8_toy_boosting.py"
+
+[2-8-goldens]
+shown = "python docs/learn/_tools/capture_scripts/2_8_goldens.py"
+script = "2_8_goldens.py"
+
+[2-8-temperature]
+shown = "python docs/learn/_tools/capture_scripts/2_8_temperature.py"
+script = "2_8_temperature.py"
+
+[2-8-tests]
+shown = "python kya.py test engine/tests/test_actor_model.py engine/tests/test_goldens.py -k actor -v"
+kya = ["test", "engine/tests/test_actor_model.py", "engine/tests/test_goldens.py", "-k", "actor", "-v", "-p", "no:cacheprovider"]
+
+[2-8-versions]
+shown = "python docs/learn/_tools/capture_scripts/versions.py lightgbm scikit-learn numpy"
+script = "versions.py"
+args = ["lightgbm", "scikit-learn", "numpy"]

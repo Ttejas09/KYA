@@ -1,0 +1,10 @@
+# shown: python kya.py test bank/tests/test_gateway.py bank/tests/test_gateway_in_bank.py common/tests/test_web_bot_auth.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T11:30:55+05:30
+# exit: 0
+# ---
+........................................................................ [ 98%]
+.                                                                        [100%]
+73 passed in 2.25s
+  > <repo>\.venv\Scripts\python.exe -m pytest -q bank/tests/test_gateway.py bank/tests/test_gateway_in_bank.py common/tests/test_web_bot_auth.py -p no:cacheprovider

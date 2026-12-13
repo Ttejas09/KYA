@@ -1,0 +1,34 @@
+# Captures for chapter 1.1, shared crypto and payee ids. One file per chapter.
+
+[1-1-toy-cover]
+shown = "python docs/learn/_tools/capture_scripts/1_1_toy_cover.py"
+script = "1_1_toy_cover.py"
+
+[1-1-signature-base]
+shown = "python docs/learn/_tools/capture_scripts/1_1_signature_base.py"
+script = "1_1_signature_base.py"
+
+[1-1-normalise]
+shown = "python docs/learn/_tools/capture_scripts/1_1_normalise.py"
+script = "1_1_normalise.py"
+
+[1-1-small-order]
+shown = "python docs/learn/_tools/capture_scripts/1_1_small_order.py"
+script = "1_1_small_order.py"
+
+[1-1-weak-key-tests]
+shown = "python kya.py test common/tests/test_ed25519.py -k \"small_order or weak_and_non_canonical\" -vv"
+kya = ["test", "common/tests/test_ed25519.py", "-k", "small_order or weak_and_non_canonical", "-vv", "-p", "no:cacheprovider"]
+
+[1-1-tests]
+shown = "python kya.py test common/tests/test_ed25519.py common/tests/test_http_signatures.py common/tests/test_structured_fields.py common/tests/test_identifiers.py common/tests/test_schema_patterns.py"
+kya = ["test", "common/tests/test_ed25519.py", "common/tests/test_http_signatures.py", "common/tests/test_structured_fields.py", "common/tests/test_identifiers.py", "common/tests/test_schema_patterns.py", "-p", "no:cacheprovider"]
+
+[1-1-mandate-check]
+shown = "python kya.py mandate check contracts/examples/mandate.example.json"
+kya = ["mandate", "check", "contracts/examples/mandate.example.json"]
+
+[1-1-versions]
+shown = "python docs/learn/_tools/capture_scripts/versions.py cryptography"
+script = "versions.py"
+args = ["cryptography"]

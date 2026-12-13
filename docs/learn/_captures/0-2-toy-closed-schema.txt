@@ -1,0 +1,9 @@
+# shown: python docs/learn/_tools/capture_scripts/0_2_toy_closed_schema.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T12:19:57+05:30
+# exit: 0
+# ---
+{'dwell_ms': 92, 'flight_ms': 140} -> valid
+{'dwell_ms': 92, 'key': 'a'} -> ["Additional properties are not allowed ('key' was unexpected)"]
+{'flight_ms': 1} -> ["'dwell_ms' is a required property"]

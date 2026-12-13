@@ -1,0 +1,12 @@
+# shown: python docs/learn/_tools/capture_scripts/1_1_small_order.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T15:51:10+05:30
+# exit: 0
+# ---
+y = 1       (y = 0x000000000000...)  1 point(s) of order 1
+y = p - 1   (y = 0x7fffffffffff...)  1 point(s) of order 2
+y = 0       (y = 0x000000000000...)  2 point(s) of order 4
+y = p - Y8  (y = 0x05fc536d8802...)  2 point(s) of order 8
+y = Y8      (y = 0x7a03ac9277fd...)  2 point(s) of order 8
+in all: 8 points, 5 different y values

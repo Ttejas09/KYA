@@ -1,0 +1,28 @@
+# Captures for chapter 2.4, the LLM agents. One file per chapter: writers never share a file.
+# No capture here runs an agent, an adapter, a model or the smoke test.
+
+[2-4-toy-agent-loop]
+shown = "python docs/learn/_tools/capture_scripts/2_4_toy_agent_loop.py"
+script = "2_4_toy_agent_loop.py"
+
+[2-4-task-text]
+shown = "python docs/learn/_tools/capture_scripts/2_4_task_text.py"
+script = "2_4_task_text.py"
+
+[2-4-aria-login]
+shown = "python docs/learn/_tools/capture_scripts/2_4_aria_login.py --bank http://127.0.0.1:<free port> --log-dir <temporary folder>"
+script = "2_4_aria_login.py"
+bank = true
+
+[2-4-agent-tests]
+shown = "python kya.py test actors/agents/tests tests/test_agent_egress.py"
+kya = ["test", "actors/agents/tests", "tests/test_agent_egress.py", "-p", "no:cacheprovider"]
+
+[2-4-mimicry-tests]
+shown = "python kya.py test actors/agents/tests/test_mimicry.py -vv"
+kya = ["test", "actors/agents/tests/test_mimicry.py", "-vv", "-p", "no:cacheprovider"]
+
+[2-4-versions]
+shown = "python docs/learn/_tools/capture_scripts/versions.py browser-use mcp ollama anthropic playwright websockets httpx cryptography"
+script = "versions.py"
+args = ["browser-use", "mcp", "ollama", "anthropic", "playwright", "websockets", "httpx", "cryptography"]

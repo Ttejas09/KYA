@@ -1,0 +1,20 @@
+# shown: python kya.py test bank/tests/test_payment_safety.py bank/tests/test_logging.py -k "not_written or fail_safe or one_log_per_visit" -vv
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T15:54:12+05:30
+# exit: 0
+# ---
+============================= test session starts =============================
+platform win32 -- Python 3.13.17, pytest-9.2.0, pluggy-1.7.0 -- <repo>\.venv\Scripts\python.exe
+hypothesis profile 'default'
+rootdir: <repo>
+configfile: pyproject.toml
+plugins: anyio-4.12.1, hypothesis-6.172.0
+collecting ... collected 15 items / 12 deselected / 3 selected
+
+bank/tests/test_payment_safety.py::test_a_payment_whose_event_is_not_written_is_refused PASSED [ 33%]
+bank/tests/test_logging.py::test_one_log_per_visit_across_failed_logins_and_logout PASSED [ 66%]
+bank/tests/test_logging.py::test_decision_actions_and_scorer_fail_safe PASSED [100%]
+
+====================== 3 passed, 12 deselected in 10.68s ======================
+  > <repo>\.venv\Scripts\python.exe -m pytest -q bank/tests/test_payment_safety.py bank/tests/test_logging.py -k not_written or fail_safe or one_log_per_visit -vv -p no:cacheprovider

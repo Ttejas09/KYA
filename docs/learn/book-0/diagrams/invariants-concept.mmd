@@ -1,0 +1,10 @@
+---
+config:
+  look: handDrawn
+---
+flowchart LR
+  C["Cost-optimal<br/>p_fraud and amount"] --> S
+  R["Rule floor<br/>authority, authenticity"] --> S
+  N["Novelty floor<br/>step-up if unlike training"] --> S
+  D["Degraded floor<br/>step-up if a part broke"] --> S
+  S{"the strictest<br/>wins"} --> A["The action"]

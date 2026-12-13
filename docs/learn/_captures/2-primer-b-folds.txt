@@ -1,0 +1,8 @@
+# shown: python docs/learn/_tools/capture_scripts/2_primer_b_toy_folds.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T16:24:19+05:30
+# exit: 0
+# ---
+plain   folds: 20 of 20 people on both sides, accuracy 0.93
+grouped folds:  0 of 20 people on both sides, accuracy 0.40

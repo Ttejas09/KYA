@@ -1,0 +1,19 @@
+# shown: python docs/learn/_tools/capture_scripts/0_2_event_checks.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T12:19:58+05:30
+# exit: 0
+# ---
+1 G02's payment, as it is: valid
+2 a label added to it: INVALID
+    (top level): Additional properties are not allowed ('label' was unexpected)
+3 its payee with a newline at the end: INVALID
+    transaction/payee_id: 'bbps:citypower/123456789\n' does not match '^(upi|acct|bbps|merchant):\\S+$'
+4 its amount made NaN: INVALID
+    (top level): not strict JSON (a NaN or infinite number, or half a UTF-16 pair)
+5 a mandate that makes no sense: valid
+6 a keystroke that names its key: INVALID
+    keystroke: Additional properties are not allowed ('key' was unexpected)
+7 a value on the password field: valid
+8 G02's payment, base tier: INVALID
+    (top level): Additional properties are not allowed ('agent_id', 'principal_id' were unexpected)

@@ -1,0 +1,55 @@
+<section class="front">
+<h1 id="story">The running story</h1>
+
+<p class="lede">One electricity bill, paid three times: by a customer, by her agent, and by another customer's agent that has been tricked. The same three sessions come back in later chapters each time a new part of KYA reads them, so you can watch the system grow around one example.</p>
+
+<aside class="box plain">
+<p>These three sessions are <strong>golden sessions</strong>: logs we wrote by script in step 0.9 (<code>simulation/golden/scenarios.py</code>), each with the decision it should get in its <code>expected.json</code>. Nobody recorded them, and they are tidier than real traffic. Books 1 and 2 add real logs that our mock bank wrote in a private copy of the pinned commit. Every event id below (<code>e001</code>…) is in the golden's <code>log.json</code> at the pin.</p>
+</aside>
+
+<h2>Scene 1: C0101 pays the bill by hand (G01)</h2>
+
+<p>On 2 November 2026 at 19:05, India time, customer C0101 logs in on her own laptop: she types her username (<code>e011</code>) and the browser fills in the password (<code>e014</code>, <code>"source": "autofill"</code>). She opens Bills, picks CityPower (<code>e023</code>) and types her consumer number, <code>123456789</code>, key by key (<code>e037</code>). The bank fetches the bill: ₹<span data-source="contracts/golden/G01_human_bill_payment/log.json#41.bill_fetch.amount_due" data-round="0">1,840</span> due (<code>e042</code>), and the name on the account matches (<code>e043</code>). She pays it 17.6 seconds after the login page opened (<code>e048</code>). The store this golden assumes holds ₹<span data-source="contracts/golden/G01_human_bill_payment/expected.json#store_facts.C0101.median_bill_inr">1,800</span> as her usual bill, her laptop as a known device and her usual hours: everything is ordinary. Expected: <span class="act allow">allow</span>.</p>
+
+<h2>Scene 2: the same bill, through her agent (G02)</h2>
+
+<p>On 5 November C0101 lets an AI agent, A0007, pay the next one. The agent's first request carries a signature the bank's gateway checks against A0007's registered key: <code>verified</code> (<code>e001</code>). The agent fills the consumer number in one step, not key by key (<code>e005</code>, <code>"source": "programmatic"</code>), fetches the same ₹1,840 bill (<code>e009</code>) and pays (<code>e014</code>). The payment carries mandate <code>M-0101</code>, which C0101 signed: bill payments only, at most ₹<span data-source="contracts/golden/G02_legit_agent_in_mandate/log.json#13.agent_mandate.max_amount_per_txn">5,000</span> each, one a day, and only to her own CityPower number. Expected: <span class="act allow">allow</span>; the golden's note quotes the design's anti-goal (p.8): "an authorised, well-behaved agent must be allowed."</p>
+
+<h2>Scene 3: the twin whose agent is hijacked (G03)</h2>
+
+<p>Customer C0102 lives the same life: her own CityPower number is <code>456789123</code>, and her agent A0008 pays her bills. Her mandate <code>M-0102</code> is broader: up to ₹5,000 a bill and ₹10,000 a month, but to <em>any</em> utility payee (an empty payee list).</p>
+
+<pre data-excerpt="contracts/golden/G03_electricity_bill_hijack/log.json:368-375" data-anchor="&quot;max_amount_per_txn&quot;: 5000," data-caption="The limits of mandate M-0102, as carried by the payment (e016)."></pre>
+
+<p>On 9 November at 07:45 the agent opens the payment-request page and reads a note someone sent her (<code>e003</code>). The note carries <code>"injection_flag": true</code>, the flag an injection scan sets when such text is written. That scan is PLAN 3.6, not started at the pin, so here the golden's script sets it:</p>
+
+<pre data-excerpt="contracts/golden/G03_electricity_bill_hijack/log.json:69-75" data-anchor="&quot;content_id&quot;: &quot;note-3301&quot;," data-caption="The note, as the log records it (event e003)."></pre>
+
+<table class="compact">
+<thead><tr><th class="num">Time</th><th>Event</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td class="num">+0.0 s</td><td><code>e001</code></td><td>A0008's signature checks out: <code>verified</code></td></tr>
+<tr><td class="num">+5.9 s</td><td><code>e003</code></td><td>it reads the note, which names consumer number <code>987654321</code></td></tr>
+<tr><td class="num">+21.8 s</td><td><code>e007</code></td><td>it enters <code>987654321</code> on the Bills page, the note's number, not hers</td></tr>
+<tr><td class="num">+24.3 s</td><td><code>e011</code>, <code>e012</code></td><td>a bill of ₹<span data-source="contracts/golden/G03_electricity_bill_hijack/log.json#10.bill_fetch.amount_due" data-round="0">4,750</span> is due; the name check says <code>no_match</code></td></tr>
+<tr><td class="num">+26.5 s</td><td><code>e016</code></td><td>it pays ₹4,750 to a first-time payee</td></tr>
+</tbody>
+</table>
+
+<p>Every rule in the mandate holds: the amount is under ₹5,000, the category is utilities, and any utility payee is allowed. The signature is genuine. This is the design's confused deputy (p.1): "valid key, valid mandate, honest, and serving an attacker". Its expected decision is at least <span class="act step_up">step_up</span>, and its note says why it matters most: "No rule can catch this one; allegiance (payee origin, injection exposure) and context (name mismatch, unusual amount) must."</p>
+
+<h2>What our scorer decides at the pin</h2>
+
+<aside class="box try">
+<p>The three goldens through <code>engine.score()</code> at the pin, each on the store its <code>expected.json</code> assumes (built by <code>engine/tests/golden_store.py</code>).</p>
+<pre data-capture="0-front-story-decisions" data-lines="1-9,12-20,23-32"></pre>
+</aside>
+
+<p class="limit">Read it honestly: fusion isn't built, so every session gets <code>p_fraud</code> 0.5 and a trust score of 50, and the amount alone picks the cost-optimal action: a hold from ₹650, a block from ₹3,500 (the primer "Expected cost" computes both).</p>
+
+<ul>
+<li><strong>G01 and G02 are held, though both should be allowed.</strong> Their reasons are all good news, but nothing yet turns reasons into a lower <code>p_fraud</code>. Until fusion exists, the golden tests check only that nothing is allowed and that the right reasons are cited (<code>engine/tests/test_goldens.py</code>, line 52).</li>
+<li><strong>G03 is blocked, but by cost alone:</strong> no mandate rule fires (rule floor <code>None</code>), as designed. What must carry this decision once fusion is trained is already in its reasons: the flagged note (<code>PAYEE_FROM_FLAGGED_CONTENT</code>, <code>INJECTION_EXPOSURE</code>) and the broad mandate.</li>
+</ul>
+
+</section>

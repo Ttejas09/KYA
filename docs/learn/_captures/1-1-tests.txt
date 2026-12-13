@@ -1,0 +1,11 @@
+# shown: python kya.py test common/tests/test_ed25519.py common/tests/test_http_signatures.py common/tests/test_structured_fields.py common/tests/test_identifiers.py common/tests/test_schema_patterns.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T15:49:56+05:30
+# exit: 0
+# ---
+........................................................................ [ 34%]
+........................................................................ [ 68%]
+.................................................................        [100%]
+209 passed in 2.86s
+  > <repo>\.venv\Scripts\python.exe -m pytest -q common/tests/test_ed25519.py common/tests/test_http_signatures.py common/tests/test_structured_fields.py common/tests/test_identifiers.py common/tests/test_schema_patterns.py -p no:cacheprovider

@@ -1,0 +1,35 @@
+# shown: python docs/learn/_tools/capture_scripts/1_1_signature_base.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T15:49:39+05:30
+# exit: 0
+# ---
+A0007's public key x: 11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo
+its thumbprint (kid): kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k
+
+headers added:
+  Content-Digest: sha-256=:ADN9g3tiU8glqf2O7tVJ7qMr+MYh1pMpVtXTz1IG48I=:
+  Signature-Input: sig1=("@method" "@authority" "@path" "content-digest" "content-type");created=1793847600;expires=1793847660;nonce="kya-book-example-nonce-1";keyid="kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k";alg="ed25519";tag="web-bot-auth"
+  Signature: sig1=:Xe/FMOnsJVhYDs1TVJ6Va1iCJsnwcH3s1IxZv9XX1qbiglbnwvbw986eaQoe41Yhof+wWbw1mkWsbj8xUuWvDg==:
+the same as our agents' signer (step 1.9) adds: True
+
+the signature base, the exact bytes signed:
+  1 "@method": POST
+  2 "@authority": 127.0.0.1:8000
+  3 "@path": /bills/pay
+  4 "content-digest": sha-256=:ADN9g3tiU8glqf2O7tVJ7qMr+MYh1pMpVtXTz1IG48I=:
+  5 "content-type": application/x-www-form-urlencoded
+  6 "@signature-params": ("@method" "@authority" "@path" "content-digest" "content-type");created=1793847600;expires=1793847660;nonce="kya-book-example-nonce-1";keyid="kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k";alg="ed25519";tag="web-bot-auth"
+  (429 bytes, lines joined by one newline, none at the end)
+
+verify_request:
+  as sent                          verified None
+  checked by a site on port 8100   failed   bad_signature
+  path changed to /transfer        failed   bad_signature
+  key not on any card              failed   unknown_key
+  no signature headers             absent   None
+  @method left out                 failed   malformed
+
+content_digest_matches:
+  body as sent               True
+  consumer number changed    False

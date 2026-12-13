@@ -1,0 +1,14 @@
+# Captures for chapter 0.7 (the state-store spec). One file per chapter: writers never share a file.
+
+[0-7-toy-store]
+shown = "python docs/learn/_tools/capture_scripts/0_7_toy_store.py"
+script = "0_7_toy_store.py"
+
+# The spec's five required tests, by name (written in 2.6 against the 0.7 spec).
+[0-7-five-tests]
+shown = "python kya.py test common/tests/test_state_store.py engine/tests/test_state_view.py -k \"invisible_to_a_decision or refused_once or reads_only or hands_out or only_reads or rebuilds_the_same or never_read_by\" -vv"
+kya = ["test", "common/tests/test_state_store.py", "engine/tests/test_state_view.py", "-k", "invisible_to_a_decision or refused_once or reads_only or hands_out or only_reads or rebuilds_the_same or never_read_by", "-vv", "-p", "no:cacheprovider"]
+
+[0-7-validate-all-events]
+shown = "python kya.py validate contracts/examples/all_event_types.json"
+kya = ["validate", "contracts/examples/all_event_types.json"]

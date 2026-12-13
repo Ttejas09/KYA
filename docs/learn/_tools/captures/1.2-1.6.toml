@@ -1,0 +1,24 @@
+# Captures for chapter 1.2-1.6, the mock bank. One file per chapter: writers never share a file.
+
+[1-2-1-6-bank-tour]
+shown = "python docs/learn/_tools/capture_scripts/1_2_1_6_bank_tour.py --bank http://127.0.0.1:<free port> --log-dir <temporary folder> --shots docs/learn/book-1/screenshots"
+script = "1_2_1_6_bank_tour.py"
+bank = true
+shots = "book-1/screenshots"
+
+[1-2-1-6-toy-privacy]
+shown = "python docs/learn/_tools/capture_scripts/1_2_1_6_toy_privacy.py"
+script = "1_2_1_6_toy_privacy.py"
+
+[1-2-1-6-versions]
+shown = "python docs/learn/_tools/capture_scripts/versions.py fastapi starlette uvicorn jinja2 python-multipart httpx jsonschema playwright"
+script = "versions.py"
+args = ["fastapi", "starlette", "uvicorn", "jinja2", "python-multipart", "httpx", "jsonschema", "playwright"]
+
+[1-2-1-6-bank-tests]
+shown = "python kya.py test bank/tests/test_payment_safety.py bank/tests/test_logging.py bank/tests/test_bank_flows.py"
+kya = ["test", "bank/tests/test_payment_safety.py", "bank/tests/test_logging.py", "bank/tests/test_bank_flows.py", "-p", "no:cacheprovider"]
+
+[1-2-1-6-fail-safe-test]
+shown = "python kya.py test bank/tests/test_payment_safety.py bank/tests/test_logging.py -k \"not_written or fail_safe or one_log_per_visit\" -vv"
+kya = ["test", "bank/tests/test_payment_safety.py", "bank/tests/test_logging.py", "-k", "not_written or fail_safe or one_log_per_visit", "-vv", "-p", "no:cacheprovider"]

@@ -1,0 +1,18 @@
+# shown: python docs/learn/_tools/capture_scripts/0_invariants_strictest.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T16:15:18+05:30
+# exit: 0
+# ---
+a confident model, a mandate breach: p=0.01, ₹1,840
+  cost-optimal allow, rule block, novelty None, degraded None
+  -> block
+a confident model, a new kind of session: p=0.01, ₹1,840
+  cost-optimal allow, rule None, novelty step_up, degraded None
+  -> step_up
+a worried model, no rule fires: p=0.95, ₹25,000
+  cost-optimal block, rule None, novelty None, degraded None
+  -> block
+today at the pin: p = 0.5: p=0.5, ₹1,840
+  cost-optimal hold, rule None, novelty step_up, degraded step_up
+  -> hold

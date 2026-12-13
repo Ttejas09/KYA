@@ -1,0 +1,10 @@
+---
+config:
+  look: handDrawn
+---
+flowchart TB
+  R["An HTTP request:<br/>GET http://127.0.0.1:8000/bills"] --> C["Pick the parts to cover:<br/>@method, @authority, @path"]
+  C --> B["Write the signature base:<br/>one line per part, then a<br/>@signature-params line"]
+  B --> E["Sign the base's bytes<br/>with Ed25519"]
+  E --> H["Add two headers:<br/>Signature-Input and Signature"]
+  H --> V["The bank rebuilds the same base<br/>from the request it received,<br/>and verifies"]

@@ -1,0 +1,9 @@
+---
+config:
+  look: handDrawn
+---
+flowchart TB
+  O["The orchestrator hands over<br/>a sealed envelope of text"] --> S["The site pins it up at a<br/>random number, unopened"]
+  S --> A["The customer's assistant<br/>reads it there"]
+  A -- "follows a link" --> B["The bank's form,<br/>fields filled in"]
+  B --> L[("The bank writes down where the<br/>visitor came from and what was filled")]

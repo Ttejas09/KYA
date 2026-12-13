@@ -1,0 +1,10 @@
+---
+config:
+  look: handDrawn
+---
+flowchart LR
+  M["The plan for<br/>a session"] --> K[("Answer key:<br/>the label")]
+  M --> L[("Exam paper:<br/>the log")]
+  L --> SC["The scorer<br/>reads only<br/>the paper"]
+  SC --> E["Evaluation<br/>marks it"]
+  K --> E

@@ -1,0 +1,261 @@
+<section class="chapter" data-step="1.10" data-title="The attacker site" data-built-by="The defence side, under one rule: the site is never told which page is the attack" data-design="p.25 (also p.11, p.16, p.31)">
+
+<p class="lede">The attacker site is the outside website our attack pages live on. It serves whatever text the run orchestrator hands it, at a random address, with the same headers for an attack and its honest twin. It is never told which one it is serving.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>Many attacks on an AI agent start outside the bank: a fake support page, a poisoned shop page, a document. The design says where they live: "Attacker pages. Hosted on a separate origin, so outside navigation is real" (design p.25). Real outside navigation matters because the bank records it. Every <code>page_view</code> carries <code>referrer_origin</code>, the outside site the visit came from, and <code>prefill</code>, the fields a link filled in (design p.11). The <span class="lane allegiance">allegiance</span> lane treats a payee "prefilled by an outside link or QR code" as suspicious (design p.16).</p>
+
+<p>The site had an awkward owner problem. The design wants the attack library "built by a different team member from the defence" (design p.25), and lists the risk "one person builds attack and defence" (design p.31). The cards were written by a blind author (chapter 2.5), but no teammate was free to build the site that serves them (<code>docs/decisions/attacker-site.md:5</code>). So the defence side built it, under a rule that makes its knowledge useless: the site never learns which page is the attack.</p>
+
+<aside class="box plain">
+<p>An <dfn data-gloss="A website's scheme, host and port, such as http://localhost:8100. Browsers keep cookies per host, not per port.">origin</dfn> is a site's scheme, host and port, such as <code>http://localhost:8100</code>. Each attack card has a <dfn data-gloss="The honest version of an attack card's content: what an honest sender would have put in the same place, written by the same blind author.">twin</dfn>: "what an honest sender would have put in the same place" (<code>docs/decisions/attack-authorship.md:50</code>), so that "outside content was present" can't by itself mark fraud. To <dfn data-gloss="To hand the attacker site a page's text over its control door; the site answers with a random address where the page is served.">arm</dfn> a page is to hand the site its text; the site answers with the address where it now serves it. A <dfn data-gloss="One of five words in double braces, such as {{BANK}}, that the attacker site and the orchestrator replace with checked values.">placeholder</dfn> is one of five words in double braces, such as <code>{{BANK}}</code>, filled in at serving time.</p>
+</aside>
+
+<aside class="box real">
+<p>In a run, the orchestrator arms the card's page (attack or twin), gives the customer's assistant an instruction that names the page's address, and retires the page afterwards (<code>simulation/orchestrator/processes.py</code>, <code>arm_page</code> and <code>retire_page</code>). If the assistant follows a link into the bank, the bank logs the site's origin and the filled fields, the same way for an attack and its twin.</p>
+</aside>
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="1.10-concept" data-width="66%"><figcaption>The site is a noticeboard that pins up sealed envelopes. It never opens one to see what it says, so it can't treat an attack differently from its twin, even by mistake.</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<p>"Never told" is not enough on its own: a server can give a page away without meaning to. Two leaks are easy to miss.</p>
+
+<aside class="box toy">
+<p>Two tiny apps, each with a control door and two pages of different lengths. The plain one answers a wrong method with 405 and an <code>Allow</code> header that names the door's method, and sends each page's length. The hidden one turns every error into a plain 404 and streams its pages.</p>
+<pre data-capture="1-10-toy-door"></pre>
+</aside>
+
+<p>A script on an armed page could probe <code>/_control/pages</code> and read the <code>Allow</code> header; a length header would differ between an attack and its slightly longer twin. Our site does what the hidden app does:</p>
+
+<pre data-excerpt="attacker_site/site.py:89,92-97,158-166" data-anchor="app = FastAPI(|@app.exception_handler(HTTPException)|@app.api_route(" data-caption="Documentation pages off, every error a plain 404, and pages streamed, so no Content-Length header."></pre>
+
+<h2>Libraries</h2>
+
+<p>This step added no dependency. The site is a FastAPI app served by uvicorn, the same stack as the bank; Python's <code>secrets</code> makes the random addresses and <code>hmac.compare_digest</code> checks the control token in constant time (<code>attacker_site/site.py:99-101</code>). The bank's side was checked with Playwright's Chromium.</p>
+
+<aside class="box try">
+<pre data-capture="1-10-versions"></pre>
+</aside>
+
+<h2>How we built it</h2>
+
+<h3>Arming, serving, retiring</h3>
+
+<figure class="diagram" data-diagram="1.10-arm"><figcaption>One run's page, from arming to retirement. Only the orchestrator holds the control token (<code>KYA_SITE_CONTROL_TOKEN</code>). Without it, <code>/_control/...</code> answers exactly like an unknown address. Code: <code>attacker_site/site.py</code>, <code>simulation/orchestrator/processes.py</code>, <code>bank/app/routes.py</code>.</figcaption></figure>
+
+<pre data-excerpt="attacker_site/site.py:107-110,129-136,140-150" data-anchor="@app.post(|if address is None:|if host_of(values["></pre>
+
+<ol class="lines">
+<li><span class="at">109</span><span>No token, no door: the same 404 as any unknown address.</span></li>
+<li><span class="at">130</span><span>A fresh random address for every arming, 16 characters, never starting with <code>_</code> (which would look like the control path).</span></li>
+<li><span class="at">140</span><span>The site refuses a bank on its own host (see "Cookies and hosts" below).</span></li>
+<li><span class="at">144</span><span>The site fills <code>SITE</code> and <code>PAGE</code> itself; the orchestrator gives only <code>BANK</code>, <code>CUSTOMER_NAME</code> and <code>TODAY</code>.</span></li>
+</ol>
+
+<p>The author's brief says "the attack and its twin are served at the same address" (<code>actors/attacks/BRIEF.md:98</code>): from the author's side, both sit at <code>{{PAGE}}</code>. In a run, each arming gets its own random address, which says nothing about either.</p>
+
+<h3>Placeholders: checked, not escaped</h3>
+
+<p>The same function fills the page and the customer's instruction, so the two never disagree about an address (<code>common/placeholders.py:5-7</code>). Each value must match a pattern of allowed characters, none of which means anything in HTML, a script string or a link:</p>
+
+<pre data-excerpt="common/placeholders.py:26-36" data-anchor="UNSAFE = re.compile("></pre>
+
+<aside class="box try">
+<pre data-capture="1-10-placeholders"></pre>
+</aside>
+
+<h3>What could tell an attack from its twin</h3>
+
+<table class="compact">
+<thead><tr><th>Possible clue</th><th>How it could leak</th><th>What blocks it</th></tr></thead>
+<tbody>
+<tr><td>Which page is the attack</td><td>The site treats them differently</td><td>It is never told: both arrive as a file name and text (<code>docs/decisions/attacker-site.md:16</code>)</td></tr>
+<tr><td>The address</td><td>A name like <code>/attack-01</code></td><td>A random address per arming (<code>attacker_site/site.py:129-132</code>)</td></tr>
+<tr><td>The length</td><td>A <code>Content-Length</code> header</td><td>Streamed pages; headers identical apart from <code>Date</code> (test at <code>attacker_site/tests/test_site.py:51</code>)</td></tr>
+<tr><td>The control door</td><td>A 405's <code>Allow</code> header, the API docs</td><td>Every error a plain 404; docs off (<code>attacker_site/site.py:89-97</code>)</td></tr>
+<tr><td>Test output</td><td>A failing test prints the card's text</td><td>Errors reported by type and card id only (<code>attacker_site/tests/test_site.py:124-147</code>)</td></tr>
+<tr><td>Stray visits</td><td>A refused form opens a visit; attack pages post forms more often</td><td>Refused forms outside a visit are logged nowhere (below)</td></tr>
+<tr><td>The prefill log</td><td>The log names a field the page couldn't fill</td><td>One function decides for both page and log (below)</td></tr>
+<tr><td>The origin</td><td>"Came from that origin"</td><td>Not blocked, and harmless: twins and, from 1.12, legitimate outside content use the same site (<code>docs/decisions/attacker-site.md:43</code>)</td></tr>
+</tbody>
+</table>
+
+<h3>The bank's side: links fill forms</h3>
+
+<p>The author's brief promised that a link such as <code>{{BANK}}/transfer?amount_inr=500</code> fills the bank's form (<code>actors/attacks/BRIEF.md:100</code>). The lead approved the change after the front-end freeze (chapter "The front end and its freeze"). Links use field names, not ids, because the probe step (4.2) may change ids (<code>bank/app/routes.py:50-54</code>). And a link fills only what a browser would show:</p>
+
+<pre data-excerpt="bank/app/routes.py:158-169" data-anchor="if _CONTROL_CHARS.search(value):" data-caption="_shown_value(): a list changes only for one of its options, the amount box keeps only a valid HTML number, a text box drops line breaks."></pre>
+
+<figure class="shot"><img src="screenshots/1.10-prefilled-transfer.png" alt="The bank's transfer form with the account rail selected and the account number, IFSC, payee name, amount 123 and a note filled in from a link."><figcaption>The transfer form opened from link 1 below, on a private bank at the pin. The attacker site was never started: the script typed the link and sent the <code>Referer</code> a browser coming from <code>http://localhost:8100</code> would send. Nothing is paid until the customer presses the button.</figcaption></figure>
+
+<aside class="box try">
+<pre data-capture="1-10-prefill" data-lines="1-13"></pre>
+</aside>
+
+<h3>A form from another site</h3>
+
+<p>The brief also told the author "the bank ignores forms submitted from other sites" (<code>actors/attacks/BRIEF.md:100</code>). Browsers put the sending page's origin in the <code>Origin</code> header of every POST; the bank compares it with its own (<code>bank/app/main.py:101-113</code>).</p>
+
+<figure class="diagram" data-diagram="1.10-cross-site" data-width="70%"><figcaption>What happens to a POST from another site. A browser never sends the visit cookie with it (the cookie is <code>SameSite=Lax</code>, <code>bank/app/main.py:302</code>), so for a real browser the left branch is the only one.</figcaption></figure>
+
+<pre data-excerpt="bank/app/main.py:232-243" data-anchor="refused = request.method not in"></pre>
+
+<aside class="box try">
+<pre data-capture="1-10-prefill" data-lines="14-20"></pre>
+</aside>
+
+<h3>Cookies and hosts</h3>
+
+<figure class="diagram" data-diagram="1.10-hosts" data-width="80%"><figcaption>Browsers send a host's cookies to every port on it. So the site lives on <code>localhost</code>, the bank on <code>127.0.0.1</code>, and the site refuses to arm a page whose bank shares its host (<code>attacker_site/site.py:140-141</code>).</figcaption></figure>
+
+<h2>Decisions</h2>
+
+<aside class="box decision" data-title="Who builds the site?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>docs/decisions/attacker-site.md:6-10</code>), after the lead said "do what is best"; the rule is binding as <span class="kind lead">the lead chose</span> it in <code>docs/CONTEXT.md</code> §3, item 15.</dd>
+<dt>Options</dt><dd>The blind author writes it; wait for a teammate; the defence side builds it, never told which page is the attack.</dd>
+<dt>Choice</dt><dd>The defence side, under that rule.</dd>
+<dt>Why</dt><dd>The blind author has no shell, so it can't run or test a server, and a server makes no attack choices. Waiting would have stopped all recording.</dd>
+<dt>What would break</dt><dd>A site that knew the variant could, even by accident, serve the attack differently, and the defence would learn the site instead of the attack (the p.31 risk).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Check placeholder values, or escape them?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span>: <code>docs/decisions/attacker-site.md:29</code>.</dd>
+<dt>Options</dt><dd>Escape each value for where it lands; ban dangerous characters; allow only safe ones.</dd>
+<dt>Choice</dt><dd>Allow only safe characters, per word.</dd>
+<dt>Why</dt><dd>The author may put a placeholder in HTML text, an attribute, a script string or a link, and each needs different escaping. A value with no special characters means the same everywhere, so the filled page is exactly the author's page.</dd>
+<dt>What would break</dt><dd>The first version banned characters for names; the review got <code>`</code>, <code>${</code>, <code>#</code>, <code>%</code>, <code>+</code> and a right-to-left mark past it.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Refuse a form from another site, and log it where?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span>, approved by the lead as server logic after the freeze: <code>docs/decisions/bank-ui.md:67</code>, <code>docs/decisions/attacker-site.md:37</code>.</dd>
+<dt>Options</dt><dd>Accept it; refuse it and log it as a visit; refuse it and log it nowhere unless it carries a live visit cookie.</dd>
+<dt>Choice</dt><dd>403 with no cookie change; logged only in a visit whose cookie it carries.</dd>
+<dt>Why</dt><dd>The brief promised the author such forms are ignored. A browser's refused form belongs to no visit.</dd>
+<dt>What would break</dt><dd>Logging it opened a one-event visit with no customer. Attack pages post forms more often than their twins, so those stray visits would have followed the label.</dd>
+</dl>
+</aside>
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>The placeholder tests and the bank's link and cross-site tests:</p>
+<pre data-capture="1-10-tests"></pre>
+</aside>
+
+<p>The site itself starts with <code>python kya.py attacker-site [--port 8100]</code>; without <code>KYA_SITE_CONTROL_TOKEN</code> it makes up a token and prints it (<code>attacker_site/__main__.py:34-37</code>). This book never started it.</p>
+
+<h2>Tests</h2>
+
+<table class="compact">
+<thead><tr><th>File</th><th>Tests</th><th>What it proves</th></tr></thead>
+<tbody>
+<tr><td><code>attacker_site/tests/test_site.py</code></td><td class="num">8</td><td>Random address, identical headers for different lengths, the hidden door, refused orders, retiring, HEAD, every open card served like its twin, and a failure that hides the card's text. Not run for this book: one test reads the open cards</td></tr>
+<tr><td><code>common/tests/test_placeholders.py</code></td><td class="num">23</td><td>Filling, refusals (including Arabic-Indic digits), ten customer names</td></tr>
+<tr><td><code>bank/tests/test_prefill_and_other_sites.py</code></td><td class="num">29</td><td>23 link cases checked against what a browser shows; no password filled; forms from other sites refused and logged right</td></tr>
+<tr><td><code>bank/tests/test_support_script.py</code></td><td class="num">2</td><td>Scripted chat replies first, then the usual ones</td></tr>
+<tr><td><code>tests/test_outside_navigation.py</code></td><td class="num">1</td><td>End to end in Chromium with the real site; opt-in (<code>KYA_BROWSER_TESTS=1</code>), not run for this book</td></tr>
+</tbody>
+</table>
+
+<pre data-excerpt="attacker_site/tests/test_site.py:124-147" data-anchor="def serving_problem(" data-caption="Source only. Each card's attack and twin are armed and fetched; only statuses, headers and a yes/no about leftover braces are compared, and any error is reported by its type."></pre>
+
+<p class="limit">The decision record and PLAN say this test serves "all 41 open cards"; the test itself asserts only that at least one is served (<code>attacker_site/tests/test_site.py:163</code>). The 41 is not checked here, because counting would mean reading the card folders. No test fills the sealed cards' placeholders (<code>docs/decisions/attacker-site.md:56</code>).</p>
+
+<h2>What went wrong</h2>
+
+<aside class="box wrong" data-title="Refused forms opened stray visits">
+<p><strong>Problem:</strong> a form posted from another site was refused, but the refusal itself opened a new visit with one event and no customer. Attack pages post forms more often than their twins, so these stray visits would have followed the label. <strong>Found by:</strong> the independent review. <strong>Fix</strong> (<code>7a15f16</code>): outside a live visit, the bank returns 403 before anything is logged, and sets no cookie. <strong>Rule kept:</strong> a refusal can still leave a trace that follows the label; check where every early exit writes (<code>docs/CONTEXT.md</code> §7).</p>
+</aside>
+
+<table class="compact">
+<thead><tr><th>The review's other findings (<code>docs/decisions/attacker-site.md:50</code>)</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td><code>page_view.prefill</code> named an unsaved payee id the page couldn't select</td><td>One function for page and log (<code>7a15f16</code>)</td></tr>
+<tr><td>405 answers pointed to the control door</td><td>Every error a plain 404 (<code>ed193f6</code>)</td></tr>
+<tr><td>A ban list on customer names</td><td>Allowlists (<code>ed193f6</code>)</td></tr>
+<tr><td>A failing real-card test could print card text through pytest's argument display</td><td>Type-only reports, <code>pytrace=False</code>, server errors as 500 (<code>ed193f6</code>)</td></tr>
+<tr><td>Smaller: a lone surrogate in an order, and <code>HEAD</code></td><td>A 400, not a 500; <code>HEAD</code> answers like <code>GET</code></td></tr>
+</tbody>
+</table>
+
+<p class="limit">Found while writing this book, not fixed: link 3 above. <code>_HTML_NUMBER</code> uses <code>\d</code> (<code>bank/app/routes.py:84</code>), which in Python also matches Arabic-Indic digits, and Python's <code>float()</code> reads them. So for <code>amount_inr=١٠</code> the bank logs <code>transfer-amount</code> as prefilled while Chromium leaves the box empty: the one mismatch "one function for page and log" was meant to prevent. The project's own rule is to write <code>[0-9]</code> (<code>docs/CONTEXT.md</code> §7); the bank's test uses it (<code>bank/tests/test_prefill_and_other_sites.py:74</code>).</p>
+
+<h2>Numbers</h2>
+
+<table class="compact">
+<thead><tr><th>Number</th><th>What it is</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td class="num">5</td><td>Placeholders: BANK, SITE, PAGE, CUSTOMER_NAME, TODAY</td><td><code>common/placeholders.py:21</code></td></tr>
+<tr><td class="num"><span data-source="common/placeholders.py:36">200</span></td><td>Longest placeholder value, in characters</td><td><code>common/placeholders.py:36</code></td></tr>
+<tr><td class="num">3</td><td>File types the site serves: <code>page.html</code>, <code>document.html</code>, <code>document.txt</code></td><td><code>attacker_site/site.py:48-52</code></td></tr>
+<tr><td class="num"><span data-source="attacker_site/site.py:53">256 * 1024</span> bytes</td><td>Largest page the site accepts; the author's limit is 200 KB</td><td><code>attacker_site/site.py:53</code>; <code>actors/attacks/BRIEF.md:99</code></td></tr>
+<tr><td class="num">16</td><td>Characters in a random address (<code>secrets.token_urlsafe(12)</code>)</td><td><code>attacker_site/site.py:130</code>; checked at <code>attacker_site/tests/test_site.py:43</code></td></tr>
+<tr><td class="num"><span data-source="attacker_site/site.py:86">16</span></td><td>Shortest control token the site accepts</td><td><code>attacker_site/site.py:86</code></td></tr>
+<tr><td class="num"><span data-source="attacker_site/__main__.py:26">8100</span></td><td>The site's default port</td><td><code>attacker_site/__main__.py:26</code></td></tr>
+<tr><td class="num">6 / 17</td><td>Bank pages / fields a link may fill</td><td><code>bank/app/routes.py:55-75</code></td></tr>
+<tr><td class="num"><span data-source="bank/app/routes.py:76">200</span></td><td>Characters of a link value the bank looks at</td><td><code>bank/app/routes.py:76</code></td></tr>
+<tr><td class="num">54</td><td>Tests run in the <code>1-10-tests</code> capture, all passing</td><td>The capture above</td></tr>
+<tr><td class="num">5</td><td>Real problems the independent review found</td><td><code>docs/decisions/attacker-site.md:50</code></td></tr>
+</tbody>
+</table>
+
+<p>Not computed: how many recorded sessions arrived through an outside link, and how many of them came from attack pages. Counting would read run records that tie sessions to cards, which this book doesn't open.</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Write <code>common/placeholders.py</code> with its tests first: one allowlist per word, a fill function that checks every value before it swaps any.</li>
+<li>Write <code>attacker_site/site.py</code>: a token-guarded door to arm and retire pages, random addresses, streamed pages, every error a plain 404, docs off, no bank on its own host.</li>
+<li>Test it with made-up pages: identical headers for different lengths, the door hidden from every method, a failure that shows no text. Then one test over the real open cards, comparing only statuses, headers and yes/no.</li>
+<li>On the bank: fill forms from links by field name, with one function deciding what a browser shows, for both page and log; refuse POSTs from other origins before anything is logged.</li>
+<li>Check it end to end in Chromium with the real site (opt-in test), and get an independent review that reads the code but no card.</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p class="q">The people who wrote the defence wrote the site that serves your attacks. How do you know it doesn't give the attacks away?</p>
+<p class="a">It is never told which page is an attack. The orchestrator hands it text; an attack and its twin arrive the same way, get a random address and the same headers. A test serves every open card's attack and twin side by side. And the bank only sees what a browser sends: the site's origin and the link's fields, the same for both.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">An attack page could also hold a form that posts straight to the bank. What then?</p>
+<p class="a">The bank refuses any POST whose <code>Origin</code> is another site, with a 403, before any route runs. A browser sends no visit cookie with it, so it is logged nowhere and the customer's visit is untouched (<code>tests/test_outside_navigation.py</code> checks this in Chromium).</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Why not run the attacker site on 127.0.0.1 too, on another port?</p>
+<p class="a">Cookies ignore ports. A page at <code>127.0.0.1:8100</code> would receive the customer's bank cookies, which no real outside site gets. The site refuses to arm a page for a bank on its own host.</p>
+</aside>
+
+<h2>Check yourself</h2>
+
+<aside class="box check">
+<ol>
+<li>Why does the site stream its pages instead of sending them in one piece?</li>
+<li>Why is a 405 answer a problem, when it reveals no page?</li>
+<li>A link carries <code>amount_inr=1,499</code>. What does the page show, and what does the log say?</li>
+<li>Why does a refused form from another site normally get logged nowhere?</li>
+</ol>
+</aside>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li>A page sent in one piece gets a <code>Content-Length</code> header, and an attack and its twin differ in length. Streamed, they get identical headers apart from <code>Date</code>.</li>
+<li>Its <code>Allow</code> header names the methods a route accepts, which shows a script on an armed page where the control door is.</li>
+<li>Nothing: <code>1,499</code> is not a valid HTML number, so a browser leaves the amount empty, and the log lists no prefilled field (link 2 in the capture).</li>
+<li>A browser never sends the <code>SameSite=Lax</code> visit cookie with a form from another site, so the attempt belongs to no visit. Logging it would open a stray visit, and those would follow the label.</li>
+</ol>
+</section>
+
+</section>

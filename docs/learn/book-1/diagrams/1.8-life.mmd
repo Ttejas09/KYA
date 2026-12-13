@@ -1,0 +1,6 @@
+flowchart TB
+  U["Asked at any moment up to 1 Apr 2026 12:00:<br/>None, the agent is unknown"]
+  A["Asked from 1 ms later up to 1 Nov 2026 10:00:<br/>status active, revoked_at null"]
+  R["Asked from 1 ms after 1 Nov 2026 10:00:<br/>status revoked, revoked_at 1 Nov 10:00"]
+  U -- "registered_at has passed" --> A
+  A -- "revoked_at has passed" --> R

@@ -1,0 +1,11 @@
+---
+config:
+  look: handDrawn
+---
+flowchart TB
+  R["A request arrives at the bank"] --> Q{"Signed, or carrying<br/>a mandate?"}
+  Q -- "no: a person or a plain script" --> P["The page runs.<br/>Nothing is written."]
+  Q -- "yes: software acting for someone" --> G["The gateway checks the seal and<br/>writes one line in the visit's log"]
+  G -- "never turns it away" --> P2["The page runs"]
+  G --> L[("The line: verified,<br/>failed and why, or absent")]
+  L --> S["The scorer reads it<br/>later, and decides"]

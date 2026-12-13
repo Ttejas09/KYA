@@ -1,0 +1,21 @@
+# shown: python kya.py test common/tests/test_canonical.py -k "changing or never_change" -vv
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T12:10:14+05:30
+# exit: 0
+# ---
+============================= test session starts =============================
+platform win32 -- Python 3.13.17, pytest-9.2.0, pluggy-1.7.0 -- <repo>\.venv\Scripts\python.exe
+hypothesis profile 'default'
+rootdir: <repo>
+configfile: pyproject.toml
+plugins: anyio-4.12.1, hypothesis-6.172.0
+collecting ... collected 19 items / 15 deselected / 4 selected
+
+common/tests/test_canonical.py::test_changing_any_signed_field_changes_the_bytes[max_amount_per_txn-50000] PASSED [ 25%]
+common/tests/test_canonical.py::test_changing_any_signed_field_changes_the_bytes[allowed_payees-new_value1] PASSED [ 50%]
+common/tests/test_canonical.py::test_changing_any_signed_field_changes_the_bytes[expires_at-1768000000001] PASSED [ 75%]
+common/tests/test_canonical.py::test_example_mandate_bytes_never_change_silently PASSED [100%]
+
+====================== 4 passed, 15 deselected in 0.35s =======================
+  > <repo>\.venv\Scripts\python.exe -m pytest -q common/tests/test_canonical.py -k changing or never_change -vv -p no:cacheprovider

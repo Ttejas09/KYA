@@ -1,0 +1,25 @@
+---
+config:
+  sequence:
+    actorMargin: 22
+    width: 124
+    noteMargin: 8
+    boxMargin: 6
+    messageMargin: 30
+---
+sequenceDiagram
+  autonumber
+  participant A as Agent's browser
+  participant E as Signing proxy
+  participant G as Gateway
+  participant B as Bank page
+  participant S as Scorer
+  A->>E: POST /transfer
+  Note over E: adds KYA-Mandate,<br/>then signs
+  E->>G: + Signature-Input,<br/>+ Signature
+  Note over G: checks the<br/>signature
+  G->>B: logs agent_identity,<br/>passes it on
+  Note over B: logs the<br/>transaction
+  B->>S: POST /score
+  S-->>B: action, reasons
+  Note over B: logs the<br/>outcome

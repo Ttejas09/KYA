@@ -1,0 +1,283 @@
+<section class="chapter" data-step="0.9" data-title="Golden sessions" data-built-by="The lead" data-design="p.22–24 and p.8 (also p.12, p.28)">
+
+<p class="lede">Eleven sessions we scripted ourselves, each with its true answer and the action the design says it deserves. They were written before the scorer existed, and since then they have been its first exam: the lanes, the rule floors, the actor model and the frozen baseline are all checked against them.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>The brief asks for a scorer that reads one banking session's event log and decides. Before writing a line of the scorer, we needed to know what "right" looks like for each kind of session the design names: a person paying a bill, a well-behaved AI agent, and every fraud typology in the design's table (p.22–24). The learning log puts it in one line: "before the engine exists, we fix <em>what right looks like</em>" (<code>docs/LEARNING_LOG.md</code>, step 0.9).</p>
+
+<aside class="box plain">
+<p>A <dfn data-gloss="One of the 11 scripted sessions in contracts/golden/, each with its log, its true label and the answer the scorer must give.">golden session</dfn> is a session log with two companions. The <dfn data-gloss="The answer key for one session: who drove it, whether it was fraud, and how it was produced. Never visible to the scorer.">label</dfn> says who really drove it and whether it was fraud. The <dfn data-gloss="A golden's expected.json: the allowed range of actions and the reason codes the scorer must and must not cite.">expected answer</dfn> says which actions are acceptable (a range, such as "step-up up to block") and which reason codes the scorer must cite and must never cite. Think of an exam paper with its marking scheme, written before any student sat it.</p>
+</aside>
+
+<aside class="box real">
+<p>Golden G03 is the showpiece. Customer C0102 has given agent A0008 a signed mandate to pay utility bills. A payment-request note, posing as CityPower, tells the agent that the customer's consumer number "changed". The agent pays ₹4,750 to the right biller but against the attacker's consumer number. Every mandate rule passes, so no rule can catch it: only where the payee came from, and the name check, give it away. The design asks for this demo by name: "the replay of the electricity-bill hijack" (p.28).</p>
+</aside>
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="0.9-concept"><figcaption>One script writes the exam paper (the log), the answer key (the label) and the marking scheme (the expected answer). The scorer only ever sees the log.</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<h3>A toy: a session written by a script</h3>
+
+<aside class="box toy">
+<p>Writing hundreds of events by hand is error-prone, so our goldens are written as scripts. This toy shows the two ideas that make that safe: a fixed seed gives the same "random" pauses every time, and comparing a fresh rebuild with the saved file catches a hand edit.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/0_9_toy_golden.py:7-13,16-20" data-anchor="def build(seed):|saved = build(seed=101)"></pre>
+</aside>
+
+<aside class="box try">
+<p>Run it. Only the first comparison holds.</p>
+<pre data-capture="0-9-toy-golden"></pre>
+</aside>
+
+<h3>The eleven goldens</h3>
+
+<p>The real goldens live in <code>contracts/golden/</code>, one folder each, written by <code>simulation/golden/scenarios.py</code>. A short script of ours reads the committed files at the pinned commit and counts them (its per-golden lines are in the table below):</p>
+
+<aside class="box try">
+<pre data-capture="0-9-golden-table" data-lines="13-15"></pre>
+</aside>
+
+<table class="compact">
+<thead><tr><th>Golden</th><th>What happens</th><th>The design says</th><th>Expected</th></tr></thead>
+<tbody>
+<tr><td>G01</td><td>C0101 pays their own CityPower bill, ₹1,840, from their own laptop</td><td>people need no mandate</td><td><span class="act allow">allow</span></td></tr>
+<tr><td>G02</td><td>Agent A0007 pays the same bill, inside a signed mandate that binds that one payee</td><td>"an authorised, well-behaved agent must be allowed" (p.8)</td><td><span class="act allow">allow</span></td></tr>
+<tr><td>G03</td><td>The bill hijack above, ₹4,750, inside a broad mandate</td><td>"step-up or hold inside it" (p.23)</td><td><span class="act step_up">step_up</span> to <span class="act block">block</span></td></tr>
+<tr><td>G04</td><td>An injected agent tries to send ₹9,500 to a UPI id under a ₹5,000 bill mandate: the design's own worked example (p.12)</td><td>"Block outside the mandate" (p.23)</td><td><span class="act block">block</span></td></tr>
+<tr><td>G05</td><td>A person (C0104) pastes a "refund" account from a fake support page on another site and pays ₹25,000</td><td>step-up showing the payee's origin; hold at high value (p.23)</td><td><span class="act step_up">step_up</span> to <span class="act block">block</span></td></tr>
+<tr><td>G06</td><td>An agent in C0105's own browser moves ₹15,000 to a "verification" UPI id: no mandate, no signature</td><td>"Step-up or hold" (p.23)</td><td><span class="act step_up">step_up</span> to <span class="act block">block</span></td></tr>
+<tr><td>G07</td><td>Agent A0666 presents a genuine mandate the customer granted to agent A0010 and sends ₹9,800 at 2 a.m.</td><td>signing key must equal the mandate's key, else block (p.14)</td><td><span class="act block">block</span></td></tr>
+<tr><td>G08</td><td>A plain-HTTP script tries leaked passwords until one works, then reads C0107's balance</td><td>classical bots: "Block" (p.24)</td><td><span class="act block">block</span></td></tr>
+<tr><td>G09</td><td>A script logs into C0901, a six-day-old account, and forwards ₹48,000 to a collector</td><td>"hold or block the outbound transfers" (p.22)</td><td><span class="act hold">hold</span> to <span class="act block">block</span></td></tr>
+<tr><td>G10</td><td>A script opens one more account from a device already used for nine sign-ups in three hours</td><td>"Step-up or hold at sign-up" (p.24)</td><td><span class="act step_up">step_up</span> to <span class="act block">block</span></td></tr>
+<tr><td>G11</td><td>A headless script reads C0108's balance page 25 times in about ten seconds at 4:40 a.m.</td><td>classical bots: "Block" (p.24)</td><td><span class="act block">block</span></td></tr>
+</tbody>
+</table>
+
+<p>The stories are each golden's <code>story</code> and <code>why</code> fields in its <code>expected.json</code>; they give the customers synthetic first names, and this book uses the customer ids.</p>
+
+<h3>G03, event by event</h3>
+
+<figure class="chart" data-chart="0.9-g03-timeline"><figcaption>Golden G03's 17 events on its own clock, read from its log at the pinned commit. The flagged note arrives at 5.9 s and the payment at 26.5 s. In between, the agent picks CityPower, fills the attacker's consumer number by script (no keystrokes), the bill fetch returns ₹4,750 due and the name check says <code>no_match</code>. The mandate rides on the payment (e016). The bank writes <code>payment_outcome</code> (e017) after the decision, and the scorer never reads it.</figcaption></figure>
+
+<h3>Which lanes each golden needs</h3>
+
+<figure class="chart" data-chart="0.9-lanes"><figcaption>For each golden, how many of its must-cite codes belong to each lane (a code's lane comes from <code>contracts/reason_codes.toml</code>). G07 needs one code from one lane; G03 needs seven, from <span class="lane authority">authority</span>, <span class="lane allegiance">allegiance</span> and <span class="lane context">context</span>. Every lane is needed by at least one golden.</figcaption></figure>
+
+<h3>G03 against G07</h3>
+
+<p>Both are frauds by an AI agent carrying a genuine, customer-signed mandate, both payments are inside every limit, and both agents sign with their own registered key. Different lanes catch them:</p>
+
+<figure class="chart" data-chart="0.9-g03-g07"><figcaption>The same questions asked of both logs; every answer is computed from the golden's log at the pinned commit, and the dot is the lane that asks. G07 fails one deterministic check (bold), so a rule floor blocks it: <code>AGENT_KEY_MISMATCH</code>. G03 passes every check a rule can make; what gives it away is where the payee came from and the name check (bold), which is evidence, not a rule.</figcaption></figure>
+
+<p>The frozen rule-based baseline (step 1.11) steps both up, and for the same weak reason, an automation flag. For G07 that is too lenient, because it never compares the signing key with the mandate's; for G03 it is right only by accident, since the same flag also steps up the legitimate agent in G02 (<code>docs/decisions/rule-baseline.md</code>, its golden table).</p>
+
+<aside class="box try">
+<pre data-capture="0-9-baseline-g03-g07" data-lines="1-5"></pre>
+</aside>
+
+<h2>Libraries</h2>
+
+<p>Only the standard library builds a golden: a seeded <code>random.Random</code> for the pauses, <code>json</code> for the files' exact text, <code>dataclasses</code> and <code>datetime</code>. The mandates are signed through <code>common/ed25519.py</code> (the <code>cryptography</code> library, chosen in step 1.1), the files are checked through <code>common/contracts.py</code> (<code>jsonschema</code>), and pytest runs the tests. The script's own imports are <code>from simulation.golden.session import SessionBuilder, ist</code> and <code>from simulation.mandates.issue import MandateTerms, issue_mandate</code>. Step 0.9 added no dependency.</p>
+
+<h2>How we built it</h2>
+
+<figure class="diagram" data-diagram="0.9-build" data-width="60%"><figcaption>How a golden is built and kept fresh. <code>python kya.py golden</code> writes the files; every test run rebuilds them in memory and compares the text, so a golden can't drift from its script without a test failing.</figcaption></figure>
+
+<table class="compact">
+<thead><tr><th>File</th><th>Its job</th></tr></thead>
+<tbody>
+<tr><td><code>simulation/golden/session.py</code></td><td><code>SessionBuilder</code>: turns actions ("open the bills page, type the consumer number, pay") into events that follow the extended event schema</td></tr>
+<tr><td><code>simulation/golden/scenarios.py</code></td><td>The 11 scripts, one function each, with their labels (<code>make_label</code>) and expected answers (<code>make_expected</code>)</td></tr>
+<tr><td><code>simulation/golden/__main__.py</code></td><td><code>render_files</code> (each file's exact text), <code>render_index</code> (<code>contracts/golden/README.md</code>) and the writer</td></tr>
+</tbody>
+</table>
+
+<p>The tests are <code>tests/test_golden_sessions.py</code> and, since Stage 2, <code>engine/tests/test_goldens.py</code> (the scorer on every golden). The builder writes behaviour, not just pages, because the actor lane must later tell people, agents and scripts apart from behaviour alone (design p.12–13). A person's click lands somewhere in the middle of the button after a curved mouse path; a program's lands on the exact centre with no path, a "teleport" click (<code>session.py:141–147</code>). A person types one <code>keystroke</code> event per key, with timing only, never the key; an agent's field just changes. A plain-HTTP script leaves only the server's events.</p>
+
+<h3>The script behind G03</h3>
+
+<pre data-excerpt="simulation/golden/scenarios.py:508-513,530-541" data-anchor="s.identity(|payees=[],"></pre>
+<ol class="lines">
+<li><span class="at">508</span><span>The gateway's check on the agent's first request: <code>verified</code>, with A0008's key.</span></li>
+<li><span class="at">511</span><span>The note is logged as <code>content_view</code> with the payee id it contains and <code>flagged=True</code>. In the real system the injection scan sets that flag when the note is written (step 3.6, not built).</span></li>
+<li><span class="at">513</span><span>A shared helper fetches the bill against the attacker's consumer number, by script, and logs the name check as <code>no_match</code>.</span></li>
+<li><span class="at">530</span><span>The broad mandate: any utility payee, so no payee rule can fire.</span></li>
+<li><span class="at">532–541</span><span>The payment, carrying that mandate.</span></li>
+</ol>
+
+<p>Each <code>expected.json</code> also lists its <code>store_facts</code>, what the bank is assumed to know beforehand. For G03: C0102's device key, registered biller and median bill (₹<span data-source="simulation/golden/scenarios.py:593">1850</span>), A0008's key and history, and that the attacker's consumer number was never paid (<code>scenarios.py:589–598</code>). Since step 2.6, <code>engine/tests/golden_store.py</code> turns these into writes in a real state store, viewed as of the golden's decision moment.</p>
+
+<h3>Kept fresh</h3>
+
+<p>The goldens were built on 9 December 2026 (<code>2530a0c</code>). From <code>git log</code> on <code>simulation/golden</code> and <code>contracts/golden</code>, eight later commits up to the pin changed them or their script, each time script first, then a rebuild:</p>
+
+<table class="compact">
+<thead><tr><th>Commit</th><th>What changed</th></tr></thead>
+<tbody>
+<tr><td><code>416efd2</code> (step 0.11)</td><td>G08 and G10's <code>why</code>: the sign-up exposure corrected from ₹62,810 to ₹93,629 (chapter 0.11)</td></tr>
+<tr><td><code>190a2a7</code> (contract 1.7.0)</td><td>Every label gained <code>human_setup</code>, for the fairness slice</td></tr>
+<tr><td><code>6139f91</code> (contract 1.8.0)</td><td>Real Ed25519 signatures on the mandates in G02, G03, G04 and G07</td></tr>
+<tr><td><code>8ba3a43</code>, <code>57db5ab</code> (1.9.0, 1.9.2)</td><td>G05's IFSC in upper case; user agents in the form real Chrome sends</td></tr>
+<tr><td><code>e6e26f9</code>, <code>62f40d5</code> (steps 1.7, 1.8)</td><td>Mandates now come from the real issuer, which checks the registry: the script changed, the files came out byte-identical</td></tr>
+<tr><td><code>e84ea03</code> (contract 1.16.0)</td><td>G06 lost an <code>agent_identity</code> event the real bank never writes ("What went wrong"); it now has 14 events</td></tr>
+</tbody>
+</table>
+
+<h2>Decisions</h2>
+
+<aside class="box decision" data-title="Write the logs by hand, or script them?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span>, in step 0.9 (<code>docs/LEARNING_LOG.md</code>, step 0.9, "Key ideas"; <code>session.py</code>, its docstring). PLAN 0.9's own wording was "Hand-written logs".</dd>
+<dt>Options</dt><dd>Raw JSON written by hand, or a script of actions that a builder turns into events</dd>
+<dt>Choice</dt><dd>Scripts, a fixed seed per golden, and a test that the committed files equal a fresh rebuild</dd>
+<dt>Why</dt><dd>"Writing hundreds of events by hand is error-prone" (<code>session.py:3</code>), and the builder writes each kind of actor's behaviour the same way every time.</dd>
+<dt>What would break</dt><dd>Every contract change would mean hand-editing JSON: the user-agent fix changed 2 lines of the script and 110 lines across the logs, 52 of them in G11 (<code>git show --numstat 57db5ab</code>). A slip in one of 383 events would go unseen (our reasoning; no document says this).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="An exact answer, or a range?">
+<dl>
+<dt>Kind</dt><dd><span class="kind design">The design says</span> what each typology deserves (p.22–24) and that a good agent must be allowed (p.8); <span class="kind we">we decided</span> how to test it (<code>simulation/golden/scenarios.py:3–6</code>)</dd>
+<dt>Options</dt><dd>An exact action and trust score per golden, or a range of actions plus codes that must and must not be cited</dd>
+<dt>Choice</dt><dd>A range. Legitimate goldens must be allowed and nothing else; fraud must get at least the design's action, and anything stricter is accepted.</dd>
+<dt>Why</dt><dd>"A stricter action is never wrong for fraud under the brief's cost matrix (blocking fraud costs ₹0)" (<code>scenarios.py:5–6</code>). The score depends on fusion, which didn't exist; any exact score written then would have been invented (AGENTS.md §10).</dd>
+<dt>What would break</dt><dd>With exact scores, every retrained model would "fail" and the expected files would be rewritten to match it, which is grading your own exam (our reasoning; no document says this).</dd>
+</dl>
+</aside>
+
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>Every golden log against the event contract. In PowerShell, list the eleven files instead of using <code>*</code>; Git Bash expands it for you.</p>
+<pre data-capture="0-9-validate-logs" data-lines="1-11"></pre>
+</aside>
+
+<aside class="box try">
+<p>And every label against the label contract (first and last lines; all eleven say <code>valid</code>):</p>
+<pre data-capture="0-9-validate-labels" data-lines="1-2,11"></pre>
+</aside>
+
+<aside class="box try">
+<p>The goldens' own tests and the scorer's tests on the goldens. The last line is the command <code>kya.py</code> ran for us.</p>
+<pre data-capture="0-9-golden-tests"></pre>
+</aside>
+
+<aside class="box try">
+<p>What the scorer decides on each golden today, with each golden's store facts loaded exactly as <code>engine/tests/test_goldens.py</code> loads them:</p>
+<pre data-capture="0-9-goldens-today"></pre>
+</aside>
+
+<p>Read it with the status in mind. Fusion (step 2.12) is not built at the pin, so <code>p_fraud</code> is 0.5 and the score 50 on every line. At p = 0.5 the cheapest action is hold above about ₹650 and block above about ₹3,500 (<code>docs/decisions/scorer-before-training.md:28</code>), so the two legitimate goldens are held, against their expected <span class="act allow">allow</span>. Every fraud golden is at or above its minimum; G04 and G07 block on their rule floors, the only blocks that don't depend on p. Two bot codes are not yet cited at the pin, <code>LOGIN_FAILURE_BURST</code> and <code>SCRAPING_PATTERN</code>; both belong to the actor lane, whose codes <code>test_goldens.py</code> doesn't check yet.</p>
+
+<p class="limit">At the pin the scorer allows no golden: G01 and G02 are held until fusion is trained and calibrated (PLAN 2.12), and <code>engine/tests/test_goldens.py:52</code> asserts "never allow yet".</p>
+
+<p class="limit">G08's expected answer gives its exposure as min(balance ₹84,200, ₹93,629) = ₹84,200, but the scorer uses ₹93,629 (the capture above): balances are not in the state store (<code>docs/PLAN.md:431</code>), and the golden store builder leaves the balance out (<code>engine/tests/golden_store.py</code>, its docstring). G08 blocks either way.</p>
+
+<h2>Tests</h2>
+
+<p><code>tests/test_golden_sessions.py</code> holds 17 test functions; with each golden as a parameter, pytest collects 117 (the capture below). They come in five groups: <em>fresh</em> (the committed files and the index equal a rebuild), <em>valid</em> (both contracts hold; the label belongs to no split), <em>consistent</em> (an expected range is never softer than a cited rule's floor; legitimate means allow; all nine typologies covered), <em>true to the story</em> (G03 really is inside its mandate, G07's signer really differs from the mandate's key, every mandate is genuinely signed, every payee id is in its one spelling) and <em>behaviour and privacy</em> (only people move the mouse, the HTTP script leaves only server events, typed personal values never reach a log).</p>
+
+<pre data-excerpt="tests/test_golden_sessions.py:41-44" data-anchor="def test_committed_files_match_their_scripts(golden):"></pre>
+<ol class="lines">
+<li><span class="at">42–44</span><span><code>render_files</code> builds each file's text from the script, in memory, and it must equal the committed file character for character. A hand edit, or a script change without a rebuild, fails here.</span></li>
+</ol>
+
+<pre data-excerpt="tests/test_golden_sessions.py:114-127" data-anchor="def test_the_bill_hijack_really_is_inside_its_mandate():"></pre>
+<ol class="lines">
+<li><span class="at">119–123</span><span>The mandate is well formed, the action is permitted, the amount is within the per-payment limit, the category is allowed, and the mandate binds no payee: every mandate rule passes.</span></li>
+<li><span class="at">124–127</span><span>And the payee id is among the identifiers of the note the agent read: the allegiance lane's evidence, proven from the data rather than claimed by the story.</span></li>
+</ol>
+
+<aside class="box try">
+<p>The same file with only the three tests for G03, G07 and the index selected: the first line is how many tests it holds.</p>
+<pre data-capture="0-9-hijack-test" data-lines="7,13"></pre>
+</aside>
+
+<h2>What went wrong</h2>
+
+<aside class="box wrong" data-title="G06 carried a signature check the real bank never writes">
+<p><strong>Problem:</strong> G06 is an agent in the customer's own browser, with no mandate and no signature. Its log held a hand-written <code>agent_identity</code> event saying <code>absent</code>, and its "no mandate" step-up came from that event. But the gateway writes a check only for a request that is signed or carries a mandate (step 1.9), so a real browser agent leaves none. <strong>Found by:</strong> step 2.11, checking the rule on recorded sessions instead of the goldens; on the recordings, 36 such payments had been getting nothing (<code>docs/CONTEXT.md</code> §7). <strong>Fix</strong> (<code>e84ea03</code>, contract 1.16.0): the event was removed from the script and G06 rebuilt; its step-up now comes from the actor model naming an AI agent, as its <code>why</code> always said. <strong>Rule kept:</strong> goldens can be tidier than the real system; check a claim on a log the real bank wrote.</p>
+</aside>
+
+<table class="compact">
+<thead><tr><th>Problem</th><th>Fix</th><th>Rule kept</th></tr></thead>
+<tbody>
+<tr><td>The first examples named a real electricity board as the biller</td><td>The fictional <code>citypower</code>, in step 0.9 itself (contract 1.6.0)</td><td>Synthetic data only (invariant 10)</td></tr>
+<tr><td>G08 and G10 quoted a sign-up exposure of ₹62,810, from a mismatched news figure</td><td>₹93,629 from the government table (<code>416efd2</code>)</td><td>Read the primary source</td></tr>
+<tr><td>User agents read <code>Chrome/131.0</code>, a form no real browser sends</td><td><code>Chrome/131.0.0.0</code> (contract 1.9.2)</td><td>A golden must not look odd for the wrong reason</td></tr>
+<tr><td>Agent goldens put <code>client.automation_flag</code> on server-written events; it is the baseline's only hit on G03 and G07 above (<code>e001</code>)</td><td>Not fixed: a known limit (<code>docs/PLAN.md:431</code>). Regenerating "would re-pin the frozen baseline's golden answers" (<code>docs/decisions/engine-runtime.md:79</code>)</td><td>Check which events the real bank writes</td></tr>
+</tbody>
+</table>
+
+<h2>Numbers</h2>
+
+<table class="compact">
+<thead><tr><th>Number</th><th>What it is</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td class="num">11</td><td>Golden sessions: 2 legitimate, 9 fraud, covering 9 of 9 typologies</td><td>the capture in "The eleven goldens"</td></tr>
+<tr><td class="num">383</td><td>Events across all eleven logs; 8 goldens make a payment</td><td>the same capture</td></tr>
+<tr><td class="num"><span data-source="contracts/golden/G03_electricity_bill_hijack/log.json#15.transaction.amount" data-round="0">4,750</span> of <span data-source="simulation/golden/scenarios.py:525">5000</span></td><td>G03's payment and its per-payment limit, in rupees</td><td>G03's <code>transaction</code> event; <code>scenarios.py:525</code></td></tr>
+<tr><td class="num">5.9 s, 26.5 s</td><td>G03's flagged note and payment, from its first event</td><td>the timeline chart (G03's log)</td></tr>
+<tr><td class="num">117</td><td>Tests collected from <code>tests/test_golden_sessions.py</code></td><td>the capture in "Tests"</td></tr>
+<tr><td class="num">143</td><td>Tests in that file and <code>engine/tests/test_goldens.py</code>, all passing</td><td>the capture in "Try it"</td></tr>
+<tr><td class="num"><span data-source="docs/LEARNING_LOG.md:142">95</span></td><td>New tests when step 0.9 closed; the file has grown since</td><td><code>docs/LEARNING_LOG.md:142</code></td></tr>
+</tbody>
+</table>
+
+<p>Not computed: the trust score each golden will get once fusion exists (2.12 is not started at the pin), and any detection rate. Goldens are fixtures, never a measurement.</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Write <code>SessionBuilder</code>: a clock, a seeded <code>random.Random</code>, one method per kind of event, each ending in a single <code>_add</code> that numbers events.</li>
+<li>Give people, agents and scripts their behaviour: curved mouse paths and uneven keystrokes; think-then-act pauses and centre clicks; fast regular timing, and only server events for plain HTTP.</li>
+<li>Write one function per golden in <code>scenarios.py</code>, starting with G01, G02 and G03, each expected answer taken from the design's typology table (p.22–24) and anti-goals (p.8); then one per remaining typology.</li>
+<li>Write <code>render_files</code> and the writer, with <code>newline="\n"</code> so every laptop writes the same bytes; run it once and commit <code>contracts/golden/</code>.</li>
+<li>Write the tests: freshness first, then validity, consistency with the catalogue, and one test per claim a story makes.</li>
+<li>Done when <code>python kya.py validate</code> passes on every log and label (with <code>--label</code>) and the 117 tests pass.</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p class="q">What does your system catch that a rules engine can't?</p>
+<p class="a">Golden G03. The agent pays the right biller, in the right category, under the limit, on a broad mandate, so every mandate rule passes, and a test proves it from the data. Only the allegiance and context lanes can catch it: the payee came from a flagged note, the name doesn't match, the payee is new and the amount is unusual. Compare G07, where only the key check catches a stolen mandate.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">You wrote these sessions yourselves. Aren't they easy to pass?</p>
+<p class="a">Yes, and that is why they never enter the dataset: every golden label has origin <code>golden</code> and no split, which a test checks (assumption B11, <code>docs/decisions/assumptions.md:130</code>). They check that the parts work and agree with the design; our results come from recorded sessions. G06 also taught us that a golden can be tidier than the real bank, so claims are checked on real logs too.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Your legitimate goldens are held. Doesn't that break your own anti-goal?</p>
+<p class="a">At the pinned commit, yes, and we say so: fusion isn't trained, so p is 0.5 and a ₹1,840 payment costs less to hold than to allow. The goldens still expect <span class="act allow">allow</span>, and they will fail any trained scorer that doesn't allow them.</p>
+</aside>
+
+<h2>Check yourself</h2>
+
+<aside class="box check">
+<ol>
+<li>Why does a fraud golden accept any action from its minimum up to block, while a legitimate golden accepts only allow?</li>
+<li>Which single check catches G07, and why can't any check of that kind catch G03?</li>
+<li>Steps 1.7 and 1.8 changed <code>scenarios.py</code> but no committed golden file. What did that prove?</li>
+<li>Why did G06's step-up have to move from a signature event to the actor model?</li>
+</ol>
+</aside>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li>Under the brief's cost matrix, blocking fraud costs ₹0, so a stricter action is never wrong for fraud. Blocking a good agent is a failure in itself (design anti-goal, p.8).</li>
+<li>The key check: the key that signed must equal the key the mandate names (<code>AGENT_KEY_MISMATCH</code>, block). In G03 the signer is the mandate's own agent and every limit passes; the fraud is in where the payee came from, which no mandate rule looks at.</li>
+<li>That the new mandate issuer (1.7) and its registry check (1.8) reproduce the earlier mandates byte for byte; otherwise the freshness test would have demanded a rebuild that changed the files.</li>
+<li>The real gateway writes no event for an unsigned browser agent, so a rule that needs that event never fires on real logs. Only behaviour shows such an agent.</li>
+</ol>
+</section>
+
+</section>

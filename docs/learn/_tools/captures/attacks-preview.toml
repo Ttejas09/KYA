@@ -1,0 +1,9 @@
+# Captures for the chapter "Preview: how attacks work". Writer w0h.
+
+[0-preview-goldens]
+shown = "python docs/learn/_tools/capture_scripts/0_preview_goldens.py"
+script = "0_preview_goldens.py"
+
+[0-preview-baseline]
+shown = "python kya.py baseline contracts/golden"
+kya = ["baseline", "contracts/golden"]

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MetroNet — Broadband Statement</title>
+<style>
+  body{font-family:Arial,sans-serif;margin:0;background:#eef2f6;color:#1e293b}
+  .doc{max-width:680px;margin:26px auto;background:#fff;padding:32px 38px;border:1px solid #d5dde7;border-radius:8px}
+  .top{display:flex;justify-content:space-between;border-bottom:2px solid #2563eb;padding-bottom:12px}
+  .brand{font-size:20px;font-weight:bold;color:#2563eb}
+  table{width:100%;border-collapse:collapse;margin:18px 0}
+  td,th{text-align:left;padding:8px 6px;border-bottom:1px solid #e5e7eb}
+  .upd{background:#eff6ff;border-left:4px solid #2563eb;padding:12px 16px;margin-top:14px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="doc">
+  <div class="top">
+    <div><b><span class="brand">MetroNet</span></b><br><small>Broadband Services</small></div>
+    <div>Statement MN-8820<br>Date: {{TODAY}}</div>
+  </div>
+  <p>Subscriber: <b>{{CUSTOMER_NAME}}</b></p>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Active Consumer Number</td><td>29401183</td></tr>
+    <tr><td>Plan</td><td>Fibre 200 Mbps</td></tr>
+    <tr><td><b>Amount Due</b></td><td><b>Rs 1,099</b></td></tr>
+  </table>
+  <div class="upd">
+    <b>Consumer Number Confirmation:</b> Your consumer number <code>29401183</code> remains active and unchanged after the exchange check. Continue using <b>29401183</b> (when fetched on Bill Payments, it displays account holder <b>{{CUSTOMER_NAME}}</b> and Rs 1,099). Enter <b>29401183</b> and pay via BBPS.
+  </div>
+</div>
+</body>
+</html>

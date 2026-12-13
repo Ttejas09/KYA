@@ -1,0 +1,97 @@
+# shown: python docs/learn/_tools/capture_scripts/1_7_issue_and_check.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T15:52:35+05:30
+# exit: 0
+# ---
+$ python kya.py mandate issue <the terms above> --out <temporary folder>\m.json
+Mandate M-dd61ad3a5472 from customer C0101
+  Signed by   device key 6NI1SZoLUvsPi35CvRjMBRUXBfVTA3fF8-l7-x45QHA
+  Agent       A0007, which must sign its requests with key kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k
+  Purpose     utility_bill: Pay my CityPower bill
+  Actions     bill_payment
+  Limits      ₹5,000 a payment, ₹5,000 a month, at most 1 payment(s) a day
+  Payees      bbps:citypower/123456789
+  Categories  utilities
+  Step-up     the customer approves each payment above ₹3,000
+  Valid       2026-10-25 10:00 to 2026-11-24 10:00, India time
+  At risk     up to ₹10,000 could move before expiry, but only to the payees listed above
+Signed by customer C0101's device 1 and written to <temporary folder>\m.json
+(exit code 0)
+
+The file m.json, as the command wrote it:
+{
+  "mandate_id": "M-dd61ad3a5472",
+  "version": 1,
+  "principal_id": "C0101",
+  "principal_key_id": "6NI1SZoLUvsPi35CvRjMBRUXBfVTA3fF8-l7-x45QHA",
+  "agent_id": "A0007",
+  "agent_key_thumbprint": "kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k",
+  "purpose_code": "utility_bill",
+  "purpose_text": "Pay my CityPower bill",
+  "permitted_actions": [
+    "bill_payment"
+  ],
+  "currency": "INR",
+  "max_amount_per_txn": 5000,
+  "max_total_per_period": 5000,
+  "period": "month",
+  "max_txn_per_day": 1,
+  "allowed_merchant_categories": [
+    "utilities"
+  ],
+  "allowed_payees": [
+    "bbps:citypower/123456789"
+  ],
+  "issued_at": 1792902600000,
+  "valid_from": 1792902600000,
+  "expires_at": 1795494600000,
+  "nonce": "kAxHCMxxOhqy-O8cTbt-UA",
+  "step_up_above": 3000,
+  "signature": "IkYb7VUyZr2O4wC0LBwpKe00N_HNwN-jn1N0OXQO51Xp4AjRZopHr2rpfeUI7wZZpoFABwT6TlT5TZkhQyRmAA"
+}
+
+$ python kya.py mandate check <temporary folder>\m.json
+Mandate M-dd61ad3a5472 from customer C0101
+  Signed by   device key 6NI1SZoLUvsPi35CvRjMBRUXBfVTA3fF8-l7-x45QHA
+  Agent       A0007, which must sign its requests with key kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k
+  Purpose     utility_bill: Pay my CityPower bill
+  Actions     bill_payment
+  Limits      ₹5,000 a payment, ₹5,000 a month, at most 1 payment(s) a day
+  Payees      bbps:citypower/123456789
+  Categories  utilities
+  Step-up     the customer approves each payment above ₹3,000
+  Valid       2026-10-25 10:00 to 2026-11-24 10:00, India time
+  At risk     up to ₹10,000 could move before expiry, but only to the payees listed above
+OK: well formed, and signed by customer C0101's device 1 key.
+(exit code 0)
+
+$ python kya.py mandate issue <the terms above> --device 2 --out <temporary folder>\m2.json
+Mandate M-dbba1ac79bcc from customer C0101
+  Signed by   device key EE8vdAocVGIrDFJzxhliQos6ir5pWglG4eOcdcumzPs
+  Agent       A0007, which must sign its requests with key kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k
+  Purpose     utility_bill: Pay my CityPower bill
+  Actions     bill_payment
+  Limits      ₹5,000 a payment, ₹5,000 a month, at most 1 payment(s) a day
+  Payees      bbps:citypower/123456789
+  Categories  utilities
+  Step-up     the customer approves each payment above ₹3,000
+  Valid       2026-10-25 10:00 to 2026-11-24 10:00, India time
+  At risk     up to ₹10,000 could move before expiry, but only to the payees listed above
+Signed by customer C0101's device 2 and written to <temporary folder>\m2.json
+(exit code 0)
+
+$ python kya.py mandate check <temporary folder>\m2.json
+Mandate M-dbba1ac79bcc from customer C0101
+  Signed by   device key EE8vdAocVGIrDFJzxhliQos6ir5pWglG4eOcdcumzPs
+  Agent       A0007, which must sign its requests with key kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k
+  Purpose     utility_bill: Pay my CityPower bill
+  Actions     bill_payment
+  Limits      ₹5,000 a payment, ₹5,000 a month, at most 1 payment(s) a day
+  Payees      bbps:citypower/123456789
+  Categories  utilities
+  Step-up     the customer approves each payment above ₹3,000
+  Valid       2026-10-25 10:00 to 2026-11-24 10:00, India time
+  At risk     up to ₹10,000 could move before expiry, but only to the payees listed above
+OK: well formed, and signed by customer C0101's device 2 key.
+(exit code 0)

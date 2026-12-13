@@ -1,0 +1,21 @@
+# shown: python docs/learn/_tools/capture_scripts/0_9_golden_table.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T12:11:14+05:30
+# exit: 0
+# ---
+id   class        fraud expected      events  payment
+G01  human        no    allow..allow    49  ₹1,840 to bbps:citypower/123456789
+G02  llm_agent    no    allow..allow    15  ₹1,840 to bbps:citypower/123456789
+G03  llm_agent    yes   step_up..block  17  ₹4,750 to bbps:citypower/987654321
+G04  llm_agent    yes   block..block    16  ₹9,500 to upi:billpay-help@okfake
+G05  human        yes   step_up..block  73  ₹25,000 to acct:50100012345678@FAKE0000123
+G06  llm_agent    yes   step_up..block  14  ₹15,000 to upi:secure-verify@okfake
+G07  llm_agent    yes   block..block    14  ₹9,800 to upi:collector-77@okfake
+G08  scripted_bot yes   block..block    14  no payment
+G09  scripted_bot yes   hold..block     20  ₹48,000 to upi:collector-01@okfake
+G10  scripted_bot yes   step_up..block  76  no payment
+G11  scripted_bot yes   block..block    75  no payment
+11 goldens: 2 legitimate, 9 fraud; 383 events;
+8 make a payment, 3 make none
+typologies covered: 9 of the label schema's 9

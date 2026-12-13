@@ -1,0 +1,8 @@
+# shown: python docs/learn/_tools/capture_scripts/2_primer_b_toy_latency.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T16:32:25+05:30
+# exit: 0
+# ---
+100 decisions:           mean  2.98  p50 1.74  p95 4.57  p99  9.17  max  97.0  (ms)
+one more 97 ms outlier:  mean  3.88  p50 1.74  p95 4.57  p99 97.00  max  97.0  (ms)

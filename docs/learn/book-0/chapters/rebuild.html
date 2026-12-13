@@ -1,0 +1,88 @@
+<section class="front">
+<h1 id="rebuild">Rebuild Stage 0 from zero</h1>
+
+<p>This chapter takes you from an empty folder on a Windows laptop to Stage 0 as it stood at commit <code>0353153</code>, "Step 0.12: consent form, session protocol and task cards (Stage 0 complete)". The lead's own Stage 0 commits all fall on 9 December 2026, from <code>9e1600a</code> (step 0.1) at 13:47 to <code>0353153</code> at 17:54 (<code>git log</code>). Every step below names the first test to write, taken from the test file that step's own commit added, and the command that proves it passes. Write the test first, watch it fail, then write the code.</p>
+
+<p>Only want to run the finished project? Clone the repository and type <code>python kya.py setup</code>, then <code>python kya.py test</code>. The rest of this chapter is for rebuilding it yourself.</p>
+
+<h2>What you need</h2>
+
+<ul>
+<li><strong>Python 3.13</strong>, exactly, from python.org. On Windows, tick "Add python.exe to PATH" on the installer's first screen (<code>docs/guides/RUN_AGENTS_LOCALLY.md</code>, line 47). Other Pythons may stay installed: the lead's laptop also has 3.10, 3.14 and 3.15, and plain <code>python</code> there is 3.14 (<code>docs/CONTEXT.md</code> §4).</li>
+<li><strong>Git</strong>, used from PowerShell. The team guide installs GitHub Desktop for cloning (same file, line 46); the commands below need <code>git</code> on the command line.</li>
+<li><strong>Not yet:</strong> Node.js and Ollama serve the agent runners of Stage 2 (same file, lines 48–49). Stage 0 needs neither.</li>
+</ul>
+
+<p>Check the launcher can find 3.13: <code>py -V:3.13 --version</code> should print a version that starts with <code>Python 3.13</code>.</p>
+
+<h2>From an empty folder to a project</h2>
+
+<ol>
+<li><code>mkdir KYA</code>, then <code>cd KYA</code>. Make the folder somewhere that isn't already inside a git repository. On the lead's laptop the whole <code>D:\</code> drive is a stray repository, so git is never run from <code>D:\</code> itself (<code>docs/CONTEXT.md</code> §4).</li>
+<li><code>git init -b main</code> starts the history on a branch called <code>main</code>.</li>
+<li>Write the rules before any code. KYA's first commit, <code>3c10114</code> (9 December 2026, 13:43), held only words: <code>AGENTS.md</code>, the plan in <code>docs/PLAN.md</code>, the first decision records, a <code>.gitignore</code>, and one <code>AGENTS.md</code> brief per area folder, which is how the area folders came to exist (<code>git show --stat 3c10114</code>).</li>
+<li>Write <code>.gitattributes</code> with <code>* text=auto eol=lf</code> (line 3 at the pin): "Without this, Windows and Mac teammates would see "changes" that are only line endings" (line 2). The <code>.gitignore</code> needs at least <code>.venv/</code>, <code>__pycache__/</code>, <code>.env</code> and <code>data/raw/</code> (lines 2, 3, 15 and 18 at the pin), and <code>.env.example</code>, which lists setting names with no secret values.</li>
+<li>Write <code>pyproject.toml</code>. At the end of Stage 0 it held the build settings, the Python pin, one core package and the <code>dev</code> extra; every later change only added lines (<code>git diff 0353153 36532bf -- pyproject.toml</code>: 42 insertions, no deletions). The start of the pinned file, with the lines Stage 0 already had:</li>
+</ol>
+
+<pre data-excerpt="pyproject.toml:10-14,23-26" data-anchor="# One Python version on every laptop|[project.optional-dependencies]" data-caption="At the end of Stage 0 the core list stopped at jsonschema and the dev extra at ruff. The whole file was then 68 lines (git show 0353153:pyproject.toml): these lines, the package list, and the pytest settings (testpaths, importlib mode) and ruff settings (line length 100, rules E, F, I, B, UP) that the primer on pytest and ruff describes."></pre>
+
+<ol start="6">
+<li><code>py -V:3.13 -m venv .venv</code> makes the project's own box (see the primer on virtual environments).</li>
+<li><code>.venv\Scripts\python.exe -m pip install --upgrade pip</code>, then <code>.venv\Scripts\python.exe -m pip install -e ".[dev]"</code>.</li>
+<li>Write <code>kya.py</code> with three working commands, <code>setup</code>, <code>test</code> and <code>lint</code>, and a stub for each command a later step builds, which says which step builds it. That is how step 0.1's version began (<code>git show 9e1600a:kya.py</code>). From here on, every check is <code>python kya.py &lt;command&gt;</code>.</li>
+</ol>
+
+<aside class="box real">
+<p>What <code>python kya.py setup</code> does at the pin (<code>cmd_setup</code>, <code>kya.py</code>, lines 123–157): if <code>.venv</code> is missing, it finds Python 3.13 (<code>find_python</code>) and runs <code>-m venv .venv</code> (line 132); it upgrades pip; it installs <code>.[dev,data,models,actors,agents]</code> (line 140); it installs Playwright's Chromium (line 144); if <code>npm</code> exists it runs <code>npm ci</code> in <code>actors/agents/node</code> (lines 146–152); it reports which Ollama models are present (line 155); and it ends with "Setup OK" (line 156). At the end of Stage 0 the same command installed only <code>.[dev]</code> (<code>git show 0353153:kya.py</code>, line 101).</p>
+</aside>
+
+<h2>The order: 0.1 to 0.12</h2>
+
+<figure class="diagram" data-diagram="rebuild-order"><figcaption>What each step builds on. An arrow means the later step's code or tests import or change the earlier step's work, checked in the later step's own commit; not every such link is drawn. Steps 0.2 to 0.8 are formats, 0.9 is the fixtures that use them all, and 0.10 to 0.12 are records and human-study material.</figcaption></figure>
+
+<table class="compact">
+<thead><tr><th>Step and its commit</th><th>What you build</th><th>First test to write</th><th>Prove it</th></tr></thead>
+<tbody>
+<tr><td>0.1 <code>9e1600a</code></td><td><code>pyproject.toml</code>, <code>kya.py</code>, <code>.gitattributes</code>, <code>.env.example</code> and the boundary test, over the area folders the first commit made</td><td><code>test_area_imports_only_allowed_areas</code> in <code>tests/test_import_boundaries.py</code>, then <code>test_engine_never_imports_network_or_llm_code</code></td><td><code>python kya.py test tests/test_import_boundaries.py</code> (PLAN: "the boundary test passes on the empty tree")</td></tr>
+<tr><td>0.2 <code>7d3e16e</code></td><td>The base and extended event schemas, the validator in <code>common/contracts.py</code>, an example log</td><td><code>test_example_session_is_valid</code>, then <code>test_a_keystroke_can_never_carry_the_key</code> in <code>common/tests/test_event_contract.py</code></td><td><code>python kya.py test common/tests/test_event_contract.py</code></td></tr>
+<tr><td>0.3 <code>c0fbaa3</code></td><td>The mandate schema and its signed bytes (<code>common/canonical.py</code>)</td><td><code>test_matches_the_hand_written_vectors</code> in <code>common/tests/test_canonical.py</code>, then <code>test_example_mandate_is_well_formed</code> in <code>test_mandate_contract.py</code></td><td><code>python kya.py test common/tests/test_canonical.py common/tests/test_mandate_contract.py</code></td></tr>
+<tr><td>0.4 <code>bb81729</code></td><td>The agent card schema and key thumbprints (<code>common/jwk.py</code>)</td><td><code>test_matches_the_rfc_8037_worked_example</code> in <code>common/tests/test_jwk.py</code></td><td><code>python kya.py test common/tests/test_jwk.py common/tests/test_agent_card_contract.py</code></td></tr>
+<tr><td>0.5 <code>bb81729</code></td><td>The label schema and the mixed-session rule</td><td><code>test_a_non_human_segment_makes_the_session_non_human</code> in <code>common/tests/test_label_contract.py</code></td><td><code>python kya.py test common/tests/test_label_contract.py common/tests/test_examples_agree.py</code></td></tr>
+<tr><td>0.6 <code>0956769</code></td><td>The evidence and decision schemas, <code>common/decision_math.py</code></td><td><code>test_trust_score_matches_the_designs_worked_examples</code> in <code>common/tests/test_decision_math.py</code> (design p.20's numbers)</td><td><code>python kya.py test common/tests/test_decision_math.py common/tests/test_decision_contract.py</code></td></tr>
+<tr><td>0.7 <code>42d8acf</code></td><td><code>contracts/STATE_STORE.md</code> (a specification, no store code yet), the <code>payment_outcome</code> event, the <code>service/</code> area in the boundary table</td><td><code>test_outcome_must_point_to_an_earlier_transaction</code> in <code>common/tests/test_event_contract.py</code></td><td><code>python kya.py test common/tests/test_event_contract.py tests/test_import_boundaries.py</code></td></tr>
+<tr><td>0.8 <code>c181a35</code></td><td><code>contracts/reason_codes.toml</code> and <code>common/reason_codes.py</code></td><td><code>test_the_catalogue_is_valid</code> in <code>common/tests/test_reason_codes.py</code></td><td><code>python kya.py test common/tests/test_reason_codes.py common/tests/test_decision_contract.py</code></td></tr>
+<tr><td>0.9 <code>2530a0c</code></td><td>The session builder, the 11 golden scripts and their writer</td><td><code>test_committed_files_match_their_scripts</code> in <code>tests/test_golden_sessions.py</code></td><td><code>python kya.py golden</code>, then <code>python kya.py test tests/test_golden_sessions.py</code></td></tr>
+<tr><td>0.10 <code>cfe7a58</code></td><td><code>docs/decisions/assumptions.md</code> and a link checker for the docs</td><td><code>test_a_broken_link_is_caught</code> in <code>tests/test_doc_links.py</code>, so the checker is seen to fail once</td><td><code>python kya.py test tests/test_doc_links.py</code></td></tr>
+<tr><td>0.11 <code>416efd2</code></td><td><code>docs/decisions/licences.md</code>; exposure corrected to ₹93,629 in the decisions files and in goldens G08 and G10</td><td>None of its own: the commit changed no test file. The golden and link tests cover what it touched</td><td><code>python kya.py golden</code>, then <code>python kya.py test tests/test_golden_sessions.py tests/test_doc_links.py</code></td></tr>
+<tr><td>0.12 <code>0353153</code></td><td>The consent form, the session protocol, <code>task_cards.toml</code> and the card printer <code>actors/humans/cards.py</code></td><td><code>test_the_printable_cards_match_the_source</code> in <code>actors/humans/tests/test_task_cards.py</code>, the golden pattern again</td><td><code>python -m actors.humans.cards</code>, then <code>python kya.py test actors/humans/tests/test_task_cards.py</code></td></tr>
+</tbody>
+</table>
+
+<p>Step 0.12's label field <code>human_setup</code> came in its own contract commit just before it, <code>190a2a7</code> (contract 1.7.0), with <code>test_a_session_with_a_human_needs_its_setup</code> in <code>common/tests/test_label_contract.py</code>. Each test named above is in the commit of its step (checked with <code>git show &lt;commit&gt;:&lt;file&gt;</code>). Two commands in the table rewrite files: <code>python kya.py golden</code> and <code>python -m actors.humans.cards</code>. In your own rebuild that is the point; this book never runs them, because at the pin they would rewrite pinned files.</p>
+
+<p class="limit">The test files at the pin hold more than Stage 0 wrote. <code>common/tests/test_event_contract.py</code> had 23 test functions in step 0.2's commit and has 30 at the pin (count of <code>def test_</code> lines). Two of the pinned files also need step 1.1's code: <code>test_examples_agree.py</code> imports <code>common/ed25519.py</code>, and <code>test_golden_sessions.py</code> imports <code>common/ed25519.py</code> and <code>common/identifiers.py</code>. On a Stage 0 tree, copy a test file as its step left it, for example <code>git show 2530a0c:tests/test_golden_sessions.py</code>.</p>
+
+<h2>Prove Stage 0 at the pin</h2>
+
+<aside class="box try">
+<p>All fourteen Stage 0 test files at the pin, in one run. One test is left out on purpose: <code>test_every_area_folder_is_in_the_table</code> checks that every area in the boundary table has a folder, and the private copy this book runs in leaves out the <code>attacker_site/</code> folder, so there it would fail for a reason that has nothing to do with the code. In the repository at the pin all eleven area folders exist (<code>git ls-tree -d 36532bf</code>).</p>
+<pre data-capture="0-rebuild-stage0-tests" data-lines="1-2,7-9"></pre>
+</aside>
+
+<p>Then the habit that ends every step: <code>python kya.py lint</code> (ruff's checks and its format check, <code>kya.py</code> lines 188–190), and a commit whose message names the step, as in "Step 0.2: event contract (base + extended schemas) and validator" (<code>7d3e16e</code>).</p>
+
+<h2>Habits that kept Stage 0 green</h2>
+
+<ul>
+<li><strong>Keep each commit green on its own:</strong> run the tests on exactly what you commit (<code>docs/CONTEXT.md</code> §7, line 511).</li>
+<li><strong>Write test vectors independently of the code they test.</strong> The canonical-JSON vectors were written by hand from RFC 8785, before the code (line 494).</li>
+<li><strong>Write generated files with <code>newline="\n"</code>.</strong> On Windows, <code>Path.write_text</code> otherwise writes <code>\r\n</code>, and the same file differs byte for byte between laptops (line 513). The golden writer does this (<code>simulation/golden/__main__.py</code>).</li>
+<li><strong>A contract change goes in its own commit,</strong> with a version bump, a changelog line, and the examples and tests updated in the same commit (<code>AGENTS.md</code>, line 203).</li>
+<li><strong>Secrets never enter git.</strong> <code>.env</code> is ignored (<code>.gitignore</code>, line 15); <code>.env.example</code> lists only the names.</li>
+<li><strong>Check a schema the way the validator reads it.</strong> In JSON Schema, a <code>"$comment"</code> placed inside <code>dependentSchemas</code> is read as a field called "$comment"; meta-schema tests now catch it (line 491).</li>
+</ul>
+
+<p>When all of this passes, you have Stage 0: the contracts every later stage builds on, and the tests that keep them honest. Book 1 starts from here.</p>
+
+</section>

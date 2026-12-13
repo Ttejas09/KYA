@@ -1,0 +1,34 @@
+# Captures for chapter 1.7, keys and mandate issuance. One file per chapter.
+
+[1-7-toy-header]
+shown = "python docs/learn/_tools/capture_scripts/1_7_toy_header.py"
+script = "1_7_toy_header.py"
+
+[1-7-device-keys]
+shown = "python docs/learn/_tools/capture_scripts/1_7_device_keys.py"
+script = "1_7_device_keys.py"
+
+[1-7-mandate-issue]
+shown = "python kya.py mandate issue --principal C0101 --agent A0007 --purpose utility_bill --text \"Pay my CityPower bill\" --action bill_payment --max-per-payment 5000 --max-per-period 5000 --period month --max-per-day 1 --category utilities --payee bbps:citypower/123456789 --step-up-above 3000 --issued-at \"2026-10-25 10:00\" --seed 7 --out <temporary folder>/m.json"
+kya = ["mandate", "issue", "--principal", "C0101", "--agent", "A0007", "--purpose", "utility_bill", "--text", "Pay my CityPower bill", "--action", "bill_payment", "--max-per-payment", "5000", "--max-per-period", "5000", "--period", "month", "--max-per-day", "1", "--category", "utilities", "--payee", "bbps:citypower/123456789", "--step-up-above", "3000", "--issued-at", "2026-10-25 10:00", "--seed", "7", "--out", "{tmp}/m.json"]
+
+[1-7-issue-and-check]
+shown = "python docs/learn/_tools/capture_scripts/1_7_issue_and_check.py"
+script = "1_7_issue_and_check.py"
+
+[1-7-header]
+shown = "python docs/learn/_tools/capture_scripts/1_7_header.py"
+script = "1_7_header.py"
+
+[1-7-tests]
+shown = "python kya.py test common/tests/test_mandate_header.py bank/tests/test_mandate_on_payments.py simulation/tests/test_device_keys.py simulation/tests/test_issue_mandate.py simulation/tests/test_mandate_cli.py"
+kya = ["test", "common/tests/test_mandate_header.py", "bank/tests/test_mandate_on_payments.py", "simulation/tests/test_device_keys.py", "simulation/tests/test_issue_mandate.py", "simulation/tests/test_mandate_cli.py", "-p", "no:cacheprovider"]
+
+[1-7-junk-test]
+shown = "python kya.py test common/tests/test_mandate_header.py -k \"junk or unreadable\" -v"
+kya = ["test", "common/tests/test_mandate_header.py", "-k", "junk or unreadable", "-v", "-p", "no:cacheprovider"]
+
+[1-7-versions]
+shown = "python docs/learn/_tools/capture_scripts/versions.py cryptography"
+script = "versions.py"
+args = ["cryptography"]

@@ -1,0 +1,18 @@
+# shown: python docs/learn/_tools/capture_scripts/1_2_1_6_toy_privacy.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T15:52:58+05:30
+# exit: 0
+# ---
+Part 1: the allowlist
+  sent    {'element_id': 'login-password', 'value': 'hunter2', 'key': '2'}
+  written {'element_id': 'login-password', 'value': None}
+  sent    {'element_id': 'transfer-amount', 'value': '500', 'key': '0'}
+  written {'element_id': 'transfer-amount', 'value': '500'}
+
+Part 2: hashing the customer's address 10.0.0.42
+  plain SHA-256 in the log: 1305dd3154b9
+    reversed by trying 256 addresses: 10.0.0.42
+  salted HMAC in the log:   nh_c6c899641d93
+    reversed without the salt: None
+  same address, same salt, same hash: True

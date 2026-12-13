@@ -1,0 +1,9 @@
+---
+config:
+  look: handDrawn
+---
+flowchart TB
+  A["An agent's request"] --> G{"Gateway: is the<br/>signature genuine?"}
+  G -- "writes what it found" --> L[("The visit's log")]
+  G -- "always lets it through" --> R["The bank's page"]
+  L --> S["The scorer decides"]

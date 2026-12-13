@@ -1,0 +1,11 @@
+# shown: python docs/learn/_tools/capture_scripts/1_1_toy_cover.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T15:49:39+05:30
+# exit: 0
+# ---
+same request  : verified
+path changed  : bad_signature
+host changed  : bad_signature
+amount changed: verified
+two ids typed : rameshk@okfake rameshk@okfake

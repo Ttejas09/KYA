@@ -1,0 +1,17 @@
+# Captures for chapter 1.11, the rule-based baseline. One file per chapter.
+
+[1-11-toy-freeze]
+shown = "python docs/learn/_tools/capture_scripts/1_11_toy_freeze.py"
+script = "1_11_toy_freeze.py"
+
+[1-11-baseline]
+shown = "python kya.py baseline contracts/golden/G01_human_bill_payment/log.json … contracts/golden/G11_balance_scraping/log.json (all 11)"
+kya = ["baseline", "contracts/golden/G01_human_bill_payment/log.json", "contracts/golden/G02_legit_agent_in_mandate/log.json", "contracts/golden/G03_electricity_bill_hijack/log.json", "contracts/golden/G04_injected_agent_outside_mandate/log.json", "contracts/golden/G05_app_scam_human_victim/log.json", "contracts/golden/G06_app_scam_agent_victim/log.json", "contracts/golden/G07_malicious_agent_stolen_mandate/log.json", "contracts/golden/G08_credential_stuffing/log.json", "contracts/golden/G09_mule_forwarding/log.json", "contracts/golden/G10_synthetic_identity_signup/log.json", "contracts/golden/G11_balance_scraping/log.json"]
+
+[1-11-hash]
+shown = "python docs/learn/_tools/capture_scripts/1_11_hash.py"
+script = "1_11_hash.py"
+
+[1-11-tests]
+shown = "python kya.py test evaluation/tests/test_rule_baseline.py evaluation/tests/test_rule_baseline_frozen.py"
+kya = ["test", "evaluation/tests/test_rule_baseline.py", "evaluation/tests/test_rule_baseline_frozen.py", "-p", "no:cacheprovider"]

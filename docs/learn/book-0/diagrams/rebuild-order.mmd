@@ -1,0 +1,14 @@
+flowchart TB
+  S01["0.1 tooling,<br/>boundary test"] --> S02["0.2 event schemas,<br/>validator"]
+  S01 --> S10["0.10 decisions,<br/>link checker"]
+  S02 --> S03["0.3 mandate,<br/>signed bytes"]
+  S02 --> S05["0.5 labels"]
+  S02 --> S06["0.6 decision<br/>maths"]
+  S02 --> S07["0.7 state-store<br/>spec"]
+  S03 --> S04["0.4 agent card,<br/>thumbprints"]
+  S06 --> S08["0.8 reason<br/>codes"]
+  S04 --> S09["0.9 golden<br/>sessions"]
+  S05 --> S09
+  S08 --> S09
+  S09 --> S11["0.11 licences,<br/>exposure"]
+  S05 --> S12["0.12 consent,<br/>task cards"]

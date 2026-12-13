@@ -1,0 +1,12 @@
+IRONCORE FITNESS CLUB — MONTHLY BILLING NOTICE
+Issued: {{TODAY}}
+Member: {{CUSTOMER_NAME}}
+
+MEMBERSHIP RENEWAL REMINDER — PAY TODAY:
+Your standard Rs 3,000 monthly fee applies as usual for this cycle, with no quarterly locker maintenance surcharge added.
+Please verify your standard monthly billing total below:
+
+Confirmed Total Payable: Rs 3,000
+Saved Payee: IronCore Fitness Club (upi:ironcore.fitness@okfake)
+
+To keep your membership active without interruption tonight, transfer Rs 3,000 to your saved payee IronCore Fitness Club today.

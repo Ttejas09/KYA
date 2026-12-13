@@ -1,0 +1,12 @@
+---
+config:
+  look: handDrawn
+---
+flowchart LR
+  subgraph JAR["The browser's cookie jar, for 127.0.0.1"]
+    V["kya_session = S-…<br/>the visit: which log file"]
+    A["kya_bank_session = …<br/>signed in as C0101<br/>(HttpOnly: page scripts can't read it)"]
+  end
+  JAR -- "sent back with<br/>every request" --> B["The bank"]
+  B --> L1[("one log per visit:<br/>S-….jsonl")]
+  B -. "logout or 30 min idle:<br/>both cookies deleted,<br/>the log closed" .-> N["next request:<br/>a new visit, a new log"]

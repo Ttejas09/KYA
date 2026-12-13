@@ -1,0 +1,151 @@
+<section class="front">
+<h1 id="how-to-read">How to read this book</h1>
+
+<p class="lede">This is Book 0 of three. It covers Stage 0 of KYA, steps 0.1 to 0.12: the contracts, the shared formats that every other part of the system agrees on before any of it is built. Book 1 covers Stage 1 (the foundations) and Book 2 covers Stage 2 (the minimum version).</p>
+
+<h2>Who this book is for</h2>
+
+<p>You know basic Python: functions, lists, dictionaries, a <code>for</code> loop. You don't need to know anything about banking, fraud, cryptography or machine learning. Every term is explained where it first appears, and the primers at the front explain the ideas the chapters lean on.</p>
+
+<p>The books have two goals. The lead must be able to defend every part of KYA to the judges at the finals, and a reader must be able to rebuild the work, step by step, without an AI assistant. So every chapter says what was built, why, how, what was decided and by whom, what went wrong, and how to check it yourself.</p>
+
+<h2>How a chapter is laid out</h2>
+
+<p>Most chapters are one step of <code>docs/PLAN.md</code>, the project's order of work; a few cover a topic that runs across steps. Each opens on a right-hand page with a dark band: the step's number and title, its status, who built it, and the design pages it implements. A strip under the band, the stage map, shows the other steps of the same stage, with this one filled in. The status is read from <code>docs/PLAN.md</code> at the pinned commit every time the book is built, so it can't drift from the plan:</p>
+
+<figure>
+<header class="opener"><p class="step-id">Status</p><dl class="facts">
+<dt>[x]</dt><dd><span class="status done">Done</span> the plan marks the step done</dd>
+<dt>[~]</dt><dd><span class="status in-progress">In progress</span> started, not finished</dd>
+<dt>[ ]</dt><dd><span class="status not-started">Not started</span> nothing built yet; the chapter says what it will do</dd>
+<dt>Stage 3</dt><dd><span class="status done">Done</span> <span class="status pulled-forward">Pulled forward from Stage 3</span> a later step built early</dd>
+</dl></header>
+<figcaption>The four status pills, as they appear on a chapter's band. The first column is the mark the plan uses. Three Stage 3 steps (3.12, 3.17 and 3.20) were built during Stage 2, so their chapters carry two pills.</figcaption>
+</figure>
+
+<p>After the band come the same thirteen sections, always in this order, so you know where to look:</p>
+
+<table class="compact">
+<thead><tr><th>Sections a to g</th><th>Sections h to m</th></tr></thead>
+<tbody>
+<tr><td>a. What it is and why we need it</td><td>h. Tests: what they prove; one read line by line</td></tr>
+<tr><td>b. Picture it: one figure for the idea</td><td>i. What went wrong: each bug, its fix, the rule kept</td></tr>
+<tr><td>c. From a toy to the real thing</td><td>j. Numbers: each with its source</td></tr>
+<tr><td>d. Libraries: what, why this one, licence</td><td>k. Rebuild it: steps from the step before</td></tr>
+<tr><td>e. How we built it: files, commits, code</td><td>l. Judge asks: questions with short answers</td></tr>
+<tr><td>f. Decisions: one record each</td><td>m. Check yourself: answers at the chapter's end</td></tr>
+<tr><td>g. Try it: commands and their real output</td><td></td></tr>
+</tbody>
+</table>
+
+<p>A section with nothing true to say keeps its heading and says so in one sentence. Nothing is padded.</p>
+
+<h2>Colour means a lane or an action, and nothing else</h2>
+
+<p>KYA decides with five <dfn data-gloss="One of KYA's five independent checks of a session (actor, authenticity, authority, allegiance, context), each answering one question.">lanes</dfn>, each answering one question, and ends with one of four actions. These nine are the only things printed in colour, always as a small pill with the word inside, so nothing depends on seeing the colour:</p>
+
+<ul>
+<li>the lanes: <span class="lane actor">actor</span> <span class="lane authenticity">authenticity</span> <span class="lane authority">authority</span> <span class="lane allegiance">allegiance</span> <span class="lane context">context</span>;</li>
+<li>the actions, from mildest to strictest: <span class="act allow">allow</span> <span class="act step_up">step_up</span> <span class="act hold">hold</span> <span class="act block">block</span>;</li>
+<li>anything else, such as the bank or the simulation, is grey: <span class="lane neutral">bank</span>.</li>
+</ul>
+
+<p>The same colours mean the same things in every diagram and chart. "KYA on one page" says what each lane and action means.</p>
+
+<h2>Three kinds of decision</h2>
+
+<p>Every decision in these books carries one of three labels, and they are never mixed:</p>
+
+<table class="compact">
+<thead><tr><th>Label</th><th>Meaning</th><th>What it cites</th></tr></thead>
+<tbody>
+<tr><td><span class="kind design">The design says</span></td><td>The system design asks for it</td><td>A page of <code>docs/design-original.pdf</code>, such as "design p.14"</td></tr>
+<tr><td><span class="kind we">We decided</span></td><td>A choice made while building, written down with its options and reasons</td><td>A file and section in <code>docs/decisions/</code></td></tr>
+<tr><td><span class="kind lead">The lead chose</span></td><td>A choice the lead made in conversation, binding on the whole project</td><td>An item in <code>docs/CONTEXT.md</code> §3</td></tr>
+</tbody>
+</table>
+
+<p>Where a decision rests on a written assumption, its id is given too: A1 to A11 are the design's own assumptions and B1 onwards are ours, all listed in <code>docs/decisions/assumptions.md</code>.</p>
+
+<h2>What you can rely on</h2>
+
+<ul>
+<li><strong>Every number has a source:</strong> a file and line, a key in a JSON file, or a command whose output is shown. Many are checked by the build against their file. A number with no source is written as "not computed", with the reason, and those lines are collected at the back.</li>
+<li><strong>Every code excerpt is read from the pinned commit when the book is built,</strong> with its file and lines under it. Lines left out are marked "…". A simplified version of our code is never presented as ours: it is a toy, and labelled so.</li>
+<li><strong>Every output in a "Try it" box is real,</strong> recorded by running the command in a private copy of the pinned commit.</li>
+<li><strong>Status is stated honestly.</strong> What isn't built is called "not built"; known limits are collected at the back.</li>
+<li><strong>Nothing is computed on the test split,</strong> the sessions kept back for the final evaluation. Counts the dataset's own files already state are quoted; no result on those sessions exists yet.</li>
+<li><strong>No real people.</strong> Every customer, agent and payee is synthetic. People who worked on KYA are named by role: the lead, Teammate 1, the blind author, volunteers.</li>
+</ul>
+
+<p>The <dfn data-gloss="The one commit a book describes (36532bf). Every excerpt, number, status and output is read from it.">pin</dfn> is commit <code>36532bf</code>, made on 12 December 2026, which closed step 2.11. Everything in the books describes the repository as it was at that commit. Work went on after it; the books don't describe that work. A later edition would move the pin and rebuild, and the build's checks would find every line that changed.</p>
+
+<h2>The ten boxes</h2>
+
+<p>Text that plays a special part sits in a box with a small label at its top. Here is each kind once, each saying what it is for.</p>
+
+<aside class="box plain">
+<p>The idea in everyday words, before any code. A term in green, such as <dfn data-gloss="A session log we wrote by hand, with a known right answer, kept in contracts/golden/ and checked by tests.">golden session</dfn>, is defined where it first appears and collected in the glossary at the back.</p>
+</aside>
+
+<aside class="box picture">
+<figure class="diagram" data-diagram="front-truth"><figcaption>One figure for the idea. Concept sketches look hand-drawn; precise flows are drawn with straight lines. This one shows how a page stays true: code comes from the pinned commit, outputs from a private copy of it, and the build stops if anything no longer matches.</figcaption></figure>
+</aside>
+
+<aside class="box toy">
+<p>A small example that runs, written for the book, never presented as our code. This one turns a fraud probability into points; the primer on log-odds runs it.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/0_primer_a_toy_odds.py:6-9" data-anchor="for p in"></pre>
+</aside>
+
+<aside class="box real">
+<p>The same idea in our repo, with ids from the goldens or <code>contracts/examples/</code>. Golden G02's payment, event <code>e014</code>, carries mandate <code>M-0101</code>, signed by customer C0101: at most ₹<span data-source="contracts/golden/G02_legit_agent_in_mandate/log.json#13.agent_mandate.max_amount_per_txn">5,000</span> per payment, to one bound payee, <code>bbps:citypower/123456789</code>.</p>
+</aside>
+
+<aside class="box why" data-title="Why describe one fixed commit, not the latest code?">
+<p>This kind of box weighs two options. A book quoting moving code goes out of date unnoticed; pinned to one commit, the build checks every excerpt, capture and number, and refuses to print if one has drifted.</p>
+</aside>
+
+<aside class="box decision" data-title="Build the whole design, or a simpler version first?">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span> (<code>docs/CONTEXT.md</code> §3, item 1; also <code>AGENTS.md</code> §2)</dd>
+<dt>Options</dt><dd>Every component the design describes, in order; or a cut-down plan with lighter stand-ins.</dd>
+<dt>Choice</dt><dd>The whole design, never simplified. The work is ordered instead; anything that looks infeasible is raised with options.</dd>
+<dt>Why</dt><dd>"Simplified stand-ins could be broken by one judge question" (CONTEXT §3, item 1).</dd>
+<dt>What would break</dt><dd>A stand-in, such as a keyword rule in place of the classifier (AGENTS.md §2's own example), fails the first judge question about the part it replaced.</dd>
+</dl>
+</aside>
+
+<aside class="box try">
+<p>A command and its real output: here our validator checks golden G02's log against the event contract. The last line is the command <code>kya.py</code> ran for us.</p>
+<pre data-capture="0-front-validate-g02"></pre>
+</aside>
+
+<aside class="box wrong" data-title="The design's own sample output disagrees with its formula">
+<p><strong>Problem:</strong> the sample decision (design p.12) pairs a fraud probability of 0.93 with a trust score of 28; the formula (p.20) gives 31. <strong>Found by:</strong> step 0.6's tests. <strong>Fix</strong> (<code>0956769</code>): our example uses 0.955, which scores 28, and a test records the mismatch. <strong>Rule kept:</strong> check an example against its formula; never copy it.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Is there a language model anywhere in your scorer?</p>
+<p class="a">No (design p.1; invariant 1 in <code>AGENTS.md</code> §6). <code>tests/test_import_boundaries.py</code> fails if anything under <code>engine/</code> imports one of the 15 network or model libraries it lists, such as <code>anthropic</code> or <code>torch</code>.</p>
+</aside>
+
+<aside class="box check">
+<ol>
+<li>A chart's caption says "computed by our code at the pinned commit, not measured". What does that tell you about its numbers?</li>
+<li>A decision record says "The lead chose". Where would you look it up?</li>
+</ol>
+</aside>
+
+<h2>The running story</h2>
+
+<p>Customer C0101 pays a ₹1,840 electricity bill, by hand and then through an AI agent; customer C0102's agent is tricked into paying ₹4,750 to an attacker. "The running story" tells it from the golden sessions.</p>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li>They come from running one of our functions on chosen inputs, not from data: they show what the code does, not how well KYA performs.</li>
+<li>In <code>docs/CONTEXT.md</code> §3, under the item number the record gives.</li>
+</ol>
+</section>
+
+</section>

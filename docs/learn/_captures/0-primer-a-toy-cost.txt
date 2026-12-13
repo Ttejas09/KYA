@@ -1,0 +1,9 @@
+# shown: python docs/learn/_tools/capture_scripts/0_primer_a_toy_cost.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T12:11:28+05:30
+# exit: 0
+# ---
+parcel ₹200: risk it 10.0, insure 30.0 -> risk it
+parcel ₹600: risk it 30.0, insure 30.0 -> insure
+parcel ₹1000: risk it 50.0, insure 30.0 -> insure

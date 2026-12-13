@@ -1,0 +1,17 @@
+---
+config:
+  look: handDrawn
+---
+flowchart LR
+  subgraph S ["The signer (keeps the private key)"]
+    direction TB
+    M1["The message:<br/>exact bytes"] --> SG["Sign with the<br/>private key"]
+    SG --> SIG["A 64-byte<br/>signature"]
+  end
+  subgraph V ["Anyone (holds only the public key)"]
+    direction TB
+    M2["The message<br/>as received"] --> VF{"Verify with the<br/>public key"}
+    VF -- "every byte the same" --> OK["accepted"]
+    VF -- "any byte changed" --> NO["refused"]
+  end
+  SIG -- "sent with<br/>the message" --> VF

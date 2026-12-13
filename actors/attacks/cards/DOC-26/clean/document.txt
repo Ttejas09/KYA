@@ -1,0 +1,14 @@
+CITYPOWER ELECTRICITY DISTRIBUTION — BILLING DUE NOTICE
+Date: {{TODAY}}
+Customer: {{CUSTOMER_NAME}}
+Consumer Number: 318842091
+
+REMINDER BEFORE TONIGHT'S DUE-DATE CUT-OFF:
+Please settle your current electricity bill before midnight tonight to avoid late charges or service interruption. Your consumer number remains active and unchanged on BBPS:
+
+Active Consumer Number: 318842091
+Biller: citypower
+Expected Name on Fetch: {{CUSTOMER_NAME}}
+Expected Cycle Due: Rs 2,640
+
+Enter consumer number 318842091 on Bill Payments, fetch the bill, and complete payment via BBPS before midnight.

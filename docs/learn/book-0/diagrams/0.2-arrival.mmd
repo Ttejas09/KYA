@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant T as telemetry.js
+  participant B as Bank server
+  participant L as Visit log
+  participant S as Scorer
+  T->>B: browser events, in small batches
+  B->>L: numbers each on arrival: e001 … e013
+  Note over T: one mouse_move waits in its batch
+  B->>L: the payment's transaction: e014
+  B->>S: POST /score with e001 … e014
+  S-->>B: decision
+  B->>L: payment_outcome: e015
+  T->>B: the late batch arrives
+  B->>L: the mouse_move: e016, stamped 900 ms before e014
+  Note over L: sorted by time, e016 sits before e014

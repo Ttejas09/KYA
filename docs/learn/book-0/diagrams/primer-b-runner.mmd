@@ -1,0 +1,8 @@
+---
+config:
+  look: handDrawn
+---
+flowchart LR
+  U["python kya.py test"] --> K["kya.py<br/>(standard library)"] --> V{".venv<br/>there?"}
+  V --> R["yes: the .venv's<br/>Python 3.13 runs pytest"]
+  V --> S["no: it stops and says<br/>Run python kya.py setup"]

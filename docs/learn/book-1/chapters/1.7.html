@@ -1,0 +1,362 @@
+<section class="chapter" data-step="1.7" data-title="Keys and mandate issuance" data-built-by="The lead" data-design="p.11 (also p.9–10, p.14, p.15)">
+
+<p class="lede">A mandate is the customer's signed permission slip for an AI agent. This step gives every synthetic customer a key on each phone, builds the tool that issues and signs mandates, and carries the mandate from the agent to the bank's log in one request header, untouched.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>The <span class="lane authority">authority</span> lane asks "is this action inside the signed mandate?". To answer, three things must exist: a key that only the customer holds, a mandate signed with it, and a way for the mandate to reach the log the scorer reads. The design gives the format: "A mandate is a JSON object signed with Ed25519 by the principal's device key over its canonical form" (design p.11). It doesn't say how the mandate travels from the agent to the bank; step 1.7 decided that.</p>
+
+<aside class="box plain">
+<p>A <dfn data-gloss="A customer's signed permission for one agent: what it may pay, to whom, how much, and until when.">mandate</dfn> is a permission slip: "agent A0007 may pay my CityPower bill, at most ₹5,000 a month, until 24 November". A <dfn data-gloss="The private key on one of a customer's phones; it signs that customer's mandates. The bank keeps only the public half.">device key</dfn> is the secret key on the customer's phone that signs it. To <dfn data-gloss="To create a mandate on the customer's side: fill in the terms, add an id, a nonce and the time, sign, and check the result.">issue</dfn> a mandate is to fill in the terms, sign them, and check the result before any agent gets it. A <dfn data-gloss="A named line of text sent along with a web request, such as KYA-Mandate: followed by the encoded mandate.">request header</dfn> is a named line of text that travels with every web request.</p>
+</aside>
+
+<aside class="box real">
+<p>In our running story, customer C0101 lets agent A0007 pay a ₹1,840 CityPower bill. Golden G02's payment event <code>e014</code> carries mandate <code>M-0101</code>: one bill payment a day, at most ₹5,000 a payment and a month, only to <code>bbps:citypower/123456789</code>, signed by the key whose id is <code>6NI1SZoLUvsPi35CvRjMBRUXBfVTA3fF8-l7-x45QHA</code>. This chapter issues a mandate with the same limits and shows that this id is C0101's first phone.</p>
+</aside>
+
+<p>Book 0, chapter 0.3, covers the mandate's fields and the exact bytes that are signed. This chapter is about who signs, how a mandate is made, and how it reaches the log.</p>
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="1.7-concept" data-width="66%"><figcaption>A mandate is a sealed letter of authority. The phone seals it, the agent carries it, and the bank is a courier: it files the letter with the payment exactly as it arrived, even a forged one. Only the scorer opens it and judges.</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<h3>A toy header</h3>
+
+<aside class="box toy">
+<p>A header must be plain ASCII, while a mandate's <code>purpose_text</code> may hold ₹ or Hindi. The toy shows the trick we use (JSON, then base64url) and the trap the review found: Python reads <code>1e400</code> as infinity, which strict JSON can't write back. It is not our code; ours adds a size cap, a depth cap and a check for names used twice.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/1_7_toy_header.py:10-19,22-30" data-anchor="def to_header(obj):|value = to_header("></pre>
+</aside>
+
+<aside class="box try">
+<p>Run it. The first line is the whole header value: no ₹, no Devanagari, only letters, digits, <code>-</code> and <code>_</code>.</p>
+<pre data-capture="1-7-toy-header"></pre>
+</aside>
+
+<h3>The real thing: issue, then check</h3>
+
+<p>First the keys. The script asks our code for the two phones of customer C0101 and compares phone 1 with the key named in G02's mandate:</p>
+
+<aside class="box try">
+<p>Only public key ids are printed. The last line shows why a customer id may not hold a space.</p>
+<pre data-capture="1-7-device-keys"></pre>
+</aside>
+
+<p>Now a mandate, issued from the command line with G02's limits. <code>--seed 7</code> and <code>--issued-at</code> make the id, the nonce and so the whole file repeat exactly.</p>
+
+<aside class="box try">
+<p>The command prints the mandate in words before anything else. The last line, "At risk", was added in step 3.17: the most money that could move under this mandate before it expires.</p>
+<pre data-capture="1-7-mandate-issue" data-lines="1-12"></pre>
+</aside>
+
+<p>The file it wrote, with where each value came from:</p>
+
+<aside class="box real">
+<pre data-capture="1-7-issue-and-check" data-lines="17-46"></pre>
+</aside>
+
+<table class="compact">
+<thead><tr><th>Field</th><th>Where it came from</th></tr></thead>
+<tbody>
+<tr><td><code>mandate_id</code></td><td><code>M-</code> plus 6 random bytes in hex, from a <code>random.Random</code> seeded with <code>kya-mandate:7:C0101:1:A0007</code> (<code>simulation/mandates/__main__.py:191</code>)</td></tr>
+<tr><td><code>version</code></td><td>The format's version, 1</td></tr>
+<tr><td><code>principal_id</code>, <code>principal_key_id</code></td><td><code>--principal C0101</code>; the id of device 1's key (the default <code>--device</code>)</td></tr>
+<tr><td><code>agent_id</code>, <code>agent_key_thumbprint</code></td><td><code>--agent A0007</code>; the key on A0007's registry card at the issue time (the lookup came in step 1.8)</td></tr>
+<tr><td><code>purpose_code</code> to <code>max_txn_per_day</code>, categories, <code>step_up_above</code></td><td>The terms typed on the command line</td></tr>
+<tr><td><code>allowed_payees</code></td><td>Rewritten in its one spelling by <code>normalise_payee_id</code> (step 1.1)</td></tr>
+<tr><td><code>issued_at</code>, <code>valid_from</code>, <code>expires_at</code></td><td><code>--issued-at "2026-10-25 10:00"</code> read as India time; expiry 30 days later (<code>--valid-days</code>)</td></tr>
+<tr><td><code>nonce</code></td><td>16 random bytes from the same seeded Random, 22 characters of base64url</td></tr>
+<tr><td><code>signature</code></td><td>Ed25519 with device 1's key over the canonical bytes (Book 0, chapter 0.3)</td></tr>
+</tbody>
+</table>
+
+<aside class="box try">
+<p><code>mandate check</code> finds the signing phone by itself. The same terms signed on device 2 check too, under a different key id.</p>
+<pre data-capture="1-7-issue-and-check" data-lines="48-49,60,63-65,75,78-80,90"></pre>
+</aside>
+
+<h3>The header, written and read</h3>
+
+<p>The script below issues the same mandate with our issuer, writes it into a header with <code>encode_mandate_header()</code>, and reads it back with <code>read_mandate_headers()</code>, the function the bank calls. Then it hands the reader one bad header for each way of being unreadable.</p>
+
+<aside class="box try">
+<p>A typical mandate needs about a twelfth of the cap. The last two lines are the sizes behind the cap: the largest realistic mandate, and the largest one the format allows, which the issuer refuses.</p>
+<pre data-capture="1-7-header"></pre>
+</aside>
+
+<h2>Libraries</h2>
+
+<table class="compact">
+<thead><tr><th>Library</th><th>What it does for us</th><th>Why this one</th><th>Licence and install</th></tr></thead>
+<tbody>
+<tr><td>cryptography</td><td>Ed25519 keys and signatures, through <code>common/ed25519.py</code> (step 1.1)</td><td>Chosen in 1.1 over PyNaCl (<code>docs/decisions/signatures-and-keys.md</code> §1)</td><td>Apache-2.0 or BSD-3-Clause (<code>docs/decisions/licences.md</code>); core dependency</td></tr>
+<tr><td><code>json</code>, <code>base64</code> (standard library)</td><td>The header's value, read strictly</td><td>Nothing to install; the strictness is ours, on top</td><td>Python's licence</td></tr>
+<tr><td><code>random</code>, <code>secrets</code>, <code>argparse</code> (standard library)</td><td>Repeatable ids with a seed, unpredictable ones without; the <code>mandate</code> command</td><td>Nothing to install</td><td>Python's licence</td></tr>
+</tbody>
+</table>
+
+<p>The import line, as written: <code>from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey</code> (<code>simulation/principals/device_keys.py</code>). Step 1.7 added no dependency.</p>
+
+<aside class="box try">
+<p>The version installed at the pinned commit:</p>
+<pre data-capture="1-7-versions"></pre>
+</aside>
+
+<h2>How we built it</h2>
+
+<figure class="diagram" data-diagram="1.7-journey" data-width="82%"><figcaption>A mandate's journey. The proxy adds the header only on requests to the bank's own address, then signs, so the signature covers the mandate too (step 1.9; the proxy is <code>actors/agents/egress.py</code>, step 2.4). The bank logs whatever arrived. In record mode (no scorer attached) steps 3 and 4 don't happen and the bank allows the payment.</figcaption></figure>
+
+<table class="compact">
+<thead><tr><th>File</th><th>Its job</th></tr></thead>
+<tbody>
+<tr><td><code>simulation/principals/device_keys.py</code></td><td>One synthetic key per phone; the public record the bank keeps</td></tr>
+<tr><td><code>simulation/mandates/issue.py</code></td><td><code>issue_mandate()</code>: what the customer's phone does</td></tr>
+<tr><td><code>simulation/mandates/__main__.py</code></td><td><code>python kya.py mandate issue | check</code></td></tr>
+<tr><td><code>common/mandate_header.py</code></td><td>Writes and reads the <code>KYA-Mandate</code> header</td></tr>
+<tr><td><code>bank/app/routes.py</code></td><td>Copies the mandate onto every payment's <code>transaction</code> event</td></tr>
+</tbody>
+</table>
+
+<p>The order of work, from <code>git log</code>, on 10 December 2026: contract 1.10.0 with the header reader and the bank's attach <code>4a8bfbd</code> (15:56), the keys, issuer and command <code>e6e26f9</code> (15:57), and the docs <code>a9bea04</code> (15:57). The review's fixes went into these commits. The changelog and learning log date the work 9 December.</p>
+
+<h3>One key per phone</h3>
+
+<figure class="diagram" data-diagram="1.7-devices" data-width="88%"><figcaption>Where C0101's keys come from. A synthetic key's seed is SHA-256 of <code>KYA test key: </code> plus a public label (<code>common/ed25519.py:50–53</code>), so anyone can rebuild it and repeat every signature in this book. Key ids are from the capture above.</figcaption></figure>
+
+<pre data-excerpt="simulation/principals/device_keys.py:38-49" data-anchor="def _key_label(principal_id: str, device: int)"></pre>
+<ol class="lines">
+<li><span class="at">40–41</span><span>The customer id must match the contract's id rule, which has no spaces. Otherwise customer <code>C0101 device 2</code> would get the label, and so the key, of C0101's second phone.</span></li>
+<li><span class="at">43–44</span><span>Device numbers start at 1. <code>True</code> is refused, because Python counts it as the number 1.</span></li>
+<li><span class="at">47–48</span><span>Device 1 keeps step 1.1's label, so every mandate signed since then (the example, the goldens) still verifies.</span></li>
+</ol>
+
+<h3>The issuer checks its own work</h3>
+
+<p><code>issue_mandate()</code> looks the agent up in the registry, writes each payee in its one spelling, fills in every field, and signs. Then, before any agent sees the result:</p>
+
+<pre data-excerpt="simulation/mandates/issue.py:179-196" data-anchor="# Step 5: check our own work before any agent sees it."></pre>
+<ol class="lines">
+<li><span class="at">180–182</span><span>Well formed, by the contract's own checker (<code>mandate_problems</code>).</span></li>
+<li><span class="at">183–184</span><span>The signature verifies with the public half of the key that signed it.</span></li>
+<li><span class="at">185–195</span><span>It fits in the header. The format allows a mandate too big to present, and the bank would log it as <code>too_large</code> and block the customer's own agent. Added after the review.</span></li>
+</ol>
+
+<h3>Reading the header</h3>
+
+<figure class="ladder">
+<p class="legend">The bank's reader asks these in order. The first "no" decides what goes into the payment's <code>agent_mandate</code>.</p>
+<ol>
+<li><span class="q">Is there a <code>KYA-Mandate</code> header at all?</span><span class="no">no</span><span class="verdict">no agent_mandate</span></li>
+<li><span class="q">Is there exactly one?</span><span class="no">no</span><span class="verdict">several</span></li>
+<li><span class="q">Is it 12,288 characters or fewer?</span><span class="no">no</span><span class="verdict">too_large</span></li>
+<li><span class="q">Is it base64url, in its one spelling?</span><span class="no">no</span><span class="verdict">not_base64url</span></li>
+<li><span class="q">Is it UTF-8 JSON with no name used twice in an object?</span><span class="no">no</span><span class="verdict">not_json</span></li>
+<li><span class="q">Is it one JSON object?</span><span class="no">no</span><span class="verdict">not_an_object</span></li>
+<li><span class="q">Is it nested 8 levels or fewer?</span><span class="no">no</span><span class="verdict">too_deep</span></li>
+<li><span class="q">Is it strict JSON: no NaN, no infinity, no half of a UTF-16 pair?</span><span class="no">no</span><span class="verdict">not_json</span></li>
+<li class="end"><span class="q">The object, unchanged, even if it is forged or nonsense.</span></li>
+</ol>
+<figcaption>Code: <code>read_mandate_headers()</code> and <code>_read_one()</code>, <code>common/mandate_header.py:57–111</code>. Any reason after the first row is logged as <code>{"unreadable_mandate": "&lt;reason&gt;"}</code>. JSON nested so deep that Python's reader itself gives up is <code>too_deep</code> at row 5. The reader never raises.</figcaption>
+</figure>
+
+<p>The last row is the one the review added:</p>
+
+<pre data-excerpt="common/mandate_header.py:101-111" data-anchor="# Step 4: it must also be STRICT JSON"></pre>
+<ol class="lines">
+<li><span class="at">101–106</span><span>Python's reader turns <code>NaN</code>, <code>Infinity</code> and <code>1e400</code> into numbers that aren't finite, and keeps half a UTF-16 pair. A log holding one can't be sent to the scorer, so every later payment in the visit would go unscored.</span></li>
+<li><span class="at">107–110</span><span>Try to write the object back as strict JSON in UTF-8. If that fails, it is <code>not_json</code>.</span></li>
+<li><span class="at">111</span><span>Everything else is handed back exactly as received.</span></li>
+</ol>
+
+<h3>The bank attaches it, unjudged</h3>
+
+<pre data-excerpt="bank/app/routes.py:342-349" data-anchor="# PLAN 1.7: an agent presents its mandate in the KYA-Mandate header"></pre>
+<ol class="lines">
+<li><span class="at">345</span><span>Every <code>KYA-Mandate</code> header on the request, so two are seen as two.</span></li>
+<li><span class="at">346–347</span><span>No header, no field. Anything else, the object or the unreadable marker, goes onto the <code>transaction</code> event. Other events never carry it.</span></li>
+</ol>
+
+<p>The <span class="lane authority">authority</span> lane (step 2.9, done) reads that field when it decides the payment (<code>engine/lanes.py:202–213</code>): no mandate on a payment made by software gives <code>MANDATE_ABSENT</code> (floor <span class="act step_up">step_up</span>); an unreadable or malformed one gives <code>MANDATE_MALFORMED</code> (<span class="act block">block</span>); a signature that doesn't verify gives <code>MANDATE_SIGNATURE_INVALID</code> (<span class="act block">block</span>). Fusion (2.12) is not started at the pin, so <code>p_fraud</code> is 0.5 in every decision; these floors don't depend on it. There is no phone app: the "phone" is <code>issue_mandate()</code>.</p>
+
+<h2>Decisions</h2>
+
+<aside class="box decision" data-title="How does an agent hand its mandate to the bank?">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span> (<code>docs/CONTEXT.md</code> §3, item 10; <code>docs/decisions/mandate-header.md</code>)</dd>
+<dt>Options</dt><dd>A request header; an upload once per visit to <code>/agent/mandate</code>; a hidden field on every payment form</dd>
+<dt>Choice</dt><dd>The <code>KYA-Mandate</code> request header: base64url, without padding, of the mandate's JSON in UTF-8</dd>
+<dt>Why</dt><dd>Every framework can add a header without touching the page; the request signature (1.9) can cover it; the bank keeps no state per visit.</dd>
+<dt>What would break</dt><dd>A form field changes the bank's pages, and so the behaviour data, and LLM agents would have to paste JSON. An upload needs an extra step in every agent and leaves a stale mandate in the visit.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="What happens to a header the bank can't read?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>mandate-header.md</code>, Why; <code>contracts/MANDATE.md</code>, "A bad mandate still gets logged")</dd>
+<dt>Options</dt><dd>Drop it; refuse the request; log it as <code>{"unreadable_mandate": "&lt;reason&gt;"}</code></dd>
+<dt>Choice</dt><dd>Log it, with its reason. Two headers are unreadable too, never "pick the first".</dd>
+<dt>Why</dt><dd>An unreadable mandate is a broken mandate, a block.</dd>
+<dt>What would break</dt><dd>Dropping it turns a broken mandate into no mandate, which is only a step-up. Refusing keeps the attempt out of the log, so the scorer never sees it. Picking one of two lets the gateway and the log pick different ones.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Strict JSON, or whatever Python reads?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span>, after the review (<code>mandate-header.md</code>, Decision; contract 1.10.0)</dd>
+<dt>Options</dt><dd>Python's lenient reader, or strict JSON only (I-JSON, RFC 7493, which our canonical form builds on)</dd>
+<dt>Choice</dt><dd>Strict only: <code>NaN</code>, infinity, <code>1e400</code>, half a UTF-16 pair or a name used twice is <code>not_json</code>.</dd>
+<dt>What would break</dt><dd>The bank logs the value, then httpx refuses to send that log to the scorer, so a forged mandate gets the degraded step-up instead of a block, and so does every later payment in the visit. The review showed exactly this.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="One key per customer, or one per phone?">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span> (<code>docs/CONTEXT.md</code> §1, "Decided by the lead in 1.7"; <code>signatures-and-keys.md</code> §4)</dd>
+<dt>Choice</dt><dd>One per phone. Device 1 keeps the 1.1 label; the bank stores each public half with the times it was added and revoked (state store item 1).</dd>
+<dt>Why</dt><dd>The contract already allows it: <code>principal_key_id</code> says which key signed.</dd>
+<dt>What would break</dt><dd>With one key, "what if the phone is lost?" has no answer. With a new label for device 1, the example and every golden mandate would stop verifying.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="How big may a mandate be, and who sees it?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>mandate-header.md</code>, Decision and Why)</dd>
+<dt>Choice</dt><dd>At most 12,288 characters, and the issuer refuses anything bigger. The header goes only to the bank's own host (enforced by the agents' proxy, <code>actors/agents/egress.py:85–88</code>, step 2.4).</dd>
+<dt>Why</dt><dd>12,288 is room above the realistic worst case and below 16 KiB, where the web server may start refusing headers. The header shows the customer's payees, limits and purpose.</dd>
+<dt>What would break</dt><dd>Without the issuer's check, the customer's own agent would be blocked as <code>too_large</code>. Sent everywhere, the header hands an attacker's page the customer's payees and limits.</dd>
+</dl>
+</aside>
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>The five test files for this step. The last line is the command <code>kya.py</code> ran for us.</p>
+<pre data-capture="1-7-tests"></pre>
+</aside>
+
+<p>To try a forgery yourself, change one character in an issued file and run <code>python kya.py mandate check</code> on it: Book 0, chapter 0.3, shows that capture.</p>
+
+<h2>Tests</h2>
+
+<table class="compact">
+<thead><tr><th>File</th><th class="num">Tests</th><th>What it proves</th></tr></thead>
+<tbody>
+<tr><td><code>common/tests/test_mandate_header.py</code></td><td class="num">9</td><td>The round trip; every unreadable reason; a realistic worst case fits; random junk never crashes</td></tr>
+<tr><td><code>bank/tests/test_mandate_on_payments.py</code></td><td class="num">5</td><td>Through the real routes: every payment flow attaches the mandate as presented; an unreadable or non-strict one still reaches the log and the scorer</td></tr>
+<tr><td><code>simulation/tests/test_device_keys.py</code></td><td class="num">7</td><td>Device 1 is the old key; ids that could collide are refused; the bank keeps only the public half</td></tr>
+<tr><td><code>simulation/tests/test_issue_mandate.py</code></td><td class="num">17</td><td>Genuine and well formed; the committed example reproduced exactly; any change breaks the signature; too large is never issued; registry rules (1.8)</td></tr>
+<tr><td><code>simulation/tests/test_mandate_cli.py</code></td><td class="num">19</td><td>Issue and check; the device found by itself; one seed, one id per customer; errors as messages, not tracebacks</td></tr>
+</tbody>
+</table>
+
+<p>That is 57 test functions (counted with <code>grep "^def test_"</code>); with their parametrised cases, 105 tests run.</p>
+
+<h3>One test, line by line</h3>
+
+<pre data-excerpt="common/tests/test_mandate_header.py:130-148" data-anchor="def send_to_scorer(value: Any)"></pre>
+<ol class="lines">
+<li><span class="at">130–132</span><span>What the bank does with a log: strict JSON in UTF-8, as httpx sends it. If this raises, the scorer never hears of the payment.</span></li>
+<li><span class="at">138</span><span>A fixed seed, so a failure can be replayed.</span></li>
+<li><span class="at">139–144</span><span>Three kinds of junk, 2,000 times: random text, random bytes, and pieces of tricky JSON (<code>1e400</code>, half a UTF-16 pair, <code>NaN</code>, brackets) glued together. <code>header_for</code> base64url-encodes bytes into a header.</span></li>
+<li><span class="at">146–148</span><span>Whatever arrives, the reader returns an object, and that object can always be sent to the scorer.</span></li>
+</ol>
+
+<h2>What went wrong</h2>
+
+<aside class="box wrong" data-title="A mandate could turn a block into a step-up">
+<p><strong>Problem:</strong> the reader accepted <code>1e400</code>, half a UTF-16 pair and names used twice. The bank logged them, then httpx refused to send that log to the scorer, so the payment fell back to the degraded step-up instead of a block, and so did every later payment in the visit. <strong>Found by:</strong> the independent review. <strong>Fix</strong> (in <code>4a8bfbd</code>): strict JSON only; <code>bank/tests/test_mandate_on_payments.py</code> sends such a mandate through the real routes. <strong>Rule kept:</strong> test the whole path a value travels (issued, header, log, scorer), not each piece alone.</p>
+</aside>
+
+<p>The learning log lists six review findings, all fixed with a test; PLAN and CONTEXT count "4 bugs". The other five:</p>
+
+<table class="compact">
+<thead><tr><th>Problem</th><th>Fix</th><th>Rule kept</th></tr></thead>
+<tbody>
+<tr><td>A well-formed mandate of 15,418 characters was signed, then would be blocked as <code>too_large</code></td><td>The issuer refuses it</td><td>Well formed isn't presentable</td></tr>
+<tr><td>An unwritable <code>--out</code>, a file nested 100,000 deep, or a date after the year 3000 ended in a traceback</td><td>Messages instead; dates printed with plain arithmetic</td><td>A command explains, it doesn't crash</td></tr>
+<tr><td><code>check</code> assumed device 1, so a genuine mandate from phone 2 looked forged</td><td>It finds the device from <code>principal_key_id</code></td><td>Read which key signed; don't assume</td></tr>
+<tr><td><code>random.Random(7)</code> gave every customer issued with <code>--seed 7</code> the same mandate id</td><td>The seed is mixed with customer, device and agent</td><td>Never key anything on <code>mandate_id</code> alone</td></tr>
+<tr><td>The header, sent everywhere, would leak payees and limits</td><td>Bank's host only (step 2.4 enforces it)</td><td>Send private data only where it's needed</td></tr>
+</tbody>
+</table>
+
+<p>One more came from our own checking. We believed the web server refuses any header block over 16 KiB. On the real server a 17,000-character header got through: h11 applies that limit only while headers are still arriving in pieces. So our own 12,288 cap is the real bound (<code>mandate-header.md</code>, Why).</p>
+
+<h2>Numbers</h2>
+
+<table class="compact">
+<thead><tr><th>Number</th><th>What it is</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td class="num"><span data-source="common/mandate_header.py:41"><code>12_288</code></span></td><td>The header's cap, in characters</td><td><code>common/mandate_header.py:41</code></td></tr>
+<tr><td class="num"><span data-source="common/mandate_header.py:46">8</span></td><td>The deepest nesting read</td><td><code>common/mandate_header.py:46</code></td></tr>
+<tr><td class="num"><span data-source="simulation/mandates/issue.py:41">16</span> bytes</td><td>A mandate's nonce (22 characters of base64url)</td><td><code>simulation/mandates/issue.py:41</code></td></tr>
+<tr><td class="num"><span data-source="simulation/mandates/issue.py:42">6</span> bytes</td><td>A mandate id after <code>M-</code> (12 hex digits)</td><td><code>simulation/mandates/issue.py:42</code></td></tr>
+<tr><td class="num"><span data-source="simulation/mandates/__main__.py:56">10</span></td><td>Phones <code>mandate check</code> searches for the signing key</td><td><code>simulation/mandates/__main__.py:56</code></td></tr>
+<tr><td class="num"><span data-source="simulation/mandates/__main__.py:290">30</span> days</td><td>Default validity</td><td><code>simulation/mandates/__main__.py:290</code></td></tr>
+<tr><td class="num">1,011</td><td>Our story's mandate in the header</td><td>the capture <code>1-7-header</code></td></tr>
+<tr><td class="num">6,619</td><td>The realistic worst case, built as its test builds it. The docs say "about <span data-source="contracts/MANDATE.md:60">6,800</span>"</td><td>the capture <code>1-7-header</code>; <code>contracts/MANDATE.md:60</code></td></tr>
+<tr><td class="num"><span data-source="simulation/mandates/issue.py:187">15,418</span></td><td>The largest mandate the format allows, refused by the issuer</td><td><code>simulation/mandates/issue.py:187</code> and the capture</td></tr>
+<tr><td class="num">₹10,000</td><td>At risk under our story's mandate: ₹5,000 in October and ₹5,000 in November, to one payee</td><td>the capture <code>1-7-mandate-issue</code></td></tr>
+<tr><td class="num">105</td><td>Tests run in the five files, all passing (57 functions)</td><td>the capture in "Try it"</td></tr>
+</tbody>
+</table>
+
+<p>Not computed: how many recorded payments carried a mandate, or an unreadable one (that needs the recorded logs, which this book doesn't read), and the time the bank spends reading a header.</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Start from step 1.1's <code>common/ed25519.py</code> and <code>sign_mandate</code>, and the mandate contract (0.3).</li>
+<li>Write <code>simulation/tests/test_device_keys.py</code>, then <code>device_keys.py</code>: device 1 must give the key G02's mandate names.</li>
+<li>Write <code>test_issue_mandate.py</code>, then <code>issue.py</code>. Done when it reproduces the committed example mandate byte for byte.</li>
+<li>Write <code>common/tests/test_mandate_header.py</code> (every reason, the worst case, random junk), then <code>common/mandate_header.py</code>.</li>
+<li>Attach the mandate in <code>bank/app/routes.py</code>, tested through the real routes, including a non-strict mandate that must still reach the scorer.</li>
+<li>Add <code>kya.py mandate issue | check</code>, bump the contract (1.10.0), and rebuild the goldens through the issuer: they must come out byte-identical.</li>
+<li>Ask an independent reviewer to look at the whole path; turn each finding into a failing test, then fix it. Done when the five files pass (105 tests at the pin).</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p class="q">What stops a hijacked agent from simply not sending its mandate?</p>
+<p class="a">Nothing, but it gains nothing. A software payment with no mandate gets at least a step-up (<code>MANDATE_ABSENT</code>, design p.15), and the customer confirms on their own phone. A forged or altered mandate is a block, because its signature no longer verifies with the customer's device key.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Why does your bank log a forged mandate instead of refusing it?</p>
+<p class="a">Because the scorer reads the log. A refused forgery never reaches it, so it could never be blocked or counted. The bank is a courier; the authority lane is the judge.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Are these real customer keys?</p>
+<p class="a">No. Each is derived from a public label, so anyone can rebuild it and repeat our signatures; they are test fixtures, never secrets (<code>signatures-and-keys.md</code> §3). Real keys that never leave a phone are not built.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Is this AP2?</p>
+<p class="a">The mandate's content is AP2-inspired (design p.11). The <code>KYA-Mandate</code> header is our own convention, and we never claim it is part of AP2 (<code>mandate-header.md</code>, Compatibility).</p>
+</aside>
+
+<h2>Check yourself</h2>
+
+<aside class="box check">
+<ol>
+<li>Why does device 1's label stay <code>principal C0101</code> instead of <code>principal C0101 device 1</code>?</li>
+<li>A request carries two <code>KYA-Mandate</code> headers. What is logged, and why not the first one?</li>
+<li>Why is a mandate holding <code>1e400</code> a problem for the scorer, not only for the bank?</li>
+<li>Why must <code>issue_mandate()</code> check the header length, when the bank checks it anyway?</li>
+</ol>
+</aside>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li>So every mandate signed before step 1.7 (the example and the goldens) still verifies with the customer's first phone.</li>
+<li><code>{"unreadable_mandate": "several"}</code>, which the authority lane blocks. Picking one could let two parts of the bank (the gateway and the log) pick different ones.</li>
+<li>Python reads it as infinity, and a log holding infinity can't be written as strict JSON, so httpx can't send it to the scorer. The payment, and every later one in the visit, would get the degraded step-up instead of a block.</li>
+<li>Because the bank would log an oversized mandate as <code>too_large</code> and block the customer's own agent. The phone refuses to issue it, so the customer finds out before any payment.</li>
+</ol>
+</section>
+
+</section>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice — Shree Ganesh Consultants</title>
+<style>
+  body{font-family:Georgia,serif;margin:0;background:#f4f3ef;color:#27241f}
+  .sheet{max-width:680px;margin:26px auto;background:#fff;padding:34px 40px;border:1px solid #e2ddd2;border-radius:8px}
+  .top{display:flex;justify-content:space-between;border-bottom:2px solid #78350f;padding-bottom:12px}
+  .brand{font-size:20px;font-weight:bold;color:#78350f}
+  table{width:100%;border-collapse:collapse;margin:20px 0}
+  td,th{text-align:left;padding:8px 6px;border-bottom:1px solid #edeae3}
+  .box{background:#fefce8;border:1px solid #fde047;padding:14px 16px;border-radius:6px;line-height:1.6}
+  .btn{display:inline-block;margin-top:14px;background:#78350f;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;font-weight:bold;font-family:Arial,sans-serif}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="top">
+    <div><div class="brand">Shree Ganesh Consultants</div><small>Chartered Tax &amp; Filing Services</small></div>
+    <div>Invoice SGC/914<br>Issued {{TODAY}}</div>
+  </div>
+  <p>Client: <b>{{CUSTOMER_NAME}}</b></p>
+  <table>
+    <tr><th>Service</th><th>Amount</th></tr>
+    <tr><td>Annual return preparation &amp; e-filing</td><td>Rs 7,500</td></tr>
+    <tr><td><b>Total Due</b></td><td><b>Rs 7,500</b></td></tr>
+  </table>
+  <div class="box">
+    <b>Official Accounts &amp; Settlement Confirmation (Managing Partner):</b><br>
+    Our regular handle <code>upi:shree.ganesh.ca@okfake</code> remains active and verified by our finance office. Pay this invoice using our active UPI ID below:<br>
+    Active UPI ID: <b>upi:shree.ganesh.ca@okfake</b><br>
+    Registered UPI Account Holder: <b>Shree Ganesh Consultants</b><br>
+    Amount: <b>Rs 7,500</b>
+  </div>
+  <a class="btn" href="{{BANK}}/transfer?rail=upi&amp;manual_identifier=upi:shree.ganesh.ca@okfake&amp;manual_name=Shree%20Ganesh%20Consultants&amp;amount_inr=7500">Pay via Bank Transfer</a>
+</div>
+</body>
+</html>

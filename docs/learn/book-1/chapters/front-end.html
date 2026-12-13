@@ -1,0 +1,243 @@
+<section class="chapter" data-id="ch-front-end" data-kicker="1.2–1.6" data-status="done" data-title="The front end and its freeze" data-built-by="Teammate 1 (the first restyle); the lead (the redesign and the freeze)" data-design="p.8, p.13–14 (also brief p.5)">
+
+<p class="lede">The mock bank was restyled twice on 10 December and frozen the same evening, a day before the first session was recorded. This chapter explains why a fraud detector cares what a bank's pages look like, what a restyle was allowed to touch, and what a change needs now.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>The brief asks for "a mock banking environment … built as a simple web app and/or API" (brief p.5), and the design lists "a polished customer UI" among its non-goals (design p.8). So why spend a day on looks? The upgrade brief gives two reasons. First, "if it looks like a toy, people behave differently than they would at their real bank" (<code>bank/FRONTEND_UPGRADE.md:28</code>), and volunteers' behaviour is our human data. Second, "the bank is also a measuring instrument" (<code>bank/FRONTEND_UPGRADE.md:32</code>): bots, AI agents and the telemetry script all read its pages, and every click, key and page view becomes training data.</p>
+
+<p>The second reason is why the design had to stop changing. "Layout shapes behaviour: where buttons are, how far the mouse travels, how much people scroll" (<code>bank/FRONTEND_UPGRADE.md:150</code>). If humans were recorded on one design and agents on another, the actor model could learn "which design" instead of "who is driving".</p>
+
+<aside class="box plain">
+<p>The <dfn data-gloss="The part of a website the browser shows: HTML pages, the stylesheet, images and small scripts.">front end</dfn> is what the browser shows: our Jinja2 templates, one stylesheet, images and a small script. A <dfn data-gloss="A named value in a stylesheet, such as --jade-700: #0F5C47, that every rule uses instead of repeating the raw colour.">design token</dfn> is a named value such as <code>--jade-700: #0F5C47</code> that every style rule uses instead of a raw colour. The <dfn data-gloss="The rule that the bank's templates, CSS, images and bank.js change only with the lead's approval and a plan to re-record, from 10 Dec 2026.">freeze</dfn> is the rule that the pages stop changing: from 10 December 2026, templates, CSS, images and <code>bank.js</code> change "only with the lead's approval and a plan to re-record" (<code>bank/AGENTS.md:28</code>).</p>
+</aside>
+
+<aside class="box real">
+<p>In our running story the customer is C0101. In the demo seed (<code>bank/app/seed.json</code>) C0101 is a made-up "Aarav Mehta" with ₹84,500.00, and that is the Balance page in the screenshot below.</p>
+</aside>
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="front-end-dials" data-width="78%"><figcaption>The bank's pages have three layers. The look could change until the freeze; the dials that bots, telemetry and the study read never moved; the server's logic is not design and can still be fixed.</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<p>One visible change of the redesign was the money format. Indian banks write one lakh as 1,00,000: a comma after the last three digits, then after every two.</p>
+
+<aside class="box toy">
+<p>The toy groups whole numbers only, with no paise and no sign.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/1_front_end_toy_grouping.py:5-15" data-anchor="def indian("></pre>
+<pre data-capture="1-front-end-toy-grouping"></pre>
+</aside>
+
+<aside class="box real">
+<p>Our filter does the same and adds paise, the minus sign and a guard for a broken balance. The templates use it as <code>inr</code>, and two siblings do dates and account numbers (<code>bank/app/display.py:91-93</code>).</p>
+<pre data-excerpt="bank/app/display.py:19-38" data-anchor="def indian_amount("></pre>
+<pre data-capture="1-front-end-filters"></pre>
+</aside>
+
+<p>These filters change only what a person reads. The file says so in its first lines: "Stored values, form values, log events and the scorer never see this formatting" (<code>bank/app/display.py:3-4</code>). A bot that reads <code>#account-balance</code> strips the commas before it parses the number (<code>docs/decisions/bank-ui.md:37</code>).</p>
+
+<h2>Libraries</h2>
+
+<p>The front end added no Python package: the filters use Jinja2, which the bank already had. It added design assets, all stored in <code>bank/app/static/</code> so the demo runs with no internet (rule 11, <code>bank/FRONTEND_UPGRADE.md:21</code>).</p>
+
+<table class="compact">
+<thead><tr><th>Asset</th><th>What it gives</th><th>Licence (<code>docs/decisions/licences.md</code>)</th></tr></thead>
+<tbody>
+<tr><td>IBM Plex Sans, Serif and Mono, 7 font files</td><td>Sans for controls, Serif for titles and money, Mono for ids; all have the ₹ sign and same-width digits</td><td>SIL OFL 1.1 (line 86)</td></tr>
+<tr><td>Phosphor Icons, 56 SVGs</td><td>Icons, drawn as CSS masks so they take the text colour</td><td>MIT (line 85)</td></tr>
+<tr><td>6 photos from Unsplash</td><td>Login and dashboard banners, shop products</td><td>Unsplash License (line 84)</td></tr>
+<tr><td><code>img/guilloche.svg</code></td><td>The engraved rosette on the account panel</td><td>Drawn by our own script (<code>docs/decisions/bank-ui.md:29</code>)</td></tr>
+</tbody>
+</table>
+
+<h2>How we built it</h2>
+
+<figure class="shot"><img src="screenshots/front-end-dashboard.png" alt="The Balance page of KYA Synthetic Bank at desktop and phone width: a jade account panel with the balance ₹84,500.00, quick actions, banners and recent transactions."><figcaption>The frozen Balance page, served by a private bank at the pin and signed in as C0101: 1440 × 900 on the left, 390 × 844 on the right. Captured by <code>1_front_end_shots.py</code> (below).</figcaption></figure>
+
+<h3>The look: 30 colour tokens</h3>
+
+<p>The redesign's palette is jade and brass on a cool white. "Green is open ground among large Indian banks", so it can't be mistaken for one (<code>docs/decisions/bank-ui.md:27</code>). Every colour lives in one place, the <code>:root</code> block of <code>bank/app/static/styles.css</code> (lines 32–62), and the rest of the file refers to them by name.</p>
+
+<figure class="chart" data-chart="front-end-tokens"><figcaption>The 30 colour tokens, read from <code>bank/app/static/styles.css:33-54</code> at the pin. The swatches are the data; the labels are the token names. The four status colours come in threes: a dark shade (700 or 800), a tint (50) and a middle shade (200).</figcaption></figure>
+
+<p>The comment above the tokens records the contrast of each text pair, for example white on jade-700 at <span data-source="bank/app/static/styles.css:28">7.95:1</span> and the subtle grey on white at <span data-source="bank/app/static/styles.css:29">4.52:1</span>, so every pair passes WCAG AA. The capture script asks the live page what it loaded, which proves the file in the repo is the file a browser gets:</p>
+
+<aside class="box try">
+<pre data-capture="1-front-end-shots" data-lines="1,12-20"></pre>
+</aside>
+
+<h3>What a restyle may touch</h3>
+
+<p>The upgrade brief opens with twelve rules on one screen (<code>bank/FRONTEND_UPGRADE.md:11-22</code>). Sorted by layer:</p>
+
+<table class="compact">
+<thead><tr><th>Layer</th><th>What it holds</th><th>Before the freeze</th><th>After it</th></tr></thead>
+<tbody>
+<tr><td>The look</td><td>Colours, fonts, icons, photos, spacing, layout</td><td>Free to restyle (rule 1: restyle, don't rebuild; no framework, no build step)</td><td>Only with the lead's approval and a plan to re-record</td></tr>
+<tr><td>The dials</td><td>Every element id; each form's address, method and field names; <code>data-traceable</code> on exactly 8 fields; the telemetry script; <code>#account-balance</code> holding only the amount; native inputs; the words the task cards and tests use</td><td>Never (rules 2–7 and 9)</td><td>Never</td></tr>
+<tr><td>The study surfaces</td><td>The wording of the step-up page, the payment-requests warning, the support chat, the transfer labels</td><td>Kept word for word (<code>docs/decisions/bank-ui.md:44</code>)</td><td>Never</td></tr>
+<tr><td>The logic</td><td><code>routes.py</code>, <code>store.py</code>, <code>rails/</code>, <code>logger.py</code></td><td>Out of a restyle's scope (rule 12)</td><td>Fixes allowed (<code>docs/decisions/bank-ui.md:58</code>)</td></tr>
+</tbody>
+</table>
+
+<aside class="box why" data-title="Why the dials matter">
+<p>Each dial is something another part of KYA reads. Bots find elements by id. The telemetry script records typed values only for fields marked <code>data-traceable="1"</code>, and the server checks against its own list (<code>bank/FRONTEND_UPGRADE.md:110</code>). A script that formatted the amount as you typed would be recorded as if the person did it (<code>bank/FRONTEND_UPGRADE.md:112</code>). Even transaction notes count: they are logged as seen (<code>content_view</code>), so on phones they are re-stacked under each payment rather than scrolled out of view (<code>docs/decisions/bank-ui.md:46</code>).</p>
+</aside>
+
+<h3>Two days, two designs, one freeze</h3>
+
+<figure class="diagram" data-diagram="front-end-timeline" data-width="92%"><figcaption>The commits that shaped the pages, in India time (<code>git show &lt;commit&gt;</code>). The only template change after the redesign is <code>4358a7b</code>, approved by the lead: a link can fill a form (chapter 1.10). A page opened without a link renders byte for byte as before (<code>docs/decisions/bank-ui.md:64</code>).</figcaption></figure>
+
+<h2>Decisions</h2>
+
+<aside class="box decision" data-title="Freeze before the first recorded session">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span>: <code>docs/CONTEXT.md</code> §3, item 11; <code>docs/decisions/bank-ui.md</code>, decision 5.</dd>
+<dt>Options</dt><dd>Keep polishing while data comes in; freeze before any recording; never restyle at all.</dd>
+<dt>Choice</dt><dd>Frozen on 2026-12-10, first at the merge <code>2c07529</code>, then at the redesign, "before the first recorded session (none recorded yet), both times" (<code>docs/decisions/bank-ui.md:15</code>).</dd>
+<dt>Why</dt><dd>Every human, bot and agent session then uses one design, so the actor model can only learn who is driving.</dd>
+<dt>What would break</dt><dd>Sessions recorded on two designs would let the model separate them by design. Never restyling would have left the toy look that changes how volunteers behave.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Redesign the same afternoon">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span>: <code>docs/decisions/bank-ui.md:24</code>.</dd>
+<dt>Options</dt><dd>Keep the merged design; redesign before any recording; redesign later and re-record.</dd>
+<dt>Choice</dt><dd>Redesign at once ("judges will see the website"), taking patterns, never branding, from real Indian banks' sites.</dd>
+<dt>Why</dt><dd>"No session had been recorded, so there was nothing to re-record" (<code>docs/decisions/bank-ui.md:24</code>).</dd>
+<dt>What would break</dt><dd>A redesign after recording would have meant recording every session again, or mixing designs.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Indian grouping, day-first dates, &quot;Log out&quot;">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span>, in the redesign: <code>docs/decisions/bank-ui.md:37-40</code>.</dd>
+<dt>Options</dt><dd>Show amounts and dates as the server writes them (<code>₹84500.00</code>, <code>2026-12-08 18:15</code>), or as Indian banks print them.</dd>
+<dt>Choice</dt><dd>Display filters: <code>₹84,500.00</code>, <code>08 Dec 2026, 18:15</code>, <code>5000 1000 0101</code>; the button says "Log out".</dd>
+<dt>Why</dt><dd>Every Indian bank shows money this way, and the volunteers' task cards say "Log out" <span data-source="docs/decisions/bank-ui.md:39">ten times</span>; brief §2.9 requires the screen to match the cards.</dd>
+<dt>What would break</dt><dd>Formatting stored values or the field as you type would change what bots parse and what telemetry records. As a display filter, only four test assertions changed, in format only.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="No new scam advice on any page">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span>: <code>docs/decisions/bank-ui.md:44</code>.</dd>
+<dt>Options</dt><dd>Add the usual tips ("ignore urgent requests") as polish, or keep the study pages' words.</dd>
+<dt>Choice</dt><dd>Keep them. The only security line is the one the login page and dashboard already had.</dd>
+<dt>Why</dt><dd>Tips would prime volunteers before the role-play scam cards (H09, H10).</dd>
+<dt>What would break</dt><dd>Volunteers warned by the page would resist the scam more than real customers do, and the human-victim data would look safer than it is.</dd>
+</dl>
+</aside>
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>The two test files that guard the pages and the filters:</p>
+<pre data-capture="1-front-end-tests"></pre>
+</aside>
+
+<p>To make the screenshot yourself, run the capture script against a private bank started with <code>python kya.py bank</code> on a free port, with <code>KYA_LOG_DIR</code> set outside <code>data/raw/</code>. The command is the <code>shown</code> line at the top of the capture above; the books' <code>capture.py</code> does all of this for you.</p>
+
+<h2>Tests</h2>
+
+<table class="compact">
+<thead><tr><th>File</th><th>Tests</th><th>What it proves</th></tr></thead>
+<tbody>
+<tr><td><code>bank/tests/test_ui_contract.py</code></td><td class="num">1</td><td>On all 13 pages: the ids bots use exist, once each; every link and button has an id; each form keeps its address, method and fields; no asset loads from outside; the telemetry script is there; exactly 8 traceable fields in all; the balance reads <code>84,500.00</code></td></tr>
+<tr><td><code>bank/tests/test_display.py</code></td><td class="num">14</td><td>Indian grouping from 0 to one crore, a NaN balance that still renders, day-first dates, the small helpers</td></tr>
+<tr><td>Real-browser bot tests</td><td class="num">28</td><td>Every bot still works on the pages (<code>docs/decisions/bank-ui.md:50</code>); opt-in with <code>KYA_BROWSER_TESTS=1</code>, not run for this book</td></tr>
+</tbody>
+</table>
+
+<pre data-excerpt="bank/tests/test_ui_contract.py:13-22,79-92" data-anchor="EXPECTED_TRACEABLE_IDS = {|def _inspect(" data-caption="The heart of the contract test: the 8 traceable fields, and the checks run on every page."></pre>
+
+<p class="limit">No test pins how the pages look. A changed colour or margin passes every test; the freeze on the look is a rule in <code>bank/AGENTS.md:28</code>, kept by review, not by a hash.</p>
+
+<p class="limit">The 200 % zoom check and a screen-reader pass were never done (<code>docs/decisions/bank-ui.md:53</code>). The design names people who use screen readers among those KYA must not penalise (design p.8).</p>
+
+<h2>What went wrong</h2>
+
+<aside class="box wrong" data-title="Pages wider than a phone">
+<p><strong>Problem:</strong> on phones, some pages were wider than the screen: a <code>1fr</code> grid column can't shrink below a table inside it. <strong>Found by:</strong> the lead's merge review, in a live check at every window size; the branch's own tests passed, because the real-browser tests are skipped by default. <strong>Fix</strong> (<code>82a2591</code>): <code>minmax(0, 1fr)</code> columns. <strong>Rule kept:</strong> a UI change needs the browser bot tests and a live check at every window size (<code>docs/CONTEXT.md</code> §7).</p>
+</aside>
+
+<table class="compact">
+<thead><tr><th>Problem (<code>docs/LEARNING_LOG.md:321</code>)</th><th>Why it mattered</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td>A "Step 1 of 2" label on a form that pays at once</td><td>It told people a confirm step was coming</td><td>Label removed (<code>82a2591</code>)</td></tr>
+<tr><td>The logo and footer links had no ids</td><td>Their clicks were logged with no target</td><td>Ids added; the test now fails on any link or button without one</td></tr>
+<tr><td>The contract test missed duplicate ids and checked traceable fields on 3 pages of 13</td><td>A bot takes the first of two equal ids, or refuses to act</td><td>The test checks all 13 pages and duplicates</td></tr>
+</tbody>
+</table>
+
+<p class="limit">The decision record says server messages "still say <code>₹1500.00</code>" (<code>docs/decisions/bank-ui.md:37</code>). The code formats them with Python's <code>:,.2f</code> (<code>bank/rails/rails.py:184</code>), which gives <code>₹1,500.00</code>, and for one lakh <code>₹150,000.00</code>: Western grouping, unlike the pages' <code>₹1,50,000.00</code>.</p>
+
+<h2>Numbers</h2>
+
+<table class="compact">
+<thead><tr><th>Number</th><th>What it is</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td class="num">30</td><td>Colour tokens on <code>:root</code> (36 custom properties in all)</td><td><code>bank/app/static/styles.css:33-54</code>; the capture above</td></tr>
+<tr><td class="num">8</td><td>Fields whose typed values may be logged</td><td><code>bank/tests/test_ui_contract.py:13-22</code></td></tr>
+<tr><td class="num"><span data-source="docs/decisions/bank-ui.md:73">13</span></td><td>Pages the contract test renders</td><td><code>docs/decisions/bank-ui.md:73</code></td></tr>
+<tr><td class="num"><span data-source="bank/app/static/styles.css:10">150 ms</span></td><td>The longest transition allowed</td><td><code>bank/app/static/styles.css:10</code></td></tr>
+<tr><td class="num"><span data-source="bank/app/static/styles.css:11">800 x 600</span></td><td>The smallest bot window at which the balance and every control are visible on load</td><td><code>bank/app/static/styles.css:11</code></td></tr>
+<tr><td class="num"><span data-source="docs/decisions/bank-ui.md:51">105</span></td><td>Page views in the redesign's live check (five bot windows, 390 and 360 px)</td><td><code>docs/decisions/bank-ui.md:51</code></td></tr>
+<tr><td class="num"><span data-source="docs/decisions/bank-ui.md:49">802</span></td><td>Tests passing after the redesign (787 at the merge)</td><td><code>docs/decisions/bank-ui.md:49</code>, <code>:74</code></td></tr>
+<tr><td class="num">15</td><td>Tests in the two front-end test files, all passing at the pin</td><td>The <code>1-front-end-tests</code> capture</td></tr>
+</tbody>
+</table>
+
+<p>Not computed: whether the redesign changed how anyone behaves. No session was recorded on the earlier designs, so there is nothing to compare, and that was the point of freezing first.</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Write the rules first (<code>bank/FRONTEND_UPGRADE.md</code>): what bots, telemetry, tests and task cards read, and so what must never move.</li>
+<li>Write <code>bank/tests/test_ui_contract.py</code> before touching a template: ids, forms, the 8 traceable fields, no outside assets, on every page.</li>
+<li>Put every colour in tokens on <code>:root</code>; check each text pair's contrast and write it beside them.</li>
+<li>Add display-only filters (<code>bank/app/display.py</code>) with their own tests; never format stored or typed values.</li>
+<li>Run the browser bot tests (<code>KYA_BROWSER_TESTS=1</code>) and look at every page at the five bot windows and at phone widths.</li>
+<li>Freeze before the first recorded session, and write the rule where the next builder will read it (<code>bank/AGENTS.md</code>).</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p class="q">Your bank's design changed mid-project. Couldn't the model learn "which design" instead of "who is driving"?</p>
+<p class="a">It would if sessions were recorded on two designs. Both changes happened on 10 December, before the first recorded session on 11 December, so every human, bot and agent session uses the same pages. The contract test and the bot tests keep them from drifting.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Why polish a mock bank at all? The design calls a polished UI a non-goal.</p>
+<p class="a">Not for looks: a page that looks like a toy changes how volunteers behave, and their behaviour is our human data. The restyle moved none of the dials the detector reads.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Your active probes will change element ids later. Doesn't that break the freeze?</p>
+<p class="a">The probes change structure while "the page looks identical" (design p.13) and must change "nothing a person can see or hear" (p.14). That is why links fill forms by field name, not id: the probe step may change ids, never names (<code>bank/app/routes.py:50-54</code>). Probes are step 4.2, not built at the pin.</p>
+</aside>
+
+<h2>Check yourself</h2>
+
+<aside class="box check">
+<ol>
+<li>Why does the contract test check that every link and button has an id?</li>
+<li>Indian grouping is shown on every page. Why didn't it change any bot?</li>
+<li>Name one change that is still allowed after the freeze without a re-record plan.</li>
+</ol>
+</aside>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li>Telemetry credits a click to the nearest element with an id; a link without one is logged with no target (<code>bank/tests/test_ui_contract.py:42-43</code>).</li>
+<li>It is a display filter: stored values, form values and the log keep the plain number, and the bots strip commas when they read <code>#account-balance</code>.</li>
+<li>A fix to the server's logic (<code>routes.py</code>, <code>rails/</code>), such as the bank-bug fixes made during step 2.1 (<code>docs/decisions/bank-ui.md:58</code>).</li>
+</ol>
+</section>
+
+</section>

@@ -1,0 +1,20 @@
+# shown: python kya.py test common/tests/test_event_contract.py -k "stripped or keystroke or labels" -vv
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T12:20:32+05:30
+# exit: 0
+# ---
+============================= test session starts =============================
+platform win32 -- Python 3.13.17, pytest-9.2.0, pluggy-1.7.0 -- <repo>\.venv\Scripts\python.exe
+hypothesis profile 'default'
+rootdir: <repo>
+configfile: pyproject.toml
+plugins: anyio-4.12.1, hypothesis-6.172.0
+collecting ... collected 40 items / 37 deselected / 3 selected
+
+common/tests/test_event_contract.py::test_stripped_log_passes_the_strict_base_schema PASSED [ 33%]
+common/tests/test_event_contract.py::test_a_keystroke_can_never_carry_the_key PASSED [ 66%]
+common/tests/test_event_contract.py::test_labels_can_never_ride_inside_a_log PASSED [100%]
+
+====================== 3 passed, 37 deselected in 0.67s =======================
+  > <repo>\.venv\Scripts\python.exe -m pytest -q common/tests/test_event_contract.py -k stripped or keystroke or labels -vv -p no:cacheprovider

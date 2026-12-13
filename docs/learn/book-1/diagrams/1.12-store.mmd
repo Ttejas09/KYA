@@ -1,0 +1,10 @@
+flowchart TB
+  C["customers.json"] --> I1["item 1: device keys,<br/>at added_at, out at revoked_at"]
+  C --> I3["item 3: saved payees and<br/>billers, each at added_at"]
+  C --> I7["item 7: when each<br/>account opened"]
+  Y["payees.json"] --> I4["item 4: directory of<br/>shops and billers"]
+  Y --> I7
+  H["history.jsonl"] -->|"each session through the<br/>profile updater, as it ends"| I2["item 2: the principal profile"]
+  F["profiles.json"] -.->|"the answer the replay<br/>must equal (a test)"| I2
+  R["agent_registry.json<br/>(not a world file)"] --> I5["item 5: agent cards, at<br/>registered_at and revoked_at"]
+  C -.->|"never seeded"| N["habits and the agents list:<br/>the generator's plan"]

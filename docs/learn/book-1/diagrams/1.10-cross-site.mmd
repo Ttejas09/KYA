@@ -1,0 +1,6 @@
+flowchart TB
+  P["A POST reaches the bank"] --> O{"Does its Origin header<br/>name another site?"}
+  O -- "no, or no Origin" --> R["The route runs as usual"]
+  O -- "yes" --> V{"Does it carry a<br/>live visit cookie?"}
+  V -- "no: every browser" --> N["403, logged nowhere,<br/>no cookie set"]
+  V -- "yes: a script" --> L["403, logged in that<br/>visit as an api_call"]

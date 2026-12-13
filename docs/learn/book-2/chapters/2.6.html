@@ -1,0 +1,400 @@
+<section class="chapter" data-step="2.6" data-title="Engine runtime, state store and service" data-built-by="The lead" data-design="p.5, p.9, p.20–22 (also p.19, p.32)">
+
+<p class="lede">Step 2.6 turned the scorer into something a bank can call. The engine became a pure function of one visit's log and a read-only view of the past; the state store learned to hold that past point in time; and a small service wraps both behind <code>POST /score</code> and <code>POST /observe</code>, bounded, timed and fail safe.</p>
+
+<h2>What it is and why we need it</h2>
+
+<p>The brief asks for "a scoring function or API that takes one session's event log and returns a decision", with "scoring latency in ms" and "p95 under 100 ms for the scoring path on a standard laptop CPU, excluding network time" (brief p.4 and p.5). The design adds three rules this step had to make true. The scorer "reads a read-only state store as of the session's timestamp, never later" (p.5). "Nothing loads per request", input is bounded, and "every decision is logged with a hash of its input and the model, rule and catalogue versions, and replays to the same output" (p.21). And "a lane that overruns or raises an error is marked degraded … Allow is never the failure default" (p.22).</p>
+
+<p>The step has two halves, built the same day. In the morning the lead built the <dfn data-gloss="The part of the scorer that needs no trained model: the four rule lanes, the evidence ledger and the decision (costs, floors, trust score, reasons).">scoring core</dfn> before any model was trained: the four rule lanes, the ledger and the decision (<code>docs/decisions/scorer-before-training.md</code>). In the afternoon came step 2.6 proper: the store as code, the runtime safety around the engine, and the service that owns the store (<code>docs/decisions/engine-runtime.md</code>). Book 0's chapter 0.7 wrote the store's rules; this chapter is the code that keeps them.</p>
+
+<aside class="box plain">
+<p>The <dfn data-gloss="engine/: a library with no state of its own; score(log, view) reads one visit's log and a read-only view, and returns a decision.">engine</dfn> is a pure library: give it the same log and the same view and it gives the same answer, and it can't change anything. The <dfn data-gloss="service/: the one process that owns the state store and answers POST /score and POST /observe.">service</dfn> is the process around it: it holds the store, asks it for a view, calls the engine, keeps the <dfn data-gloss="data/state/audit.jsonl: one line per decision (input hash, versions, lane times, the answer), enough to replay it.">audit log</dfn>, and applies what finished visits teach. The <dfn data-gloss="The world, the agent registry and the runs' edits, turned into timed state-store writes and queued at start-up.">seed</dfn> is everything the bank knew before the runs began, turned into writes that wait in a queue until their moment. A lane is <dfn data-gloss="A lane or component that raised an error, ran over its time budget, or isn't built: its evidence counts as unavailable and the action is at least step_up.">degraded</dfn> when it broke, ran late or isn't built; then its evidence counts for nothing and the action is at least <span class="act step_up">step_up</span>.</p>
+</aside>
+
+<aside class="box real">
+<p>Golden G04: agent A0007 pays ₹9,500 to a payee named in a payment-request note, outside its mandate. Scored through a real store holding G04's own <code>store_facts</code>, it blocks on the mandate's own rules. The live check in <code>scorer-before-training.md</code> did the same through HTTP: with the bank pointed at the service, a bot's ₹48,000 mule forward was blocked and declined.</p>
+</aside>
+
+<p class="limit">At the pinned commit fusion (2.12) is not started, so every decision has <code>p_fraud</code> 0.5 and trust score 50, and lists <code>fusion</code> as degraded; novelty (3.3) isn't built either. So every decision is at least <span class="act step_up">step_up</span>, and nothing is ever allowed.</p>
+
+<h2>Picture it</h2>
+
+<figure class="diagram" data-diagram="2.6-concept" data-width="70%"><figcaption>A court with a clerk and a judge. The clerk (the service) fetches a photocopy of the records as they stood at the payment's moment, or says "too late, I've moved on". The judge (the engine) reads the papers and the photocopy and writes nothing; only the clerk files the register and updates the records.</figcaption></figure>
+
+<h2>From a toy to the real thing</h2>
+
+<h3>A toy window</h3>
+
+<aside class="box toy">
+<p>A long visit is scored on its last few events. The toy shows why ours also keeps every event the bank's own server wrote: junk is cheap to send, and a plain window would push out the page the payee came from. Ours keeps 3,000 events and thins mouse samples too.</p>
+<pre data-excerpt="docs/learn/_tools/capture_scripts/2_6_toy_window.py:4-9,12-18" data-anchor="WINDOW = 5|def last_window(" data-caption="The file ends with three print lines."></pre>
+</aside>
+
+<aside class="box try">
+<p>Run it. The plain window loses the page; ours keeps it.</p>
+<pre data-capture="2-6-toy-window"></pre>
+</aside>
+
+<h3>The real store, one step at a time</h3>
+
+<p>The script below drives <code>common/state_store.py</code> itself, with ids from golden G01 and made-up moments (T = 1,000,000 ms). Step 3 is the case a toy store gets wrong: a visit that ended before T is observed only after a payment at T was decided.</p>
+
+<aside class="box try">
+<pre data-capture="2-6-store-walk"></pre>
+</aside>
+
+<ol class="lines">
+<li><span class="at">1–2</span><span>Seed writes wait in a queue. <code>view(T)</code> lets in only the one from before T; the other still waits. The store remembers T as <code>served_ms</code>, the latest moment it answered for.</span></li>
+<li><span class="at">3</span><span>The late write is stamped T, not its own 970,000: the store learned it after deciding T, so a replay of that decision must not see it. The journal records the new stamp.</span></li>
+<li><span class="at">4–5</span><span>Anything new makes an old view stale, and the store now holds a write at T, so it refuses T itself.</span></li>
+<li><span class="at">6–7</span><span>One millisecond later the write is visible. A restart from seed plus journal gives the same store and the same refusals.</span></li>
+</ol>
+
+<p>Here is how <code>apply</code> does it. (<code>view()</code>, the refusal, is shown in Book 0, chapter 0.7.)</p>
+
+<pre data-excerpt="common/state_store.py:159,169-183" data-anchor="def apply(self, writes: Iterable[Write]) -&gt; list[Write]:|writes = [self._not_before_served(w) for w in writes]"></pre>
+<ol class="lines">
+<li><span class="at">169</span><span>Every write is first restamped if it is older than the latest moment decided (lines 180–183).</span></li>
+<li><span class="at">170–174</span><span>The journal is written before memory changes, one sorted-key, strict-JSON line each. If the disk refuses, the store is left as it was.</span></li>
+<li><span class="at">175–177</span><span>Queued seed writes up to each write's moment go in first, so the store still fills in time order.</span></li>
+</ol>
+
+<h3>The real window</h3>
+
+<p>The second script takes G04, slips 29,984 browser events (keystrokes, and mouse batches of 10 samples) in after the payment-request note, until the log holds 30,000 events, and calls <code>scorer_input</code> as the bank does before <code>POST /score</code>. The padding is invented; G04 has none.</p>
+
+<aside class="box try">
+<pre data-capture="2-6-bounding"></pre>
+</aside>
+
+<p>The padded log would be about 9.5 MB, over the service's 2 MiB limit; what is sent is 475 KB. The first three events sent are the early server events (the signature check, the page, the note), so <code>PAYEE_FROM_FLAGGED_CONTENT</code> still fires and the mandate rules still block. <code>LOG_WINDOWED</code> says 3,003 events: the window of 3,000 plus those three.</p>
+
+<h3>The real decision: the strictest of four</h3>
+
+<aside class="box try">
+<p>Three goldens through the engine with their own store facts. The script scores each one live first and prints only which lanes ran over budget, then prints the decision with every lane judged on time, so the output doesn't depend on how busy the laptop is (<code>replay_overruns=[]</code>, the replay switch described below).</p>
+<pre data-capture="2-6-decide"></pre>
+</aside>
+
+<p>Read the candidates. G01 is a person paying their usual ₹1,840 bill, yet it is held: at <code>p_fraud</code> 0.5 a hold is the cheapest action (₹167 against ₹920 to allow), and both floors are <span class="act step_up">step_up</span>. G04 blocks twice over, on cost and on its rule floor, and the decision line names the rule. G08 has no payment, so its stake is the login cap of ₹93,629, and at 0.5 block is cheapest. None of these is the final word: they are what the engine can say before fusion is trained. The last line on each golden is the live run: when this was recorded, other book builds were running on the same laptop, and a lane ran past its 10 ms budget. That is the budget at work, described below.</p>
+
+<h2>Libraries</h2>
+
+<table class="compact">
+<thead><tr><th>Library</th><th>What it does for us</th><th>Why this one</th><th>Licence and install</th></tr></thead>
+<tbody>
+<tr><td><code>heapq</code>, <code>bisect</code>, <code>json</code>, <code>types.MappingProxyType</code> (standard library)</td><td>The store: the seed queue (a heap), sorted lists for <code>append</code>, the journal, read-only views</td><td>An in-memory store needs nothing more; Redis was turned down in 0.7 (a network call in the scoring path)</td><td>Python's licence</td></tr>
+<tr><td>FastAPI, run by uvicorn</td><td>The service's two endpoints</td><td>The bank's framework (<code>docs/decisions/bank-framework.md</code>); on the approved list (AGENTS.md §8)</td><td>MIT; BSD-3-Clause (<code>docs/decisions/licences.md</code>); core dependency</td></tr>
+<tr><td>httpx</td><td>The bank's client for <code>/score</code> and <code>/observe</code>, with a 0.5 s timeout</td><td>Already a dependency</td><td>BSD-3-Clause; core dependency</td></tr>
+<tr><td>jsonschema</td><td>Full contract validation, at write time only</td><td>Kept off the scoring path: about 168 ms on a 408-event log (<code>engine-runtime.md</code> §3)</td><td>MIT; core dependency</td></tr>
+</tbody>
+</table>
+
+<p>The import lines as written: <code>import heapq</code> and <code>from types import MappingProxyType</code> (<code>common/state_store.py</code>), <code>from fastapi import FastAPI, Request</code> (<code>service/app.py</code>), <code>import uvicorn</code> (<code>service/__main__.py</code>), <code>import httpx</code> (<code>bank/stepup/stepup.py</code>). Step 2.6 added no dependency.</p>
+
+<aside class="box try">
+<p>The versions in the project's environment:</p>
+<pre data-capture="2-6-versions"></pre>
+</aside>
+
+<h2>How we built it</h2>
+
+<h3>The files</h3>
+
+<figure class="diagram" data-diagram="2.6-files" data-width="92%"><figcaption>Who calls whom on the scoring path at the pin. The service is the only part that writes; the engine reads the store only through a view (a test scans the engine's source for any write). Lanes are plain functions <code>(session, view) -&gt; list of evidence items</code>, collected in <code>LANES</code> in <code>engine/lanes.py</code>. Steps 2.7, 2.8 and 2.9 filled in the actor features, model A and the mandate rules later the same day.</figcaption></figure>
+
+<p>The order of work, from <code>git log</code>, all on 11 December 2026. The scoring core: rule lanes, ledger and decision <code>31898af</code> (11:25), the service wired to the bank <code>454873e</code> (11:32), the review's fixes <code>4d2ab62</code> (11:46). Step 2.6: the store <code>9140e1a</code> (15:11), its seed and the profile updater <code>2dea9da</code> and <code>393c456</code>, the engine on a view <code>33b23ac</code> (15:22), runtime safety <code>9d91a40</code> (15:29), contract 1.12.0 <code>547dbe5</code> (15:34), the close <code>f1bf417</code> (15:52), and the review's fixes <code>cccc5d7</code> (16:10).</p>
+
+<h3>Inside the store</h3>
+
+<figure class="diagram" data-diagram="2.6-store" data-width="80%"><figcaption>Two ways in, one way out. Seed writes wait in a time-ordered heap and enter only when a view or an apply moves time past them. After-session writes are restamped, journalled, then applied. A view as of T is refused if the store already holds anything at or after T, and a view handed out goes stale the moment anything new enters (it remembers the store's generation, a counter that rises with every write).</figcaption></figure>
+
+<h3><code>POST /score</code>, and its five answers</h3>
+
+<figure class="ladder">
+<p class="legend">Each check runs only if every check above it passed. Any answer but 200 makes the bank apply step-up.</p>
+<ol>
+<li><span class="q">Is the body at most 2 MiB?</span><span class="no">no</span><span class="verdict">413</span></li>
+<li><span class="q">Is it <code>{"events": [...]}</code>, and can the log be read (<code>log_problem</code>)?</span><span class="no">no</span><span class="verdict">400</span></li>
+<li><span class="q">Is the store still before T, the visit's last payment?</span><span class="no">no</span><span class="verdict">409</span></li>
+<li><span class="q">Did scoring and the counter writes run without an error?</span><span class="no">no</span><span class="verdict">503</span></li>
+<li class="end"><span class="q">200 and the decision. The audit line is written first, then the payment's counter writes are journalled and applied.</span></li>
+</ol>
+<figcaption>The answers are in <code>contracts/STATE_STORE.md</code> ("The service's answers", 1.12.0). The bank's client, <code>ask_scorer</code> in <code>bank/stepup/stepup.py</code>, turns any status but 200, a timeout of 0.5 s, or an action it doesn't know into step-up. A moment that isn't whole milliseconds is also a 400.</figcaption>
+</figure>
+
+<pre data-excerpt="service/app.py:150-162,165-176" data-anchor="if len(body) &gt; MAX_BODY_BYTES:|try:"></pre>
+<ol class="lines">
+<li><span class="at">150–151</span><span>Size first, before any parsing: a body over 2 MiB costs nothing to refuse.</span></li>
+<li><span class="at">153–156</span><span><code>log_problem</code> is the quick readability check: a list of objects, each with an id, a whole-millisecond time between 1970 and 2100, and a known type. T is the last payment, or the last event.</span></li>
+<li><span class="at">160–162</span><span>The store's one rule becomes HTTP 409.</span></li>
+<li><span class="at">166–169</span><span>The engine decides on the view; if it didn't block, the payment counts on its mandate now (step 2.9).</span></li>
+<li><span class="at">170–171</span><span>Any error is a 503, never a decision (invariant 4).</span></li>
+<li><span class="at">172–175</span><span>The latency is measured from "body received" (design p.22). The audit line is written before the answer leaves, so a crash can't lose it; then the counter writes.</span></li>
+</ol>
+
+<p>Two more things happen at start-up, not per request (<code>create_app</code>): the whole timeline's seed is queued, the journal is replayed, and the seed is let in up to the earliest moment the service will be asked about: the runs' first day, 1 November, or <code>KYA_STATE_AS_OF</code> (an ISO date or time in India time, whole milliseconds, or <code>now</code>). And <code>served_ms</code> is read back from the audit log, so a late observation can't reach back before decisions made before a restart.</p>
+
+<h3>What the scorer is sent</h3>
+
+<figure class="diagram" data-diagram="2.6-bounding" data-width="70%"><figcaption>One function for everyone: the bank calls <code>scorer_input</code> before <code>POST /score</code>, the engine bounds again with the same rules, and replays call <code>scorer_input</code> on the finished log, so a live decision and its replay read the same events and carry the same input hash. "Server-written" means eleven event types (<code>SERVER_TYPES</code>): pages, API calls, payments, outside content, bills, signature checks, name checks, probes and challenges.</figcaption></figure>
+
+<pre data-excerpt="common/scoring_input.py:52-63,69-77" data-anchor="step, n, carried, out = math.ceil(total / POINTER_CAP), 0, 0, []|def bounded("></pre>
+<ol class="lines">
+<li><span class="at">52</span><span>Keep one sample in every <code>step</code>, so at most 1,000 remain.</span></li>
+<li><span class="at">59–62</span><span>A dropped sample's gap is added to the next kept one, so the time between kept samples stays true: a feature can still read speed.</span></li>
+<li><span class="at">73–77</span><span>Over 3,000 events: the last 3,000, plus every server event from before them. The count kept is returned so the ledger can say so.</span></li>
+</ol>
+
+<h3>Lane budgets</h3>
+
+<p>Every lane is timed. Python can't stop a running function safely, so a lane is judged when it finishes (<code>engine/runtime.py</code>):</p>
+
+<pre data-excerpt="engine/score.py:194-218" data-anchor="for lane, check in LANES.items():"></pre>
+<ol class="lines">
+<li><span class="at">197–199</span><span>A lane that raises is degraded, never skipped quietly.</span></li>
+<li><span class="at">200–208</span><span>If the authority lane breaks on a payment with a mandate, or the authenticity lane on a visit with a signature or a mandate, a block is added: a crafted mandate or signature can't crash its way down to step-up. (Lines 204–208 came with step 2.11.)</span></li>
+<li><span class="at">211–213</span><span>Late means over <code>LANE_BUDGET_MS</code> live, or listed in the audit record when replaying, so a decision degraded on a slow laptop replays the same on a fast one.</span></li>
+<li><span class="at">214–217</span><span><code>over_budget</code> sets every item to 0 points and unavailable, except items with a rule floor: a slow lane can't turn a block into a step-up (invariant 2).</span></li>
+</ol>
+
+<pre data-excerpt="engine/runtime.py:41,68-70" data-anchor="LANE_BUDGET_MS = 10.0|def over_budget("></pre>
+
+<h3>The strictest of four</h3>
+
+<figure class="diagram" data-diagram="2.6-strictest" data-width="86%"><figcaption>The design's rule (p.20), as <code>engine/score.py</code> builds it at the pin. Two floors are fixed today: novelty isn't built, so unknown counts as unlike training; fusion isn't built, so it is always degraded. A candidate that doesn't apply is <code>None</code> and is ignored.</figcaption></figure>
+
+<pre data-excerpt="engine/score.py:221-235" data-anchor="degraded += NOT_BUILT"></pre>
+<ol class="lines">
+<li><span class="at">221–222</span><span>Unbuilt parts join the degraded list, and the ledger says so in words: "Scoring degraded: fusion unavailable".</span></li>
+<li><span class="at">225–227</span><span>The fixed probability and the brief's cost matrix (<code>common/decision_math.py</code>).</span></li>
+<li><span class="at">228–234</span><span>The four candidates. The rule floor is the strictest <code>min_action</code> any item carries; only authority and authenticity codes carry one.</span></li>
+<li><span class="at">235</span><span>The action: <code>strictest</code> orders allow &lt; step_up &lt; hold &lt; block and ignores <code>None</code>.</span></li>
+</ol>
+
+<pre data-excerpt="common/decision_math.py:49-60" data-anchor="def cost_optimal_action(" data-caption="Written in step 0.6 and shared by the engine, the evaluation and the contract validator, so all three use the same numbers."></pre>
+
+<h3>Audit and replay</h3>
+
+<p>Each decision's audit line holds the input's SHA-256, the scored event id, the versions (contract, engine, models, rules, catalogue), each lane's time, the lanes that overran, the action, score, reason codes and degraded list (<code>audit_record</code>). <code>replay_problems(record, log, view)</code> scores the log again with the recorded overruns and lists every field that differs; G04's replay in the capture above gave <code>[]</code>. A replay needs the store as it was: <code>replay_store(seed, journal)</code> queues both and lets nothing in, so its view as of T holds exactly what the live store held.</p>
+
+<h2>Decisions</h2>
+
+<aside class="box decision" data-title="What must a replay see?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>docs/decisions/engine-runtime.md</code> §1; contract 1.12.0), on a question from the 1.11 review</dd>
+<dt>Options</dt><dd>Store the exact body the bank sent to <code>POST /score</code> (a second copy of every visit, and a bank change), or use the arrival numbers already in every event id.</dd>
+<dt>Choice</dt><dd>The arrival numbers: <code>events_seen_by_scorer(log, transaction_event_id)</code> keeps events numbered up to the payment's own.</dd>
+<dt>Why</dt><dd>Nothing new is logged; one helper.</dd>
+<dt>What would break</dt><dd>A replay that cut the sorted log at the payment would see telemetry the live decision never had: 81 such events in the 85 visits recorded by then.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="How long may a lane take, and what does an overrun keep?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>engine-runtime.md</code> §2); the design leaves "per-lane time budgets" to the builder (p.32)</dd>
+<dt>Options</dt><dd>On an overrun, drop all the lane's evidence, or drop its points but keep its rule findings.</dd>
+<dt>Choice</dt><dd>10 ms a lane. An overrun lane is degraded, its items are worth 0, except items with a <code>min_action</code>, which stand. Overruns go in the audit line and a replay repeats them.</dd>
+<dt>Why</dt><dd>The design's 30 ms p95 is for the whole decision across five lanes; the four rule lanes together take under 2 ms. A rule result is a fact.</dd>
+<dt>What would break</dt><dd>Dropping rule findings would let a slow laptop turn a block into a step-up; without recorded overruns, a decision degraded on a slow machine would replay differently.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="How is the input bounded, and where does validation run?">
+<dl>
+<dt>Kind</dt><dd><span class="kind design">The design says</span> "pointer samples are downsampled to a fixed cap, and logs longer than a set number of events are scored on their last window, with a reason code saying so" (p.21); <span class="kind we">we decided</span> the numbers (<code>engine-runtime.md</code> §3)</dd>
+<dt>Options</dt><dd>Full <code>jsonschema</code> validation on the scoring path, or a fast readability check there and full validation when events are written.</dd>
+<dt>Choice</dt><dd>1,000 pointer samples; the last 3,000 events plus every server event, citing <code>LOG_WINDOWED</code>; <code>log_problem</code> on the path; full validation in the bank's logger and in <code>kya.py merge</code>.</dd>
+<dt>Why</dt><dd>Full validation costs about 168 ms on a 408-event log, over the whole 100 ms limit.</dd>
+<dt>What would break</dt><dd>A plain window: a visit padded with junk could push the page the payee came from out of it (the comment in <code>engine/runtime.py</code>).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Where do the seed and the after-session updaters live?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>engine-runtime.md</code> §4)</dd>
+<dt>Choice</dt><dd>In <code>jobs/</code> (<code>state_seed</code>, <code>profile_update</code>, later <code>mandate_counters</code>), imported by the service, training and evaluation.</dd>
+<dt>Why</dt><dd>"A replay rebuilds memory exactly as the live service does" (AGENTS.md §5), and the engine may not import <code>jobs/</code>.</dd>
+<dt>What would break</dt><dd>Two copies of the update logic, one live and one for replays, could drift, and replays would stop reproducing live decisions (invariant 9) (our reasoning; no document says this).</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="When does a late after-session write take effect?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>engine-runtime.md</code>, review finding 3; contract 1.13.0; assumption B2)</dd>
+<dt>Options</dt><dd>At its own time (the visit's end), or no earlier than the latest moment already decided.</dd>
+<dt>Choice</dt><dd>No earlier than <code>served_ms</code>; after a restart, <code>served_ms</code> comes from the audit log.</dd>
+<dt>Why</dt><dd>A visit abandoned without logging out is finished only later (30 minutes idle), after other payments were decided. The store learned it then.</dd>
+<dt>What would break</dt><dd>"Replays differed from live": a replay would show earlier decisions a fact the live scorer didn't have.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="When is the seed let in?">
+<dl>
+<dt>Kind</dt><dd><span class="kind we">We decided</span> (<code>engine-runtime.md</code>, review finding 2; contract 1.13.0)</dd>
+<dt>Options</dt><dd>Let seed writes in lazily, as views ask for later moments; or at start-up, up to the earliest moment the service will be asked about.</dd>
+<dt>Choice</dt><dd>At start-up, up to 1 November or <code>KYA_STATE_AS_OF</code>. For a live demo on the real clock, <code>KYA_STATE_AS_OF=now</code>.</dd>
+<dt>Why</dt><dd>"Nothing loads per request" (p.21).</dd>
+<dt>What would break</dt><dd>Before the fix, the first decision loaded everything, about 800 ms, over the bank's 0.5 s timeout, so it fell back to step-up.</dd>
+</dl>
+</aside>
+
+<aside class="box decision" data-title="Build the scorer before its models exist?">
+<dl>
+<dt>Kind</dt><dd><span class="kind lead">The lead chose</span> (<code>docs/CONTEXT.md</code> §1, "The scoring core before training"; <code>scorer-before-training.md</code>, "Decided by: the lead"; assumption B9)</dd>
+<dt>Options</dt><dd>Wait for recorded sessions, or build every part that needs no data now and report the rest as not built.</dd>
+<dt>Choice</dt><dd>Build now. Unbuilt parts are listed in <code>degraded</code>: fusion degraded means <code>p_fraud</code> 0.5 and at least step-up; the novelty floor is step-up.</dd>
+<dt>Why</dt><dd>The rule lanes need no data, so they can be exact today; "what isn't built yet is reported as not built, never faked".</dd>
+<dt>What would break</dt><dd>A made-up probability would make every reported decision unverifiable (AGENTS.md §10). The cost is known: at 0.5 a legitimate G01 is held.</dd>
+</dl>
+</aside>
+
+<h2>Try it</h2>
+
+<aside class="box try">
+<p>The store's later tests (late writes, torn journal lines, the start moment, stale views), the bounding tests, and the engine's replay and padded-visit tests:</p>
+<pre data-capture="2-6-tests" data-lines="6-12,14-27"></pre>
+</aside>
+
+<p>The service itself is not run in this book. <code>python kya.py service --port 8001</code> builds its seed with <code>jobs/state_seed</code>, which reads the merged runs' files, and the books never run code that reads those. To run it yourself: start it with <code>KYA_STATE_AS_OF=now</code>, then start the bank with <code>KYA_SCORER_URL=http://127.0.0.1:8001</code>, and every payment is decided by KYA instead of allowed. The service's own tests (<code>service/tests/</code>) are skipped here for the same reason.</p>
+
+<h2>Tests</h2>
+
+<table class="compact">
+<thead><tr><th>Rule</th><th>Test</th></tr></thead>
+<tbody>
+<tr><td>A late write takes effect from the latest moment decided</td><td><code>test_a_late_write_takes_effect_from_the_latest_moment_decided</code> (<code>common/tests/test_state_store.py</code>)</td></tr>
+<tr><td>A torn last journal line is cut off; a broken middle line is an error</td><td><code>test_a_torn_last_journal_line_is_cut_off_and_a_broken_middle_line_is_an_error</code></td></tr>
+<tr><td>A view goes stale when anything new arrives</td><td><code>test_a_view_goes_stale_when_anything_new_arrives</code></td></tr>
+<tr><td>A padded visit is sent at a size the scorer takes</td><td><code>test_a_padded_visit_is_sent_at_a_size_the_scorer_takes</code> (<code>common/tests/test_scoring_input.py</code>)</td></tr>
+<tr><td>A windowed visit keeps the page its payee came from</td><td><code>test_a_padded_visit_is_windowed_but_keeps_the_page_its_payee_came_from</code> (<code>engine/tests/test_runtime.py</code>, on G03)</td></tr>
+<tr><td>A slow lane is degraded but its rule floor still blocks</td><td><code>test_a_slow_lane_is_degraded_but_its_rule_floor_still_blocks</code> (G04, a 20 ms sleep)</td></tr>
+<tr><td>A decision replays from its audit record, overruns included</td><td><code>test_a_decision_replays_to_the_same_output_from_its_audit_record</code>, <code>test_a_replay_repeats_a_recorded_overrun_even_on_a_faster_machine</code></td></tr>
+<tr><td>The engine only reads the store</td><td><code>test_the_engine_only_reads_the_store</code> (<code>engine/tests/test_state_view.py</code>: scans the engine's source for <code>apply</code>, <code>schedule</code>, <code>advance_to</code> and private access)</td></tr>
+</tbody>
+</table>
+
+<h3>One test, line by line</h3>
+
+<pre data-excerpt="common/tests/test_state_store.py:199-214" data-anchor="def test_a_late_write_takes_effect_from_the_latest_moment_decided(tmp_path):"></pre>
+<ol class="lines">
+<li><span class="at">203–204</span><span>A store with a journal; a payment decided at 5 s.</span></li>
+<li><span class="at">205–207</span><span>A visit that ended at 2 s arrives now. It is stamped 5,000, in memory and in the journal.</span></li>
+<li><span class="at">208</span><span>A decision after 5 s sees it.</span></li>
+<li><span class="at">210–212</span><span>A replay built from the journal alone gives the decision at 5 s the store it really had: no payee.</span></li>
+<li><span class="at">214</span><span>A write from after every decision keeps its own time.</span></li>
+</ol>
+
+<h2>What went wrong</h2>
+
+<aside class="box wrong" data-title="A padded visit softened a block">
+<p><strong>Problem:</strong> contract-valid mouse batches, which any agent can send in bulk, grew G04's body past 2 MiB. The service answered 413, and the bank's client turned that into step-up, so a payment that should block got through to a step-up. <strong>Found by:</strong> the independent review of the store and service. <strong>Fix</strong> (<code>cccc5d7</code>): the bank sends <code>scorer_input</code>, the events numbered up to the payment, bounded by the engine's own rules; the same change closed a race where a telemetry batch landing between the payment and the read was sent live but not replayed. <strong>Rule kept:</strong> "a size limit is a lever for the attacker if crossing it falls back to a softer answer" (<code>docs/LEARNING_LOG.md</code>, step 2.6).</p>
+</aside>
+
+<p>The review's other seven findings, all fixed in <code>cccc5d7</code> with tests that fail on the old code (<code>engine-runtime.md</code>):</p>
+
+<table class="compact">
+<thead><tr><th>Problem</th><th>Fix</th><th>Rule kept</th></tr></thead>
+<tbody>
+<tr><td>The first decision loaded the whole seed (about 800 ms)</td><td>Seed let in at start-up</td><td>Nothing loads per request</td></tr>
+<tr><td>A late <code>/observe</code> reached back before decisions already made</td><td>Restamped to the latest moment decided</td><td>A replay sees what the live scorer saw</td></tr>
+<tr><td>A failed reputation read crashed away the authenticity lane's block</td><td>Rule findings complete before the store is read; both counts needed for a claim</td><td>An unknown count is not zero</td></tr>
+<tr><td>Observed visits never recorded their agent</td><td><code>agent_id</code> read from the event, not the signature check</td><td>Read a field where it is written</td></tr>
+<tr><td>No transfer history meant ₹0 at risk on an add-payee visit</td><td>Falls back to the login cap</td><td>Missing history is never "nothing at risk"</td></tr>
+<tr><td>One far-future event in <code>/observe</code> moved the store past every real moment; a torn journal line stopped restarts</td><td>Times must fall in 1970–2100; a torn last line is cut off</td><td>Check what enters the store, not only what leaves</td></tr>
+<tr><td>Crafted logs crashed the service (a mandate that isn't an object; only payment outcomes)</td><td>Unreadable mandate = block; outcomes only = 400</td><td>A crash must never be the softer answer</td></tr>
+</tbody>
+</table>
+
+<p>The scoring core's own review, that morning, found eight problems; six were fixed in <code>4d2ab62</code>. A crafted mandate (a number where text goes) crashed the authority lane and turned a block into a step-up, so a broken authority lane now adds <code>MANDATE_MALFORMED</code>. A forged mandate's payee counted as support. "Within every limit" was claimed with the counters unchecked. One late event lifted an old payment past the start-up gate. A counterfactual promised what another rule would still block. Outside-link prefill was never matched. The two known ones were <code>p_fraud</code> 0.5 (still true at the pin) and <code>agent_class</code> always <code>human</code> (fixed by model A in 2.8). While building, the lead also found that <code>paid_payees</code> returning <code>None</code> made <code>payee in None</code> raise inside a lane, which then degraded silently on 7 goldens: "a missing record must stay missing", and the code must say what it does with it.</p>
+
+<p>And one thing this book ran into. The lane-budget test times a real 20 ms sleep and expects exactly one overrun. Recorded while other book builds were running on the same laptop, it gave this:</p>
+
+<aside class="box try">
+<pre data-capture="2-6-slow-lane" data-lines="6-30"></pre>
+</aside>
+
+<p class="limit">Wall-clock budgets depend on the machine's load. Under load the model A lane itself can pass 10 ms (the capture above and the "live run" lines in the decision capture), which degrades the lane and forces at least step-up, as designed. <code>docs/CONTEXT.md</code> already records that the full suite "can flake on wall-clock budgets" under load. On the quiet reference run (<code>results/latency/latency.json</code>), the models' step had a p95 of 1.039 ms.</p>
+
+<h2>Numbers</h2>
+
+<table class="compact">
+<thead><tr><th>Number</th><th>What it is</th><th>Source</th></tr></thead>
+<tbody>
+<tr><td class="num"><span data-source="service/app.py:57"><code>2 * 1024 * 1024</code></span></td><td>The largest body <code>/score</code> and <code>/observe</code> accept, in bytes (2 MiB)</td><td><code>service/app.py:57</code></td></tr>
+<tr><td class="num"><span data-source="common/scoring_input.py:27"><code>1_000</code></span></td><td>Pointer samples kept per visit</td><td><code>common/scoring_input.py:27</code></td></tr>
+<tr><td class="num"><span data-source="common/scoring_input.py:28"><code>3_000</code></span></td><td>Events in the window</td><td><code>common/scoring_input.py:28</code></td></tr>
+<tr><td class="num">11</td><td>Server-written event types kept outside the window (counted)</td><td><code>common/scoring_input.py:29-43</code></td></tr>
+<tr><td class="num"><span data-source="engine/runtime.py:41">10.0</span> ms</td><td>Each lane's budget</td><td><code>engine/runtime.py:41</code></td></tr>
+<tr><td class="num"><span data-source="bank/stepup/stepup.py:19">0.5</span> s</td><td>The bank's timeout for the scorer</td><td><code>bank/stepup/stepup.py:19</code></td></tr>
+<tr><td class="num"><span data-source="docs/decisions/engine-runtime.md:48">557,074</span></td><td>Seed writes from the world, the registry and the runs' edits (not recomputed here: building them reads the run files)</td><td><code>engine-runtime.md:48</code></td></tr>
+<tr><td class="num"><span data-source="docs/decisions/engine-runtime.md:37">168</span> ms</td><td>Full schema validation of a 408-event log</td><td><code>engine-runtime.md:37</code></td></tr>
+<tr><td class="num"><span data-source="docs/decisions/engine-runtime.md:56">800 ms</span></td><td>The first decision before the start-up fix</td><td><code>engine-runtime.md:56</code></td></tr>
+<tr><td class="num"><span data-source="docs/decisions/engine-runtime.md:54">0.88</span> / <span data-source="docs/decisions/engine-runtime.md:54">1.72</span> ms</td><td>p50 / p95 of 71 recorded visits scored through the store, when 2.6 closed</td><td><code>engine-runtime.md:54</code></td></tr>
+<tr><td class="num"><span data-source="results/latency/latency.json#total_ms.p95" data-round="3">5.073</span> ms</td><td>p95 of a whole decision at the pin (556 visits × 50); target 30, limit 100</td><td><code>results/latency/latency.json</code>, <code>total_ms</code></td></tr>
+<tr><td class="num"><span data-source="results/latency/latency.json#steps.3.p95_ms" data-round="3">0.151</span> ms</td><td>p95 of the state-store and counter lookups (design target: under 1 ms)</td><td><code>steps[3]</code></td></tr>
+<tr><td class="num"><span data-source="results/latency/latency.json#padded.3.p95" data-round="1">33.7</span> ms</td><td>p95 of G04 padded to 30,000 events: over the 30 ms target, under the 100 ms limit</td><td><code>padded[3]</code></td></tr>
+<tr><td class="num">₹167 / ₹920</td><td>G01's expected cost of a hold / of an allow at <code>p_fraud</code> 0.5</td><td>the decision capture</td></tr>
+</tbody>
+</table>
+
+<p>Not computed: the seed's size in memory; how many recorded visits get 409 because a browser event ran up to 5 s ahead of the server (that needs the recorded logs, which this book doesn't read).</p>
+
+<h2>Rebuild it</h2>
+
+<ol>
+<li>Start from Book 0's contracts (<code>STATE_STORE.md</code>, the decision contract, <code>common/decision_math.py</code>) and the reason-code catalogue.</li>
+<li>Scoring core: write <code>engine/evidence.py</code> (<code>item()</code> from the catalogue), the four rule lanes in <code>engine/lanes.py</code> and <code>engine/score.py</code> (decision point, exposure, the four candidates, reasons). Test every golden with <code>decision_problems()</code>.</li>
+<li>Store: <code>Write</code> with its checks, <code>schedule</code>, <code>advance_to</code>, <code>view</code>, <code>StateView</code> with its generation, <code>apply</code> journal-first, <code>read_journal</code>, <code>rebuild</code>; the tests in <code>common/tests/test_state_store.py</code> one by one.</li>
+<li>Seed and updaters in <code>jobs/</code>; check every rebuilt profile against the world's own.</li>
+<li>Make the engine read only a view (<code>engine/tests/golden_store.py</code> turns a golden's <code>store_facts</code> into writes) and add <code>test_the_engine_only_reads_the_store</code>.</li>
+<li>Runtime: <code>log_problem</code>, <code>scorer_input</code> and <code>bounded</code>, the lane loop with budgets, <code>audit_record</code>, <code>replay_problems</code>; the tests in <code>engine/tests/test_runtime.py</code>.</li>
+<li>The service: <code>create_app</code>, start-up up to the start moment, the five answers, the audit line before the answer. Point the bank's <code>scorer_input</code> call at it.</li>
+<li>Ask an independent reviewer to attack the store and the service, giving it the code. Done when every golden decides, every test passes, and a payment outside its mandate is blocked through HTTP.</li>
+</ol>
+
+<h2>Judge asks</h2>
+
+<aside class="box judge">
+<p class="q">How do you know a replay never saw the future?</p>
+<p class="a">Every write carries the moment it became true, and the store refuses a view as of T while it holds anything at or after T. A visit observed late takes effect from the latest moment decided, so it can't reach back. Replays use the events that had arrived when the live payment was scored, by their arrival numbers.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">An attacker pads the visit with junk. Does the block survive?</p>
+<p class="a">Yes. The bank sends at most 1,000 mouse samples and the last 3,000 events plus every server-written event, so the size stays scorable and the page the payee came from stays in. G04 padded to 30,000 events is sent as 3,003 and still blocks, citing <code>LOG_WINDOWED</code>.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">What if a lane is slow?</p>
+<p class="a">Each lane has 10 ms. A late lane is degraded: its evidence is worth nothing and the action is at least step-up, but its rule findings stand, so a slow laptop can't turn a block into a step-up. The audit line records the overrun, and a replay repeats it.</p>
+</aside>
+
+<aside class="box judge">
+<p class="q">Your models aren't trained. What does KYA do with a payment today?</p>
+<p class="a">The rule lanes are exact: outside the mandate, or signed with the wrong key, it blocks for that reason. Everything else is decided at <code>p_fraud</code> 0.5 with fusion listed as degraded, so the action is at least step-up and nothing is ever allowed on missing evidence. A legitimate ₹1,840 bill is held until fusion exists.</p>
+</aside>
+
+<h2>Check yourself</h2>
+
+<aside class="box check">
+<ol>
+<li>The store answered a view as of 5,000 ms. Now a visit that ended at 2,000 ms is observed. What time does its write get, and why?</li>
+<li>Why does a lane that overran keep its rule findings but lose everything else?</li>
+<li>The bank already bounds the log before sending it. Why does the engine bound it again?</li>
+<li>G01 is a person's ordinary bill. Which of the four candidates makes it a hold today?</li>
+</ol>
+</aside>
+
+<section class="answers">
+<h2>Answers</h2>
+<ol>
+<li>5,000: no earlier than the latest moment decided. The store learned it only then, and a replay of the 5,000 decision must not see it.</li>
+<li>A rule result is a fact that doesn't depend on timing, so it may only tighten the action (invariant 2); the rest is evidence whose time ran out, so it counts as unavailable (invariant 4).</li>
+<li>So that replays, which call <code>scorer_input</code> on the finished log, and any other caller get the same events; bounding a bounded list changes nothing, so doing it twice is safe.</li>
+<li>The cost-optimal one: at <code>p_fraud</code> 0.5 a hold costs ₹167 against ₹920 for an allow. The other floors are step-up, and there is no rule floor.</li>
+</ol>
+</section>
+
+</section>

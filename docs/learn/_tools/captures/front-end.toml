@@ -1,0 +1,20 @@
+# Captures for the chapter "The front end and its freeze". One file per chapter: writers never
+# share a file.
+
+[1-front-end-shots]
+shown = "python docs/learn/_tools/capture_scripts/1_front_end_shots.py --bank http://127.0.0.1:<free port> --log-dir <temporary folder> --shots docs/learn/book-1/screenshots"
+script = "1_front_end_shots.py"
+bank = true
+shots = "book-1/screenshots"
+
+[1-front-end-toy-grouping]
+shown = "python docs/learn/_tools/capture_scripts/1_front_end_toy_grouping.py"
+script = "1_front_end_toy_grouping.py"
+
+[1-front-end-filters]
+shown = "python docs/learn/_tools/capture_scripts/1_front_end_filters.py"
+script = "1_front_end_filters.py"
+
+[1-front-end-tests]
+shown = "python kya.py test bank/tests/test_ui_contract.py bank/tests/test_display.py"
+kya = ["test", "bank/tests/test_ui_contract.py", "bank/tests/test_display.py", "-p", "no:cacheprovider"]

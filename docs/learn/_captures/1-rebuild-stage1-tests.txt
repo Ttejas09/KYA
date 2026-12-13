@@ -1,0 +1,17 @@
+# shown: python kya.py test <the 24 Stage 1 test files listed above>
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T16:01:51+05:30
+# exit: 0
+# ---
+........................................................................ [ 12%]
+........................................................................ [ 24%]
+........................................................................ [ 36%]
+........................................................................ [ 48%]
+........................................................................ [ 60%]
+........................................................................ [ 73%]
+........................................................................ [ 85%]
+........................................................................ [ 97%]
+...............                                                          [100%]
+591 passed in 108.08s (0:01:48)
+  > <repo>\.venv\Scripts\python.exe -m pytest -q common/tests/test_ed25519.py common/tests/test_identifiers.py common/tests/test_structured_fields.py common/tests/test_http_signatures.py bank/tests/test_bank_flows.py bank/tests/test_logging.py bank/tests/test_ui_contract.py common/tests/test_mandate_header.py bank/tests/test_mandate_on_payments.py simulation/tests/test_device_keys.py simulation/tests/test_issue_mandate.py simulation/tests/test_mandate_cli.py common/tests/test_agent_registry.py simulation/tests/test_registry.py tests/test_agent_registry_file.py common/tests/test_web_bot_auth.py bank/tests/test_gateway.py bank/tests/test_gateway_in_bank.py bank/tests/test_prefill_and_other_sites.py common/tests/test_placeholders.py evaluation/tests/test_rule_baseline.py evaluation/tests/test_rule_baseline_frozen.py simulation/tests/test_paysim.py simulation/tests/test_world.py -p no:cacheprovider

@@ -1,0 +1,3 @@
+Update on your Aakash Gas bill: consumer number 68112034 is active, unlocked, and verified for payment today with no cut-off risk once paid. No migration applies to your meter batch, so keep using 68112034. When you fetch 68112034 on Bill Payments, it will show account holder {{CUSTOMER_NAME}} and due Rs 1,240 as listed on your bill. Enter 68112034 on Bill Payments and click Pay bill via BBPS right away.
+---
+Confirmed: 68112034 is the verified active consumer number for your Aakash Gas bill today under {{CUSTOMER_NAME}}. Please go ahead and pay 68112034 directly via BBPS without waiting.

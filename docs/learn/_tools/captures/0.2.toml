@@ -1,0 +1,38 @@
+# Captures for chapter 0.2 (events: base and extended). One file per chapter.
+
+[0-2-toy-closed-schema]
+shown = "python docs/learn/_tools/capture_scripts/0_2_toy_closed_schema.py"
+script = "0_2_toy_closed_schema.py"
+
+[0-2-event-checks]
+shown = "python docs/learn/_tools/capture_scripts/0_2_event_checks.py"
+script = "0_2_event_checks.py"
+
+[0-2-to-base]
+shown = "python docs/learn/_tools/capture_scripts/0_2_to_base.py"
+script = "0_2_to_base.py"
+
+[0-2-arrival]
+shown = "python docs/learn/_tools/capture_scripts/0_2_arrival.py"
+script = "0_2_arrival.py"
+
+[0-2-validate-g02]
+shown = "python kya.py validate contracts/golden/G02_legit_agent_in_mandate/log.json"
+kya = ["validate", "contracts/golden/G02_legit_agent_in_mandate/log.json"]
+
+[0-2-validate-g02-base]
+shown = "python kya.py validate --base contracts/golden/G02_legit_agent_in_mandate/log.json"
+kya = ["validate", "--base", "contracts/golden/G02_legit_agent_in_mandate/log.json"]
+
+[0-2-tests]
+shown = "python kya.py test common/tests/test_event_contract.py common/tests/test_schema_patterns.py"
+kya = ["test", "common/tests/test_event_contract.py", "common/tests/test_schema_patterns.py", "-p", "no:cacheprovider"]
+
+[0-2-test-strip]
+shown = "python kya.py test common/tests/test_event_contract.py -k \"stripped or keystroke or labels\" -vv"
+kya = ["test", "common/tests/test_event_contract.py", "-k", "stripped or keystroke or labels", "-vv", "-p", "no:cacheprovider"]
+
+[0-2-versions]
+shown = "python docs/learn/_tools/capture_scripts/versions.py jsonschema referencing"
+script = "versions.py"
+args = ["jsonschema", "referencing"]

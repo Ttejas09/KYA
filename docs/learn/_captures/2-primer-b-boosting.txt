@@ -1,0 +1,10 @@
+# shown: python docs/learn/_tools/capture_scripts/2_primer_b_toy_boosting.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T16:23:29+05:30
+# exit: 0
+# ---
+tree 1 first asks: short-gap share <= 0.334?
+after  1 trees, P(script) = 0.45  0.55  0.55
+after  5 trees, P(script) = 0.30  0.70  0.69
+after 50 trees, P(script) = 0.00  1.00  0.99

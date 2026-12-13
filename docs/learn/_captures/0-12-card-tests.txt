@@ -1,0 +1,9 @@
+# shown: python kya.py test actors/humans/tests/test_task_cards.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T12:11:32+05:30
+# exit: 0
+# ---
+......................                                                   [100%]
+22 passed in 0.32s
+  > <repo>\.venv\Scripts\python.exe -m pytest -q actors/humans/tests/test_task_cards.py -p no:cacheprovider

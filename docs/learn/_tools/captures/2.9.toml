@@ -1,0 +1,17 @@
+# Captures for chapter 2.9 (authority lane and mandate counters). One file per chapter.
+
+[2-9-toy-counter]
+shown = "python docs/learn/_tools/capture_scripts/2_9_toy_counter.py"
+script = "2_9_toy_counter.py"
+
+[2-9-authority]
+shown = "python docs/learn/_tools/capture_scripts/2_9_authority.py"
+script = "2_9_authority.py"
+
+[2-9-keys]
+shown = "python docs/learn/_tools/capture_scripts/2_9_keys.py"
+script = "2_9_keys.py"
+
+[2-9-tests]
+shown = "python kya.py test engine/tests/test_mandate_rules.py jobs/tests/test_mandate_counters.py tests/test_mandate_counters_end_to_end.py"
+kya = ["test", "engine/tests/test_mandate_rules.py", "jobs/tests/test_mandate_counters.py", "tests/test_mandate_counters_end_to_end.py", "-p", "no:cacheprovider"]

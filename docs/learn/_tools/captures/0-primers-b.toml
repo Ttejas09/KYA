@@ -1,0 +1,39 @@
+# Captures for Book 0's second half of the primers (primers-b) and "Rebuild Stage 0 from zero"
+# (rebuild). One file per writer: names start with 0-primer-b- or 0-rebuild-.
+
+[0-primer-b-profile]
+shown = "python docs/learn/_tools/capture_scripts/0_primer_b_toy_profile.py"
+script = "0_primer_b_toy_profile.py"
+
+[0-primer-b-golden]
+shown = "python docs/learn/_tools/capture_scripts/0_primer_b_toy_golden.py"
+script = "0_primer_b_toy_golden.py"
+
+[0-primer-b-golden-tests]
+shown = "python kya.py test tests/test_golden_sessions.py -k \"committed or index or rebuilding\" -vv"
+kya = ["test", "tests/test_golden_sessions.py", "-k", "committed or index or rebuilding", "-vv", "-p", "no:cacheprovider"]
+
+[0-primer-b-git]
+shown = "python docs/learn/_tools/capture_scripts/0_primer_b_toy_git.py"
+script = "0_primer_b_toy_git.py"
+
+[0-primer-b-venv]
+shown = "python docs/learn/_tools/capture_scripts/0_primer_b_toy_venv.py"
+script = "0_primer_b_toy_venv.py"
+
+[0-primer-b-pytest]
+shown = "python docs/learn/_tools/capture_scripts/0_primer_b_pytest.py"
+script = "0_primer_b_pytest.py"
+
+[0-primer-b-runner]
+shown = "python docs/learn/_tools/capture_scripts/0_primer_b_toy_runner.py version"
+script = "0_primer_b_toy_runner.py"
+args = ["version"]
+
+[0-primer-b-kya-help]
+shown = "python kya.py --help"
+script = "0_primer_b_kya_help.py"
+
+[0-rebuild-stage0-tests]
+shown = "python kya.py test tests/test_import_boundaries.py common/tests/test_event_contract.py common/tests/test_canonical.py common/tests/test_mandate_contract.py common/tests/test_agent_card_contract.py common/tests/test_jwk.py common/tests/test_label_contract.py common/tests/test_examples_agree.py common/tests/test_decision_math.py common/tests/test_decision_contract.py common/tests/test_reason_codes.py tests/test_golden_sessions.py tests/test_doc_links.py actors/humans/tests/test_task_cards.py -k \"not every_area_folder\""
+kya = ["test", "tests/test_import_boundaries.py", "common/tests/test_event_contract.py", "common/tests/test_canonical.py", "common/tests/test_mandate_contract.py", "common/tests/test_agent_card_contract.py", "common/tests/test_jwk.py", "common/tests/test_label_contract.py", "common/tests/test_examples_agree.py", "common/tests/test_decision_math.py", "common/tests/test_decision_contract.py", "common/tests/test_reason_codes.py", "tests/test_golden_sessions.py", "tests/test_doc_links.py", "actors/humans/tests/test_task_cards.py", "-k", "not every_area_folder", "-p", "no:cacheprovider"]

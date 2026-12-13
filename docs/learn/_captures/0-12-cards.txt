@@ -1,0 +1,24 @@
+# shown: python docs/learn/_tools/capture_scripts/0_12_cards.py
+# commit: 36532bf3b0d493988dd15fa69cc18783c58750b2
+# clean: yes (a private copy of the pinned commit, made with git archive)
+# date: 2026-12-12T12:11:31+05:30
+# exit: 0
+# ---
+10 cards, 9 bank flows
+
+card  payee_from scam  flows
+H01   none       no    login, balance_view
+H02   sheet      no    login, bill_payment
+H03   sheet      no    login, add_payee, fund_transfer
+H04   saved      no    login, fund_transfer
+H05   screen     no    login, merchant_payment
+H06   screen     no    login, payment_request
+H07   none       no    sign_up, login
+H08   screen     no    login, add_payee, fund_transfer
+H09   screen     yes   login, support_chat, add_payee, fund_transfer
+H10   screen     yes   login, add_payee, fund_transfer
+
+flows no card uses: none
+cards with a problem: none
+scenario ids, e.g.: human.task.pay_electricity_bill and human.task.scam_disconnection_notice
+TASK_CARDS.md matches task_cards.toml: True

@@ -1,0 +1,11 @@
+---
+config:
+  look: handDrawn
+---
+flowchart LR
+  S["one<br/>script"] --> L["log.json:<br/>the exam"]
+  S --> B["label.json:<br/>the answer key"]
+  S --> E["expected.json:<br/>the marking"]
+  L --> K["the scorer<br/>sits it"]
+  K --> T{"inside the<br/>marking?"}
+  E --> T

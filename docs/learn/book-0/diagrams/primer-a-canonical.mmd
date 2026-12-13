@@ -1,0 +1,10 @@
+---
+config:
+  look: handDrawn
+---
+flowchart TB
+  A["Spelling a:<br/>limit first, spaces"] --> HA["hash 95dd815d…"]
+  B["Spelling b:<br/>payees first, 6 lines"] --> HB["hash 9781f27c…"]
+  A --> C["Canonical form:<br/>keys sorted, no spaces"]
+  B --> C
+  C --> HC["one hash: 045a39de…"]

@@ -1,0 +1,6 @@
+flowchart LR
+  C["Task card<br/>typology, attack"] --> W
+  R["Run-sheet row<br/>pseudonym, setup"] --> W
+  G["The visit's log<br/>payments submitted"] --> W
+  O["payment_outcome"] -. "never read" .-x W
+  W["Label<br/>writer"] --> L["Label<br/>human_setup:<br/>not shared is null<br/>is_fraud: from the<br/>payments submitted"]

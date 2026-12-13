@@ -1,0 +1,18 @@
+# Captures for chapter 2.15 (dataset v1). Never `kya.py dataset build | generate | shortcuts | check`:
+# they read the runs' folders, rewrite labels or data/splits/, or both.
+
+[2-15-toy-groups]
+shown = "python docs/learn/_tools/capture_scripts/2_15_toy_groups.py"
+script = "2_15_toy_groups.py"
+
+[2-15-manifest-row]
+shown = "python docs/learn/_tools/capture_scripts/2_15_manifest_row.py"
+script = "2_15_manifest_row.py"
+
+[2-15-dataset-tests]
+shown = "python kya.py test simulation/tests/test_dataset.py simulation/tests/test_shortcuts.py"
+kya = ["test", "simulation/tests/test_dataset.py", "simulation/tests/test_shortcuts.py", "-p", "no:cacheprovider"]
+
+[2-15-frozen-tests]
+shown = "python kya.py test simulation/tests/test_dataset.py -k \"frozen or volunteer\" -vv"
+kya = ["test", "simulation/tests/test_dataset.py", "-k", "frozen or volunteer", "-vv", "-p", "no:cacheprovider"]

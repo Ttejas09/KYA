@@ -1,0 +1,10 @@
+flowchart LR
+  subgraph h1["host 127.0.0.1"]
+    B["the bank, port 8000<br/>sets the visit cookies"]
+    X["a site on port 8100<br/>would get them too"]
+  end
+  subgraph h2["host localhost"]
+    S["the attacker site, port 8100<br/>gets none of them"]
+  end
+  B -. "same host: cookies<br/>ignore ports" .-> X
+  B -. "another host:<br/>no cookies" .-> S

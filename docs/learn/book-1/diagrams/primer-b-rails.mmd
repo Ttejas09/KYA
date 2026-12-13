@@ -1,0 +1,13 @@
+---
+config:
+  look: handDrawn
+---
+flowchart LR
+  P1["UPI to a person"] --> U
+  P2["UPI to a shop"] --> U
+  P3["IMPS"] --> GE
+  P4["NEFT"] --> GE
+  P5["a bill (BBPS)"] --> BB
+  U["rail: upi<br/>name lookup: yes"] --> I1["upi:billpay-help@okfake"]
+  GE["rail: generic<br/>name lookup: no"] --> I2["acct:50100012345678@FAKE0000123"]
+  BB["rail: bbps<br/>name lookup: yes"] --> I3["bbps:citypower/123456789"]
