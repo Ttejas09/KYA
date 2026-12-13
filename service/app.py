@@ -88,7 +88,12 @@ def build_store(
     """The store as of start-up: the whole timeline's seed queued, the journal replayed, the seed
     let in up to `as_of_ms`. `seed` lets tests make the half-million seed writes once and start
     many stores from them."""
-    return rebuild(world_writes(state_dir) if seed is None else seed, journal, as_of_ms)
+    if seed is None:
+        # KYA_SEED_LATER: folders whose state/run_world.json adds edits on top of the runs' (the
+        # live demo's attack-card set-ups), so the scorer knows the world the demo's banks show.
+        later = os.environ.get("KYA_SEED_LATER", "")
+        seed = world_writes(state_dir, later=tuple(Path(p) for p in later.split(os.pathsep) if p))
+    return rebuild(seed, journal, as_of_ms)
 
 
 def start_moment(state_dir: Path, seed: list[Write] | None) -> int | None:
