@@ -212,6 +212,8 @@ def test_the_test_part_runs_only_b1s_test_window_cards_once_each(world, cards):
     for r in runs:
         per_card[r.card["card_id"]][r.scenario_id.rsplit(".", 1)[1]] += 1
     assert all(v["attack"] == v["twin"] for v in per_card.values())  # attack and twin alike
+    left_out = blind_test_cards(cards, options, non_blind={blind[0].card_id})
+    assert blind[0] not in left_out and len(left_out) == len(blind) - 1  # round 2: never test
 
 
 def test_the_test_part_needs_a_first_run_and_no_card_list():

@@ -140,6 +140,10 @@ def load_dataset(
         if label["split"] != row["split"]:
             raise DatasetChanged(f"{sid}: its label and the manifest name different splits")
         group = row["run_id"] or f"volunteers:{row['volunteer_group']}"
+        if version == "2" and row.get("card_id"):
+            # v2 runs a card several times (B2 repeats, B1 and B2 alike): its runs stay in one
+            # cross-validation fold, so near twins never score each other (2026-12-13 review).
+            group = f"card:{row['card_id']}"
         sessions.append(
             Session(
                 session_id=sid,

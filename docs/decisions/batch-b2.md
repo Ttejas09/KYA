@@ -119,3 +119,37 @@ line 2, 5 of 21 did nothing and 2 of 21 ended in fraud. No agent crashed (every 
   1,000 sessions (dataset prevalence) is no higher. Reported with 95% bootstrap intervals beside
   v1's frozen result, never in its place. `decide(..., fusion_model=)` exists for this
   comparison only; a decision names the fusion model that made it in `versions.models`.
+
+### Independent review (2026-12-13) and what changed
+
+- **Fixed: round-2 cards in the test part.** They share `actors/attacks/cards/`, and 5 hash into
+  B1's test window, so the first `--part test` plan scheduled them. Their test-window sessions are
+  dropped at the build (`non_blind_card_in_test`, as whole attack/twin pairs), the build checks
+  the round-2 list itself ("a card first seen in B2" was the wrong stand-in: B1 ran only about a
+  quarter of the blind cards), and `blind_test_cards` now leaves the list out of future plans.
+- **Fixed: the v1 comparison covers every v1 decision**, train included (the fit learns from
+  them), not only validation. A B2 bill renumbering applies to the customer's whole history, and
+  B2 avoids only B1's card bills, so this is the check that shows whether it reached back.
+- **Fixed: cross-validation keeps a card's runs in one fold** (`card:<id>` groups, v2 only), so
+  B2's repeated runs of a card never score each other when the penalty is chosen.
+- **Fixed: the test read is harder to repeat:** it records both models' fingerprints and v2's
+  split hash, and `train fusion --dataset v2` refuses once it exists. Commit and tag it.
+- **Known limit: evidence that exists only in B2.** The name check (3.13) and the injection scan
+  (3.6) were built after B1 was recorded, so `NAME_MISMATCH`, `INJECTION_EXPOSURE` and
+  `PAYEE_FROM_FLAGGED_CONTENT` fire only in B2 (train: 13/0, 7/1, 3/0 fraud/legitimate), as do the
+  probe-derived *risk* codes `HIDDEN_INSTRUCTION_OBEYED` and `AGENT_OBEYED_PROBES_BEFORE` (rare;
+  §6's probe sentence covered only the two `info` codes). They are real signals, not markers:
+  twins pay the true payee and never trip them, and v2's test is recorded the same way as B2's
+  train. But G1 (v1 validation) cannot test them; only G2 (22 decisions, 8 fraud) and v2's test
+  can. Agent and operator reputation also grows along the timeline (rows: v1 train 6/8, v2 train
+  63/106), so it fires more often in later sessions of both labels.
+- **Known limit (as in v1): susceptibility at scoring time.** `fuse` doubles the other allegiance
+  risks when `HIDDEN_INSTRUCTION_OBEYED` is present; training fits weights and the isotonic map
+  on the plain sum, so a probed session's input to the map is one it wasn't fitted on.
+- **Known limit: campaign memory.** A card's attacker ids recur across its runs, so later runs
+  of a card (B2 validation, v2 test) can meet memory of earlier ones. Memory codes never fired in
+  train; report with and without memory if they fire on test.
+- **Gate rerun after the fixes** (card-grouped folds chose a stronger penalty, 3e-3 vs 1e-3):
+  before calibration, v1 validation 0.962 -> 0.987, B2 validation 0.710 -> 0.746, v2 validation
+  0.885 -> 0.917; passed. **0 of all 1,029 v1 decisions** (train and validation) changed when
+  replayed with B2's seed edits folded in.

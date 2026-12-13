@@ -6,8 +6,9 @@ test window, run once each, attack and twin alike.
 
 How it works:
 1. **Once, after the freeze.** It refuses to run unless data/splits_v2 is frozen, and refuses a
-   second run once results/fusion_v2/test.json exists, so the test can't be read, tuned
-   against and read again. Nothing it computes feeds back into any model.
+   second run once results/fusion_v2/test.json exists; `train fusion --dataset v2` refuses too
+   from then on. The file records both models' fingerprints and v2's split hash; commit it and
+   tag the commit, so a second read would show in git. Nothing it computes feeds any model.
 2. **One replay per model.** v2's train, validation and test go through one store in time order,
    seeded as training seeds it (B2's edits after B1's). A model's actions feed back into the
    store (a blocked payment is never counted on its mandate), so each model gets its own replay,
@@ -21,6 +22,7 @@ How it works:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from collections import defaultdict
@@ -101,7 +103,18 @@ def evaluate_v2_test(data_dir: Path = DATA, progress: bool = True) -> dict[str, 
         "auc new >= old": new[auc]["value"] >= old[auc]["value"],
         "cost new <= old": new[cost]["value"] <= old[cost]["value"],
     }
-    report = {"models": results, "verdict": verdict, "replace_v1_model": all(verdict.values())}
+    report = {
+        "models": results,
+        "verdict": verdict,
+        "replace_v1_model": all(verdict.values()),
+        # What was read: each model's fingerprint and the split, so the read can be audited.
+        "read": {
+            "fingerprints": {name: m.fingerprint for name, m in models.items()},
+            "splits_v2_sha256": hashlib.sha256(
+                (data_dir / "splits_v2" / "SPLITS.json").read_bytes()
+            ).hexdigest(),
+        },
+    }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(report, indent=1, default=float) + "\n", "utf-8", newline="\n")
     return report

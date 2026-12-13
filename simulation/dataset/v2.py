@@ -10,10 +10,16 @@ and the build refuses to start if v1's own check finds any change. v2 is:
 - **no v1 test session**: they were used once, for v1's frozen result. v2's test is B2's test
   window only (blind cards only: round-2 cards never go to test).
 
+Round-2 cards (data/b2/r2_cards.txt, ids only; batch-b2.md §5) were written by an author who
+could read the defence: any of their sessions in B2's test window is dropped
+(`non_blind_card_in_test`), so v2's test holds blind cards only.
+
 Checked before anything is written (v1's checks on B2, then three across both batches):
 - one split per card over all of v1 (test included) and v2;
-- a card first seen in B2 is never in test (round 2's author could read the defence);
-- in B2, each card has as many attack runs as twin runs.
+- no round-2 card in test (the list itself, not "first seen in B2": B1 ran only about a
+  quarter of the blind cards, so most blind test cards are first seen in B2);
+- in B2, each card was run as many times as an attack as a twin (all runs, as planned; a
+  session dropped by cleaning is reported in `excluded_b2`, round-2 test runs go as pairs).
 
 Written: data/splits_v2/manifest.jsonl, data/splits_v2/SPLITS.json, and the `split` of each
 B2 label (in data/b2/labels). Prints and stores counts and ids only.
@@ -39,6 +45,20 @@ from simulation.dataset.sources import DATA, DatasetError, load_sessions, read_j
 
 DATASET_VERSION = "2"
 SPLITS = ("train", "validation", "test")
+NON_BLIND_REASON = "non_blind_card_in_test"
+
+
+def card_key(card_id: str | None) -> str | None:
+    """A card id as every list here spells it (upper case), or None for a non-card session."""
+    return card_id.upper() if card_id else None
+
+
+def non_blind_cards(data_dir: Path) -> set[str]:
+    """Round 2's card ids (data/b2/r2_cards.txt): train or validation only, never test."""
+    path = data_dir / "b2" / "r2_cards.txt"
+    return (
+        {c.upper() for c in path.read_text(encoding="utf-8").split()} if path.is_file() else set()
+    )
 
 
 def card_of(scenario_id: str) -> tuple[str | None, str | None]:
@@ -71,8 +91,10 @@ def card_splits(runs_file: Path, membership: dict[str, str | None]) -> dict[str,
     return found
 
 
-def cross_batch_problems(data_dir: Path, v1: dict[str, Any], b2: dict[str, str]) -> list[str]:
-    """The three checks across both batches (module docstring)."""
+def cross_batch_problems(
+    data_dir: Path, v1: dict[str, Any], b2: dict[str, str], non_blind: set[str] = frozenset()
+) -> list[str]:
+    """The three checks across both batches (module docstring); `b2`: kept sessions' splits."""
     problems = []
     v1_cards = card_splits(data_dir / "runs.jsonl", v1["membership"])
     b2_cards = card_splits(data_dir / "b2" / "runs.jsonl", b2)
@@ -80,12 +102,12 @@ def cross_batch_problems(data_dir: Path, v1: dict[str, Any], b2: dict[str, str])
         together = v1_cards.get(card_id, set()) | b2_cards.get(card_id, set())
         if len(together) > 1:
             problems.append(f"{card_id}: in more than one split ({sorted(together)})")
-        if card_id not in v1_cards and "test" in b2_cards.get(card_id, set()):
-            problems.append(f"{card_id}: a card first seen in B2 is in test")
+        if card_id in non_blind and "test" in together:
+            problems.append(f"{card_id}: a round-2 (non-blind) card is in test")
     variants: dict[str, Counter] = defaultdict(Counter)
     for run in read_jsonl(data_dir / "b2" / "runs.jsonl"):
         card_id, variant = card_of(run["scenario_id"])
-        if card_id:
+        if card_id:  # as planned: cleaning may drop a session; the plan gave each card equal runs
             variants[card_id][variant] += 1
     for card_id, count in sorted(variants.items()):
         if count["attack"] != count["twin"]:
@@ -110,10 +132,16 @@ def build_v2(data_dir: Path = DATA, freeze: bool = False) -> dict[str, Any]:
     v1 = json.loads(v1_summary_path.read_text(encoding="utf-8"))
     b2_dir = data_dir / "b2"
     sessions = load_sessions(b2_dir, runs_from=data_dir)
-    reasons = {s.session_id: exclusion_reason(s) for s in sessions}
+    non_blind = non_blind_cards(data_dir)
+    reasons = {
+        s.session_id: exclusion_reason(s)
+        or (NON_BLIND_REASON if card_key(s.card_id) in non_blind and s.window == "test" else None)
+        for s in sessions
+    }
     kept = [s for s in sessions if reasons[s.session_id] is None]
     b2_splits = {s.session_id: str(s.window) for s in kept}
-    problems = dataset_problems(kept, b2_splits) + cross_batch_problems(data_dir, v1, b2_splits)
+    problems = dataset_problems(kept, b2_splits)
+    problems += cross_batch_problems(data_dir, v1, b2_splits, non_blind)
     if overlap := set(v1["membership"]) & {s.session_id for s in sessions}:
         problems.append(f"{sorted(overlap)[0]}: a session in both batches")
     if problems:
@@ -135,10 +163,15 @@ def build_v2(data_dir: Path = DATA, freeze: bool = False) -> dict[str, Any]:
         if session.label_path.read_bytes() != data:
             session.label_path.write_bytes(data)
     v1_rows = read_jsonl(data_dir / "splits" / "manifest.jsonl")
-    rows = [r | {"batch": "B1"} for r in v1_rows if r["session_id"] in v1_kept]
+    v1_cards = session_cards(data_dir / "runs.jsonl")  # so training groups a card's runs together
+    rows = [
+        r | {"batch": "B1", "card_id": v1_cards.get(r["session_id"])}
+        for r in v1_rows
+        if r["session_id"] in v1_kept
+    ]
     rows += [
         manifest_row(s, b2_splits.get(s.session_id), reasons[s.session_id], {})
-        | {"batch": "B2", "card_id": s.card_id}
+        | {"batch": "B2", "card_id": card_key(s.card_id)}
         for s in sessions
     ]
     write_atomically(out / "manifest.jsonl", "".join(json.dumps(r) + "\n" for r in rows))

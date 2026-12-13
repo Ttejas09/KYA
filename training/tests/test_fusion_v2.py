@@ -42,3 +42,14 @@ def test_v2_is_refused_without_its_build(tmp_path: Path) -> None:
     assert integrity_problems_v2(tmp_path)[0].startswith("no data/splits_v2/SPLITS.json")
     with pytest.raises(ValueError):
         load_dataset(version="3", data_dir=tmp_path)
+
+
+def test_no_retrain_after_v2s_test_was_read(tmp_path: Path, monkeypatch) -> None:
+    from training import fusion_v2
+
+    read = tmp_path / "test.json"
+    read.write_text("{}", "utf-8")
+    monkeypatch.setattr(fusion_v2, "TEST_READ", read)
+    monkeypatch.setattr(fusion_v2, "ROOT", tmp_path)
+    with pytest.raises(RuntimeError, match="read already"):
+        fusion_v2.train_fusion_v2(tmp_path)

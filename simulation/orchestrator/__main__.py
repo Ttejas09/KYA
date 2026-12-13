@@ -75,7 +75,9 @@ def cmd_plan(args: argparse.Namespace) -> int:
     world = load_world()
     cards: list[CardInfo] = [] if args.only == "bots" else card_index(CARDS_DIR, SEALED_ZIP)
     if args.part == "test":  # metadata only: each card's id, sealed flag and readers
-        cards = blind_test_cards(cards, options)
+        listed = ROOT / "data" / "b2" / "r2_cards.txt"  # round 2's ids: never test
+        non_blind = set(listed.read_text(encoding="utf-8").split()) if listed.is_file() else set()
+        cards = blind_test_cards(cards, options, non_blind)
     if args.cards_file:
         wanted = set(args.cards_file.read_text(encoding="utf-8").split())
         missing = wanted - {c.card_id for c in cards}

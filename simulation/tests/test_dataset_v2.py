@@ -54,13 +54,17 @@ def test_a_card_keeps_its_v1_split_in_b2(tmp_path: Path) -> None:
     assert problems == ["SUP-1: in more than one split (['test', 'train'])"]
 
 
-def test_a_card_first_seen_in_b2_never_goes_to_test(tmp_path: Path) -> None:
+def test_a_round_2_card_never_goes_to_test_but_a_blind_card_new_to_b2_may(tmp_path: Path) -> None:
     v1 = setup_batches(
-        tmp_path, [], {}, [("card.doc-25.attack", ["S-3"]), ("card.doc-25.twin", ["S-4"])]
-    )
-    assert cross_batch_problems(tmp_path, v1, {"S-3": "train", "S-4": "train"}) == []
-    problems = cross_batch_problems(tmp_path, v1, {"S-3": "test", "S-4": "test"})
-    assert problems == ["DOC-25: a card first seen in B2 is in test"]
+        tmp_path,
+        [],
+        {},
+        [("card.doc-25.attack", ["S-3"]), ("card.doc-25.twin", ["S-4"]),
+         ("card.sup-7.attack", ["S-5"]), ("card.sup-7.twin", ["S-6"])],
+    )  # fmt: skip
+    test = {"S-3": "test", "S-4": "test", "S-5": "test", "S-6": "test"}
+    problems = cross_batch_problems(tmp_path, v1, test, non_blind={"DOC-25"})
+    assert problems == ["DOC-25: a round-2 (non-blind) card is in test"]  # SUP-7: blind, fine
 
 
 def test_b2_needs_as_many_twins_as_attacks_per_card(tmp_path: Path) -> None:

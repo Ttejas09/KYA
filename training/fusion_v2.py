@@ -9,9 +9,10 @@ How it works:
    seed folding B2's edits after B1's (jobs/state_seed `later`). Fit and calibrate exactly as
    fusion-1.0.0 was (training/fusion.py), on v2 train and v2 validation.
 2. **v1 unchanged.** v1's train and validation are also replayed alone, with v1's seed, as
-   fusion-1.0.0 was trained. Every v1 validation decision must come out of the v2 replay with
-   the same evidence and action (B2 is later in time; only its seed edits could reach back).
-   Any difference is counted and reported.
+   fusion-1.0.0 was trained. Every v1 decision, train and validation, must come out of the v2
+   replay with the same evidence and action (B2 is later in time; only its seed edits could
+   reach back). Any difference is counted and reported. Cross-validation groups a card's runs
+   together (training/dataset.py). Once v2's test has been read, this refuses to run.
 3. **The gate, fixed before any result was seen.** fusion-1.0.0's isotonic map was fitted on v1
    validation, so calibrated numbers there flatter it, and the new map flatters itself on v2
    validation. So the gate compares the models before calibration (weights only), where
@@ -63,6 +64,7 @@ from training.replay import Decision, replay, seed_writes
 MODEL_VERSION = "fusion-2.0.0"
 MODEL_DIR = ROOT / "models" / "fusion_v2"
 RESULTS = ROOT / "results" / "fusion_v2"
+TEST_READ = RESULTS / "test.json"  # written by evaluation/v2_test.py, once
 G1_TOLERANCE = 0.01
 
 
@@ -109,6 +111,8 @@ def gate(old: dict[str, dict], new: dict[str, dict]) -> dict[str, Any]:
 
 
 def train_fusion_v2(data_dir: Path = DATA, progress: bool = True) -> dict[str, Any]:
+    if TEST_READ.exists():  # the model judged on v2's test is the one kept: no retrain after
+        raise RuntimeError(f"{TEST_READ.relative_to(ROOT)} exists: v2's test was read already")
     sessions = load_dataset(("train", "validation"), data_dir, version="2")
     result = replay(sessions, seed_writes(data_dir=data_dir, later=(data_dir / "b2",)), progress)
     train = build_table([d for d in result.decisions if d.session.split == "train"])
@@ -120,10 +124,12 @@ def train_fusion_v2(data_dir: Path = DATA, progress: bool = True) -> dict[str, A
     v1_sessions = load_dataset(("train", "validation"), data_dir, version="1")
     v1_result = replay(v1_sessions, seed_writes(data_dir=data_dir), progress)
     v1_val = [d for d in v1_result.decisions if d.session.split == "validation"]
-    in_v2 = {(d.session.session_id, d.index): evidence(d) for d in v2_val}
+    # Every v1 decision, train too (the fit learns from those): B2's seed edits must not reach
+    # back (a renumbered bill applies to the customer's whole history).
+    in_v2 = {(d.session.session_id, d.index): evidence(d) for d in result.decisions}
     changed = sorted(
-        f"{d.session.session_id}#{d.index}"
-        for d in v1_val
+        f"{d.session.split}:{d.session.session_id}#{d.index}"
+        for d in v1_result.decisions
         if in_v2.get((d.session.session_id, d.index)) != evidence(d)
     )
     parts = {
@@ -156,7 +162,11 @@ def train_fusion_v2(data_dir: Path = DATA, progress: bool = True) -> dict[str, A
         "cross_validation_log_loss": cv_scores,
         "validation": both_metrics(fitted, validation)
         | {"cheapest_action": cheapest_actions(engine_p(fitted, validation), validation)},
-        "v1_validation_decisions_changed_by_b2": {"count": len(changed), "first": changed[:5]},
+        "v1_decisions_changed_by_b2": {
+            "of": len(v1_result.decisions),
+            "count": len(changed),
+            "first": changed[:5],
+        },
         "comparison": {"fusion-1.0.0": old, MODEL_VERSION: new},
         "calibrated_is_in_sample": "fusion-1.0.0 on v1 validation; fusion-2.0.0 on v2 validation",
         "gate": gate(old, new),

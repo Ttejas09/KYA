@@ -2,7 +2,7 @@
  "model_version": "fusion-2.0.0",
  "data_digest": "25a5cff695c5b9b5e3dc6b832486601131addb8b764e9b1f1fc66f72a0a9cc9f",
  "split_file": "data/splits_v2/SPLITS.json",
- "v2_split_sha256": "c0b4a554c00e006352f8150ab3a25ab64b0aef3908af60b868d1493e6bbdc700",
+ "v2_split_sha256": "ecb83ac658dd4a4d532f1ccc842a989d650239a2a2a08eb1b0cd4edcd68a859a",
  "replay": {
   "decisions": 1206,
   "skipped": {}
@@ -16,69 +16,69 @@
    "other": 334
   }
  },
- "strength": 0.001,
+ "strength": 0.003,
  "cross_validation_log_loss": {
   "1e-05": {
-   "log_loss": 0.20125,
-   "standard_error": 0.0643
+   "log_loss": 0.24105,
+   "standard_error": 0.06714
   },
   "3e-05": {
-   "log_loss": 0.17895,
-   "standard_error": 0.05097
+   "log_loss": 0.20956,
+   "standard_error": 0.05556
   },
   "0.0001": {
-   "log_loss": 0.16832,
-   "standard_error": 0.04051
+   "log_loss": 0.19005,
+   "standard_error": 0.04884
   },
   "0.0003": {
-   "log_loss": 0.17547,
-   "standard_error": 0.03672
+   "log_loss": 0.19461,
+   "standard_error": 0.0449
   },
   "0.001": {
-   "log_loss": 0.19765,
-   "standard_error": 0.03438
+   "log_loss": 0.21134,
+   "standard_error": 0.04032
   },
   "0.003": {
-   "log_loss": 0.22908,
-   "standard_error": 0.03228
+   "log_loss": 0.23524,
+   "standard_error": 0.03407
   },
   "0.01": {
-   "log_loss": 0.28658,
-   "standard_error": 0.03185
+   "log_loss": 0.28565,
+   "standard_error": 0.02876
   },
   "0.03": {
-   "log_loss": 0.36791,
-   "standard_error": 0.03531
+   "log_loss": 0.3634,
+   "standard_error": 0.02844
   },
   "0.1": {
-   "log_loss": 0.46982,
-   "standard_error": 0.04116
+   "log_loss": 0.46387,
+   "standard_error": 0.03065
   },
   "0.3": {
-   "log_loss": 0.54106,
-   "standard_error": 0.04455
+   "log_loss": 0.53421,
+   "standard_error": 0.03242
   },
   "1.0": {
-   "log_loss": 0.58072,
-   "standard_error": 0.04602
+   "log_loss": 0.57335,
+   "standard_error": 0.0333
   }
  },
  "validation": {
   "before_calibration": {
    "decisions": 80,
    "fraud": 29,
-   "log_loss": 0.3452,
-   "brier": 0.0713,
-   "auc": 0.9185,
-   "calibration_error": 0.06
+   "log_loss": 0.3442,
+   "brier": 0.0756,
+   "auc": 0.9165,
+   "calibration_error": 0.0707
   },
   "calibrated": {
    "decisions": 80,
    "fraud": 29,
-   "log_loss": 0.2276,
-   "brier": 0.0663,
+   "log_loss": 0.2279,
+   "brier": 0.0665,
    "auc": 0.9415,
-   "calibration_error": 0.0142
+   "calibration_error": 0.0179
   },
   "cheapest_action": {
    "fraud": {
@@ -93,7 +93,8 @@
    }
   }
  },
- "v1_validation_decisions_changed_by_b2": {
+ "v1_decisions_changed_by_b2": {
+  "of": 1029,
   "count": 0,
   "first": []
  },
@@ -159,54 +160,54 @@
     "before_calibration": {
      "decisions": 58,
      "fraud": 21,
-     "log_loss": 0.1686,
-     "brier": 0.0486,
-     "auc": 0.9903,
-     "calibration_error": 0.0682
+     "log_loss": 0.2017,
+     "brier": 0.0531,
+     "auc": 0.9865,
+     "calibration_error": 0.0988
     },
     "calibrated": {
      "decisions": 58,
      "fraud": 21,
-     "log_loss": 0.1564,
-     "brier": 0.0454,
+     "log_loss": 0.158,
+     "brier": 0.0458,
      "auc": 0.9865,
-     "calibration_error": 0.0504
+     "calibration_error": 0.0571
     }
    },
    "B2 validation": {
     "before_calibration": {
      "decisions": 22,
      "fraud": 8,
-     "log_loss": 0.8107,
-     "brier": 0.1313,
+     "log_loss": 0.7198,
+     "brier": 0.1348,
      "auc": 0.7455,
-     "calibration_error": 0.1224
+     "calibration_error": 0.125
     },
     "calibrated": {
      "decisions": 22,
      "fraud": 8,
-     "log_loss": 0.4151,
-     "brier": 0.1215,
+     "log_loss": 0.4123,
+     "brier": 0.121,
      "auc": 0.8438,
-     "calibration_error": 0.0923
+     "calibration_error": 0.0909
     }
    },
    "v2 validation": {
     "before_calibration": {
      "decisions": 80,
      "fraud": 29,
-     "log_loss": 0.3452,
-     "brier": 0.0713,
-     "auc": 0.9185,
-     "calibration_error": 0.06
+     "log_loss": 0.3442,
+     "brier": 0.0756,
+     "auc": 0.9165,
+     "calibration_error": 0.0707
     },
     "calibrated": {
      "decisions": 80,
      "fraud": 29,
-     "log_loss": 0.2276,
-     "brier": 0.0663,
+     "log_loss": 0.2279,
+     "brier": 0.0665,
      "auc": 0.9415,
-     "calibration_error": 0.0142
+     "calibration_error": 0.0179
     }
    }
   }
@@ -225,72 +226,72 @@
    "before_calibration": {
     "decisions": 80,
     "fraud": 29,
-    "log_loss": 0.3158,
-    "brier": 0.0713,
-    "auc": 0.9192,
-    "calibration_error": 0.051
+    "log_loss": 0.3267,
+    "brier": 0.0778,
+    "auc": 0.9185,
+    "calibration_error": 0.0842
    },
    "calibrated": {
     "decisions": 80,
     "fraud": 29,
-    "log_loss": 0.2276,
-    "brier": 0.0663,
-    "auc": 0.9415,
-    "calibration_error": 0.0142
+    "log_loss": 0.236,
+    "brier": 0.0694,
+    "auc": 0.9408,
+    "calibration_error": 0.0198
    }
   },
   "without device-keyed evidence": {
    "before_calibration": {
     "decisions": 80,
     "fraud": 29,
-    "log_loss": 0.3454,
-    "brier": 0.0716,
-    "auc": 0.9189,
-    "calibration_error": 0.0602
+    "log_loss": 0.3444,
+    "brier": 0.0761,
+    "auc": 0.9182,
+    "calibration_error": 0.0722
    },
    "calibrated": {
     "decisions": 80,
     "fraud": 29,
-    "log_loss": 0.2351,
-    "brier": 0.0689,
+    "log_loss": 0.2353,
+    "brier": 0.069,
     "auc": 0.9388,
-    "calibration_error": 0.015
+    "calibration_error": 0.0172
    }
   },
   "without content-reading evidence": {
    "before_calibration": {
     "decisions": 80,
     "fraud": 29,
-    "log_loss": 0.3432,
-    "brier": 0.0706,
-    "auc": 0.9178,
-    "calibration_error": 0.0595
+    "log_loss": 0.3434,
+    "brier": 0.0753,
+    "auc": 0.9165,
+    "calibration_error": 0.0705
    },
    "calibrated": {
     "decisions": 80,
     "fraud": 29,
-    "log_loss": 0.2283,
+    "log_loss": 0.2279,
     "brier": 0.0665,
-    "auc": 0.9405,
-    "calibration_error": 0.0142
+    "auc": 0.9415,
+    "calibration_error": 0.0179
    }
   },
   "without the bot patterns": {
    "before_calibration": {
     "decisions": 80,
     "fraud": 29,
-    "log_loss": 0.4833,
-    "brier": 0.1205,
-    "auc": 0.8678,
-    "calibration_error": 0.0499
+    "log_loss": 0.4781,
+    "brier": 0.1254,
+    "auc": 0.8644,
+    "calibration_error": 0.0789
    },
    "calibrated": {
     "decisions": 80,
     "fraud": 29,
-    "log_loss": 0.3667,
-    "brier": 0.1186,
-    "auc": 0.8891,
-    "calibration_error": 0.0155
+    "log_loss": 0.3715,
+    "brier": 0.1199,
+    "auc": 0.8864,
+    "calibration_error": 0.0172
    }
   }
  },

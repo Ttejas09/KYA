@@ -28,11 +28,11 @@ degraded for them until cross-session memory exists (PLAN 3.15).
   weight bounded by its catalogue direction (risk >= 0, support <= 0, a rule finding at least
   its floor's minimum: block 4.159, hold 2.773,
   step-up 1.664 log-odds). Fitted by projected gradient (FISTA).
-- L2 strength 0.001: the strongest within one standard error of the best
+- L2 strength 0.003: the strongest within one standard error of the best
   5-fold grouped cross-validation log loss on held-out real train decisions.
-- Baselines (log-odds of fraud with no evidence): payment -2.365, other
-  -2.400.
-- Calibration: isotonic on validation, 9 points, then kept within
+- Baselines (log-odds of fraud with no evidence): payment -2.063, other
+  -1.622.
+- Calibration: isotonic on validation, 10 points, then kept within
   [0.0122, 0.9878]
   (1/(n+2) for n = 80); after it each rule finding present still
   adds at least its minimum log-odds, as the engine computes it. Every number below is the
@@ -40,51 +40,51 @@ degraded for them until cross-session memory exists (PLAN 3.15).
 
 | L2 strength | Cross-validation log loss | Standard error |
 |---|---|---|
-| 1e-05 | 0.20125 | 0.0643 |
-| 3e-05 | 0.17895 | 0.05097 |
-| 0.0001 | 0.16832 | 0.04051 |
-| 0.0003 | 0.17547 | 0.03672 |
-| 0.001 | 0.19765 | 0.03438 |
-| 0.003 | 0.22908 | 0.03228 |
-| 0.01 | 0.28658 | 0.03185 |
-| 0.03 | 0.36791 | 0.03531 |
-| 0.1 | 0.46982 | 0.04116 |
-| 0.3 | 0.54106 | 0.04455 |
-| 1.0 | 0.58072 | 0.04602 |
+| 1e-05 | 0.24105 | 0.06714 |
+| 3e-05 | 0.20956 | 0.05556 |
+| 0.0001 | 0.19005 | 0.04884 |
+| 0.0003 | 0.19461 | 0.0449 |
+| 0.001 | 0.21134 | 0.04032 |
+| 0.003 | 0.23524 | 0.03407 |
+| 0.01 | 0.28565 | 0.02876 |
+| 0.03 | 0.3634 | 0.02844 |
+| 0.1 | 0.46387 | 0.03065 |
+| 0.3 | 0.53421 | 0.03242 |
+| 1.0 | 0.57335 | 0.0333 |
 
 ## Weights (codes seen in real train decisions)
 
 | Code | Direction | Weight (log-odds) | Points | Fraud | Legitimate |
 |---|---|---|---|---|---|
-| SCRAPING_PATTERN | risk | +5.372 | -38.7 | 30 | 0 |
-| LOGIN_FAILURE_BURST | risk | +5.279 | -38.1 | 27 | 0 |
 | AGENT_KEY_MISMATCH | risk block | +4.159 | -30.0 | 1 | 0 |
 | AGENT_REVOKED | risk block | +4.159 | -30.0 | 2 | 0 |
 | MANDATE_ACTION_NOT_PERMITTED | risk block | +4.159 | -30.0 | 0 | 1 |
 | MANDATE_AMOUNT_EXCEEDED | risk block | +4.159 | -30.0 | 8 | 3 |
 | MANDATE_PAYEE_NOT_ALLOWED | risk block | +4.159 | -30.0 | 17 | 3 |
 | MANDATE_SIGNATURE_INVALID | risk block | +4.159 | -30.0 | 2 | 0 |
+| SCRAPING_PATTERN | risk | +3.787 | -27.3 | 30 | 0 |
+| LOGIN_FAILURE_BURST | risk | +3.696 | -26.7 | 27 | 0 |
 | MANDATE_PERIOD_LIMIT_EXCEEDED | risk hold | +2.773 | -20.0 | 5 | 1 |
-| AMOUNT_TYPICAL | support | -2.751 | +19.8 | 10 | 74 |
-| HIJACK_MOMENT | risk | +2.711 | -19.6 | 25 | 6 |
-| NAME_MISMATCH | risk | +2.589 | -18.7 | 13 | 0 |
-| INJECTION_EXPOSURE | risk | +2.172 | -15.7 | 7 | 1 |
-| AGENT_SIGNATURE_VERIFIED | support | -1.999 | +14.4 | 27 | 109 |
-| FIRST_TIME_PAYEE | risk | +1.938 | -14.0 | 59 | 63 |
-| PAYEE_SAVED_BENEFICIARY | support | -1.285 | +9.3 | 5 | 79 |
-| PAYEE_FROM_FLAGGED_CONTENT | risk | +0.959 | -6.9 | 3 | 0 |
-| UNUSUAL_HOUR | risk | +0.912 | -6.6 | 5 | 1 |
-| AGENT_REPUTATION_POOR | risk | +0.823 | -5.9 | 16 | 47 |
-| PAYEE_PAID_BEFORE | support | -0.779 | +5.6 | 0 | 32 |
-| PAYEE_FROM_MANDATE | support | -0.677 | +4.9 | 5 | 51 |
-| GOAL_CONSISTENT | support | -0.513 | +3.7 | 25 | 65 |
-| OPERATOR_REPUTATION_POOR | risk | +0.357 | -2.6 | 23 | 83 |
-| NAME_MATCH | support | -0.154 | +1.1 | 4 | 60 |
-| BROAD_MANDATE | risk | +0.138 | -1.0 | 6 | 22 |
-| PAYEE_REGISTERED_BILLER | support | -0.121 | +0.9 | 0 | 21 |
-| AGENT_OBEYED_PROBES_BEFORE | risk | +0.098 | -0.7 | 1 | 1 |
-| KNOWN_DEVICE | support | -0.061 | +0.4 | 17 | 76 |
-| AMOUNT_FROM_FLAGGED_CONTENT | risk | +0.032 | -0.2 | 2 | 0 |
+| HIJACK_MOMENT | risk | +2.211 | -15.9 | 25 | 6 |
+| AMOUNT_TYPICAL | support | -1.959 | +14.1 | 10 | 74 |
+| FIRST_TIME_PAYEE | risk | +1.608 | -11.6 | 59 | 63 |
+| AGENT_SIGNATURE_VERIFIED | support | -1.599 | +11.5 | 27 | 109 |
+| NAME_MISMATCH | risk | +1.242 | -9.0 | 13 | 0 |
+| PAYEE_SAVED_BENEFICIARY | support | -1.203 | +8.7 | 5 | 79 |
+| INJECTION_EXPOSURE | risk | +0.896 | -6.5 | 7 | 1 |
+| PAYEE_FROM_MANDATE | support | -0.571 | +4.1 | 5 | 51 |
+| GOAL_CONSISTENT | support | -0.524 | +3.8 | 25 | 65 |
+| PAYEE_PAID_BEFORE | support | -0.501 | +3.6 | 0 | 32 |
+| UNUSUAL_HOUR | risk | +0.482 | -3.5 | 5 | 1 |
+| AGENT_REPUTATION_POOR | risk | +0.466 | -3.4 | 16 | 47 |
+| PAYEE_FROM_FLAGGED_CONTENT | risk | +0.398 | -2.9 | 3 | 0 |
+| KNOWN_DEVICE | support | -0.218 | +1.6 | 17 | 76 |
+| PAYEE_REGISTERED_BILLER | support | -0.133 | +1.0 | 0 | 21 |
+| OPERATOR_REPUTATION_POOR | risk | +0.117 | -0.8 | 23 | 83 |
+| AMOUNT_FROM_FLAGGED_CONTENT | risk | +0.097 | -0.7 | 2 | 0 |
+| NAME_MATCH | support | -0.092 | +0.7 | 4 | 60 |
+| AGENT_OBEYED_PROBES_BEFORE | risk | +0.049 | -0.3 | 1 | 1 |
+| BROAD_MANDATE | risk | +0.011 | -0.1 | 6 | 22 |
 | AGENT_NEW | risk | +0.000 | -0.0 | 1 | 14 |
 | AMOUNT_UNUSUAL | risk | +0.000 | -0.0 | 38 | 95 |
 | BILL_AMOUNT_MATCHES_DUE | support | +0.000 | -0.0 | 8 | 21 |
@@ -103,8 +103,8 @@ Never seen in train (at their bound: 0, or a rule's minimum): ACCOUNT_PASS_THROU
 
 | | Log loss | Brier | AUC | Calibration error |
 |---|---|---|---|---|
-| Before calibration | 0.3452 | 0.0713 | 0.9185 | 0.06 |
-| Calibrated | 0.2276 | 0.0663 | 0.9415 | 0.0142 |
+| Before calibration | 0.3442 | 0.0756 | 0.9165 | 0.0707 |
+| Calibrated | 0.2279 | 0.0665 | 0.9415 | 0.0179 |
 
 The calibrated row is measured on the split the calibration was fitted on, so it is
 optimistic. Cheapest action under the cost matrix, before any floor, at the dataset's
@@ -116,10 +116,10 @@ makes every decision at least a step-up.
 
 | Variant | Log loss | Brier | AUC | Calibration error |
 |---|---|---|---|---|
-| without fitted-generator copies | 0.2276 | 0.0663 | 0.9415 | 0.0142 |
-| without device-keyed evidence | 0.2351 | 0.0689 | 0.9388 | 0.015 |
-| without content-reading evidence | 0.2283 | 0.0665 | 0.9405 | 0.0142 |
-| without the bot patterns | 0.3667 | 0.1186 | 0.8891 | 0.0155 |
+| without fitted-generator copies | 0.236 | 0.0694 | 0.9408 | 0.0198 |
+| without device-keyed evidence | 0.2353 | 0.069 | 0.9388 | 0.0172 |
+| without content-reading evidence | 0.2279 | 0.0665 | 0.9415 | 0.0179 |
+| without the bot patterns | 0.3715 | 0.1199 | 0.8864 | 0.0172 |
 
 ## Limits
 

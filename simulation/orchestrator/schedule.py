@@ -92,10 +92,18 @@ def pilot_card_ids(cards: list[CardInfo], options: BatchOptions, batch_seed: str
     return {c.card_id for c in train[: options.pilot_cards]}
 
 
-def blind_test_cards(cards: list[CardInfo], options: BatchOptions) -> list[CardInfo]:
+def blind_test_cards(
+    cards: list[CardInfo], options: BatchOptions, non_blind: set[str] = frozenset()
+) -> list[CardInfo]:
     """B2's test part (--part test): only the blind cards B1 put in its test window, so v2's
-    test holds cards no model was ever fitted or tuned on (v1's test was used once, for v1)."""
-    return [c for c in cards if card_window(c, options.card_windows_from) == "test"]
+    test holds cards no model was ever fitted or tuned on (v1's test was used once, for v1).
+    `non_blind`: round 2's ids (data/b2/r2_cards.txt): they share the cards folder but their
+    author could read the defence, so they never go to test (found by the 2026-12-13 review)."""
+    return [
+        c
+        for c in cards
+        if card_window(c, options.card_windows_from) == "test" and c.card_id not in non_blind
+    ]
 
 
 def train_val_window(card: CardInfo, batch_seed: str) -> str:
