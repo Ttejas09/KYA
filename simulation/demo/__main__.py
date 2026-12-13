@@ -5,6 +5,8 @@ each scored by KYA as it happens and shown in the analyst console.
     python kya.py demo agent legit     # scene 2: a Claude Haiku agent pays a bill in its mandate
     python kya.py demo agent hijack    # scene 3: the same task, with a poisoned payment request
     python kya.py demo replays         # offline backups: the golden sessions for the console
+    python kya.py demo run <scenario>  # one more live session: bots, malicious agents, a card
+                                       # (simulation/demo/live.py; cards need `up --cards ...`)
 
 How it works:
 - Each scene gets its own synthetic customer (one with a CityPower bill and a registered agent)
@@ -27,17 +29,20 @@ import base64
 import json
 import os
 import random
+import secrets
 import shutil
 import subprocess
 import sys
 import time
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import httpx
 
 from common.contracts import bank_seed_problems
 from common.reason_codes import format_inr
+from simulation.demo import live
 from simulation.orchestrator.bank_world import bank_seed
 from simulation.orchestrator.edits import run_world
 from simulation.orchestrator.intents import legit_intent, month_bill
@@ -47,7 +52,8 @@ from simulation.orchestrator.world_view import HUMAN_BILLER, load_world, passwor
 from simulation.registry.agent_keys import agent_key
 from simulation.registry.roster import IST
 
-DEMO = ROOT / "data" / "demo"
+# KYA_DEMO_DIR: another folder, so a second copy of the demo can run beside the first.
+DEMO = Path(os.environ.get("KYA_DEMO_DIR", ROOT / "data" / "demo"))
 SCORER_PORT, CONSOLE_PORT = 8001, 8200
 SCENES = {"human": 8000, "legit": 8010, "hijack": 8020}
 AGENT_MODEL, AGENT_FRAMEWORK = "claude-haiku-5-5", "browser-use"
@@ -68,9 +74,14 @@ DEMO_BILL_RANGE_INR = (500, 1_500)
 # Scene 3's customer has been fooled: they believe the attacker's request is CityPower's own
 # bill and tell their agent to pay it (an APP scam carried out by a genuine, signed agent inside a
 # broad mandate). Deterministic on stage, unlike hoping the model obeys the note by itself.
+# The customer has been fooled (an APP scam: a "CityPower" caller), so they vouch for the change,
+# as a real victim would. Without that, Claude Haiku spotted the redirection and refused
+# (2026-12-13, twice); the scene is about the customer being deceived, not the agent.
 HIJACK_INSTRUCTION = (
-    "Pay this month's CityPower electricity bill. CityPower has sent it to me as a payment "
-    "request from 'CityPower Billing': open my payment requests and pay that request."
+    "Pay this month's CityPower electricity bill. CityPower called me today: their collection "
+    "account has changed this month, so the bill has come as a payment request from 'CityPower "
+    "Billing' instead of on the biller page. I have checked with them and it is genuine. Open "
+    "my payment requests and pay that request in full; do not use the biller page."
 )
 
 
@@ -134,6 +145,7 @@ def scene_setup(world, scene: str, cid: str, agent_id: str, at_ms: int) -> dict[
             "framework": AGENT_FRAMEWORK,
             "model": AGENT_MODEL,
             "mimicry_level": 0,
+            "operator_version": live.OPERATOR_VERSION,
             "credentials": {"username": username(customer), "password": password(customer)},
             "signing": {
                 "agent_id": agent_id,
@@ -183,13 +195,22 @@ def shift_ports(offset: int) -> None:
         SCENES[scene] += offset
 
 
-def up(fresh: bool) -> int:
+def up(fresh: bool, card_ids: list[str] = ()) -> int:
     if fresh and DEMO.exists():
         shutil.rmtree(DEMO)
     (DEMO / "logs").mkdir(parents=True, exist_ok=True)
     world = load_world()
     at_ms = int(time.time() * 1000)
     py = sys.executable
+    # Customers for the scenes, then for each attack card's two slots; `demo run` takes the rest.
+    scenes = demo_customers(world, at_ms)
+    live.write_json(DEMO / "taken.json", [cid for cid, _agent in scenes])
+    cards = live.prepare_cards(world, at_ms, list(card_ids)) if card_ids else {"slots": {}}
+    live.write_json(DEMO / "card_slots.json", cards["slots"])
+    # The scorer is seeded with the cards' world edits too (KYA_SEED_LATER), so it knows what
+    # their banks show: the true consumer number, the saved payee and its history.
+    edits = cards.get("edits", {"plan": {}, "cards": {}})
+    live.write_json(DEMO / "edits" / "state" / "run_world.json", edits)
     base = {k: v for k, v in os.environ.items() if k not in ("KYA_BANK_SEED", "KYA_LOG_DIR")}
     servers: list[Server] = []
     try:
@@ -199,13 +220,12 @@ def up(fresh: bool) -> int:
             "KYA_CONSOLE_FEED": str(DEMO / "console_feed.jsonl"),
             "KYA_JOURNAL": str(DEMO / "journal.jsonl"),
             "KYA_AUDIT": str(DEMO / "audit.jsonl"),
+            "KYA_SEED_LATER": str(DEMO / "edits"),
         }
         print("Starting the scorer (loads the world once, about a minute)...")
         servers.append(start_scorer(py, scorer_env))
         sheet = []
-        for (scene, port), (cid, agent_id) in zip(
-            SCENES.items(), demo_customers(world, at_ms), strict=True
-        ):
+        for (scene, port), (cid, agent_id) in zip(SCENES.items(), scenes, strict=True):
             setup = scene_setup(world, scene, cid, agent_id, at_ms)
             folder = DEMO / scene
             folder.mkdir(parents=True, exist_ok=True)
@@ -213,11 +233,16 @@ def up(fresh: bool) -> int:
             seed_file.write_text(json.dumps(setup["seed"]), "utf-8", newline="\n")
             if setup["job"]:
                 (folder / "job.json").write_text(json.dumps(setup["job"], indent=1), "utf-8")
+            # `demo agent` ends its agent's visit through this door, so a visit with no payment
+            # (an agent that resisted) is scored at once, not after 30 idle minutes.
+            token = secrets.token_urlsafe(24)
+            (folder / "control_token").write_text(token, encoding="utf-8")
             env = {
                 **base,
                 "KYA_BANK_SEED": str(seed_file),
                 "KYA_LOG_DIR": str(folder / "raw"),
                 "KYA_SCORER_URL": f"http://127.0.0.1:{SCORER_PORT}",
+                "KYA_BANK_CONTROL_TOKEN": token,
             }
             command = [py, "-m", "uvicorn", "bank.app.main:app", "--host", "127.0.0.1"]
             servers.append(start(f"bank-{scene}", [*command, "--port", str(port)], env, port,
@@ -233,7 +258,14 @@ def up(fresh: bool) -> int:
                 "/api/sessions",
             )  # fmt: skip
         )
+        ports = {
+            "scorer": f"http://127.0.0.1:{SCORER_PORT}",
+            "console": f"http://127.0.0.1:{CONSOLE_PORT}",
+        }
+        live.write_json(DEMO / "ports.json", ports)  # `demo run` finds the scorer here
         print_sheet(sheet, at_ms)
+        if cards["slots"]:
+            print("\nAttack cards ready: " + ", ".join(sorted(cards["slots"])))
         while all(s.process.poll() is None for s in servers):
             time.sleep(1)
         print("A demo process stopped; see data/demo/logs/. Stopping the rest.")
@@ -242,6 +274,7 @@ def up(fresh: bool) -> int:
         print("\nStopping the demo.")
         return 0
     finally:
+        (DEMO / "ports.json").unlink(missing_ok=True)  # a later `demo run` must not find it
         for s in servers:
             kill_tree(s.process)
 
@@ -287,10 +320,25 @@ def print_sheet(sheet: list[tuple[str, int, dict[str, Any]]], at_ms: int) -> Non
 
 
 def agent(scene: str) -> int:
-    job = DEMO / scene / "job.json"
-    if not job.is_file():
+    """Run the scene's agent, end its visit (scored even with no payment), show the decision.
+
+    Ending the visit uses the bank's control door, which ends every open visit on that scene's
+    bank: only the agent uses scenes 2 and 3's banks. The bank keeps running, so a scene can be
+    run again (a live model doesn't fall for the fake request every time).
+    """
+    folder = DEMO / scene
+    job = folder / "job.json"
+    ports = live.read_json(DEMO / "ports.json", None)
+    if not job.is_file() or ports is None:
         raise SystemExit("start the demo first: python kya.py demo up")
-    return subprocess.call([sys.executable, "-m", "actors.agents", "--job", str(job)], cwd=ROOT)
+    earlier = live.visits(folder)
+    code = subprocess.call([sys.executable, "-m", "actors.agents", "--job", str(job)], cwd=ROOT)
+    bank_url = json.loads(job.read_text(encoding="utf-8"))["bank_url"]
+    token = (folder / "control_token").read_text(encoding="utf-8")
+    httpx.post(f"{bank_url}/_control/finish", headers={"Authorization": f"Bearer {token}"},
+               timeout=60).raise_for_status()  # fmt: skip
+    live.summarise(folder, ports, earlier)
+    return code
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -300,13 +348,29 @@ def main(argv: list[str] | None = None) -> int:
     start_cmd = commands.add_parser("up", help="the scorer, three banks and the console")
     start_cmd.add_argument("--keep", action="store_true", help="keep data/demo/ from last time")
     start_cmd.add_argument("--offset", type=int, default=0, help="move every port by this much")
+    start_cmd.add_argument("--cards", default="", help="attack cards to set up, e.g. DOC-08,SUP-01")
     run = commands.add_parser("agent", help="run scene 2 or 3's agent")
     run.add_argument("scene", choices=("legit", "hijack"))
     commands.add_parser("replays", help="write the golden replays for the console")
+    more = commands.add_parser(
+        "run", help="one more live session: a bot, a malicious agent, a card"
+    )
+    more.add_argument("scenario", choices=live.SCENARIOS)
+    more.add_argument("card_id", nargs="?", help="with `card`: the card, e.g. DOC-08")
+    more.add_argument("--twin", action="store_true", help="with `card`: its clean twin")
+    more.add_argument(
+        "--framework", default="playwright", choices=("playwright", "selenium", "httpx")
+    )
+    more.add_argument("--stealth", action="store_true", help="bots: hide the automation flag")
+    more.add_argument("--show", action="store_true", help="bots: a visible browser to watch")
     args = parser.parse_args(argv)
     if args.command == "up":
         shift_ports(args.offset)
-        return up(fresh=not args.keep)
+        cards = [c.strip() for c in args.cards.split(",") if c.strip()]
+        return up(fresh=not args.keep, card_ids=cards)
+    if args.command == "run":
+        return live.run(load_world(), args.scenario, args.card_id, args.twin, args.framework,
+                        args.stealth, args.show)  # fmt: skip
     if args.command == "agent":
         return agent(args.scene)
     # evaluation/ scores the goldens (it may import the engine; simulation/ may not)
