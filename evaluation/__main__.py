@@ -6,6 +6,9 @@
         PLAN 4.5: records the commit, model and data hashes in evaluation/FREEZE.json and tags
         the repo; only then does `eval --split test` open the test split, once
     eval --split test
+    eval v2-test
+        dataset v2's single test read: fusion-1.0.0 vs fusion-2.0.0 on v2's test split, once,
+        after `dataset build --v2 --freeze` -> results/fusion_v2/test.json (batch-b2.md §6)
 
 Writes results/evaluation/<split>/ (metrics.json, REPORT.md, decision_map.png) and
 results/evaluation/ (hijack_replay.png, latency_histogram.png, campaign_immunity.json).
@@ -192,7 +195,7 @@ def reproduce(bootstrap: int) -> int:
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(prog="kya.py eval")
-    parser.add_argument("action", nargs="?", choices=["freeze", "reproduce"])
+    parser.add_argument("action", nargs="?", choices=["freeze", "reproduce", "v2-test"])
     parser.add_argument("--split", default="validation", choices=["validation", "test"])
     parser.add_argument("--bootstrap", type=int, default=metrics.BOOTSTRAP)
     parser.add_argument("--no-campaign", action="store_true")
@@ -201,6 +204,12 @@ def main(argv: list[str] | None = None) -> int:
         return freeze()
     if args.action == "reproduce":
         return reproduce(args.bootstrap)
+    if args.action == "v2-test":  # dataset v2's single test read (decisions/batch-b2.md §6)
+        from evaluation.v2_test import evaluate_v2_test
+
+        metrics.BOOTSTRAP = args.bootstrap
+        print(json.dumps(evaluate_v2_test(), indent=1, default=float))
+        return 0
     return evaluate(args.split, args.bootstrap, not args.no_campaign)
 
 

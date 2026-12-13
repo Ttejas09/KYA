@@ -409,3 +409,17 @@ def test_without_a_model_fusion_is_degraded_as_before(monkeypatch):
     assert decision_problems(decision) == []
     assert decision["details"]["p_fraud"] == 0.5
     assert decision["details"]["degraded"] == ["fusion"]
+
+
+def test_decide_can_be_given_another_fusion_model_without_changing_the_live_one(model):
+    """Evaluation compares two fusion models (evaluation/v2_test.py); the default stays live."""
+    expected, log = golden(GOLDEN[0])
+    lanes = engine_score.ledger_of(log, golden_view(expected.get("store_facts", {}), log), [])
+    fused = fusion.fuse(model, lanes.kind, list(lanes.ledger), lanes.signed_requests).p_fraud
+    other = engine_score.decide(lanes, log, fusion_model=model)["details"]["p_fraud"]
+    assert other == (max(fused, 0.5) if lanes.incomplete else fused)
+    assert (
+        engine_score.decide(lanes, log)["details"]["versions"]
+        != engine_score.decide(lanes, log, fusion_model=model)["details"]["versions"]
+        or TRAINED is None
+    )

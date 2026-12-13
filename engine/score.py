@@ -36,7 +36,7 @@ from common.state_store import StateView
 from engine.actor_model import ACTOR_MODEL, ACTOR_MODEL_B, ActorEstimate, actor_estimate
 from engine.bot_patterns import bot_patterns
 from engine.evidence import CATALOGUE, item
-from engine.fusion import FUSION_MODEL, FusionUnavailable, decision_kind, fuse
+from engine.fusion import FUSION_MODEL, FusionModel, FusionUnavailable, decision_kind, fuse
 from engine.lanes import LANES, Session, check_of, customer_facts, norm
 from engine.novelty import NOVELTY_MODEL
 from engine.payee_assurance import no_name_hold
@@ -186,7 +186,7 @@ def segments_of(s: Session, actor: ActorEstimate | None, agent_class: str) -> li
     return [{"from_ms": s.events[0]["timestamp_ms"], "actor_class": agent_class}]
 
 
-def models_version() -> str:
+def models_version(fusion_model: FusionModel | None = None) -> str:
     """The trained models behind a decision, each named by its files' fingerprint, or "-" when
     not built: a retrained model keeps its version but never its fingerprint (invariant 9).
     The contract allows 64 characters, so each model goes by a letter and 8 characters of its
@@ -199,7 +199,7 @@ def models_version() -> str:
         ("b", ACTOR_MODEL_B),
         ("n", NOVELTY_MODEL),
         ("g", GOAL_MODEL),
-        ("f", FUSION_MODEL),
+        ("f", fusion_model or FUSION_MODEL),  # the one that decided (evaluation may pass one)
     )
     return " ".join(f"{k}:{m.fingerprint[:8] if m is not None else '-'}" for k, m in named)
 
@@ -443,16 +443,21 @@ def decide(
     log: list[dict[str, Any]],
     started: float | None = None,
     without_fusion: bool = False,
+    fusion_model: FusionModel | None = None,
 ) -> dict[str, Any]:
     """Steps 3-4 of the docstring: fusion, the four candidates, the reasons and the output, for
     the lanes' findings on this log. Training's replay calls it `without_fusion`, so the store it
-    builds never depends on an earlier fusion model."""
+    builds never depends on an earlier fusion model. `fusion_model`: another model than the live
+    one (models/fusion), only for evaluation comparing two (decisions/batch-b2.md §6)."""
     started = time.perf_counter() if started is None else started
     s, ledger, degraded = lanes.session, list(lanes.ledger), list(lanes.degraded)
     actor = lanes.actor
     try:
         fused = fuse(
-            None if without_fusion else FUSION_MODEL, lanes.kind, ledger, lanes.signed_requests
+            None if without_fusion else (fusion_model or FUSION_MODEL),
+            lanes.kind,
+            ledger,
+            lanes.signed_requests,
         )
     except FusionUnavailable:  # no model, or none for this kind: p 0.5, at least a step-up
         fused = None
@@ -539,7 +544,7 @@ def decide(
             "versions": {
                 "contract": CONTRACT_VERSION,
                 "engine": ENGINE_VERSION,
-                "models": models_version(),
+                "models": models_version(fusion_model),
                 "rules": ENGINE_VERSION,
                 "catalogue": CATALOGUE["version"],
             },

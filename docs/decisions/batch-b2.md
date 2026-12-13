@@ -109,3 +109,13 @@ line 2, 5 of 21 did nothing and 2 of 21 ended in fraud. No agent crashed (every 
   but `HONEYPOT_FILLED` and `STALE_SELECTOR_USED` are `info` codes, which fusion never weighs, and
   model B's features exclude the probe features. What remains is indirect (an agent may act
   differently on a probed page); the gate on v1 validation (no probes) is what would show it.
+- **First gate result** (validation, before calibration; `results/fusion_v2/metrics.json`):
+  v1 validation 0.962 -> 0.990, B2 validation 0.710 -> 0.746, v2 validation 0.885 -> 0.919;
+  passed. B2's seed edits changed 0 of v1's 58 validation decisions.
+- **v2's single test read, rule fixed before the read** (`kya.py eval v2-test`,
+  `evaluation/v2_test.py` -> `results/fusion_v2/test.json`): runs once, only after v2 is frozen;
+  each model gets its own replay (its actions feed back into the store); fusion-2.0.0 replaces
+  `models/fusion` only if, on v2 test, its ROC-AUC >= fusion-1.0.0's and its realised cost per
+  1,000 sessions (dataset prevalence) is no higher. Reported with 95% bootstrap intervals beside
+  v1's frozen result, never in its place. `decide(..., fusion_model=)` exists for this
+  comparison only; a decision names the fusion model that made it in `versions.models`.
