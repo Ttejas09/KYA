@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>KYA report: addendum</title>
+<style>
+ @page { size: A4; margin: 18mm 17mm; }
+ body { font: 10.5pt/1.45 "Segoe UI", Arial, sans-serif; color: #1b1b1b; }
+ h2 { font-size: 14pt; margin: 0 0 6pt; }
+ h3 { font-size: 11pt; margin: 12pt 0 4pt; }
+ p, li { margin: 0 0 6pt; }
+ table { border-collapse: collapse; width: 100%; margin: 4pt 0 8pt; font-size: 9.5pt; }
+ th, td { border: 1px solid #bbb; padding: 3pt 6pt; text-align: left; }
+ th { background: #f1f1f1; }
+ code { font: 9pt Consolas, monospace; }
+ .note { color: #444; font-size: 9.5pt; }
+</style></head><body>
+<h2>9. Addendum (13 Dec 2026): fusion retrained on hijacked agents</h2>
+<p>The frozen results above had few hijacked-agent fraud sessions (17 agent fraud sessions in all, 3 from attack cards).
+After the freeze we recorded a second batch, <b>B2</b>, of attack cards and their clean twins against Claude Haiku agents,
+on a later stretch of the simulated timeline (Jan–Mar 2027). Nothing in v1 changed: its split, models and results stay frozen
+at tag <code>results-freeze-faca1c00</code>, and the headline numbers in §5 are still v1's.</p>
+<ul>
+ <li><b>Dataset v2:</b> v1's train and validation plus B2. No v1 test session is used. Train 1,086, validation 100;
+   agent fraud train 44, validation 12. <b>v2's test</b> is B2's test window, blind cards only:
+   148 sessions, 9 fraud. Frozen at tag <code>v2-freeze-b19eddb4</code> and read once.</li>
+ <li><b>Only fusion was retrained</b> (fusion-2.0.0). The actor models, novelty score and every rule are unchanged:
+   a hijack changes whose instructions an agent follows, not who drives.</li>
+ <li><b>The rules were fixed before any result.</b> Gate: validation ROC-AUC no lower than the live model's.
+   Deploy only if test ROC-AUC is no lower <i>and</i> cost per 1,000 is no higher.</li>
+</ul>
+<h3>Validation gate (ROC-AUC before calibration): passed</h3>
+<table><tr><th>Validation set</th><th>live (fusion-1.0.0)</th><th>retrained (fusion-2.0.0)</th></tr>
+<tr><td>v1 validation</td><td>0.962</td><td>0.987</td></tr>
+<tr><td>B2 validation (hijacked agents)</td><td>0.710</td><td>0.746</td></tr>
+<tr><td>v2 validation</td><td>0.885</td><td>0.916</td></tr></table>
+<h3>v2 blind test (148 sessions, 9 fraud; read once; 95% bootstrap intervals)</h3>
+<table><tr><th>Metric</th><th>live (fusion-1.0.0)</th><th>retrained (fusion-2.0.0)</th><th>Baselines</th></tr>
+<tr><td>ROC-AUC</td><td>0.942 [0.904, 0.976]</td><td>0.967 [0.942, 0.986]</td><td>n/a (no score)</td></tr>
+<tr><td>PR-AUC</td><td>0.382 [0.193, 0.660]</td><td>0.497 [0.257, 0.733]</td><td>fraud share 0.06</td></tr>
+<tr><td>Cost per 1,000, dataset prevalence</td><td>₹1.50 lakh [1.21, 1.81]</td><td>₹1.96 lakh [1.59, 2.35]</td><td>rules ₹40,135; allow-all ₹2.24 lakh</td></tr>
+<tr><td>Decisions with 3+ reasons</td><td>100%</td><td>100%</td><td>target 100%</td></tr></table>
+<p><b>What it means.</b> Trained on hijacked agents, the model ranks hijacks better: AUC rises from 0.942 to 0.967,
+and PR-AUC from 0.38 to 0.50. But it holds and blocks more legitimate payments, so it costs more. Hijacked agents look like normal
+payments, so the model stopped treating "looks normal" as safe. By the rule fixed before the read, <b>it is not deployed</b>.
+The live scorer stays on fusion-1.0.0. On validation, no regularisation setting removed the extra cost
+(₹1.46–1.53 lakh per 1,000 against ₹1.08 lakh for v1). On the golden hijack (G03), both models block,
+with the allegiance lane's hijack-moment finding as the top reason (trust 45 live, 18 retrained).</p>
+<p class="note"><b>Limits.</b> 9 fraud sessions make every test number wide, and the AUC intervals overlap.
+On this agent-only test, both models cost more than the rule baseline, which mostly steps up. B2 sessions have probes on
+and later dates; checks for batch markers are recorded in <code>docs/decisions/batch-b2.md</code> §6.
+Reproduce: <code>python kya.py eval v2-report</code> writes <code>results/v2_retrained/</code> (it reads no test split).</p>
+</body></html>
