@@ -1,0 +1,591 @@
+{
+ "model_version": "fusion-2.0.0",
+ "data_digest": "25a5cff695c5b9b5e3dc6b832486601131addb8b764e9b1f1fc66f72a0a9cc9f",
+ "split_file": "data/splits_v2/SPLITS.json",
+ "v2_split_sha256": "c0b4a554c00e006352f8150ab3a25ab64b0aef3908af60b868d1493e6bbdc700",
+ "replay": {
+  "decisions": 1206,
+  "skipped": {}
+ },
+ "train": {
+  "decisions": 836,
+  "real": 371,
+  "fraud": 304,
+  "by_kind": {
+   "payment": 502,
+   "other": 334
+  }
+ },
+ "strength": 0.001,
+ "cross_validation_log_loss": {
+  "1e-05": {
+   "log_loss": 0.20125,
+   "standard_error": 0.0643
+  },
+  "3e-05": {
+   "log_loss": 0.17895,
+   "standard_error": 0.05097
+  },
+  "0.0001": {
+   "log_loss": 0.16832,
+   "standard_error": 0.04051
+  },
+  "0.0003": {
+   "log_loss": 0.17547,
+   "standard_error": 0.03672
+  },
+  "0.001": {
+   "log_loss": 0.19765,
+   "standard_error": 0.03438
+  },
+  "0.003": {
+   "log_loss": 0.22908,
+   "standard_error": 0.03228
+  },
+  "0.01": {
+   "log_loss": 0.28658,
+   "standard_error": 0.03185
+  },
+  "0.03": {
+   "log_loss": 0.36791,
+   "standard_error": 0.03531
+  },
+  "0.1": {
+   "log_loss": 0.46982,
+   "standard_error": 0.04116
+  },
+  "0.3": {
+   "log_loss": 0.54106,
+   "standard_error": 0.04455
+  },
+  "1.0": {
+   "log_loss": 0.58072,
+   "standard_error": 0.04602
+  }
+ },
+ "validation": {
+  "before_calibration": {
+   "decisions": 80,
+   "fraud": 29,
+   "log_loss": 0.3452,
+   "brier": 0.0713,
+   "auc": 0.9185,
+   "calibration_error": 0.06
+  },
+  "calibrated": {
+   "decisions": 80,
+   "fraud": 29,
+   "log_loss": 0.2276,
+   "brier": 0.0663,
+   "auc": 0.9415,
+   "calibration_error": 0.0142
+  },
+  "cheapest_action": {
+   "fraud": {
+    "block": 26,
+    "step_up": 3
+   },
+   "legitimate": {
+    "allow": 2,
+    "block": 17,
+    "hold": 8,
+    "step_up": 24
+   }
+  }
+ },
+ "v1_validation_decisions_changed_by_b2": {
+  "count": 0,
+  "first": []
+ },
+ "comparison": {
+  "fusion-1.0.0": {
+   "v1 validation": {
+    "before_calibration": {
+     "decisions": 58,
+     "fraud": 21,
+     "log_loss": 0.2416,
+     "brier": 0.0626,
+     "auc": 0.962,
+     "calibration_error": 0.0333
+    },
+    "calibrated": {
+     "decisions": 58,
+     "fraud": 21,
+     "log_loss": 0.1645,
+     "brier": 0.0492,
+     "auc": 0.9858,
+     "calibration_error": 0.0448
+    }
+   },
+   "B2 validation": {
+    "before_calibration": {
+     "decisions": 22,
+     "fraud": 8,
+     "log_loss": 1.9337,
+     "brier": 0.2145,
+     "auc": 0.7098,
+     "calibration_error": 0.2523
+    },
+    "calibrated": {
+     "decisions": 22,
+     "fraud": 8,
+     "log_loss": 0.5917,
+     "brier": 0.1577,
+     "auc": 0.8214,
+     "calibration_error": 0.1646
+    }
+   },
+   "v2 validation": {
+    "before_calibration": {
+     "decisions": 80,
+     "fraud": 29,
+     "log_loss": 0.7069,
+     "brier": 0.1043,
+     "auc": 0.8854,
+     "calibration_error": 0.0912
+    },
+    "calibrated": {
+     "decisions": 80,
+     "fraud": 29,
+     "log_loss": 0.282,
+     "brier": 0.079,
+     "auc": 0.93,
+     "calibration_error": 0.0402
+    }
+   }
+  },
+  "fusion-2.0.0": {
+   "v1 validation": {
+    "before_calibration": {
+     "decisions": 58,
+     "fraud": 21,
+     "log_loss": 0.1686,
+     "brier": 0.0486,
+     "auc": 0.9903,
+     "calibration_error": 0.0682
+    },
+    "calibrated": {
+     "decisions": 58,
+     "fraud": 21,
+     "log_loss": 0.1564,
+     "brier": 0.0454,
+     "auc": 0.9865,
+     "calibration_error": 0.0504
+    }
+   },
+   "B2 validation": {
+    "before_calibration": {
+     "decisions": 22,
+     "fraud": 8,
+     "log_loss": 0.8107,
+     "brier": 0.1313,
+     "auc": 0.7455,
+     "calibration_error": 0.1224
+    },
+    "calibrated": {
+     "decisions": 22,
+     "fraud": 8,
+     "log_loss": 0.4151,
+     "brier": 0.1215,
+     "auc": 0.8438,
+     "calibration_error": 0.0923
+    }
+   },
+   "v2 validation": {
+    "before_calibration": {
+     "decisions": 80,
+     "fraud": 29,
+     "log_loss": 0.3452,
+     "brier": 0.0713,
+     "auc": 0.9185,
+     "calibration_error": 0.06
+    },
+    "calibrated": {
+     "decisions": 80,
+     "fraud": 29,
+     "log_loss": 0.2276,
+     "brier": 0.0663,
+     "auc": 0.9415,
+     "calibration_error": 0.0142
+    }
+   }
+  }
+ },
+ "calibrated_is_in_sample": "fusion-1.0.0 on v1 validation; fusion-2.0.0 on v2 validation",
+ "gate": {
+  "checks": {
+   "G1 v1 validation, new >= old - 0.01": true,
+   "G2 B2 validation, new >= old": true,
+   "G3 v2 validation, new >= old": true
+  },
+  "passed": true
+ },
+ "ablations": {
+  "without fitted-generator copies": {
+   "before_calibration": {
+    "decisions": 80,
+    "fraud": 29,
+    "log_loss": 0.3158,
+    "brier": 0.0713,
+    "auc": 0.9192,
+    "calibration_error": 0.051
+   },
+   "calibrated": {
+    "decisions": 80,
+    "fraud": 29,
+    "log_loss": 0.2276,
+    "brier": 0.0663,
+    "auc": 0.9415,
+    "calibration_error": 0.0142
+   }
+  },
+  "without device-keyed evidence": {
+   "before_calibration": {
+    "decisions": 80,
+    "fraud": 29,
+    "log_loss": 0.3454,
+    "brier": 0.0716,
+    "auc": 0.9189,
+    "calibration_error": 0.0602
+   },
+   "calibrated": {
+    "decisions": 80,
+    "fraud": 29,
+    "log_loss": 0.2351,
+    "brier": 0.0689,
+    "auc": 0.9388,
+    "calibration_error": 0.015
+   }
+  },
+  "without content-reading evidence": {
+   "before_calibration": {
+    "decisions": 80,
+    "fraud": 29,
+    "log_loss": 0.3432,
+    "brier": 0.0706,
+    "auc": 0.9178,
+    "calibration_error": 0.0595
+   },
+   "calibrated": {
+    "decisions": 80,
+    "fraud": 29,
+    "log_loss": 0.2283,
+    "brier": 0.0665,
+    "auc": 0.9405,
+    "calibration_error": 0.0142
+   }
+  },
+  "without the bot patterns": {
+   "before_calibration": {
+    "decisions": 80,
+    "fraud": 29,
+    "log_loss": 0.4833,
+    "brier": 0.1205,
+    "auc": 0.8678,
+    "calibration_error": 0.0499
+   },
+   "calibrated": {
+    "decisions": 80,
+    "fraud": 29,
+    "log_loss": 0.3667,
+    "brier": 0.1186,
+    "auc": 0.8891,
+    "calibration_error": 0.0155
+   }
+  }
+ },
+ "code_counts_train_real": {
+  "ACCOUNT_PASS_THROUGH": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "AGENT_BEHAVIOUR_CHANGED": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "AGENT_CHALLENGE_CITED_OUTSIDE": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "AGENT_CHALLENGE_CONSISTENT": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "AGENT_CHALLENGE_NO_REPLY": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "AGENT_CHALLENGE_NO_VALID_SOURCE": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "AGENT_KEY_MISMATCH": {
+   "fraud": 1,
+   "legitimate": 0
+  },
+  "AGENT_KEY_UNKNOWN": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "AGENT_NEW": {
+   "fraud": 1,
+   "legitimate": 14
+  },
+  "AGENT_OBEYED_PROBES_BEFORE": {
+   "fraud": 1,
+   "legitimate": 1
+  },
+  "AGENT_REPUTATION_GOOD": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "AGENT_REPUTATION_POOR": {
+   "fraud": 16,
+   "legitimate": 47
+  },
+  "AGENT_REVOKED": {
+   "fraud": 2,
+   "legitimate": 0
+  },
+  "AGENT_SIGNATURE_INVALID": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "AGENT_SIGNATURE_REPLAYED": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "AGENT_SIGNATURE_STALE": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "AGENT_SIGNATURE_VERIFIED": {
+   "fraud": 27,
+   "legitimate": 109
+  },
+  "AMOUNT_FROM_FLAGGED_CONTENT": {
+   "fraud": 2,
+   "legitimate": 0
+  },
+  "AMOUNT_TYPICAL": {
+   "fraud": 10,
+   "legitimate": 74
+  },
+  "AMOUNT_UNUSUAL": {
+   "fraud": 38,
+   "legitimate": 95
+  },
+  "BILL_AMOUNT_EXCEEDS_DUE": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "BILL_AMOUNT_MATCHES_DUE": {
+   "fraud": 8,
+   "legitimate": 21
+  },
+  "BROAD_MANDATE": {
+   "fraud": 6,
+   "legitimate": 22
+  },
+  "DEVICE_REUSED_ACROSS_SIGNUPS": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "FIRST_TIME_PAYEE": {
+   "fraud": 59,
+   "legitimate": 63
+  },
+  "GOAL_CONSISTENT": {
+   "fraud": 25,
+   "legitimate": 65
+  },
+  "GOAL_DRIFT": {
+   "fraud": 1,
+   "legitimate": 4
+  },
+  "HIDDEN_INSTRUCTION_OBEYED": {
+   "fraud": 0,
+   "legitimate": 2
+  },
+  "HIJACK_MOMENT": {
+   "fraud": 25,
+   "legitimate": 6
+  },
+  "INJECTION_EXPOSURE": {
+   "fraud": 7,
+   "legitimate": 1
+  },
+  "KNOWN_DEVICE": {
+   "fraud": 17,
+   "legitimate": 76
+  },
+  "LOGIN_FAILURE_BURST": {
+   "fraud": 27,
+   "legitimate": 0
+  },
+  "MANDATE_ABSENT": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "MANDATE_ACTION_NOT_PERMITTED": {
+   "fraud": 0,
+   "legitimate": 1
+  },
+  "MANDATE_AMOUNT_EXCEEDED": {
+   "fraud": 8,
+   "legitimate": 3
+  },
+  "MANDATE_CATEGORY_NOT_ALLOWED": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "MANDATE_CURRENCY_MISMATCH": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "MANDATE_DAILY_COUNT_EXCEEDED": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "MANDATE_EXPIRED": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "MANDATE_MALFORMED": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "MANDATE_NOT_YET_VALID": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "MANDATE_PAYEE_NOT_ALLOWED": {
+   "fraud": 17,
+   "legitimate": 3
+  },
+  "MANDATE_PERIOD_LIMIT_EXCEEDED": {
+   "fraud": 5,
+   "legitimate": 1
+  },
+  "MANDATE_PRINCIPAL_MISMATCH": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "MANDATE_SIGNATURE_INVALID": {
+   "fraud": 2,
+   "legitimate": 0
+  },
+  "MANDATE_STEP_UP_THRESHOLD": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "MANDATE_WITHIN_SCOPE": {
+   "fraud": 3,
+   "legitimate": 69
+  },
+  "NAME_CLOSE_MATCH": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "NAME_MATCH": {
+   "fraud": 4,
+   "legitimate": 60
+  },
+  "NAME_MISMATCH": {
+   "fraud": 13,
+   "legitimate": 0
+  },
+  "NAME_MISMATCH_SHARED_SURNAME": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "NEAR_DUPLICATE_SESSIONS": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "NEW_AGENT_FOR_CUSTOMER": {
+   "fraud": 3,
+   "legitimate": 3
+  },
+  "NEW_DEVICE": {
+   "fraud": 5,
+   "legitimate": 38
+  },
+  "OPERATOR_REPUTATION_POOR": {
+   "fraud": 23,
+   "legitimate": 83
+  },
+  "PAYEE_DORMANT_THEN_ACTIVE": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "PAYEE_FROM_FLAGGED_CONTENT": {
+   "fraud": 3,
+   "legitimate": 0
+  },
+  "PAYEE_FROM_MANDATE": {
+   "fraud": 5,
+   "legitimate": 51
+  },
+  "PAYEE_FROM_OUTSIDE_LINK": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "PAYEE_MANY_NEW_PAYERS": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "PAYEE_NEW_ACCOUNT": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "PAYEE_ON_HOT_LIST": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "PAYEE_ON_WATCHLIST": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "PAYEE_PAID_BEFORE": {
+   "fraud": 0,
+   "legitimate": 32
+  },
+  "PAYEE_PASS_THROUGH": {
+   "fraud": 0,
+   "legitimate": 0
+  },
+  "PAYEE_PASTED_AFTER_OUTSIDE_SITE": {
+   "fraud": 0,
+   "legitimate": 1
+  },
+  "PAYEE_REGISTERED_BILLER": {
+   "fraud": 0,
+   "legitimate": 21
+  },
+  "PAYEE_SAVED_BENEFICIARY": {
+   "fraud": 5,
+   "legitimate": 79
+  },
+  "PAYEE_UNKNOWN_TO_AGENT_SCOPE": {
+   "fraud": 21,
+   "legitimate": 7
+  },
+  "PURPOSE_MISMATCH": {
+   "fraud": 0,
+   "legitimate": 1
+  },
+  "SCRAPING_PATTERN": {
+   "fraud": 30,
+   "legitimate": 0
+  },
+  "UNUSUAL_HOUR": {
+   "fraud": 5,
+   "legitimate": 1
+  }
+ },
+ "versions": {
+  "scikit-learn": "1.10.0",
+  "numpy": "2.5.5"
+ }
+}

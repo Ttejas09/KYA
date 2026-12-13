@@ -360,9 +360,11 @@ def train_fusion(data_dir: Path = DATA, progress: bool = True) -> dict[str, Any]
     return {k: v for k, v in report.items() if k not in ("code_counts_train_real",)}
 
 
-def model_meta(fitted: Fitted, report: dict[str, Any]) -> dict[str, Any]:
+def model_meta(
+    fitted: Fitted, report: dict[str, Any], version: str = MODEL_VERSION
+) -> dict[str, Any]:
     meta = {
-        "model_version": MODEL_VERSION,
+        "model_version": version,
         "data_digest": report["data_digest"],
         "strength": fitted.strength,
         "baselines": {k: round(float(b), 6) for k, b in zip(KINDS, fitted.baselines, strict=True)},
@@ -385,10 +387,15 @@ def write_text(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-def write_model(meta: dict[str, Any], report: dict[str, Any]) -> None:
-    write_text(MODEL_DIR / "model.json", json.dumps(meta, indent=1) + "\n")
-    write_text(RESULTS / "metrics.json", json.dumps(report, indent=1) + "\n")
-    write_text(MODEL_DIR / "MODEL_CARD.md", model_card(meta, report))
+def write_model(
+    meta: dict[str, Any],
+    report: dict[str, Any],
+    model_dir: Path = MODEL_DIR,
+    results: Path = RESULTS,
+) -> None:
+    write_text(model_dir / "model.json", json.dumps(meta, indent=1) + "\n")
+    write_text(results / "metrics.json", json.dumps(report, indent=1) + "\n")
+    write_text(model_dir / "MODEL_CARD.md", model_card(meta, report))
 
 
 def reliability_points(p: np.ndarray, y: np.ndarray, w: np.ndarray, bins: int = 10) -> list:
@@ -467,6 +474,7 @@ def actions(counts: dict[str, int]) -> str:
 
 
 def model_card(meta: dict[str, Any], report: dict[str, Any]) -> str:
+    split_file = report.get("split_file", "data/splits/SPLITS.json")
     counts = report["code_counts_train_real"]
     entries = weighted_codes()
     rows = []
@@ -505,7 +513,7 @@ degraded for them until cross-session memory exists (PLAN 3.15).
 
 ## Data
 
-- Split digest (SHA-256 of data/splits/SPLITS.json): `{meta["data_digest"]}`
+- Split digest (SHA-256 of {split_file}): `{meta["data_digest"]}`
 - Every train and validation session replayed in time order through the state store as the
   live service would score it (training/replay.py); test never read.
   {report["replay"]["decisions"]} decisions, skipped: {report["replay"]["skipped"] or "none"}.

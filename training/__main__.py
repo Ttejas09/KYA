@@ -9,7 +9,8 @@ novelty  conformal novelty over model A's and B's probabilities, calibrated on v
 actor-a  fit actor model A (LightGBM on the base features), calibrate it on validation, run the
          leave-one-framework-out folds -> models/actor_a/, results/actor_a/
 fusion   replay train + validation through the lanes in time order, fit the bounded logistic
-         regression, calibrate it on validation -> models/fusion/, results/fusion/
+         regression, calibrate it on validation -> models/fusion/, results/fusion/;
+         --dataset v2: on dataset v2, behind a gate -> models/fusion_v2/, results/fusion_v2/
 goals    fit one Markov model of page moves per goal on legitimate train sessions, choose the
          drift margin on validation -> models/goals/ (model, card)
 
@@ -34,7 +35,13 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("actor-a", help="fit and calibrate actor model A")
     commands.add_parser("actor-b", help="fit and calibrate actor model B (base + extended)")
     commands.add_parser("novelty", help="conformal novelty over models A and B (MAPIE)")
-    commands.add_parser("fusion", help="fit and calibrate fusion over the evidence ledger")
+    fusion = commands.add_parser("fusion", help="fit and calibrate fusion over the evidence ledger")
+    fusion.add_argument(
+        "--dataset",
+        choices=("v1", "v2"),
+        default="v1",
+        help="v2: retrain on dataset v2 behind the gate -> models/fusion_v2/ (batch-b2.md)",
+    )
     commands.add_parser("goals", help="fit the goal-drift Markov models")
     args = parser.parse_args(argv)
     try:
@@ -48,6 +55,11 @@ def main(argv: list[str] | None = None) -> int:
             from training.goals import train_goals
 
             print(json.dumps(train_goals(), indent=1))
+            return 0
+        if args.command == "fusion" and args.dataset == "v2":
+            from training.fusion_v2 import train_fusion_v2
+
+            print(json.dumps(train_fusion_v2(), indent=1))
             return 0
         if args.command == "fusion":
             from training.fusion import train_fusion

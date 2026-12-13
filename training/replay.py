@@ -70,8 +70,11 @@ class Replay:
     skipped: Counter  # why a decision couldn't be made, as the service would have answered
 
 
-def seed_writes(state_dir: Path = ROOT / "data" / "state", data_dir: Path = DATA) -> list[Write]:
-    return world_writes(state_dir, data_dir)
+def seed_writes(
+    state_dir: Path = ROOT / "data" / "state", data_dir: Path = DATA, later: tuple[Path, ...] = ()
+) -> list[Write]:
+    """The store's seed; `later`: a later batch's folders (data/b2), folded after B1's edits."""
+    return world_writes(state_dir, data_dir, later)
 
 
 def counted_in(store: StateStore):
