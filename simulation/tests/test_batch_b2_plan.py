@@ -197,3 +197,31 @@ def test_non_blind_cards_go_to_train_or_validation_only(world, cards):
     runs, _m, _e = build_plan(world, cards, "B2", options=options)
     windows = {r.window for r in runs}
     assert windows == {"train", "validation"}, windows
+
+
+def test_the_test_part_runs_only_b1s_test_window_cards_once_each(world, cards):
+    from simulation.orchestrator.schedule import blind_test_cards
+
+    options = replace(AFTER["B1"], first_run_number=7001)
+    blind = blind_test_cards(cards, options)
+    assert blind and all(card_window(c, "B1") == "test" for c in blind)
+    runs, _m, _e = build_plan(world, blind, "B2", options=options)
+    assert {r.window for r in runs} == {"test"}
+    assert min(int(r.run_id[2:]) for r in runs) == 7001
+    per_card = defaultdict(lambda: defaultdict(int))
+    for r in runs:
+        per_card[r.card["card_id"]][r.scenario_id.rsplit(".", 1)[1]] += 1
+    assert all(v["attack"] == v["twin"] for v in per_card.values())  # attack and twin alike
+
+
+def test_the_test_part_needs_a_first_run_and_no_card_list():
+    from argparse import Namespace
+
+    from simulation.orchestrator.__main__ import batch_options
+
+    base = dict(after="B1", attack_repeats=1, operator=None, pilot=0, part="test",
+                cards_file=None, first_run_number=7001, avoid_customers_from=None)  # fmt: skip
+    assert not batch_options(Namespace(**base)).train_val_only
+    for bad in ({"first_run_number": None}, {"cards_file": "f"}, {"pilot": 4}):
+        with pytest.raises(SystemExit):
+            batch_options(Namespace(**{**base, **bad}))

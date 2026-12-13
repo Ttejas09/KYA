@@ -92,6 +92,12 @@ def pilot_card_ids(cards: list[CardInfo], options: BatchOptions, batch_seed: str
     return {c.card_id for c in train[: options.pilot_cards]}
 
 
+def blind_test_cards(cards: list[CardInfo], options: BatchOptions) -> list[CardInfo]:
+    """B2's test part (--part test): only the blind cards B1 put in its test window, so v2's
+    test holds cards no model was ever fitted or tuned on (v1's test was used once, for v1)."""
+    return [c for c in cards if card_window(c, options.card_windows_from) == "test"]
+
+
 def train_val_window(card: CardInfo, batch_seed: str) -> str:
     """A non-blind card's window: train or validation by a hash of its id, 75/25."""
     point = int(hashlib.sha256(f"{batch_seed}:{card.card_id}".encode()).hexdigest()[:8], 16)

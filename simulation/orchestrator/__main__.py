@@ -12,6 +12,10 @@
         --first-run-number 6001 --avoid-customers-from data/b2 [--probes]
         a later part of B2: only the card ids in F, numbered from the given run, never on a
         customer already recorded in data/b2 (so no bank shows another part's runs)
+    python kya.py plan --batch-seed B2 --after B1 --part test --first-run-number 7001
+        --avoid-customers-from data/b2 [--probes]
+        v2's test (blind cards only): the cards B1 put in its test window, once each, in B2's
+        test window; never on a customer already recorded in data/b2
     python kya.py run --plan data/plans/plan_lead.json [--out DIR] [--only bots|agents]
         [--agent-model claude-haiku-5-5] [--agent-share 0.5] [--screenshot-model <ollama tag>]
         runs one laptop's plan; resumable; packs DIR/outbox_<machine>.zip
@@ -49,6 +53,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
     )
     from simulation.orchestrator.plan import Plan, split_by_machine, write_plan
     from simulation.orchestrator.schedule import (
+        blind_test_cards,
         build_plan,
         chosen_cards,
         pilot_card_ids,
@@ -69,6 +74,8 @@ def cmd_plan(args: argparse.Namespace) -> int:
         prior_bills = prior_bills + more_bills
     world = load_world()
     cards: list[CardInfo] = [] if args.only == "bots" else card_index(CARDS_DIR, SEALED_ZIP)
+    if args.part == "test":  # metadata only: each card's id, sealed flag and readers
+        cards = blind_test_cards(cards, options)
     if args.cards_file:
         wanted = set(args.cards_file.read_text(encoding="utf-8").split())
         missing = wanted - {c.card_id for c in cards}
@@ -166,6 +173,9 @@ def batch_options(args: argparse.Namespace):
     if args.part == "new":
         if args.pilot or not (args.cards_file and args.first_run_number):
             raise SystemExit("--part new needs --cards-file and --first-run-number, no --pilot")
+    elif args.part == "test":
+        if args.pilot or args.cards_file or not args.first_run_number:
+            raise SystemExit("--part test needs --first-run-number, no --pilot or --cards-file")
     elif args.part != "all" and not args.pilot:
         raise SystemExit("--part needs --pilot")
     return replace(
@@ -235,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
     plan.add_argument("--attack-repeats", type=int, default=1)
     plan.add_argument("--operator", choices=("2", "3", "mix"), default=None)
     plan.add_argument("--pilot", type=int, default=0)
-    plan.add_argument("--part", choices=("all", "pilot", "rest", "new"), default="all")
+    plan.add_argument("--part", choices=("all", "pilot", "rest", "new", "test"), default="all")
     plan.add_argument("--cards-file", type=Path, default=None)
     plan.add_argument("--first-run-number", type=int, default=None)
     plan.add_argument("--avoid-customers-from", type=Path, default=None)
