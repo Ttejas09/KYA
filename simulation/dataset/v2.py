@@ -145,7 +145,8 @@ def build_v2(data_dir: Path = DATA, freeze: bool = False) -> dict[str, Any]:
     if overlap := set(v1["membership"]) & {s.session_id for s in sessions}:
         problems.append(f"{sorted(overlap)[0]}: a session in both batches")
     if problems:
-        raise DatasetError(f"{len(problems)} problems, nothing written; first: {problems[0]}")
+        listed = "\n  ".join(problems)  # ids and counts only
+        raise DatasetError(f"{len(problems)} problems, nothing written:\n  {listed}")
 
     v1_kept = {sid: sp for sid, sp in v1["membership"].items() if sp in ("train", "validation")}
     membership = dict(sorted({**v1_kept, **b2_splits}.items()))
