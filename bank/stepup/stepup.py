@@ -13,6 +13,8 @@ from typing import Any
 
 import httpx
 
+from common.scoring_input import bounded
+
 logger = logging.getLogger(__name__)
 
 VALID_ACTIONS = frozenset({"allow", "step_up", "hold", "block"})
@@ -65,3 +67,32 @@ def post_observe(events: list[dict[str, Any]], scorer_url: str | None = None) ->
             logger.warning("POST /observe returned HTTP %s", resp.status_code)
     except Exception as exc:
         logger.warning("POST /observe failed (%s)", exc)
+
+
+def tried_to_bank(events: list[dict[str, Any]]) -> bool:
+    """Whether a visit did anything a decision is about: logged in or tried to (a failed login
+    too), opened an account, or acted as a customer. A stray visit (a page opened after logout,
+    an idle tab) did none, and scoring it would only fill the console with noise."""
+    for e in events:
+        if e.get("principal_id"):
+            return True
+        call = e.get("api_call") or {}
+        if call.get("method") == "POST" and call.get("path") in ("/login", "/signup"):
+            return True
+    return False
+
+
+def end_visit(events: list[dict[str, Any]], scorer_url: str | None = None) -> None:
+    """A visit has ended (logout, idle or shutdown): score it once if it made no payment, then
+    send it to /observe (contract 1.19.0).
+
+    Why: the bank asks the scorer before each payment, so a visit that never pays (credential
+    stuffing, scraping, a sign-up farm) was never decided live, although replays and the
+    evaluation decide it at its last event. Now the live service decides it the same way, before
+    /observe, so the view is as of the visit's last event. The visit is over, so the bank acts on
+    nothing; the decision goes to the audit log and, in demo mode, the analyst console. Record
+    mode (no scorer) does nothing, as before."""
+    if events and tried_to_bank(events):
+        if not any(e.get("event_type") == "transaction" for e in events):
+            ask_scorer(bounded(events)[0], scorer_url=scorer_url)
+    post_observe(events, scorer_url=scorer_url)

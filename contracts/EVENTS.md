@@ -81,6 +81,7 @@ Timestamps are milliseconds since 1970 on the **bank server's clock**. When a pa
    - step-up → executed if the customer approves, declined if not;
    - hold → pending.
 3. **When a session ends, send the finished log to the service's `POST /observe`.** That's how the scorer's memory learns (`STATE_STORE.md`).
+   - **A session that made no payment is scored first (1.19.0):** if it tried to bank (a login attempt, a sign-up, or any event naming a customer), the bank sends its bounded log (`common/scoring_input.py` `bounded`) to `POST /score`, decided at its last event, then `/observe`. The bank acts on nothing; the visit is over.
    - **Both endpoints take the body `{"events": [...]}`** (frozen in 1.12.0): `/score` gets `scorer_input(...)` for the payment (above), `/observe` the finished visit, `payment_outcome` included. The answers are listed in `STATE_STORE.md`; any answer but a decision means step-up.
 4. Write one `.jsonl` file per session to `data/raw/`.
 5. Check every file with `python kya.py validate data/raw/<file>.jsonl`.

@@ -50,7 +50,7 @@ from bank.gateway import (
     received_request,
 )
 from bank.probes import PROBES_ENV, probe_response_event
-from bank.stepup import post_observe
+from bank.stepup import end_visit
 from common.agent_registry import REGISTRY_FILE, AgentRegistry, read_registry
 from common.web_bot_auth import MAX_BODY_BYTES
 
@@ -180,7 +180,7 @@ def create_app(
         # Finalize any active visits on server shutdown (B1).
         for sid in application.state.logger.active_sessions():
             events = application.state.logger.finalize(sid)
-            post_observe(events, scorer_url=application.state.scorer_url)
+            end_visit(events, scorer_url=application.state.scorer_url)
 
     app = FastAPI(title="KYA Synthetic Bank", version="0.2.0", lifespan=lifespan)
     app.state.store = store if store is not None else seed_store()
@@ -273,7 +273,7 @@ def create_app(
                 finished = logger_inst.finalize(sid)
                 app.state.agent_visits.discard(sid)
                 app.state.store.probe_states.pop(sid, None)
-                post_observe(finished, scorer_url=app.state.scorer_url)
+                end_visit(finished, scorer_url=app.state.scorer_url)
             return JSONResponse(state_as_seed(app.state.store))
 
         # The attack brief tells its author "the bank ignores forms submitted from other sites",
@@ -297,7 +297,7 @@ def create_app(
                 finished = logger_inst.finalize(existing_sid)
                 app.state.agent_visits.discard(existing_sid)
                 app.state.store.probe_states.pop(existing_sid, None)
-                post_observe(finished, scorer_url=app.state.scorer_url)
+                end_visit(finished, scorer_url=app.state.scorer_url)
             sid = new_session_id()
             set_cookie = True
         else:
@@ -370,7 +370,7 @@ def create_app(
             finished = logger_inst.finalize(sid)
             app.state.agent_visits.discard(sid)
             app.state.store.probe_states.pop(sid, None)
-            post_observe(finished, scorer_url=app.state.scorer_url)
+            end_visit(finished, scorer_url=app.state.scorer_url)
             response.delete_cookie(LOG_COOKIE)
         elif set_cookie and not path.startswith(_SKIP_API_LOG_PREFIXES):
             response.set_cookie(LOG_COOKIE, sid, httponly=False, samesite="lax")

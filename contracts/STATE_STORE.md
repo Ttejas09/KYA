@@ -53,6 +53,7 @@ The store holds only what needs **history across sessions**.
   - loads the seed files from `data/state/` at start-up;
   - serves `POST /score`: the engine reads a view as of the decision time; then the service counts the payment on its mandate (item 6), unless it was blocked;
   - serves `POST /observe`: when a session ends, the bank sends the finished log, and the service runs the after-session updaters (`jobs/`). Each update is written to memory and appended to the journal.
+  - a session that ends **without a payment** is first sent to `POST /score` (decided at its last event, as in a replay), then to `POST /observe` (1.19.0). The bank acts on nothing: the visit is over.
 - **The engine only reads.** A view can't write.
 - **The journal** is `data/state/journal.jsonl`, one write per line: `effective_ms`, item, key, the change, and which session or seed file caused it. Replaying the journal rebuilds the store exactly.
 

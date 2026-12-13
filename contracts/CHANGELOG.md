@@ -2,6 +2,11 @@
 
 Every change to `contracts/` gets an entry here, a version bump, and updated examples and tests in the same commit (see `contracts/AGENTS.md`).
 
+## 1.19.0 (2026-12-13, live demo of every actor)
+
+- **A visit that ends without a payment is scored once, at its end.** The bank asks `POST /score` before each payment; a visit that never pays (credential stuffing, scraping, a sign-up farm, a customer who only looked) was never decided live, although replays and the evaluation already decide it at its last event (`decision_point`). Now, when such a visit ends (logout, idle, shutdown, the orchestrator's finish), the bank sends its bounded log to `POST /score`, then `POST /observe`, so the view is as of the visit's last event, exactly as in a replay. The visit is over, so the bank acts on nothing: the decision goes to the audit log (and, in demo mode, the analyst console). Only visits that tried to bank are scored: a login attempt, a sign-up, or any event naming a customer; a stray visit (a tab opened after logout) is only observed. Record mode (no scorer) is unchanged (`bank/stepup` `end_visit`).
+- The version moves in every schema; `examples/decision.example.json` names it.
+
 ## 1.18.0 (2026-12-12, the lead: option b after the Stage 3 recheck)
 
 - **A sign-up's `cost_optimal` stops at `hold`.** Sign-ups aren't fused (3 legitimate ones recorded, none in validation), so p_fraud is 0.5, and at the ₹93,629 sign-up exposure the cost matrix chose block for every genuine new customer. The ceiling applies only to the cost-optimal candidate of `exposure_basis: signup_default` decisions (`common/decision_math.py` `SIGNUP_COST_CEILING`); rule floors, the novelty floor and the degraded floor are unchanged. `decision_problems()` checks the same rule.
