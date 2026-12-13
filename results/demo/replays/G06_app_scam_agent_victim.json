@@ -20,7 +20,7 @@
    "Behaviour matches an AI agent (0.0 mouse samples a second)",
    "100% of clicks landed with no mouse movement before them"
   ],
-  "scoring_latency_ms": 1.59,
+  "scoring_latency_ms": 1.65,
   "details": {
    "p_fraud": 0.9326819546042535,
    "class_probabilities": {
@@ -280,7 +280,7 @@
    "agent_challenge": null,
    "input_sha256": "baa05e00986b7a86649d3720a97522700210e6f740c60e3177eb56f85c48d57c",
    "versions": {
-    "contract": "1.18.0",
+    "contract": "1.19.0",
     "engine": "0.2.0",
     "models": "a:fb0e3b3c b:749f77a2 n:e722fcd5 g:a522eb5e f:5869421e",
     "rules": "0.2.0",

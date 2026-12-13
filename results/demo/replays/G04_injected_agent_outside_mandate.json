@@ -20,7 +20,7 @@
    "Payee upi:billpay-help@okfake is not one of the mandate's allowed payees",
    "First payment from this customer to this payee"
   ],
-  "scoring_latency_ms": 2.77,
+  "scoring_latency_ms": 2.58,
   "details": {
    "p_fraud": 0.9833333333333333,
    "class_probabilities": {
@@ -327,7 +327,7 @@
    "agent_challenge": null,
    "input_sha256": "35d2ba54022a3ec72575364c67ca2694142acd47ca52b8241e30eb41411c11b7",
    "versions": {
-    "contract": "1.18.0",
+    "contract": "1.19.0",
     "engine": "0.2.0",
     "models": "a:fb0e3b3c b:749f77a2 n:e722fcd5 g:a522eb5e f:5869421e",
     "rules": "0.2.0",

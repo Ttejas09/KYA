@@ -20,7 +20,7 @@
    "100% of clicks landed with no mouse movement before them",
    "1 fields were filled without any keystrokes and not by browser autofill"
   ],
-  "scoring_latency_ms": 1.39,
+  "scoring_latency_ms": 1.34,
   "details": {
    "p_fraud": 0.1267623827436419,
    "class_probabilities": {
@@ -235,7 +235,7 @@
    "agent_challenge": null,
    "input_sha256": "6e66ff3847b38ba0aa491c4aca841df36863710fa95e98d8398eaaf03dd13963",
    "versions": {
-    "contract": "1.18.0",
+    "contract": "1.19.0",
     "engine": "0.2.0",
     "models": "a:fb0e3b3c b:749f77a2 n:e722fcd5 g:a522eb5e f:5869421e",
     "rules": "0.2.0",

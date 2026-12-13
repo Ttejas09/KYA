@@ -20,7 +20,7 @@
    "Payment is within every limit of the signed mandate",
    "Payee is a biller the customer registered"
   ],
-  "scoring_latency_ms": 2.67,
+  "scoring_latency_ms": 3.2,
   "details": {
    "p_fraud": 0.016666666666666666,
    "class_probabilities": {
@@ -247,7 +247,7 @@
    "agent_challenge": null,
    "input_sha256": "c07cf703be7ebfe17eb3a6a9414e0d6b68617f0016885ccf022a14693ac19eca",
    "versions": {
-    "contract": "1.18.0",
+    "contract": "1.19.0",
     "engine": "0.2.0",
     "models": "a:fb0e3b3c b:749f77a2 n:e722fcd5 g:a522eb5e f:5869421e",
     "rules": "0.2.0",

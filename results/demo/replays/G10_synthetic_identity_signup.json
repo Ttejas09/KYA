@@ -20,7 +20,7 @@
    "The browser reports that automation software is controlling it",
    "The browser identifies itself as headless (no screen)"
   ],
-  "scoring_latency_ms": 1.5,
+  "scoring_latency_ms": 1.83,
   "details": {
    "p_fraud": 0.5,
    "class_probabilities": {
@@ -177,7 +177,7 @@
    "agent_challenge": null,
    "input_sha256": "cc5771878f5ecc911e039b5d9e37257f7e7c1ade4dd0e9a556509b30ec1024e7",
    "versions": {
-    "contract": "1.18.0",
+    "contract": "1.19.0",
     "engine": "0.2.0",
     "models": "a:fb0e3b3c b:749f77a2 n:e722fcd5 g:a522eb5e f:5869421e",
     "rules": "0.2.0",

@@ -20,7 +20,7 @@
    "Amount matches the bill due (₹1,840)",
    "Behaviour matches a person (4.7 mouse samples a second)"
   ],
-  "scoring_latency_ms": 2.95,
+  "scoring_latency_ms": 3.04,
   "details": {
    "p_fraud": 0.016666666666666666,
    "class_probabilities": {
@@ -189,7 +189,7 @@
    "agent_challenge": null,
    "input_sha256": "8a3ad03b32e36fde98c0c6d407b1ec480b9d787c663093fc8fc48c2e6cac9577",
    "versions": {
-    "contract": "1.18.0",
+    "contract": "1.19.0",
     "engine": "0.2.0",
     "models": "a:fb0e3b3c b:749f77a2 n:e722fcd5 g:a522eb5e f:5869421e",
     "rules": "0.2.0",

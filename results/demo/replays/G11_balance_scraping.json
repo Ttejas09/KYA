@@ -20,7 +20,7 @@
    "The browser identifies itself as headless (no screen)",
    "This session is unlike anything seen in training (novelty 0.98)"
   ],
-  "scoring_latency_ms": 2.5,
+  "scoring_latency_ms": 2.43,
   "details": {
    "p_fraud": 0.9833333333333333,
    "class_probabilities": {
@@ -155,7 +155,7 @@
    "agent_challenge": null,
    "input_sha256": "d9773803caec2ae764ec0a109c8b0cba133b6cd45153e233b1825d2e826b1904",
    "versions": {
-    "contract": "1.18.0",
+    "contract": "1.19.0",
     "engine": "0.2.0",
     "models": "a:fb0e3b3c b:749f77a2 n:e722fcd5 g:a522eb5e f:5869421e",
     "rules": "0.2.0",
