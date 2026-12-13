@@ -176,3 +176,8 @@ stays the headline; this table is reported beside it. Also seen, not acted on (t
 once): on this agent-only test both models cost more than the rule baseline, which mostly
 steps up; with 9 fraud sessions every number here is wide. No model is retrained on the
 strength of this read.
+- **Deployment, decided by the lead (2026-12-13):** fusion-1.0.0 stays live. fusion-2.0.0 was
+  tried live and taken back: it holds and blocks more legitimate payments (on validation, no
+  penalty setting fixes it: all 11 cost ₹1.46–1.53 lakh per 1,000 against ₹1.08 lakh for v1),
+  and it would issue the agent challenge on G02 (p 5.7% > 5%). It is presented as "retrained on
+  hijacked agents" with its real numbers: `kya.py eval v2-report` -> `results/v2_retrained/`.

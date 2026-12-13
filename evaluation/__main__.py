@@ -9,6 +9,9 @@
     eval v2-test
         dataset v2's single test read: fusion-1.0.0 vs fusion-2.0.0 on v2's test split, once,
         after `dataset build --v2 --freeze` -> results/fusion_v2/test.json (batch-b2.md §6)
+    eval v2-report
+        fusion retrained on hijacked agents (not deployed) beside the live model
+        -> results/v2_retrained/; reads no test split
 
 Writes results/evaluation/<split>/ (metrics.json, REPORT.md, decision_map.png) and
 results/evaluation/ (hijack_replay.png, latency_histogram.png, campaign_immunity.json).
@@ -195,7 +198,9 @@ def reproduce(bootstrap: int) -> int:
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(prog="kya.py eval")
-    parser.add_argument("action", nargs="?", choices=["freeze", "reproduce", "v2-test"])
+    parser.add_argument(
+        "action", nargs="?", choices=["freeze", "reproduce", "v2-test", "v2-report"]
+    )
     parser.add_argument("--split", default="validation", choices=["validation", "test"])
     parser.add_argument("--bootstrap", type=int, default=metrics.BOOTSTRAP)
     parser.add_argument("--no-campaign", action="store_true")
@@ -204,6 +209,12 @@ def main(argv: list[str] | None = None) -> int:
         return freeze()
     if args.action == "reproduce":
         return reproduce(args.bootstrap)
+    if args.action == "v2-report":  # the retrained model's results -> results/v2_retrained/
+        from evaluation.v2_report import write_report
+
+        write_report()
+        print("results/v2_retrained/REPORT.md written")
+        return 0
     if args.action == "v2-test":  # dataset v2's single test read (decisions/batch-b2.md §6)
         from evaluation.v2_test import evaluate_v2_test
 

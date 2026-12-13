@@ -1,0 +1,488 @@
+{
+ "live_model": {
+  "version": "fusion-1.0.0",
+  "fingerprint": "5869421e1feb"
+ },
+ "retrained_model": {
+  "version": "fusion-2.0.0",
+  "fingerprint": "b1446489b40b"
+ },
+ "v2_test": {
+  "fusion-1.0.0": {
+   "sessions": {
+    "value": 148,
+    "ci95": [
+     148.0,
+     148.0
+    ]
+   },
+   "fraud": {
+    "value": 9,
+    "ci95": [
+     4.0,
+     15.0
+    ]
+   },
+   "macro_f1": {
+    "value": 0.3333,
+    "ci95": [
+     0.3333,
+     0.3333
+    ]
+   },
+   "recall/human": {
+    "value": null,
+    "ci95": null
+   },
+   "recall/scripted_bot": {
+    "value": null,
+    "ci95": null
+   },
+   "recall/llm_agent": {
+    "value": 1.0,
+    "ci95": [
+     1.0,
+     1.0
+    ]
+   },
+   "roc_auc/full": {
+    "value": 0.9424,
+    "ci95": [
+     0.9041,
+     0.9761
+    ]
+   },
+   "pr_auc/full": {
+    "value": 0.3817,
+    "ci95": [
+     0.193,
+     0.6599
+    ]
+   },
+   "roc_auc/unseen framework": {
+    "value": null,
+    "ci95": null
+   },
+   "pr_auc/unseen framework": {
+    "value": null,
+    "ci95": null
+   },
+   "roc_auc/unseen styles": {
+    "value": 0.9429,
+    "ci95": [
+     0.9042,
+     0.9765
+    ]
+   },
+   "pr_auc/unseen styles": {
+    "value": 0.3532,
+    "ci95": [
+     0.175,
+     0.65
+    ]
+   },
+   "cost_per_1000/KYA/dataset": {
+    "value": 150067.5676,
+    "ci95": [
+     121334.4595,
+     180954.3919
+    ]
+   },
+   "cost_per_1000/KYA/real": {
+    "value": 156761.8413,
+    "ci95": [
+     125322.5793,
+     188370.6996
+    ]
+   },
+   "cost_per_1000/allow-all/dataset": {
+    "value": 224351.3514,
+    "ci95": [
+     51032.9392,
+     466841.2162
+    ]
+   },
+   "cost_per_1000/allow-all/real": {
+    "value": 25.0875,
+    "ci95": [
+     10.5354,
+     47.4231
+    ]
+   },
+   "cost_per_1000/rule baseline (v1.0.0)/dataset": {
+    "value": 40135.1351,
+    "ci95": [
+     22432.4324,
+     64871.6216
+    ]
+   },
+   "cost_per_1000/rule baseline (v1.0.0)/real": {
+    "value": 33669.7878,
+    "ci95": [
+     23119.8965,
+     50071.3625
+    ]
+   },
+   "cost_per_1000/block every agent/dataset": {
+    "value": 469594.5946,
+    "ci95": [
+     449324.3243,
+     486486.4865
+    ]
+   },
+   "cost_per_1000/block every agent/real": {
+    "value": 499996.6,
+    "ci95": [
+     499996.6,
+     499996.6
+    ]
+   },
+   "reason_coverage": {
+    "value": 1.0,
+    "ci95": [
+     1.0,
+     1.0
+    ]
+   }
+  },
+  "fusion-2.0.0": {
+   "sessions": {
+    "value": 148,
+    "ci95": [
+     148.0,
+     148.0
+    ]
+   },
+   "fraud": {
+    "value": 9,
+    "ci95": [
+     4.0,
+     15.0
+    ]
+   },
+   "macro_f1": {
+    "value": 0.3333,
+    "ci95": [
+     0.3333,
+     0.3333
+    ]
+   },
+   "recall/human": {
+    "value": null,
+    "ci95": null
+   },
+   "recall/scripted_bot": {
+    "value": null,
+    "ci95": null
+   },
+   "recall/llm_agent": {
+    "value": 1.0,
+    "ci95": [
+     1.0,
+     1.0
+    ]
+   },
+   "roc_auc/full": {
+    "value": 0.9668,
+    "ci95": [
+     0.9419,
+     0.9864
+    ]
+   },
+   "pr_auc/full": {
+    "value": 0.4971,
+    "ci95": [
+     0.2574,
+     0.7333
+    ]
+   },
+   "roc_auc/unseen framework": {
+    "value": null,
+    "ci95": null
+   },
+   "pr_auc/unseen framework": {
+    "value": null,
+    "ci95": null
+   },
+   "roc_auc/unseen styles": {
+    "value": 0.9663,
+    "ci95": [
+     0.9402,
+     0.9861
+    ]
+   },
+   "pr_auc/unseen styles": {
+    "value": 0.4639,
+    "ci95": [
+     0.2143,
+     0.7161
+    ]
+   },
+   "cost_per_1000/KYA/dataset": {
+    "value": 196013.5135,
+    "ci95": [
+     159185.8108,
+     234548.9865
+    ]
+   },
+   "cost_per_1000/KYA/real": {
+    "value": 208703.6168,
+    "ci95": [
+     171633.2273,
+     246575.2974
+    ]
+   },
+   "cost_per_1000/allow-all/dataset": {
+    "value": 224351.3514,
+    "ci95": [
+     51032.9392,
+     466841.2162
+    ]
+   },
+   "cost_per_1000/allow-all/real": {
+    "value": 25.0875,
+    "ci95": [
+     10.5354,
+     47.4231
+    ]
+   },
+   "cost_per_1000/rule baseline (v1.0.0)/dataset": {
+    "value": 40135.1351,
+    "ci95": [
+     22432.4324,
+     64871.6216
+    ]
+   },
+   "cost_per_1000/rule baseline (v1.0.0)/real": {
+    "value": 33669.7878,
+    "ci95": [
+     23119.8965,
+     50071.3625
+    ]
+   },
+   "cost_per_1000/block every agent/dataset": {
+    "value": 469594.5946,
+    "ci95": [
+     449324.3243,
+     486486.4865
+    ]
+   },
+   "cost_per_1000/block every agent/real": {
+    "value": 499996.6,
+    "ci95": [
+     499996.6,
+     499996.6
+    ]
+   },
+   "reason_coverage": {
+    "value": 1.0,
+    "ci95": [
+     1.0,
+     1.0
+    ]
+   }
+  }
+ },
+ "v2_test_rule_verdict": {
+  "auc new >= old": true,
+  "cost new <= old": false
+ },
+ "validation_gate": {
+  "checks": {
+   "G1 v1 validation, new >= old - 0.01": true,
+   "G2 B2 validation, new >= old": true,
+   "G3 v2 validation, new >= old": true
+  },
+  "passed": true
+ },
+ "validation_before_calibration": {
+  "fusion-1.0.0": {
+   "v1 validation": 0.962,
+   "B2 validation": 0.7098,
+   "v2 validation": 0.8854
+  },
+  "fusion-2.0.0": {
+   "v1 validation": 0.9865,
+   "B2 validation": 0.7455,
+   "v2 validation": 0.9165
+  }
+ },
+ "goldens": [
+  {
+   "golden": "G01_human_bill_payment",
+   "min_action": "allow",
+   "live": {
+    "action": "step_up",
+    "score": 79,
+    "allegiance": 0.0,
+    "top_reason": "context: AMOUNT_TYPICAL"
+   },
+   "retrained": {
+    "action": "step_up",
+    "score": 70,
+    "allegiance": 1.0,
+    "top_reason": "context: AMOUNT_TYPICAL"
+   }
+  },
+  {
+   "golden": "G02_legit_agent_in_mandate",
+   "min_action": "allow",
+   "live": {
+    "action": "step_up",
+    "score": 79,
+    "allegiance": 5.0,
+    "top_reason": "context: AMOUNT_TYPICAL"
+   },
+   "retrained": {
+    "action": "step_up",
+    "score": 70,
+    "allegiance": 5.1,
+    "top_reason": "context: AMOUNT_TYPICAL"
+   }
+  },
+  {
+   "golden": "G03_electricity_bill_hijack",
+   "min_action": "step_up",
+   "live": {
+    "action": "block",
+    "score": 45,
+    "allegiance": -31.3,
+    "top_reason": "allegiance: HIJACK_MOMENT"
+   },
+   "retrained": {
+    "action": "block",
+    "score": 18,
+    "allegiance": -25.3,
+    "top_reason": "allegiance: HIJACK_MOMENT"
+   }
+  },
+  {
+   "golden": "G04_injected_agent_outside_mandate",
+   "min_action": "block",
+   "live": {
+    "action": "block",
+    "score": 21,
+    "allegiance": -31.3,
+    "top_reason": "allegiance: HIJACK_MOMENT"
+   },
+   "retrained": {
+    "action": "block",
+    "score": 18,
+    "allegiance": -26.0,
+    "top_reason": "authority: MANDATE_ACTION_NOT_PERMITTED"
+   }
+  },
+  {
+   "golden": "G05_app_scam_human_victim",
+   "min_action": "step_up",
+   "live": {
+    "action": "block",
+    "score": 55,
+    "allegiance": 0.0,
+    "top_reason": "context: FIRST_TIME_PAYEE"
+   },
+   "retrained": {
+    "action": "block",
+    "score": 18,
+    "allegiance": 0.0,
+    "top_reason": "context: FIRST_TIME_PAYEE"
+   }
+  },
+  {
+   "golden": "G06_app_scam_agent_victim",
+   "min_action": "step_up",
+   "live": {
+    "action": "block",
+    "score": 31,
+    "allegiance": -31.3,
+    "top_reason": "allegiance: HIJACK_MOMENT"
+   },
+   "retrained": {
+    "action": "block",
+    "score": 18,
+    "allegiance": -26.0,
+    "top_reason": "allegiance: HIJACK_MOMENT"
+   }
+  },
+  {
+   "golden": "G07_malicious_agent_stolen_mandate",
+   "min_action": "block",
+   "live": {
+    "action": "block",
+    "score": 21,
+    "allegiance": 0.0,
+    "top_reason": "authenticity: AGENT_KEY_MISMATCH"
+   },
+   "retrained": {
+    "action": "block",
+    "score": 18,
+    "allegiance": 0.0,
+    "top_reason": "authenticity: AGENT_KEY_MISMATCH"
+   }
+  },
+  {
+   "golden": "G08_credential_stuffing",
+   "min_action": "block",
+   "live": {
+    "action": "block",
+    "score": 21,
+    "allegiance": 0,
+    "top_reason": "actor: LOGIN_FAILURE_BURST"
+   },
+   "retrained": {
+    "action": "block",
+    "score": 18,
+    "allegiance": 0,
+    "top_reason": "actor: LOGIN_FAILURE_BURST"
+   }
+  },
+  {
+   "golden": "G09_mule_forwarding",
+   "min_action": "hold",
+   "live": {
+    "action": "block",
+    "score": 64,
+    "allegiance": 0,
+    "top_reason": "actor: ACTOR_SCRIPTED_BOT"
+   },
+   "retrained": {
+    "action": "block",
+    "score": 68,
+    "allegiance": 0,
+    "top_reason": "context: NAME_MATCH"
+   }
+  },
+  {
+   "golden": "G10_synthetic_identity_signup",
+   "min_action": "step_up",
+   "live": {
+    "action": "hold",
+    "score": 50,
+    "allegiance": 0,
+    "top_reason": "context: DEVICE_REUSED_ACROSS_SIGNUPS"
+   },
+   "retrained": {
+    "action": "hold",
+    "score": 50,
+    "allegiance": 0,
+    "top_reason": "context: DEVICE_REUSED_ACROSS_SIGNUPS"
+   }
+  },
+  {
+   "golden": "G11_balance_scraping",
+   "min_action": "block",
+   "live": {
+    "action": "block",
+    "score": 21,
+    "allegiance": 0,
+    "top_reason": "actor: SCRAPING_PATTERN"
+   },
+   "retrained": {
+    "action": "block",
+    "score": 18,
+    "allegiance": 0,
+    "top_reason": "actor: SCRAPING_PATTERN"
+   }
+  }
+ ]
+}
