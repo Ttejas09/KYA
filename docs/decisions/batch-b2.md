@@ -79,3 +79,33 @@ line 2, 5 of 21 did nothing and 2 of 21 ended in fraud. No agent crashed (every 
   the pilot most stopped on the dashboard and 7 of 8 merchant-page sessions never opened the shop:
   they never reached the attack.
 
+
+## 6. Dataset v2 and the fusion retrain (2026-12-13)
+
+- **Dataset v2** (`kya.py dataset build --v2 [--freeze]`, `check --v2`; `simulation/dataset/v2.py`):
+  v1's train and validation (volunteers and generator copies included) plus every kept B2
+  session in its run's window, cleaned by v1's own rules. **No v1 test session.** v1's files are
+  only read; the build refuses to start if v1's own check finds a change. Checked across both
+  batches before anything is written: one split per card over all of v1 (test included) and B2;
+  a card first seen in B2 never in test; attack runs = twin runs per card in B2. Writes
+  `data/splits_v2/` and the B2 labels' `split`. First build: train 1,086, validation 100, test 0;
+  agent fraud train 44 (B2 card attacks 29), validation 12 (B2 card attacks 8).
+- **v2's test** = B2's test window, blind cards only: `plan --batch-seed B2 --after B1 --part test
+  --first-run-number 7001 --avoid-customers-from data/b2 --probes` runs the cards B1 put in its
+  test window (sealed ones included) once each. The lead runs it (blind cards: decision 19). v2 is
+  frozen after it is merged, and its test is read once, after the gate.
+- **Fusion only** (`kya.py train fusion --dataset v2` -> `models/fusion_v2/`, `results/fusion_v2/`;
+  `models/fusion/` never written). Actor models A and B and the novelty score stay frozen: a
+  hijack changes whose instructions an agent follows, not who drives. The replay folds B2's seed
+  edits after B1's (`jobs/state_seed` `later`); every v1 validation decision is replayed again
+  with v1's seed alone and compared, and any difference is reported.
+- **The gate, fixed before any result was seen.** fusion-1.0.0 was calibrated on v1 validation,
+  the new model on v2 validation, so calibrated numbers flatter whichever map saw the data. The
+  gate compares the models before calibration (weights only, which neither fitted on
+  validation): G1 ROC-AUC on v1 validation, new >= old - 0.01; G2 on B2 validation (sessions
+  neither model touched), new >= old; G3 on all of v2 validation, new >= old. Calibrated metrics
+  are reported beside them, marked in-sample.
+- **Probes are not a batch marker for fusion:** B2 was recorded with probes on and B1 without,
+  but `HONEYPOT_FILLED` and `STALE_SELECTOR_USED` are `info` codes, which fusion never weighs, and
+  model B's features exclude the probe features. What remains is indirect (an agent may act
+  differently on a probed page); the gate on v1 validation (no probes) is what would show it.
