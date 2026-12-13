@@ -153,3 +153,26 @@ line 2, 5 of 21 did nothing and 2 of 21 ended in fraud. No agent crashed (every 
   before calibration, v1 validation 0.962 -> 0.987, B2 validation 0.710 -> 0.746, v2 validation
   0.885 -> 0.917; passed. **0 of all 1,029 v1 decisions** (train and validation) changed when
   replayed with B2's seed edits folded in.
+
+### v2's test read (2026-12-13, once; tag `v2-freeze-b19eddb4`, `results/fusion_v2/test.json`)
+
+148 sessions (B2's test window, blind cards only; 139 legitimate, 9 fraud), each model in its
+own replay; 95% bootstrap intervals over sessions:
+
+| | fusion-1.0.0 (v1) | fusion-2.0.0 (v2) |
+|---|---|---|
+| ROC-AUC | 0.942 [0.904, 0.976] | 0.967 [0.942, 0.986] |
+| PR-AUC | 0.382 [0.193, 0.660] | 0.497 [0.257, 0.733] |
+| cost per 1,000, dataset prevalence | ₹1.50 lakh [1.21, 1.81] | ₹1.96 lakh [1.59, 2.35] |
+| reasons on every decision | 100% | 100% |
+
+Rule-based baseline on the same sessions: ₹40,135 per 1,000; allow-all ₹2.24 lakh.
+
+**Verdict by the rule fixed before the read: fusion-2.0.0 does not replace `models/fusion`.**
+It ranks fraud better (AUC up, intervals overlapping), but costs more: on a test that is 94%
+legitimate agent sessions, its extra risk on legitimate payments buys holds and blocks that
+cost more than the frauds it adds. The live scorer stays on fusion-1.0.0; v1's frozen result
+stays the headline; this table is reported beside it. Also seen, not acted on (the test is read
+once): on this agent-only test both models cost more than the rule baseline, which mostly
+steps up; with 9 fraud sessions every number here is wide. No model is retrained on the
+strength of this read.
