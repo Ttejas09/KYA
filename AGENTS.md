@@ -173,7 +173,7 @@ dataset:     python kya.py dataset build [--freeze] | check   # clean, split and
              # prints counts and ids only; training runs `check` first
              python kya.py dataset generate   # the fitted generator: copies of train sessions -> data/generated/ (3.20); then `build`
              python kya.py dataset shortcuts  # one fact that gives the answer away? train + validation only -> data/splits/SHORTCUTS.json
-             python kya.py dataset pack       # the dataset + labels as dist/kya-dataset-v1.zip for the submission (lead only: reads data/runs/)
+             python kya.py dataset pack [--v2] # the dataset + labels as dist/kya-dataset-v1.zip (v2: v1 + batch B2 -> -v2.zip) for the submission (lead only: reads data/runs/)
 human:       python kya.py human --person P-001 --card H02 [--lan-ip IP]   # one volunteer session (2.2):
              # sheet, a fresh bank, logs -> data/raw/, labels -> data/labels/; reads KYA_HASH_SALT from .env
 train:       python kya.py train realism | actor-a | fusion   # the generator's realism check (AUC <= 0.60) -> results/realism/;

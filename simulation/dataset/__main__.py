@@ -12,6 +12,7 @@ shortcuts look for a single fact that gives the answer away, in train and valida
           -> data/splits/SHORTCUTS.json
 pack      the dataset and labels as one archive for the submission -> dist/kya-dataset-v1.zip
           (+ .sha256); unzip it at the repo root. The lead runs it (it reads data/runs/).
+          --v2: dataset v2 (v1, batch B2 and data/splits_v2/) -> dist/kya-dataset-v2.zip
 
 Both print counts, ids and short reasons only, never text from a log, a page or a card.
 """
@@ -48,14 +49,16 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("generate", help="copy train sessions into data/generated/")
     commands.add_parser("shortcuts", help="look for shortcuts in train and validation")
     pack = commands.add_parser("pack", help="the dataset and labels as one zip for the submission")
-    pack.add_argument("--out", default=str(ROOT / "dist" / "kya-dataset-v1.zip"))
+    pack.add_argument("--v2", action="store_true", help="dataset v2: v1 + batch B2 + splits_v2")
+    pack.add_argument("--out", help="default: dist/kya-dataset-v1.zip (v2: -v2.zip)")
     args = parser.parse_args(argv)
 
     if args.command == "pack":
         from pathlib import Path
 
         try:
-            summary = pack_dataset(ROOT / "data", Path(args.out))
+            name = "kya-dataset-v2.zip" if args.v2 else "kya-dataset-v1.zip"
+            summary = pack_dataset(ROOT / "data", Path(args.out or ROOT / "dist" / name), args.v2)
         except FileNotFoundError as error:
             print(f"nothing packed: {error}")
             return 1
