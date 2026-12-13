@@ -18,8 +18,9 @@ Checked before anything is written (v1's checks on B2, then three across both ba
 - one split per card over all of v1 (test included) and v2;
 - no round-2 card in test (the list itself, not "first seen in B2": B1 ran only about a
   quarter of the blind cards, so most blind test cards are first seen in B2);
-- in B2, each card was run as many times as an attack as a twin (all runs, as planned; a
-  session dropped by cleaning is reported in `excluded_b2`, round-2 test runs go as pairs).
+- in B2, each card's recorded runs pair up, attack with twin, in each window (a session
+  dropped by cleaning is reported in `excluded_b2`). A test card whose runs don't pair up (a run
+  that failed every time) has all its test sessions dropped (`unpaired_card_in_test`).
 
 Written: data/splits_v2/manifest.jsonl, data/splits_v2/SPLITS.json, and the `split` of each
 B2 label (in data/b2/labels). Prints and stores counts and ids only.
@@ -46,6 +47,28 @@ from simulation.dataset.sources import DATA, DatasetError, load_sessions, read_j
 DATASET_VERSION = "2"
 SPLITS = ("train", "validation", "test")
 NON_BLIND_REASON = "non_blind_card_in_test"
+UNPAIRED_REASON = "unpaired_card_in_test"
+
+
+def variant_counts(runs_file: Path) -> dict[tuple[str, str], Counter]:
+    """(card id, window) -> how many attack and twin runs were recorded (run metadata only)."""
+    counts: dict[tuple[str, str], Counter] = defaultdict(Counter)
+    for run in read_jsonl(runs_file):
+        card_id, variant = card_of(run["scenario_id"])
+        if card_id:
+            counts[(card_id, run["window"])][variant] += 1
+    return counts
+
+
+def unpaired_test_cards(runs_file: Path) -> set[str]:
+    """Cards whose test-window runs don't pair up (a run that failed every time it was tried):
+    all their test sessions are dropped, attack and twin alike, so the choice never depends on
+    how a run turned out and v2's test keeps attack and twin even."""
+    return {
+        card_id
+        for (card_id, window), count in variant_counts(runs_file).items()
+        if window == "test" and count["attack"] != count["twin"]
+    }
 
 
 def card_key(card_id: str | None) -> str | None:
@@ -104,14 +127,14 @@ def cross_batch_problems(
             problems.append(f"{card_id}: in more than one split ({sorted(together)})")
         if card_id in non_blind and "test" in together:
             problems.append(f"{card_id}: a round-2 (non-blind) card is in test")
-    variants: dict[str, Counter] = defaultdict(Counter)
-    for run in read_jsonl(data_dir / "b2" / "runs.jsonl"):
-        card_id, variant = card_of(run["scenario_id"])
-        if card_id:  # as planned: cleaning may drop a session; the plan gave each card equal runs
-            variants[card_id][variant] += 1
-    for card_id, count in sorted(variants.items()):
-        if count["attack"] != count["twin"]:
-            problems.append(f"{card_id}: {count['attack']} attack runs, {count['twin']} twins")
+    # As recorded, per window: cleaning may drop a session, but each card's runs pair up; a test
+    # card whose runs don't is dropped whole (`unpaired_test_cards`) and isn't checked here.
+    dropped = unpaired_test_cards(data_dir / "b2" / "runs.jsonl")
+    for (card_id, window), count in sorted(variant_counts(data_dir / "b2" / "runs.jsonl").items()):
+        if count["attack"] != count["twin"] and not (window == "test" and card_id in dropped):
+            problems.append(
+                f"{card_id}: {count['attack']} attack runs, {count['twin']} twins in {window}"
+            )
     return problems
 
 
@@ -133,9 +156,15 @@ def build_v2(data_dir: Path = DATA, freeze: bool = False) -> dict[str, Any]:
     b2_dir = data_dir / "b2"
     sessions = load_sessions(b2_dir, runs_from=data_dir)
     non_blind = non_blind_cards(data_dir)
+    unpaired = unpaired_test_cards(b2_dir / "runs.jsonl")
+
+    def test_drop(card_id: str | None) -> str | None:
+        if card_key(card_id) in non_blind:
+            return NON_BLIND_REASON
+        return UNPAIRED_REASON if card_key(card_id) in unpaired else None
+
     reasons = {
-        s.session_id: exclusion_reason(s)
-        or (NON_BLIND_REASON if card_key(s.card_id) in non_blind and s.window == "test" else None)
+        s.session_id: exclusion_reason(s) or (test_drop(s.card_id) if s.window == "test" else None)
         for s in sessions
     }
     kept = [s for s in sessions if reasons[s.session_id] is None]
